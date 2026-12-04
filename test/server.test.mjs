@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { openStore } from '../src/store.mjs';
+import { createEpisodeServer } from '../src/server.mjs';
+
+async function pilot(t, options = {}) {
+  const store = openStore(':memory:');
+  const address = createServer();
+  address.listen(0, '127.0.0.1');
+  await once(address, 'listening');
+  const port = address.address().port;
+  await new Promise(resolve => address.close(resolve));
+  const origin = `http://127.0.0.1:${port}`;
+  const server = createEpisodeServer({ store, origin, ...options });
+  server.listen(port, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    store.close();
+  });
+  return { origin };
+}
+
+function browser(origin) {
+  let cookie = '';
+  let csrf;
+  return {
+    async page(path = '/episodes/73-yards') {
+      const response = await fetch(`${origin}${path}`, { headers: { cookie } });
+      if (response.headers.has('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0];
+      const html = await response.text();
+      csrf = /name="_csrf" value="([^"]+)"/.exec(html)?.[1] ?? csrf;
+      return { response, html };
+    },
+    async post(path, form) {
+      const response = await fetch(`${origin}${path}`, {
+        method: 'POST', redirect: 'manual', headers: { cookie, origin },
+        body: new URLSearchParams({ _csrf: csrf, episode: '73-yards', ...form }),
+      });
+      if (response.headers.has('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0];
+      return response;
+    },
+  };
+}
+
+test('guests get a canonical share card, source links and ten Widow’s Bay pages with Apple watch links', async t => {
+  const { origin } = await pilot(t);
+  const guest = browser(origin);
+  const { html } = await guest.page();
+  assert.match(html, /property="og:title"/);
+  assert.match(html, /name="twitter:card"/);
+  assert.match(html, /fanfare\.metafilter\.com\/24173/);
+  const watchLinks = new Set();
+  for (let number = 1; number <= 10; number++) {
+    const id = `widows-bay-s01e${String(number).padStart(2, '0')}`;
+    const episode = await guest.page(`/episodes/${id}`);
+    assert.equal(episode.response.status, 200);
+    assert.ok(episode.html.includes(`${origin}/episodes/${id}`));
+    const link = /href="(https:\/\/tv\.apple\.com\/us\/episode\/[^\"]+)"/.exec(episode.html)?.[1];
+    assert.ok(link, `missing Apple watch link for ${id}`);
+    watchLinks.add(link);
+  }
+  assert.equal(watchLinks.size, 10);
+});
+
+test('the demo can post a reply but protects a private watch state between viewers', async t => {
+  const { origin } = await pilot(t);
+  const alice = browser(origin);
+  const bob = browser(origin);
+  await alice.page();
+  assert.equal((await alice.post('/login', { handle: 'alice.example.test' })).status, 303);
+  await alice.page();
+  assert.equal((await alice.post('/episode/reply', { text: 'An episode worth discussing.' })).status, 303);
+  assert.equal((await alice.post('/episode/watch', { watched: 'true' })).status, 303);
+  const alicePage = await alice.page();
+  assert.match(alicePage.html, /An episode worth discussing\./);
+  assert.match(alicePage.html, /name="watched" value="false"/);
+  await bob.page();
+  assert.equal((await bob.post('/login', { handle: 'bob.example.test' })).status, 303);
+  const bobPage = await bob.page();
+  assert.match(bobPage.html, /An episode worth discussing\./);
+  assert.match(bobPage.html, /name="watched" value="true"/);
+});
+
+test('an approved external post disappears as soon as its public eligibility is lost', async t => {
+  let eligible = true;
+  const url = 'https://bsky.app/profile/demo.example.test/post/3abc';
+  const key = 'at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/app.bsky.feed.post/3abc';
+  const { origin } = await pilot(t, {
+    inspector: async () => eligible ? { status: 'eligible', post: { uri: key, url, author: '@demo.example.test' } } : { status: 'unavailable' },
+  });
+  const moderator = browser(origin);
+  const guest = browser(origin);
+  await moderator.page();
+  assert.equal((await moderator.post('/login', { handle: 'admin.example.test' })).status, 303);
+  await moderator.page();
+  assert.equal((await moderator.post('/episode/mention', { url })).status, 303);
+  assert.ok(!(await guest.page()).html.includes(url));
+  assert.equal((await moderator.post('/episode/moderate', { key, action: 'list' })).status, 303);
+  assert.ok((await guest.page()).html.includes(url));
+  eligible = false;
+  assert.ok(!(await guest.page()).html.includes(url));
+});
+
+test('mutations require the form token and an authenticated browser', async t => {
+  const { origin } = await pilot(t);
+  const guest = browser(origin);
+  await guest.page();
+  assert.equal((await guest.post('/episode/reply', { text: 'Hello' })).status, 401);
+  assert.equal((await guest.post('/login', { _csrf: 'wrong', handle: 'guest.example.test' })).status, 403);
+});

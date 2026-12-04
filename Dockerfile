@@ -1,0 +1,14 @@
+FROM node:24-alpine
+WORKDIR /app
+RUN mkdir /data && chown node:node /data
+COPY --chown=node:node package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY --chown=node:node src/ ./src/
+COPY --chown=node:node public/ ./public/
+COPY --chown=node:node lexicons/ ./lexicons/
+ARG GIT_SHA=dev
+ENV NODE_ENV=production PORT=3000 BIND_HOST=0.0.0.0 DB_PATH=/data/live.sqlite GIT_SHA=$GIT_SHA
+USER node
+EXPOSE 3000
+HEALTHCHECK CMD wget -q -O /dev/null http://127.0.0.1:3000/api/healthz || exit 1
+CMD ["node", "src/server.mjs"]

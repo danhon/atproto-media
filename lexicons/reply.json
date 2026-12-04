@@ -1,0 +1,20 @@
+{
+  "lexicon": 1,
+  "id": "com.danhon.atprotomedia.reply",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "A public reaction addressed to an episode.",
+      "record": {
+        "type": "object",
+        "required": ["episode", "text", "createdAt"],
+        "properties": {
+          "episode": { "type": "string", "format": "at-uri" },
+          "text": { "type": "string", "maxLength": 4000, "maxGraphemes": 1000 },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,258 @@
+const specialCharacters = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => specialCharacters[character]);
+}
+
+function webUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function episodePath(slug) {
+  return `/episodes/${encodeURIComponent(slug)}`;
+}
+
+const phases = [
+  { id: 'before', title: 'Before the episode' },
+  { id: 'release', title: 'Release-night reactions' },
+  { id: 'after', title: 'After the episode' },
+];
+
+function phaseId(phase) {
+  const ids = { before: 'before', pre: 'before', speculation: 'before', 'pre-episode': 'before', release: 'release', live: 'release', 'release-night': 'release' };
+  return Object.hasOwn(ids, phase) ? ids[phase] : 'after';
+}
+
+function sourceLink(link) {
+  const href = webUrl(link.url);
+  if (!href) return '';
+
+  return `<li class="source-item">
+    <a class="source-link" href="${escapeHtml(href)}" rel="nofollow noreferrer">
+      <span class="source-content">
+        <span class="source-name">${escapeHtml(link.source || new URL(href).hostname)}</span>
+        <span class="source-title">${escapeHtml(link.title || 'Episode discussion')}</span>
+        <span class="source-policy">${escapeHtml(link.spoilerPolicy || link.spoilers || 'Spoilers possible')}</span>
+      </span>
+      <span class="outbound" aria-hidden="true">↗</span>
+    </a>
+  </li>`;
+}
+
+function sourceSection(links, mentions) {
+  const groups = phases.map((phase) => {
+    const items = links.filter((link) => phaseId(link.phase) === phase.id).map(sourceLink).join('');
+    return items ? `<section class="source-group" id="${phase.id}"><h3>${phase.title}</h3><ul class="source-list">${items}</ul></section>` : '';
+  }).join('');
+  const indexed = mentions.map((mention) => sourceLink({
+    url: mention.url,
+    title: mention.author ? `Discussion from ${mention.author}` : 'Episode mention',
+    source: 'Bluesky',
+    spoilerPolicy: 'Spoilers possible',
+  })).join('');
+  return `${groups}${indexed ? `<section class="source-group"><h3>Bluesky mentions</h3><ul class="source-list">${indexed}</ul></section>` : ''}` ||
+    '<p class="panel-note">No outside discussions linked yet.</p>';
+}
+
+function contextInputs(slug, token) {
+  return `<input type="hidden" name="episode" value="${escapeHtml(slug)}">${token ? `<input type="hidden" name="_csrf" value="${escapeHtml(token)}">` : ''}`;
+}
+
+function moderationPanel(queue, listed, fields) {
+  function entry({ key, url }, pending) {
+    const href = webUrl(url);
+    return `<li class="review-item"><form method="post" action="/episode/moderate">${fields}
+      <input type="hidden" name="key" value="${escapeHtml(key)}">
+      <fieldset>
+        <legend>${pending ? 'Pending link' : 'Listed link'}</legend>
+        ${href ? `<a class="review-source" href="${escapeHtml(href)}" rel="nofollow noreferrer">${escapeHtml(href)}</a>` : ''}
+        <div class="review-actions">${pending ? '<button class="button" name="action" value="list" type="submit">List link</button>' : ''}
+          <button class="button button-quiet" name="action" value="remove" type="submit">Remove link</button>
+        </div>
+      </fieldset>
+    </form></li>`;
+  }
+
+  if (!queue.length && !listed.length) return '';
+
+  return `<details class="disclosure"><summary>Review directory</summary><ol class="review-list">${queue.map((item) => entry(item, true)).join('')}${listed.map((item) => entry(item, false)).join('')}</ol></details>`;
+}
+
+function replyList(replies, canModerate, fields) {
+  if (!replies.length) return '<p class="panel-note">No replies yet.</p>';
+
+  return `<ol class="reply-list">${replies.map((reply) => {
+    const date = new Date(reply.createdAt);
+    const timestamp = Number.isFinite(date.valueOf())
+      ? `<time datetime="${date.toISOString()}">${new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(date)}</time>`
+      : '';
+    const hide = canModerate && reply.key ? `<form method="post" action="/episode/moderate">${fields}
+      <input type="hidden" name="key" value="${escapeHtml(reply.key)}">
+      <input type="hidden" name="target" value="reply">
+      <button class="copy-button" type="submit" name="action" value="remove">Hide reply</button>
+    </form>` : '';
+    return `<li><article class="reply"><header><span>${escapeHtml(reply.author || 'Participant')}</span>${timestamp}</header><p>${escapeHtml(reply.text)}</p>${hide}</article></li>`;
+  }).join('')}</ol>`;
+}
+
+function relatedEpisodeList(episodes, episode, slug) {
+  const siblings = episodes.filter((item) => item.slug && item.slug !== slug &&
+    (!item.seriesTitle || item.seriesTitle === episode.seriesTitle));
+  if (!siblings.length) return '';
+
+  return `<section class="utility" aria-labelledby="other-episodes">
+    <h2 id="other-episodes">More ${escapeHtml(episode.seriesTitle)}</h2>
+    <ul class="episode-list">${siblings.map((item) => `<li><a href="${episodePath(item.slug)}">${escapeHtml(item.title)}</a></li>`).join('')}</ul>
+  </section>`;
+}
+
+function showNavigation(episodes, currentShow) {
+  const firstEpisodes = new Map();
+  for (const { slug, seriesTitle } of episodes) {
+    if (slug && seriesTitle && !firstEpisodes.has(seriesTitle)) firstEpisodes.set(seriesTitle, slug);
+  }
+  if (firstEpisodes.size < 2) return '';
+
+  const links = Array.from(firstEpisodes, ([title, slug]) =>
+    `<a href="${episodePath(slug)}"${title === currentShow ? ' aria-current="true"' : ''}>${escapeHtml(title)}</a>`).join('');
+  return `<nav class="show-nav" aria-label="Shows">${links}</nav>`;
+}
+
+function signInForm({ enabled, demo, fields }) {
+  if (!enabled) return '';
+
+  return `<section class="utility" aria-labelledby="sign-in-title" id="sign-in"><h2 id="sign-in-title">${demo ? 'Sign in to the demo' : 'Join the discussion'}</h2>
+    ${demo ? '<p>Use a local demo identity to try the forms.</p>' : '<p>Sign in with your AT Protocol account.</p>'}
+    <form method="post" action="/login" class="compact-form">${fields}
+      <label for="handle">${demo ? 'Demo handle' : 'Handle'}</label>
+      <input id="handle" name="handle" autocomplete="username" placeholder="you.example" required maxlength="253" spellcheck="false" autocapitalize="none">
+      <button class="button" type="submit">${demo ? 'Enter demo' : 'Sign in'}</button>
+    </form>
+  </section>`;
+}
+
+export function renderEpisodePage({
+  origin, episode, episodes = [], links = [], replies = [], mentions = [], viewer = null,
+  notice = '', error = '', csrfToken = '', watching = false, enableWatch = false,
+  enableSignIn = true, enableReplies = true, enableMentions = true, demoMode = false,
+  reviewQueue = [], moderationEntries = [], canModerate = false,
+} = {}) {
+  const slug = episode.slug || episode.id || '73-yards';
+  const canonical = new URL(episodePath(slug), origin).href;
+  const fields = contextInputs(slug, csrfToken);
+  const title = `${episode.title} · ${episode.seriesTitle}`;
+  const metadataDescription = `Find and join discussions about ${episode.title}, an episode of ${episode.seriesTitle}.`;
+  const imagePath = slug === '73-yards' ? '/og/73-yards.png' : '/og/episode.png';
+  const imageUrl = new URL(imagePath, origin).href;
+  const imageAlt = slug === '73-yards' ? '73 Yards in pale lettering over an abstract indigo landscape' : 'Episode threads over an abstract indigo landscape';
+  const episodeNumber = episode.seasonNumber != null && episode.episodeNumber != null
+    ? `Season ${escapeHtml(episode.seasonNumber)} <span aria-hidden="true">·</span> Episode ${escapeHtml(episode.episodeNumber)}`
+    : '';
+  const appleSource = episode.sources?.find((source) => source.source === 'apple-tv');
+  const watchUrl = webUrl(episode.watchUrl || appleSource?.url);
+  const discussionHref = viewer ? '#discussion' : enableSignIn ? '#sign-in' : '#discussion';
+  const relatedEpisodes = relatedEpisodeList(episodes, episode, slug);
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>${escapeHtml(title)} · Episode threads</title>
+  <meta name="description" content="${escapeHtml(metadataDescription)}">
+  <link rel="canonical" href="${escapeHtml(canonical)}">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="${escapeHtml(canonical)}">
+  <meta property="og:title" content="${escapeHtml(title)}">
+  <meta property="og:description" content="${escapeHtml(metadataDescription)}">
+  <meta property="og:image" content="${escapeHtml(imageUrl)}">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="${escapeHtml(imageAlt)}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${escapeHtml(title)}">
+  <meta name="twitter:description" content="${escapeHtml(metadataDescription)}">
+  <meta name="twitter:image" content="${escapeHtml(imageUrl)}">
+  <meta name="twitter:image:alt" content="${escapeHtml(imageAlt)}">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/episode.js" defer></script>
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span>Episode threads</span></a>
+      <nav class="header-nav" aria-label="Page">${relatedEpisodes ? '<a href="#other-episodes">Episodes</a>' : ''}<a href="#sources">Sources</a><a href="#discussion">Discussion</a>${viewer ? '<a href="#account">Account</a>' : enableSignIn ? '<a href="#sign-in">Sign in</a>' : ''}</nav>
+    </div>
+  </header>
+  <main class="page" id="main" tabindex="-1">
+    ${showNavigation(episodes, episode.seriesTitle)}
+    <section class="hero" aria-labelledby="episode-title">
+      <div class="hero-content">
+        <p class="series">${escapeHtml(episode.seriesTitle)}</p>
+        <h1 id="episode-title">${escapeHtml(episode.title)}</h1>
+        ${episodeNumber ? `<p class="episode-number">${episodeNumber}</p>` : ''}
+        ${episode.description ? `<p class="hero-description">${escapeHtml(episode.description)}</p>` : ''}
+        <div class="hero-links"><a class="button button-light" href="#sources">Find discussions</a>${watchUrl ? `<a class="button button-secondary" href="${escapeHtml(watchUrl)}" rel="noreferrer">Watch ${new URL(watchUrl).hostname === 'tv.apple.com' ? 'on Apple TV' : 'episode'} <span aria-hidden="true">↗</span></a>` : ''}</div>
+      </div>
+      <div class="hero-art" aria-hidden="true"><span></span><span></span><span></span></div>
+    </section>
+
+    ${notice ? `<p class="feedback" role="status">${escapeHtml(notice)}</p>` : ''}
+    ${error ? `<p class="feedback feedback-error" role="alert">${escapeHtml(error)}</p>` : ''}
+
+    <div class="page-columns">
+      <div class="main-column">
+        <section aria-labelledby="sources-heading" id="sources" class="content-section">
+          <h2 id="sources-heading">Discussion directory</h2>
+          ${sourceSection(links, mentions)}
+          ${viewer && enableMentions ? `<details class="disclosure"><summary>Add a Bluesky mention</summary>
+            <form method="post" action="/episode/mention" class="compact-form">${fields}
+              <label for="mention-url">Link to a Bluesky post about this episode</label>
+              <input id="mention-url" type="url" name="url" inputmode="url" placeholder="https://bsky.app/profile/…/post/…" required maxlength="2048">
+              <button class="button" type="submit">Add link</button>
+            </form></details>` : ''}
+          ${viewer ? moderationPanel(reviewQueue, moderationEntries, fields) : ''}
+        </section>
+
+        <section aria-labelledby="discussion-heading" id="discussion" class="content-section">
+          <h2 id="discussion-heading">Episode thread</h2>
+          <p class="panel-note">Episode spoilers are welcome here. Keep later episodes under wraps.</p>
+          ${replyList(replies, viewer && canModerate, fields)}
+          ${viewer && enableReplies ? `<form method="post" action="/episode/reply" class="compact-form reply-form">${fields}
+            <label for="reply">Your reply</label>
+            <textarea id="reply" name="text" rows="4" maxlength="1000" required></textarea>
+            <button class="button" type="submit">Post reply</button>
+          </form>` : !viewer && enableSignIn && enableReplies ? `<a class="text-action" href="${discussionHref}">Sign in to reply <span aria-hidden="true">→</span></a>` : ''}
+        </section>
+      </div>
+
+      <aside class="utilities" aria-label="Episode tools">
+        <section class="utility" aria-labelledby="share-title">
+          <h2 id="share-title">Share episode</h2>
+          <a href="${escapeHtml(canonical)}" class="share-url" id="episode-url">${escapeHtml(canonical)}</a>
+          <button type="button" class="copy-button" id="copy-episode" hidden>Copy link</button>
+          <p class="copy-status" id="copy-status" role="status"></p>
+        </section>
+        ${viewer ? `<section id="account" class="utility" aria-labelledby="account-title">
+          <h2 id="account-title">${demoMode ? 'Your demo account' : 'Your account'}</h2><p class="viewer">${escapeHtml(viewer.handle || viewer.did)}</p>
+          ${enableWatch ? `<form action="/episode/watch" method="post" class="compact-form">${fields}
+            <input type="hidden" name="watched" value="${!watching}">
+            <button type="submit" class="button">${watching ? 'Mark unwatched' : 'Mark watched privately'}</button>
+          </form>` : ''}
+          <form action="/logout" method="post">${fields}<button type="submit" class="copy-button">Sign out</button></form>
+        </section>` : signInForm({ enabled: enableSignIn, demo: demoMode, fields })}
+        ${relatedEpisodes}
+      </aside>
+    </div>
+  </main>
+</body>
+</html>`;
+}

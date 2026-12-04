@@ -1,0 +1,20 @@
+{
+  "lexicon": 1,
+  "id": "com.danhon.atprotomedia.season",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "An independently addressable season and its parent television series.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["title", "seriesUri"],
+        "properties": {
+          "title": { "type": "string", "maxLength": 512 },
+          "number": { "type": "integer", "minimum": 0 },
+          "seriesUri": { "type": "string", "format": "at-uri" }
+        }
+      }
+    }
+  }
+}

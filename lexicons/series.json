@@ -1,0 +1,19 @@
+{
+  "lexicon": 1,
+  "id": "com.danhon.atprotomedia.series",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "An independently addressable television series.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": { "type": "string", "maxLength": 512 },
+          "description": { "type": "string", "maxLength": 3000 }
+        }
+      }
+    }
+  }
+}

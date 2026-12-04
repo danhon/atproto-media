@@ -1,0 +1,21 @@
+{
+  "name": "atproto-media",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test",
+    "catalog:manifest": "node scripts/catalog-manifest.mjs",
+    "oauth:key": "node scripts/oauth-key.mjs"
+  },
+  "dependencies": {
+    "@atproto-labs/fetch-node": "0.6.0",
+    "@atproto/lex": "0.8.1",
+    "@atproto/lex-space": "0.1.0",
+    "@atproto/oauth-client-node": "0.5.23"
+  }
+}

@@ -1,0 +1,331 @@
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { buildCatalogRecords, createPilotMedia, listPilotEpisodes, resolveEpisodeLink } from './media.mjs';
+import { inspectBlueskyPost } from './bluesky.mjs';
+import { renderEpisodePage } from './view.mjs';
+import { buildAtproto, REPLY_COLLECTION, xrpc } from './atproto.mjs';
+import { openStore } from './store.mjs';
+import { personalWatch } from './watch.mjs';
+import { readPublicReaction } from './public-reaction.mjs';
+
+const DEFAULT_EPISODE = '73-yards';
+const COOKIE = 'media_pilot';
+const BROWSER_TTL = 7 * 24 * 60 * 60 * 1000;
+const assets = new Map([
+  ['/style.css', 'text/css; charset=utf-8'],
+  ['/episode.js', 'text/javascript; charset=utf-8'],
+  ['/og/73-yards.png', 'image/png'],
+  ['/og/episode.png', 'image/png'],
+]);
+const mutationPaths = new Set(['/login', '/logout', '/episode/reply', '/episode/mention', '/episode/watch', '/episode/moderate']);
+const messages = {
+  'signed-in': 'You’re signed in.',
+  'signed-out': 'You’re signed out.',
+  'reply-added': 'Your public reaction was posted.',
+  'mention-added': 'Your link was submitted for directory review.',
+  moderated: 'The directory entry was updated.',
+  'watch-saved': 'Your private watch history was updated.',
+  'invalid-handle': 'Enter an AT Protocol handle such as example.bsky.social.',
+  'invalid-reply': 'Write a reaction of up to 1,000 characters.',
+  'invalid-mention': 'Use a publicly visible Bluesky post with a link to this episode.',
+  'action-failed': 'Your request could not be completed. Please try again.',
+};
+
+function headers(res, live) {
+  const loginDestinations = live ? "'self' https:" : "'self'";
+  res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action ${loginDestinations}; base-uri 'none'; frame-ancestors 'none'`);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Cache-Control', 'private, no-store');
+}
+
+function send(res, status, body, type = 'text/plain; charset=utf-8', head = false) {
+  res.writeHead(status, { 'Content-Type': type });
+  res.end(head ? undefined : body);
+}
+
+function json(res, status, body, head) {
+  send(res, status, JSON.stringify(body), 'application/json; charset=utf-8', head);
+}
+
+function redirect(res, location) {
+  res.writeHead(303, { Location: location });
+  res.end();
+}
+
+function episodePath(id, notice) {
+  return `/episodes/${id}${notice ? `?notice=${notice}` : ''}`;
+}
+
+function setBrowser(res, id, secure) {
+  res.setHeader('Set-Cookie', `${COOKIE}=${id ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${id ? BROWSER_TTL / 1000 : 0}${secure ? '; Secure' : ''}`);
+}
+
+function readBrowser(req, store) {
+  const raw = req.headers.cookie?.split(';').map(value => value.trim()).find(value => value.startsWith(`${COOKIE}=`));
+  const id = raw?.slice(COOKIE.length + 1);
+  return /^[a-f0-9]{64}$/.test(id ?? '') ? store.get('browser', id) : undefined;
+}
+
+function newBrowser(store, res, secure, viewer = null) {
+  const browser = { id: randomBytes(32).toString('hex'), csrf: randomBytes(32).toString('hex'), viewer };
+  store.set('browser', browser.id, browser, Date.now() + BROWSER_TTL);
+  setBrowser(res, browser.id, secure);
+  return browser;
+}
+
+function validCsrf(value, browser) {
+  return Boolean(browser && /^[a-f0-9]{64}$/.test(value ?? '') && timingSafeEqual(Buffer.from(value), Buffer.from(browser.csrf)));
+}
+
+async function readForm(req) {
+  if (req.headers['content-type']?.split(';', 1)[0] !== 'application/x-www-form-urlencoded') return null;
+  const parts = [];
+  let bytes = 0;
+  for await (const chunk of req) {
+    bytes += chunk.length;
+    if (bytes > 12_000) return null;
+    parts.push(chunk);
+  }
+  return new URLSearchParams(Buffer.concat(parts).toString('utf8'));
+}
+
+function normalizeOrigin(value, requireHttps) {
+  const url = new URL(value);
+  if (url.href !== `${url.origin}/` || url.username || url.password || (requireHttps && url.protocol !== 'https:')) {
+    throw new Error('PUBLIC_URL must be an HTTPS origin with no path, credentials, query or fragment');
+  }
+  return url.origin;
+}
+
+function parseHandle(value) {
+  const handle = (value ?? '').trim().toLowerCase();
+  if (handle.length > 253 || !/^(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+[a-z][a-z\d-]*$/i.test(handle)) return null;
+  return handle;
+}
+
+function mentionsFor(episodeId) { return `mentions:${episodeId}`; }
+function repliesFor(episodeId) { return `replies:${episodeId}`; }
+function watchedBy(viewer) { return `watch:${viewer.did}`; }
+
+function summarizeMedia(view) {
+  const { episode, series, season, mappings, discussions } = view;
+  return { episode, series, season, mappings, discussions };
+}
+
+async function nativeReply(entry, episode, fetchImpl) {
+  if (entry.status === 'removed') return null;
+  if (!entry.uri) return entry;
+  return readPublicReaction(entry, episode, fetchImpl);
+}
+
+async function visibleSelections(entries, check) {
+  const checks = await Promise.allSettled(entries.map(check));
+  return checks.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []);
+}
+
+export function createEpisodeServer({ origin, store, at = null, catalogDid, moderators = [], fetchImpl = fetch, inspector = inspectBlueskyPost }) {
+  const live = Boolean(at);
+  const allMedia = listPilotEpisodes({ catalogDid, publicOrigin: origin });
+  const byId = new Map(allMedia.map(view => [view.episode.id, view]));
+  const modAccounts = new Set(moderators);
+  const mediaOptions = { catalogDid, publicOrigin: origin };
+  return createServer(async (req, res) => {
+    headers(res, live);
+    const head = req.method === 'HEAD';
+    try {
+      const path = new URL(req.url, origin);
+      if (path.origin !== origin) return send(res, 400, 'Invalid request', undefined, head);
+      if (req.method === 'GET' || head) {
+        if (path.pathname === '/') return redirect(res, episodePath(DEFAULT_EPISODE));
+        if (path.pathname === '/api/healthz') return json(res, 200, { status: 'ok', sha: process.env.GIT_SHA ?? 'dev' }, head);
+        if (path.pathname === '/oauth-client-metadata.json' && at) {
+          res.setHeader('Cache-Control', 'public, max-age=300');
+          return json(res, 200, at.clientMetadata, head);
+        }
+        if (path.pathname === '/.well-known/jwks.json' && at) {
+          res.setHeader('Cache-Control', 'public, max-age=300');
+          return json(res, 200, at.jwks, head);
+        }
+        if (path.pathname === '/oauth/callback' && at && !head) {
+          const browser = readBrowser(req, store);
+          if (!browser) return send(res, 400, 'OAuth session expired. Please sign in again.');
+          try {
+            const result = await at.client.callback(path.searchParams);
+            if (result.state !== browser.id || result.session.did === undefined) return send(res, 400, 'OAuth session mismatch.');
+            store.delete('browser', browser.id);
+            newBrowser(store, res, live, { did: result.session.did });
+            return redirect(res, episodePath(browser.episodeId ?? DEFAULT_EPISODE, 'signed-in'));
+          } catch {
+            return send(res, 400, 'The PDS could not finish sign-in. Return to the episode and try again.');
+          }
+        }
+        if (assets.has(path.pathname)) {
+          res.setHeader('Cache-Control', 'public, max-age=3600');
+          const asset = await readFile(new URL(`../public${path.pathname}`, import.meta.url));
+          return send(res, 200, asset, assets.get(path.pathname), head);
+        }
+        if (path.pathname === '/api/resolve') {
+          const input = path.searchParams.get('url');
+          const matches = input && input.length <= 2000 ? allMedia.flatMap(media => {
+            const match = resolveEpisodeLink(input, media);
+            return match ? [match] : [];
+          }) : [];
+          return json(res, matches.length === 1 ? 200 : matches.length > 1 ? 409 : 404,
+            matches.length === 1 ? matches[0] : { status: matches.length > 1 ? 'ambiguous' : 'unresolved' }, head);
+        }
+        if (path.pathname === '/api/catalog') {
+          return catalogDid
+            ? json(res, 200, { records: buildCatalogRecords(mediaOptions) }, head)
+            : json(res, 503, { status: 'catalog-identity-unconfigured' }, head);
+        }
+        const match = /^\/(api\/)?episodes\/([a-z\d-]+)\/?$/.exec(path.pathname);
+        if (!match || !byId.has(match[2])) return send(res, 404, 'Episode not found', undefined, head);
+        if (path.pathname.endsWith('/')) {
+          res.writeHead(308, { Location: path.pathname.slice(0, -1) + path.search });
+          return res.end();
+        }
+        const media = byId.get(match[2]);
+        const { episode, series, discussions } = media;
+        if (match[1]) return json(res, 200, summarizeMedia(media), head);
+        if (head) return send(res, 200, '', 'text/html; charset=utf-8', true);
+        const browser = readBrowser(req, store) ?? newBrowser(store, res, live);
+        const viewer = browser.viewer;
+        const moderator = viewer && (!live || modAccounts.has(viewer.did));
+        const [replies, mentions, watching] = await Promise.all([
+          visibleSelections(store.list(repliesFor(episode.id), 25, 'listed'), entry => nativeReply(entry, episode, fetchImpl)),
+          visibleSelections(store.list(mentionsFor(episode.id), 30, 'listed'), async entry => {
+            const result = await inspector(entry.url, { media, fetchImpl });
+            if (result.status !== 'eligible') return null;
+            return { title: result.post.isReply ? 'Bluesky reply' : 'Bluesky discussion', url: result.post.url, author: result.post.author, createdAt: result.post.createdAt };
+          }),
+          viewer && (live && at.watchSupport ? at.watchSupport.get(viewer, media, at.client).catch(() => null) : !live && Boolean(store.get(watchedBy(viewer), episode.id)?.watched)),
+        ]);
+        const notice = path.searchParams.get('notice');
+        return send(res, 200, renderEpisodePage({
+          origin,
+          episode: { ...episode, slug: episode.id, atUri: episode.uri, seriesTitle: series.title },
+          showDescription: series.description,
+          episodes: allMedia.map(({ episode, series }) => ({ slug: episode.id, title: episode.title, seriesTitle: series.title })),
+          links: discussions.map(link => ({ ...link, spoilerPolicy: link.spoilers })),
+          replies, mentions, viewer, watching: Boolean(watching), enableWatch: !live || Boolean(at.watchSupport && (!viewer || watching !== null)),
+          csrfToken: browser.csrf, notice: Object.hasOwn(messages, notice) ? messages[notice] : '', demoMode: !live,
+          error: viewer && live && watching === null ? 'Private watch history is temporarily unavailable.' : '',
+          canModerate: Boolean(moderator),
+          reviewQueue: moderator ? store.list(mentionsFor(episode.id), 30, 'pending') : [],
+          moderationEntries: moderator ? store.list(mentionsFor(episode.id), 30, 'listed') : [],
+        }), 'text/html; charset=utf-8');
+      }
+
+      if (req.method !== 'POST' || !mutationPaths.has(path.pathname)) return send(res, 404, 'Not found');
+      if (req.headers.origin && req.headers.origin !== origin) return send(res, 403, 'Invalid origin');
+      const form = await readForm(req);
+      const browser = readBrowser(req, store);
+      if (!form || !validCsrf(form.get('_csrf'), browser)) return send(res, 403, 'Form expired. Reload the episode and try again.');
+      const id = form.get('episode') || DEFAULT_EPISODE;
+      const media = createPilotMedia({ ...mediaOptions, episodeId: id });
+      if (!media) return send(res, 404, 'Episode not found');
+      const { episode } = media;
+      const back = notice => redirect(res, episodePath(id, notice));
+      const viewer = browser.viewer;
+      if (path.pathname === '/login') {
+        const handle = parseHandle(form.get('handle'));
+        if (!handle) return back('invalid-handle');
+        if (at) {
+          store.delete('browser', browser.id);
+          const attempt = newBrowser(store, res, live);
+          store.set('browser', attempt.id, { ...attempt, episodeId: id }, Date.now() + BROWSER_TTL);
+          return redirect(res, (await at.client.authorize(handle, { state: attempt.id, scope: at.scope })).href);
+        }
+        store.delete('browser', browser.id);
+        newBrowser(store, res, false, { handle, did: `demo:${handle}` });
+        return back('signed-in');
+      }
+      if (path.pathname === '/logout') {
+        store.delete('browser', browser.id);
+        if (at && viewer) {
+          try { await (await at.client.restore(viewer.did)).signOut(); } catch { /* Clear the browser session either way. */ }
+        }
+        setBrowser(res, null, live);
+        return back('signed-out');
+      }
+      if (!viewer) return send(res, 401, 'Sign in to continue.');
+      if (path.pathname === '/episode/reply') {
+        const text = form.get('text')?.trim();
+        if (!text || Array.from(text).length > 1000 || Buffer.byteLength(text) > 4000) return back('invalid-reply');
+        const createdAt = new Date().toISOString();
+        const key = randomUUID();
+        const entry = { key, author: viewer.handle ?? viewer.did, createdAt, status: 'listed' };
+        if (at) {
+          const session = await at.client.restore(viewer.did);
+          const result = await xrpc(session, 'com.atproto.repo.putRecord', {
+            repo: viewer.did, collection: REPLY_COLLECTION, rkey: key, validate: false,
+            record: { $type: REPLY_COLLECTION, episode: episode.uri, text, createdAt },
+          });
+          const expectedUri = `at://${viewer.did}/${REPLY_COLLECTION}/${key}`;
+          if (result.uri !== expectedUri) return back('action-failed');
+          Object.assign(entry, { uri: expectedUri, did: viewer.did });
+        } else entry.text = text;
+        store.set(repliesFor(id), key, entry);
+        return back('reply-added');
+      }
+      if (path.pathname === '/episode/mention') {
+        const link = form.get('url');
+        if (!link || link.length > 2048) return back('invalid-mention');
+        const result = await inspector(link, { media, fetchImpl });
+        if (result.status !== 'eligible') return back('invalid-mention');
+        const key = result.post.uri;
+        const bucket = mentionsFor(id);
+        if (!store.get(bucket, key)) store.set(bucket, key, { key, url: result.post.url, status: 'pending' });
+        return back('mention-added');
+      }
+      if (path.pathname === '/episode/moderate') {
+        if (live && !modAccounts.has(viewer.did)) return send(res, 403, 'Directory moderator access required.');
+        const key = form.get('key');
+        const action = form.get('action');
+        const native = form.get('target') === 'reply';
+        const bucket = native ? repliesFor(id) : mentionsFor(id);
+        const entry = key && store.get(bucket, key);
+        if (!entry || !(native ? action === 'remove' : ['list', 'remove'].includes(action))) return send(res, 400, 'Unknown directory entry or decision.');
+        store.set(bucket, key, { ...entry, status: action === 'list' ? 'listed' : 'removed' });
+        return back('moderated');
+      }
+      if (path.pathname === '/episode/watch') {
+        const watched = form.get('watched') === 'true';
+        if (at) {
+          if (!at.watchSupport) return send(res, 503, 'Private Spaces are unavailable.');
+          await at.watchSupport.set(viewer, media, watched, at.client);
+        } else store.set(watchedBy(viewer), id, { watched });
+        return back('watch-saved');
+      }
+    } catch (err) {
+      console.error('Request failed:', err.name);
+      if (!res.headersSent) return send(res, 502, 'This request could not be completed. Please try again.', undefined, head);
+      res.end();
+    }
+  });
+}
+
+export async function start(env = process.env) {
+  process.umask(0o077);
+  const port = Number(env.PORT || 3000);
+  const live = Boolean(env.PUBLIC_URL);
+  const origin = normalizeOrigin(env.PUBLIC_URL || `http://127.0.0.1:${port}`, live);
+  const host = env.BIND_HOST || (live ? '0.0.0.0' : '127.0.0.1');
+  if (!live && !['127.0.0.1', 'localhost', '::1'].includes(host)) throw new Error('Demo mode must listen on loopback');
+  if (live && (!/^did:(?:plc:[a-z2-7]{24}|web:[a-z\d.-]+)$/i.test(env.AT_CATALOG_DID ?? '') || !env.AT_OAUTH_PRIVATE_JWK)) {
+    throw new Error('Live mode needs AT_CATALOG_DID and AT_OAUTH_PRIVATE_JWK');
+  }
+  const store = openStore(env.DB_PATH || `.data/${live ? 'live' : 'demo'}.sqlite`);
+  const at = live ? await buildAtproto({ origin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, watchSupport: personalWatch }) : null;
+  const server = createEpisodeServer({ origin, store, at, catalogDid: env.AT_CATALOG_DID, moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()) });
+  server.on('close', () => store.close());
+  server.listen(port, host, () => console.log(`Media Discussions ${live ? 'live' : 'demo'} listening at ${origin}`));
+  return server;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await start();
+}

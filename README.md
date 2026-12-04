@@ -1,0 +1,15 @@
+# AT Protocol media discussions
+
+Find and join conversations about an episode across sites. The pilot pairs a public episode directory with portable media references and AT Protocol participation. It uses *Doctor Who: 73 Yards* for the discussion flow and *Widow’s Bay* for the staged season catalog.
+
+## Run locally
+
+Install Node.js 22.13 or later, then run:
+
+```sh
+npm ci
+npm test
+npm start
+```
+
+Open [the local demo](http://127.0.0.1:3000/). See the [pilot guide](docs/PILOT.md) for local review and live verification. The [roadmap](ROADMAP.md) describes pilot scope and follow-on work. Follow progress in the [pilot tracking issue](https://github.com/danhon/atproto-media/issues/2).

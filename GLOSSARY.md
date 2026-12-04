@@ -1,0 +1,37 @@
+# Media discussions
+
+Fans use a shared media reference to find and join discussions across communities.
+
+## Media
+
+**Show**
+A television work whose episodes can be grouped into seasons.
+
+**Season**
+A group of **Episodes** within a **Show**.
+
+**Episode**
+An individually referenceable installment of a **Show**. A release or airing is an event associated with the episode.
+
+**Catalog**
+A publisher’s collection of media records and the relationships between them.
+
+**Mapping claim**
+A **Catalog** publisher’s assertion that an external identifier or URL refers to a particular media record.
+
+## Discussion
+
+**Discussion**
+A conversation about one or more media subjects. It may be hosted in this app or in another community.
+
+**Directory entry**
+A reference from a media page to a **Discussion** or to a specific contribution within it.
+
+**Curator**
+A person or community that selects which sources and **Directory entries** readers see in its view of a **Show**.
+
+**Spoiler policy**
+The parts of a work that a **Discussion** may reveal to participants.
+
+**Watch history**
+A person’s private record of the media they have watched.
