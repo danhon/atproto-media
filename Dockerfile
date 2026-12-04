@@ -1,6 +1,6 @@
 FROM node:24-alpine
 WORKDIR /app
-RUN mkdir /data && chown node:node /data
+RUN apk upgrade --no-cache && mkdir /data && chown node:node /data
 COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY --chown=node:node src/ ./src/

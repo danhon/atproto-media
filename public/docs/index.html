@@ -15,6 +15,7 @@
       <p class="product">Media Discussions <span>{{VERSION}}</span></p>
       <h1>Interoperability docs</h1>
       <p>Give each episode a stable AT URI so people can talk about it wherever they already post. An independent client can publish a catalog, resolve an episode link, or build its own directory.</p>
+      <p>This alpha documents the current prototype. The downloadable Lexicons are candidate schemas for local interoperability work. Network registration is pending the catalog reuse and compatibility review.</p>
       <nav aria-label="Documentation"><a href="#try-it">Try it</a><a href="#identity">Identity</a><a href="#discussions">Discussions</a><a href="#watch">Private watch history</a><a href="#schemas">Lexicons</a><a href="/docs/agents.md">Agent guide</a></nav>
     </header>
     <main id="main">
@@ -36,9 +37,9 @@ curl -f "$BASE/api/catalog"</code></pre>
         <h2>Identify and publish media</h2>
         <ol>
           <li>Publish a series, an optional season, and each episode as separate records. An episode’s <code>seriesUri</code> references the series. Set <code>seasonUri</code> when there is a season. Treat episode and season numbers as metadata that may be corrected.</li>
-          <li>Use <code>at://&lt;publisher-did&gt;/com.danhon.atprotomedia.episode/&lt;rkey&gt;</code> as the episode reference. Choose stable record keys and store DID-based references in your own records.</li>
+          <li>Use <code>at://&lt;publisher-did&gt;/com.danhon.atprotomedia.episode/&lt;rkey&gt;</code> as the episode reference. Require a complete public record URI with a DID, the episode collection, and a stable record key.</li>
           <li>Publish external matches as <code>mapping</code> records. Normalize URLs to the source’s own identifier, such as BBC PID <code>m001zpzs</code> or IMDb title ID <code>tt28704625</code>. The mapping author is the DID of the repository holding the claim. Choose which publishers to trust. Keep disagreeing claims visible to reviewers and leave an ambiguous link unresolved.</li>
-          <li>For network Lexicon discovery, put the schemas in <code>com.atproto.lexicon.schema</code> records keyed by their NSIDs. The namespace owner sets <code>_lexicon.atprotomedia.danhon.com</code> to a DNS TXT value of <code>did=&lt;publishing-did&gt;</code>. The publisher handle may change while the DID stays the same. <a href="https://atproto.com/guides/publishing-lexicons">AT Protocol Lexicon publishing guide</a></li>
+          <li>When the schemas are ready for network registration, the namespace owner publishes <code>com.atproto.lexicon.schema</code> records keyed by their NSIDs and sets <code>_lexicon.atprotomedia.danhon.com</code> to a DNS TXT value of <code>did=&lt;publishing-did&gt;</code>. The publisher handle may change while the DID stays the same. <a href="https://atproto.com/guides/publishing-lexicons">AT Protocol Lexicon publishing guide</a></li>
         </ol>
       </section>
       <section id="discussions">
