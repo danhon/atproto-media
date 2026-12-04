@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import test from 'node:test';
 import { createCatalogBrowser } from '../src/catalog-browser.mjs';
 import { catalogLexicons } from '../src/catalog-contract.mjs';
-import { buildCatalogRecords } from '../src/media.mjs';
+import { buildCatalogRecords, buildDoctorWhoRecords } from '../src/media.mjs';
 import { lexiconCollection, mediaCollections } from '../src/record-contract.mjs';
 import { createEpisodeServer } from '../src/server.mjs';
 
@@ -12,9 +12,11 @@ const pds = 'https://pds.example.com';
 const cid = 'bafyreifzcokgxt5t3bmpmjdpjkbo47m6govgyfz5oj23kqfpz6t7udkm3i';
 const rev = '3n3uh2gmnu32p';
 
-function publicRepo() {
+function publicRepo({ doctorWho = false } = {}) {
+  const options = { catalogDid: did, publicOrigin: 'https://media.example.com' };
   const entries = [
-    ...buildCatalogRecords({ catalogDid: did, publicOrigin: 'https://media.example.com' }),
+    ...buildCatalogRecords(options),
+    ...(doctorWho ? buildDoctorWhoRecords(options) : []),
     ...catalogLexicons.map(lexicon => ({ collection: lexiconCollection, rkey: lexicon.id, record: { ...lexicon, $type: lexiconCollection } })),
   ];
   let clock = 0;
@@ -43,13 +45,36 @@ function publicRepo() {
       const records = entries.filter(entry => entry.collection === collection).map(({ rkey, record }) => ({
         uri: `at://${did}/${collection}/${rkey}`, cid, value: record,
       }));
-      // The first page always returns a cursor; the browser must consume it.
-      return url.searchParams.has('cursor') ? json({ records: records.slice(1) })
-        : json({ records: records.slice(0, 1), cursor: 'next' });
+      const offset = Number(url.searchParams.get('cursor') || 0);
+      const limit = offset === 0 ? 1 : Number(url.searchParams.get('limit'));
+      const next = offset + limit;
+      return json({ records: records.slice(offset, next), ...(next < records.length ? { cursor: String(next) } : {}) });
     },
   });
   return { browser, lookups, goOffline: () => { clock = 61_000; offline = true; } };
 }
+
+test('the public catalog reads the entire expanded episode collection and paginates search results', async t => {
+  const repo = publicRepo({ doctorWho: true });
+  const snapshot = await repo.browser.current();
+  assert.equal(snapshot.records.length, 1129);
+  assert.equal(snapshot.records.filter(record => record.kind === 'episode').length, 1056);
+  const server = createEpisodeServer({
+    origin: 'https://media.example.com', catalogBrowser: repo.browser, catalogDid: did,
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const first = await (await fetch(`${base}/catalog?kind=episode`)).text();
+  const next = await (await fetch(`${base}/catalog?kind=episode&page=2`)).text();
+  assert.match(first, /Page 1 of 18/);
+  assert.match(next, /Page 2 of 18/);
+  const filtered = await (await fetch(`${base}/catalog?kind=episode&q=The+Five+Doctors`)).text();
+  assert.match(filtered, /\/catalog\/episode\/doctor-who-1963-tvmaze-324313/);
+  const detail = await (await fetch(`${base}/catalog/episode/doctor-who-1963-tvmaze-324313`)).text();
+  assert.match(detail, /href="\/episodes\/doctor-who-1963-tvmaze-324313"/);
+});
 
 test('the public catalog caches one complete anonymous read and reports a failed refresh as unavailable', async () => {
   const repo = publicRepo();

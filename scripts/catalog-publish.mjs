@@ -6,18 +6,33 @@ import { join } from 'node:path';
 import { publishCatalog } from '../src/catalog-publication.mjs';
 import { mediaNamespace } from '../src/record-contract.mjs';
 
-async function passwordFromFile(path) {
+async function passwordFromFile(path, envFile = false) {
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
     const stat = await file.stat();
     if (!stat.isFile() || (stat.mode & 0o777) !== 0o600 || stat.uid !== process.getuid() || stat.size > 256) {
       throw new Error('The app password must be in a local regular file you own with mode 600');
     }
-    const password = (await file.readFile('utf8')).trim();
-    if (!/^[A-Za-z0-9-]{16,128}$/.test(password)) throw new Error('The app password file must contain one app password');
+    const content = await file.readFile('utf8');
+    const password = envFile
+      ? /^(?:export[ \t]+)?CATALOG_ACCOUNT_PASSWORD=(["']?)([A-Za-z0-9-]{16,128})\1(?:\r?\n)?$/.exec(content)?.[2]
+      : content.trim();
+    if (typeof password !== 'string' || !/^[A-Za-z0-9-]{16,128}$/.test(password)) {
+      throw new Error('The app password file must contain one app password');
+    }
     return password;
   } finally {
     await file.close();
+  }
+}
+
+async function catalogPassword() {
+  const path = join(homedir(), '.config', 'atproto-media', 'catalog-app-password');
+  try {
+    return await passwordFromFile(path);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return passwordFromFile(`${path}.env`, true);
   }
 }
 
@@ -33,14 +48,14 @@ async function lexiconAuthority() {
 
 try {
   const args = process.argv.slice(2);
-  if (args.length && (args.length !== 1 || args[0] !== '--apply')) throw new Error('Usage: npm run catalog:publish -- [--apply]');
+  if (new Set(args).size !== args.length || args.some(arg => arg !== '--apply' && arg !== '--doctor-who')) {
+    throw new Error('Usage: npm run catalog:publish -- [--doctor-who] [--apply]');
+  }
   const { AT_CATALOG_DID: did, AT_CATALOG_HANDLE: handle, AT_CATALOG_PDS: expectedPds, PUBLIC_URL: publicOrigin } = process.env;
   if (!did || !handle || !expectedPds || !publicOrigin) throw new Error('Set AT_CATALOG_DID, AT_CATALOG_HANDLE, AT_CATALOG_PDS, and PUBLIC_URL');
   const authorityDid = await lexiconAuthority();
-  const appPassword = args[0] === '--apply'
-    ? await passwordFromFile(join(homedir(), '.config', 'atproto-media', 'catalog-app-password'))
-    : undefined;
-  const result = await publishCatalog({ did, handle, expectedPds, publicOrigin, authorityDid, appPassword });
+  const appPassword = args.includes('--apply') ? await catalogPassword() : undefined;
+  const result = await publishCatalog({ did, handle, expectedPds, publicOrigin, authorityDid, appPassword, doctorWho: args.includes('--doctor-who') });
   console.log(JSON.stringify(result, null, 2));
 } catch (error) {
   console.error(error.message);

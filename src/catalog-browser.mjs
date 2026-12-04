@@ -18,14 +18,17 @@ export function createCatalogBrowser(did, { fetcher = publicRepoFetch, now = Dat
   async function refresh(checkedAt) {
     let snapshot = null;
     try {
-      const signal = AbortSignal.timeout(7000);
+      const signal = AbortSignal.timeout(15000);
       const { origin, aliases } = await resolvePublisher(did, fetcher, signal);
       const before = await readRepositoryHead(did, origin, fetcher, signal);
       if (lastHead && (before.rev < lastHead.rev || (before.rev === lastHead.rev && before.cid !== lastHead.cid))) {
         throw new Error('Catalog returned an older or inconsistent repository head');
       }
       const groups = await Promise.all(catalogBrowserKinds.map(async kind => {
-        const entries = await listRepositoryRecords({ did, origin, collection: collections[kind], fetcher, signal });
+        const entries = await listRepositoryRecords({
+          did, origin, collection: collections[kind], fetcher, signal,
+          maxRecords: kind === 'episode' ? 2000 : undefined,
+        });
         return entries.filter(entry => kind !== 'schema' || publicSchemas.has(entry.rkey)).map(({ uri, rkey, cid, value }) => {
           if (kind === 'schema') {
             if (value?.id !== rkey || value.lexicon !== 1 || value.$type !== lexiconCollection) throw new Error('Invalid catalog Lexicon record');

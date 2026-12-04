@@ -104,10 +104,13 @@ function relatedEpisodeList(episodes, episode, slug) {
   const siblings = episodes.filter((item) => item.slug && item.slug !== slug &&
     (!item.seriesTitle || item.seriesTitle === episode.seriesTitle));
   if (!siblings.length) return '';
+  const nearby = siblings.length <= 24 ? siblings : siblings
+    .filter(item => item.seasonNumber === episode.seasonNumber).slice(0, 24);
 
   return `<section class="utility" aria-labelledby="other-episodes">
     <h2 id="other-episodes">More ${escapeHtml(episode.seriesTitle)}</h2>
-    <ul class="episode-list">${siblings.map((item) => `<li><a href="${episodePath(item.slug)}">${escapeHtml(item.title)}</a></li>`).join('')}</ul>
+    <ul class="episode-list">${nearby.map((item) => `<li><a href="${episodePath(item.slug)}">${escapeHtml(item.title)}</a></li>`).join('')}</ul>
+    ${siblings.length > nearby.length ? '<a href="/catalog">Browse the full catalog</a>' : ''}
   </section>`;
 }
 
@@ -153,6 +156,8 @@ export function renderEpisodePage({
   const episodeNumber = episode.seasonNumber != null && episode.episodeNumber != null
     ? `Season ${escapeHtml(episode.seasonNumber)} <span aria-hidden="true">·</span> Episode ${escapeHtml(episode.episodeNumber)}`
     : '';
+  const kindLabel = { special: 'Special', movie: 'Television film', short: 'Short' }[episode.kind];
+  const catalogSources = (episode.referenceSources ?? []).filter(source => webUrl(source.url));
   const appleSource = episode.sources?.find((source) => source.source === 'apple-tv');
   const watchUrl = webUrl(episode.watchUrl || appleSource?.url);
   const discussionHref = viewer ? '#discussion' : enableSignIn ? '#sign-in' : '#discussion';
@@ -199,6 +204,7 @@ export function renderEpisodePage({
         <p class="series">${escapeHtml(episode.seriesTitle)}</p>
         <h1 id="episode-title">${escapeHtml(episode.title)}</h1>
         ${episodeNumber ? `<p class="episode-number">${episodeNumber}</p>` : ''}
+        ${kindLabel ? `<p class="episode-number">${kindLabel}</p>` : ''}
         ${episode.description ? `<p class="hero-description">${escapeHtml(episode.description)}</p>` : ''}
         <div class="hero-links"><a class="button button-light" href="#sources">Find discussions</a>${watchUrl ? `<a class="button button-secondary" href="${escapeHtml(watchUrl)}" rel="noreferrer">Watch ${new URL(watchUrl).hostname === 'tv.apple.com' ? 'on Apple TV' : 'episode'} <span aria-hidden="true">↗</span></a>` : ''}</div>
       </div>
@@ -250,6 +256,13 @@ export function renderEpisodePage({
           <form action="/logout" method="post">${fields}<button type="submit" class="copy-button">Sign out</button></form>
         </section>` : signInForm({ enabled: enableSignIn, demo: demoMode, fields })}
         ${relatedEpisodes}
+        ${catalogSources.length ? `<section class="utility" aria-labelledby="metadata-title">
+          <h2 id="metadata-title">Episode information</h2>
+          <p><time datetime="${escapeHtml(episode.airDate)}">${escapeHtml(episode.airDate)}</time></p>
+          <ul class="episode-list">${catalogSources.map(({ label, url }) =>
+            `<li><a href="${escapeHtml(url)}" rel="noreferrer">${escapeHtml(label)}</a></li>`).join('')}</ul>
+          ${catalogSources.some(({ label }) => label === 'TVmaze') ? '<p>TVmaze data under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>' : ''}
+        </section>` : ''}
       </aside>
     </div>
   </main>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.5
+
+- Backfill 1,046 Doctor Who releases, including the complete main television run through 2025 and 154 supplemental releases. Add browseable season groups, paginated record results, episode discussions, and source attribution.
+- Add a scoped, create-only backfill manifest and publisher. The original pilot manifest and all published identifiers are preserved.
+
 ## 0.1.0-alpha.4
 
 - Enable the public episode pilot with a designated test account, a separate OAuth client for private watch verification, and a public health and share-preview checker.

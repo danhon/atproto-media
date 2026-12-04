@@ -6,6 +6,7 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY --chown=node:node src/ ./src/
 COPY --chown=node:node public/ ./public/
 COPY --chown=node:node lexicons/ ./lexicons/
+COPY --chown=node:node data/doctor-who/catalog.json ./data/doctor-who/catalog.json
 ARG GIT_SHA=dev
 ENV NODE_ENV=production PORT=3000 BIND_HOST=0.0.0.0 DB_PATH=/data/live.sqlite GIT_SHA=$GIT_SHA
 USER node

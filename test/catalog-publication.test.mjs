@@ -72,6 +72,7 @@ function publicationFixture() {
       const transaction = JSON.parse(options.body);
       assert.equal(transaction.repo, did);
       state.transaction = transaction;
+      (state.transactions ??= []).push(transaction);
       state.beforeApply?.();
       if (transaction.swapCommit !== state.head.cid) return Response.json({ error: 'InvalidSwap' }, { status: 400 });
       for (const write of transaction.writes) {
@@ -81,13 +82,24 @@ function publicationFixture() {
       for (const write of transaction.writes) {
         records.set(pathOf(write), responseRecord({ ...write, record: write.value }));
       }
-      state.head = appliedHead;
+      state.head = state.nextHead?.() ?? appliedHead;
       if (state.afterApply) return state.afterApply();
-      return Response.json({ commit: appliedHead });
+      return Response.json({ commit: state.head });
     }
 
     assert.equal(options.method, 'GET');
     assert.equal(options.headers.Authorization, undefined);
+    if (method === 'com.atproto.repo.listRecords') {
+      assert.equal(url.searchParams.get('repo'), did);
+      const collection = url.searchParams.get('collection');
+      assert.ok([mediaCollections.series, mediaCollections.season, mediaCollections.episode].includes(collection));
+      const entries = [...records.entries()].filter(([path]) => path.startsWith(`${collection}/`)).map(([, record]) => record);
+      const offset = Number(url.searchParams.get('cursor') ?? '0');
+      const limit = Number(url.searchParams.get('limit'));
+      assert.ok(limit > 0 && limit <= 100);
+      const next = offset + limit;
+      return Response.json({ records: entries.slice(offset, next), cursor: next < entries.length ? String(next) : undefined });
+    }
     if (method === 'com.atproto.repo.getRecord') {
       assert.equal(url.searchParams.get('repo'), did);
       const path = `${url.searchParams.get('collection')}/${url.searchParams.get('rkey')}`;
@@ -103,7 +115,7 @@ function publicationFixture() {
   return {
     calls, records, state,
     dryRun: (changes = {}) => publishCatalog({ did, handle, expectedPds, publicOrigin, authorityDid: did, fetcher, ...changes }),
-    apply: () => publishCatalog({ did, handle, expectedPds, publicOrigin, authorityDid: did, appPassword, fetcher }),
+    apply: (changes = {}) => publishCatalog({ did, handle, expectedPds, publicOrigin, authorityDid: did, appPassword, fetcher, ...changes }),
   };
 }
 
@@ -245,4 +257,60 @@ test('catalog publication detects a commit change during exact manifest verifica
   await assert.rejects(apply(), /(?:changed|could not be confirmed).*(?:verif|preflight|dry run)/i);
   assert.equal(records.size, manifest.length - 1);
   assert.equal(calls.filter(method => method === 'com.atproto.repo.applyWrites').length, 1);
+});
+
+test('Doctor Who publication paginates public records, chains create-only batches and can be rerun', async () => {
+  const { dryRun, apply, calls, state, records } = publicationFixture();
+  const selection = { doctorWho: true };
+  const plan = await dryRun(selection);
+  assert.equal(plan.schemas, 0);
+  assert.equal(plan.records, 1087);
+  assert.equal(plan.missing, plan.records);
+  assert.equal(calls.filter(method => method === 'com.atproto.repo.listRecords').length, 3);
+  assert.ok(!calls.some(method => /getRecord|createSession|applyWrites/.test(method)));
+
+  let headIndex = 0;
+  const commits = [initialHead];
+  state.nextHead = () => {
+    const digit = 'cdefghijklmnopqrstuvwxyz'[headIndex++];
+    const head = { cid: `${firstCid.slice(0, -2)}${digit}a`, rev: `3jzfcijpj2z2${digit}` };
+    commits.push(head);
+    return head;
+  };
+  const published = await apply(selection);
+  assert.equal(published.status, 'verified');
+  assert.equal(published.created, plan.records);
+  assert.equal(published.manifestHash, plan.manifestHash);
+  assert.equal(records.size, plan.records);
+  assert.equal(records.has(`${mediaCollections.episode}/doctor-who-2024-73-yards`), false);
+  assert.ok(state.transactions.every(({ writes }) => writes.length <= 100));
+  assert.deepEqual(state.transactions.map(({ swapCommit }) => swapCommit), commits.slice(0, -1).map(({ cid }) => cid));
+  assert.ok(calls.filter(method => method === 'com.atproto.repo.listRecords').length > 15);
+
+  calls.length = 0;
+  assert.equal((await apply(selection)).created, 0);
+  assert.ok(!calls.some(method => /createSession|applyWrites/.test(method)));
+});
+
+test('Doctor Who publication stops at a concurrent commit and the next preflight finds only remaining creates', async () => {
+  const { apply, calls, dryRun, records, state } = publicationFixture();
+  const selection = { doctorWho: true };
+  state.beforeApply = () => {
+    if (state.transactions.length === 2) state.head = concurrentHead;
+  };
+
+  await assert.rejects(apply(selection), /applyWrites failed with HTTP 400/);
+  assert.equal(state.transactions.length, 2);
+  assert.equal(state.transactions[1].swapCommit, appliedHead.cid);
+  assert.equal(records.size, state.transactions[0].writes.length);
+
+  calls.length = 0;
+  const resumed = await dryRun(selection);
+  assert.equal(resumed.missing, resumed.records - records.size);
+  assert.ok(!calls.some(method => /createSession|applyWrites/.test(method)));
+
+  const [path, existing] = records.entries().next().value;
+  records.set(path, { ...existing, value: { ...existing.value, title: 'Different title' } });
+  await assert.rejects(apply(selection), /disagrees with the manifest/);
+  assert.ok(!calls.some(method => /createSession|applyWrites/.test(method)));
 });

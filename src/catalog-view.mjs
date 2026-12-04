@@ -33,10 +33,11 @@ function description({ kind, value }) {
   if (kind === 'series' || kind === 'episode') return value.description;
 }
 
-function catalogHref(kind, query = '') {
+function catalogHref(kind, query = '', page = 1) {
   const params = new URLSearchParams();
   if (kind) params.set('kind', kind);
   if (query) params.set('q', query);
+  if (page > 1) params.set('page', page);
   return params.size ? `/catalog?${params}` : '/catalog';
 }
 
@@ -195,7 +196,7 @@ function recordList(records, catalog, { context = false } = {}) {
   }).join('')}</ul>`;
 }
 
-function groupedEpisodes(records, catalog, matches, headingTag) {
+function groupedEpisodes(records, catalog, matches, headingTag, collapse = false) {
   const seasons = [];
   const episodes = [];
   for (const record of records) {
@@ -207,19 +208,24 @@ function groupedEpisodes(records, catalog, matches, headingTag) {
     if (matches.has(record) || seasonEpisodes.length) {
       seasons.push(`<div class="season-group">
         <${headingTag}>${recordLink(record)}</${headingTag}>
-        ${recordList(seasonEpisodes, catalog)}
+        ${collapse && seasonEpisodes.length
+          ? `<details class="season-episodes"><summary>${seasonEpisodes.length} episodes</summary>${recordList(seasonEpisodes, catalog)}</details>`
+          : recordList(seasonEpisodes, catalog)}
       </div>`);
     }
   }
   if (episodes.length) {
-    seasons.push(`<div class="season-group"><${headingTag}>Episodes</${headingTag}>${recordList(episodes, catalog)}</div>`);
+    episodes.sort((left, right) => collator.compare(left.value.airDate ?? '', right.value.airDate ?? '') || recordOrder(left, right));
+    seasons.push(`<div class="season-group"><${headingTag}>Episodes and specials outside numbered seasons</${headingTag}>${
+      collapse ? `<details class="season-episodes"><summary>${episodes.length} releases</summary>${recordList(episodes, catalog)}</details>`
+        : recordList(episodes, catalog)}</div>`);
   }
   return seasons.join('');
 }
 
-function showHierarchy(catalog, matches) {
+function showHierarchy(catalog, matches, collapse) {
   const shows = catalog.byKind.series.map(series => {
-    const contents = groupedEpisodes(catalog.children.get(series.uri) ?? [], catalog, matches, 'h4');
+    const contents = groupedEpisodes(catalog.children.get(series.uri) ?? [], catalog, matches, 'h4', collapse);
     if (!matches.has(series) && !contents) return '';
     const summary = description(series);
     return `<section class="show-card">
@@ -231,10 +237,23 @@ function showHierarchy(catalog, matches) {
   return shows + (ungrouped ? `<section class="additional-results"><h3>Other seasons and episodes</h3>${ungrouped}</section>` : '');
 }
 
-function searchResults(catalog, selected, query, matches) {
-  if (selected) return recordList(catalog.byKind[selected].filter(record => matches.has(record)), catalog, { context: true });
+function searchResults(catalog, selected, query, matches, page) {
+  if (selected) {
+    const records = catalog.byKind[selected].filter(record => matches.has(record));
+    const pageSize = 60;
+    const last = Math.max(1, Math.ceil(records.length / pageSize));
+    const current = Number.isSafeInteger(page) ? Math.min(Math.max(1, page), last) : 1;
+    const list = recordList(records.slice((current - 1) * pageSize, current * pageSize), catalog, { context: true });
+    if (last === 1) return list;
+    const links = [
+      current > 1 ? `<a rel="prev" href="${escapeHtml(catalogHref(selected, query, current - 1))}">Previous page</a>` : '',
+      `<span>Page ${current} of ${last}</span>`,
+      current < last ? `<a rel="next" href="${escapeHtml(catalogHref(selected, query, current + 1))}">Next page</a>` : '',
+    ];
+    return `${list}<nav class="filters" aria-label="Results pages">${links.join('')}</nav>`;
+  }
 
-  const shows = showHierarchy(catalog, matches);
+  const shows = showHierarchy(catalog, matches, !query && catalog.byKind.episode.length > 60);
   if (!query.trim()) return shows;
   const additional = ['mapping', 'schema'].map(kind => {
     const results = recordList(catalog.byKind[kind].filter(record => matches.has(record)), catalog, { context: true });
@@ -243,11 +262,11 @@ function searchResults(catalog, selected, query, matches) {
   return shows + additional;
 }
 
-export function renderCatalogPage({ snapshot, kind = '', query = '' }) {
+export function renderCatalogPage({ snapshot, kind = '', query = '', page: requestedPage = 1 }) {
   const selected = Object.hasOwn(kinds, kind) ? kind : '';
   const catalog = organize(snapshot.records);
   const matches = matchingRecords(snapshot.records, query, catalog);
-  const results = searchResults(catalog, selected, query, matches);
+  const results = searchResults(catalog, selected, query, matches, requestedPage);
   const heading = query.trim() ? 'Search results' : selected ? kinds[selected].plural : 'Browse shows';
   const empty = query.trim() ? 'No matching records.' : selected ? `No published ${kinds[selected].plural.toLowerCase()}.` : 'No published shows.';
 
@@ -256,6 +275,7 @@ export function renderCatalogPage({ snapshot, kind = '', query = '' }) {
       <div>
         <h1>Media catalog</h1>
         <p>Browse the shows, episodes, mapping claims, and Lexicon schemas published on AT Protocol.</p>
+        ${catalog.byKind.series.some(({ rkey }) => rkey === 'doctor-who-1963') ? '<p>Doctor Who catalog data adapted from <a href="https://www.tvmaze.com/api">TVmaze</a> under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. <a href="https://github.com/danhon/atproto-media/tree/v0.1.0-alpha.5/data/doctor-who">Coverage and sources</a></p>' : ''}
       </div>
       ${publisher(snapshot)}
     </div></div>
@@ -315,7 +335,7 @@ function recordFacts({ kind, value }) {
 function recordRelationships(record, catalog, records) {
   const related = catalog.children.get(record.uri) ?? [];
   if (record.kind === 'series') {
-    const contents = groupedEpisodes(related, catalog, new Set(records), 'h3');
+    const contents = groupedEpisodes(related, catalog, new Set(records), 'h3', related.length > 20);
     return contents ? `<section class="related"><h2>Seasons and episodes</h2><div class="show-seasons">${contents}</div></section>` : '';
   }
   if (!related.length) return '';
@@ -323,7 +343,7 @@ function recordRelationships(record, catalog, records) {
   return `<section class="related"><h2>${heading}</h2>${recordList(related, catalog)}</section>`;
 }
 
-export function renderCatalogRecord({ snapshot, record }) {
+export function renderCatalogRecord({ snapshot, record, episodeUrl }) {
   const catalog = organize(snapshot.records);
   const title = recordTitle(record);
   const kind = kinds[record.kind];
@@ -338,6 +358,7 @@ export function renderCatalogRecord({ snapshot, record }) {
       <h1${record.kind === 'schema' ? ' class="nsid"' : ''}>${escapeHtml(title)}</h1>
       ${relatedParents.length ? `<p class="parent-links">${relatedParents.map(recordLink).join(' <span aria-hidden="true">/</span> ')}</p>` : ''}
       ${summary ? `<p>${escapeHtml(summary)}</p>` : ''}
+      ${episodeUrl ? `<p><a class="action" href="${escapeHtml(episodeUrl)}">Episode discussion</a></p>` : ''}
     </div></div>
     <div class="shell detail-grid">
       <div class="detail-content">

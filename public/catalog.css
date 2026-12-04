@@ -284,6 +284,11 @@ h2 { font-size: clamp(1.65rem, 4vw, 2.25rem); }
 
 .show-card > .show-seasons { border-top: 1px solid var(--line); }
 
+.season-episodes > summary {
+  cursor: pointer;
+  margin-block: 0.5rem;
+}
+
 .season-group h3,
 .season-group h4,
 .additional-results h3 {

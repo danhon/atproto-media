@@ -170,7 +170,7 @@
                   "properties": {
                     "episode": { "$ref": "#/components/schemas/Episode" },
                     "series": { "$ref": "#/components/schemas/Series" },
-                    "season": { "$ref": "#/components/schemas/Season" },
+                    "season": { "anyOf": [{ "$ref": "#/components/schemas/Season" }, { "type": "null" }] },
                     "mappings": { "type": "array", "items": { "$ref": "#/components/schemas/Mapping" } },
                     "discussions": { "type": "array", "items": { "$ref": "#/components/schemas/Discussion" } }
                   }
@@ -260,6 +260,14 @@
         "operationId": "getMediaCatalogManifest",
         "summary": "Read the public manifest from a DID-configured full app",
         "description": "The manifest is a candidate publication. Read the publisher's PDS to confirm publication. Private watch data and permissions are outside this tool surface.",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["doctor-who"] },
+            "description": "Request the additive Doctor Who backfill. Omit for the original pilot manifest."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Candidate records with their collection and repository key",
@@ -310,7 +318,7 @@
       },
       "Episode": {
         "type": "object",
-        "required": ["id", "key", "title", "path", "url", "uri", "seriesUri", "seasonUri", "sources"],
+        "required": ["id", "key", "title", "path", "url", "uri", "seriesUri", "sources"],
         "properties": {
           "id": { "type": "string", "example": "73-yards" },
           "key": { "type": "string", "example": "doctor-who-2024-73-yards" },
@@ -325,6 +333,19 @@
           "episodeNumber": { "type": "integer", "minimum": 0 },
           "airDate": { "type": "string", "format": "date" },
           "watchUrl": { "type": "string", "format": "uri" },
+          "kind": { "enum": ["episode", "special", "movie", "short"] },
+          "referenceSources": {
+            "type": "array",
+            "description": "Metadata provenance and story links. A story link can cover multiple installments.",
+            "items": {
+              "type": "object",
+              "required": ["label", "url"],
+              "properties": {
+                "label": { "type": "string" },
+                "url": { "type": "string", "format": "uri" }
+              }
+            }
+          },
           "sources": {
             "type": "array",
             "items": {

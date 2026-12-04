@@ -67,6 +67,29 @@ test('guests get a canonical share card, source links and ten Widow’s Bay page
   assert.equal(watchLinks.size, 10);
 });
 
+test('guests can read and resolve a seasonless Doctor Who special without linking a serial to the wrong part', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const { origin } = await pilot(t, { catalogDid, mappingPublisherDids: [catalogDid] });
+  const id = 'doctor-who-1963-tvmaze-324313';
+  const path = `/episodes/${id}`;
+  const page = await browser(origin).page(path);
+  assert.equal(page.response.status, 200);
+  assert.match(page.html, /The Five Doctors/);
+  assert.match(page.html, /Special<\/p>/);
+  assert.match(page.html, /CC BY-SA 4.0/);
+  const response = await fetch(`${origin}/api${path}`).then(res => res.json());
+  assert.equal(response.season, null);
+  assert.equal(response.episode.seasonUri, undefined);
+  assert.equal(response.episode.kind, 'special');
+  const resolve = url => fetch(`${origin}/api/resolve?${new URLSearchParams({ url })}`);
+  const matched = await resolve(origin + path).then(res => res.json());
+  assert.equal(matched.episode.uri, response.episode.uri);
+  assert.equal((await resolve('https://www.doctorwho.tv/stories/an-unearthly-child')).status, 404);
+  const backfill = await fetch(`${origin}/api/catalog?scope=doctor-who`).then(res => res.json());
+  assert.equal(backfill.records.length, 1087);
+  assert.equal(backfill.records.find(row => row.rkey === id).record.seasonUri, undefined);
+});
+
 test('the demo can post a reply but protects a private watch state between viewers', async t => {
   const { origin } = await pilot(t);
   const alice = browser(origin);

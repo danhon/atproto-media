@@ -24,4 +24,16 @@ npm run catalog:publish
 
 Review the publisher, manifest hash, and planned count. The initial manifest has four `com.atproto.lexicon.schema` records (`series`, `season`, `episode`, `mapping`) and 38 catalog records. The reaction and watch schemas remain candidates pending separate live checks. Keep the app password in `~/.config/atproto-media/catalog-app-password`, a regular file owned by the operator with mode `0600` and one password on one line. The CLI reads that file only with `npm run catalog:publish -- --apply`. It creates missing records in one repository transaction, guarded by the previously verified commit, and refuses differing records. After the write it reads every record from the public PDS at a stable repository head. A repeat dry run should report zero missing records. Inspect conflicting records or a changed repository before retrying. [AT Protocol Lexicon publication](https://atproto.com/guides/publishing-lexicons)
 
-After the write, resolve a published schema through its DNS authority with an independent client and link the first read-only release to its verification. Keep the fleet service in documentation-only mode until full pilot acceptance. [Pilot review](PILOT.md) · [TitleGraph compatibility](research/titlegraph-compatibility.md)
+After the write, resolve a published schema through its DNS authority with an independent client and link the first read-only release to its verification. [Pilot review](PILOT.md) · [TitleGraph compatibility](research/titlegraph-compatibility.md)
+
+## Doctor Who catalog backfill
+
+Use the same public publisher settings as above. Deploy a version with the expanded catalog reader before applying the backfill. The dry run compares the exact manifest with the live repository. The first snapshot adds 1,087 records across the series, season, and episode collections. Existing pilot records, including the address for *73 Yards*, keep their existing values.
+
+```sh
+npm run catalog:publish -- --doctor-who
+npm run catalog:publish -- --doctor-who --apply
+npm run catalog:publish -- --doctor-who
+```
+
+The write uses create-only batches and verifies their values at a stable public repository head. If interrupted, review the new dry run and resume. An existing differing value stops publication. The final dry run should report zero missing records. The CLI can also read a mode-`0600` `~/.config/atproto-media/catalog-app-password.env` with a single `CATALOG_ACCOUNT_PASSWORD` assignment when the plain password file is absent. [Doctor Who scope and sources](../data/doctor-who/README.md)

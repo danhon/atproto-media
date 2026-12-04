@@ -2,7 +2,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { buildCatalogRecords, listPilotEpisodes, isActorDid } from './media.mjs';
+import { buildCatalogRecords, buildDoctorWhoRecords, listEpisodes, isActorDid } from './media.mjs';
 import { inspectBlueskyPost } from './bluesky.mjs';
 import { renderEpisodePage } from './view.mjs';
 import { buildAtproto, REPLY_COLLECTION, xrpc } from './atproto.mjs';
@@ -146,12 +146,16 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
   inspector = inspectBlueskyPost, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
   pilotKem = resolvePublisher }) {
   const live = Boolean(at);
-  const allMedia = docsOnly ? [] : listPilotEpisodes({ catalogDid, publicOrigin: origin });
+  const allMedia = docsOnly ? [] : listEpisodes({ catalogDid, publicOrigin: origin });
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
   const bySubject = new Map(allMedia.map(view => [view.episode.uri ?? view.episode.id, view]));
+  const episodeNavigation = allMedia.map(({ episode, series }) => ({
+    slug: episode.id, title: episode.title, seriesTitle: series.title, seasonNumber: episode.seasonNumber,
+  }));
   const modAccounts = new Set(moderators);
   const mediaOptions = { catalogDid, publicOrigin: origin };
-  const fixtureClaims = mappingPublisherDids.includes(catalogDid) ? [] : allMedia.flatMap(view => view.mappings);
+  const fixtureClaims = allMedia.flatMap(({ episode, mappings }) =>
+    !mappingPublisherDids.includes(catalogDid) || episode.kind ? mappings : []);
   const trustedPublishers = [catalogDid ?? null, ...mappingPublisherDids];
   let kem;
   async function pilotCanWatch() {
@@ -265,10 +269,12 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
             const requested = path.searchParams.get('kind');
             const kind = catalogBrowserKinds.includes(requested) ? requested : '';
             const query = path.searchParams.get('q')?.trim().slice(0, 160) ?? '';
-            return send(res, 200, renderCatalogPage({ snapshot, kind, query }), html, head);
+            const page = Number(path.searchParams.get('page') || 1);
+            return send(res, 200, renderCatalogPage({ snapshot, kind, query, page }), html, head);
           }
           const record = snapshot.records.find(record => record.kind === detail[1] && record.rkey === rkey);
-          return record ? send(res, 200, renderCatalogRecord({ snapshot, record }), html, head)
+          const episodeUrl = bySubject.get(record?.uri)?.episode.path;
+          return record ? send(res, 200, renderCatalogRecord({ snapshot, record, episodeUrl }), html, head)
             : send(res, 404, 'Catalog record not found', undefined, head);
         }
         if (docsOnly) return send(res, 404, 'Not found', undefined, head);
@@ -315,8 +321,11 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           return publicJson(res, 200, { mapping: claims[0], episode: media.episode }, head);
         }
         if (path.pathname === '/api/catalog') {
+          const scope = path.searchParams.get('scope');
+          if (scope !== null && scope !== 'doctor-who') return publicJson(res, 404, { status: 'unknown-catalog-scope' }, head);
+          const manifest = scope === 'doctor-who' ? buildDoctorWhoRecords : buildCatalogRecords;
           return catalogDid
-            ? publicJson(res, 200, { records: buildCatalogRecords(mediaOptions) }, head)
+            ? publicJson(res, 200, { records: manifest(mediaOptions) }, head)
             : publicJson(res, 503, { status: 'catalog-identity-unconfigured' }, head);
         }
         const match = /^\/(api\/)?episodes\/([a-z\d-]+)\/?$/.exec(path.pathname);
@@ -349,7 +358,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           origin,
           episode: { ...episode, slug: episode.id, atUri: episode.uri, seriesTitle: series.title },
           showDescription: series.description,
-          episodes: allMedia.map(({ episode, series }) => ({ slug: episode.id, title: episode.title, seriesTitle: series.title })),
+          episodes: episodeNavigation,
           links: discussions.map(link => ({ ...link, spoilerPolicy: link.spoilers })),
           replies, mentions, viewer, watching: watching === true, enableWatch: watchAvailable && watching !== null,
           csrfToken: browser.csrf, notice: Object.hasOwn(messages, notice) ? messages[notice] : '', demoMode: !live,

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 import { validateCatalogGraph } from './catalog-contract.mjs';
 import { mappingTargets, matchMappingClaims, normalizeEpisodeLink, normalizeMappingClaim } from './mappings.mjs';
@@ -56,7 +57,7 @@ const widowsBayEpisodes = [
   };
 });
 
-const episodes = [{
+const pilotEpisodes = [{
   id: '73-yards',
   key: 'doctor-who-2024-73-yards',
   show: doctorWho,
@@ -93,6 +94,26 @@ const episodes = [{
   ],
 }, ...widowsBayEpisodes];
 
+const doctorWhoCatalog = JSON.parse(readFileSync(new URL('../data/doctor-who/catalog.json', import.meta.url), 'utf8'));
+const doctorWhoSeries = new Map(doctorWhoCatalog.series.map(({ key, title }) => [key, { id: key, key, title }]));
+doctorWhoSeries.set(doctorWho.key, doctorWho);
+const doctorWhoSeasons = new Map(doctorWhoCatalog.seasons.map(season => [season.key, season]));
+const backfillEpisodes = doctorWhoCatalog.episodes.filter(({ key }) => key !== pilotEpisodes[0].key).map(row => {
+  const { key, title, firstAired, kind, seriesKey, seasonKey, number, sourceUrl, storyUrl } = row;
+  const referenceSources = [sourceUrl, storyUrl].filter((url, index, urls) => url && urls.indexOf(url) === index).map(url => {
+    const hostname = new URL(url).hostname;
+    const label = hostname === 'www.tvmaze.com' ? 'TVmaze'
+      : hostname === 'www.doctorwho.tv' ? 'Doctor Who official site' : hostname.replace(/^www\./, '');
+    return { label, url };
+  });
+  return {
+    id: key, key, title, show: doctorWhoSeries.get(seriesKey), seasonKey,
+    seasonNumber: doctorWhoSeasons.get(seasonKey)?.number, episodeNumber: number, airDate: firstAired,
+    kind, sources: [], referenceSources, discussions: [],
+  };
+});
+const episodesById = new Map([...pilotEpisodes, ...backfillEpisodes].map(episode => [episode.id, episode]));
+
 function atUri(did, kind, key) {
   return did ? `at://${did}/${mediaCollections[kind]}/${key}` : null;
 }
@@ -110,19 +131,20 @@ function parseHttpUrl(input) {
 
 export function createPilotMedia({ catalogDid = null, publicOrigin, episodeId = '73-yards' } = {}) {
   if (catalogDid !== null && !isActorDid(catalogDid)) throw new TypeError('The catalog must use an AT Protocol DID.');
-  const fixture = episodes.find(({ id }) => id === episodeId);
+  const fixture = episodesById.get(episodeId);
   if (!fixture) return null;
   const origin = parseHttpUrl(publicOrigin)?.origin ?? null;
-  const { show, discussions, sources, ...episodeFields } = fixture;
+  const { show, discussions, sources, seasonKey: importedSeasonKey, ...episodeFields } = fixture;
   const { seasonKey, ...seriesFields } = show;
   const series = { sources: [], ...seriesFields, uri: atUri(catalogDid, 'series', show.key) };
-  const season = {
-    key: seasonKey,
+  const parentSeasonKey = fixture.kind ? importedSeasonKey : seasonKey;
+  const season = parentSeasonKey ? {
+    key: parentSeasonKey,
     number: fixture.seasonNumber,
     title: `Season ${fixture.seasonNumber}`,
     seriesUri: series.uri,
-    uri: atUri(catalogDid, 'season', seasonKey),
-  };
+    uri: atUri(catalogDid, 'season', parentSeasonKey),
+  } : null;
   const path = `/episodes/${fixture.id}`;
   const episode = {
     ...episodeFields,
@@ -130,7 +152,7 @@ export function createPilotMedia({ catalogDid = null, publicOrigin, episodeId = 
     path,
     url: origin ? new URL(path, origin).href : null,
     seriesUri: series.uri,
-    seasonUri: season.uri,
+    ...(season ? { seasonUri: season.uri } : {}),
     uri: atUri(catalogDid, 'episode', fixture.key),
   };
   const urls = sources.map(({ url }) => url);
@@ -146,7 +168,11 @@ export function createPilotMedia({ catalogDid = null, publicOrigin, episodeId = 
 }
 
 export function listPilotEpisodes(options = {}) {
-  return episodes.map(({ id }) => createPilotMedia({ ...options, episodeId: id }));
+  return pilotEpisodes.map(({ id }) => createPilotMedia({ ...options, episodeId: id }));
+}
+
+export function listEpisodes(options = {}) {
+  return Array.from(episodesById.keys(), episodeId => createPilotMedia({ ...options, episodeId }));
 }
 
 export function buildCatalogRecords({ catalogDid, publicOrigin } = {}) {
@@ -188,6 +214,39 @@ export function buildCatalogRecords({ catalogDid, publicOrigin } = {}) {
 
   const records = [...output.values()];
   validateCatalogGraph(new Map(records.map(({ collection, rkey, record }) => [`at://${catalogDid}/${collection}/${rkey}`, record])));
+  return records;
+}
+
+export function buildDoctorWhoRecords({ catalogDid, publicOrigin } = {}) {
+  const pilot = buildCatalogRecords({ catalogDid, publicOrigin });
+  const existing = new Set(pilot.map(({ collection, rkey }) => `${collection}/${rkey}`));
+  function entry(kind, rkey, fields) {
+    const collection = mediaCollections[kind];
+    return { collection, rkey, record: { $type: collection, ...fields } };
+  }
+
+  const records = [
+    ...doctorWhoCatalog.series.map(row => entry('series', row.key, {
+      title: row.title, description: `Catalog data adapted from TVmaze (CC BY-SA 4.0). ${row.sourceUrl}`,
+    })),
+    ...doctorWhoCatalog.seasons.map(row => entry('season', row.key, {
+      title: row.title, number: row.number, seriesUri: atUri(catalogDid, 'series', row.seriesKey),
+    })),
+    ...doctorWhoCatalog.episodes.map(row => {
+      const season = doctorWhoSeasons.get(row.seasonKey);
+      const attribution = new URL(row.sourceUrl).hostname === 'www.tvmaze.com'
+        ? 'Catalog data adapted from TVmaze (CC BY-SA 4.0).' : 'Catalog source.';
+      return entry('episode', row.key, {
+        title: row.title, description: `${attribution} ${row.sourceUrl}`,
+        seriesUri: atUri(catalogDid, 'series', row.seriesKey),
+        ...(season ? { seasonUri: atUri(catalogDid, 'season', season.key), seasonNumber: season.number } : {}),
+        ...(row.number === undefined ? {} : { episodeNumber: row.number }),
+        airDate: row.firstAired,
+      });
+    }),
+  ].filter(({ collection, rkey }) => !existing.has(`${collection}/${rkey}`));
+  validateCatalogGraph(new Map([...pilot, ...records].map(({ collection, rkey, record }) =>
+    [`at://${catalogDid}/${collection}/${rkey}`, record])));
   return records;
 }
 
