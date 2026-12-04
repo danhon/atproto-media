@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { catalogLexicons } from '../src/catalog-contract.mjs';
 import { lexiconCollection, publishCatalog } from '../src/catalog-publication.mjs';
-import { buildCatalogRecords } from '../src/media.mjs';
+import { buildBackfillRecords, buildCatalogRecords } from '../src/media.mjs';
 import { mediaCollections } from '../src/record-contract.mjs';
 
 const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -261,7 +261,7 @@ test('catalog publication detects a commit change during exact manifest verifica
 
 test('Doctor Who publication paginates public records, chains create-only batches and can be rerun', async () => {
   const { dryRun, apply, calls, state, records } = publicationFixture();
-  const selection = { doctorWho: true };
+  const selection = { scope: 'doctor-who' };
   const plan = await dryRun(selection);
   assert.equal(plan.schemas, 0);
   assert.equal(plan.records, 1087);
@@ -292,9 +292,21 @@ test('Doctor Who publication paginates public records, chains create-only batche
   assert.ok(!calls.some(method => /createSession|applyWrites/.test(method)));
 });
 
+test('a Star Trek pass verifies only its planned creates and a fresh dry run finds the remainder', async () => {
+  const { apply, dryRun, records } = publicationFixture();
+  const scope = 'star-trek';
+  const manifest = buildBackfillRecords(scope, { catalogDid: did, publicOrigin });
+  const first = await apply({ scope, maxCreates: 3 });
+  assert.equal(first.status, 'verified-partial');
+  assert.equal(first.created, 3);
+  assert.equal(first.remaining, manifest.length - 3);
+  assert.deepEqual([...records.keys()], manifest.slice(0, 3).map(pathOf));
+  assert.equal((await dryRun({ scope })).missing, first.remaining);
+});
+
 test('Doctor Who publication stops at a concurrent commit and the next preflight finds only remaining creates', async () => {
   const { apply, calls, dryRun, records, state } = publicationFixture();
-  const selection = { doctorWho: true };
+  const selection = { scope: 'doctor-who' };
   state.beforeApply = () => {
     if (state.transactions.length === 2) state.head = concurrentHead;
   };

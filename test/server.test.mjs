@@ -90,6 +90,32 @@ test('guests can read and resolve a seasonless Doctor Who special without linkin
   assert.equal(backfill.records.find(row => row.rkey === id).record.seasonUri, undefined);
 });
 
+test('franchise episode aliases preserve stable shares and resolve only in the correct catalog context', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const { origin } = await pilot(t, { catalogDid });
+  const path = '/franchises/whoniverse/series/doctor-who-2023/seasons/1/episodes/73-yards';
+  const response = await fetch(origin + path + '?from=franchise', { redirect: 'manual' });
+  assert.equal(response.status, 308);
+  assert.equal(response.headers.get('location'), '/episodes/73-yards?from=franchise');
+  const head = await fetch(origin + '/series/widows-bay/seasons/1/episodes/2', { method: 'HEAD', redirect: 'manual' });
+  assert.equal(head.status, 308);
+  assert.equal(head.headers.get('location'), '/episodes/widows-bay-s01e02');
+  assert.equal((await fetch(origin + path.replace('/seasons/1/', '/seasons/2/'))).status, 404);
+  assert.equal((await fetch(origin + path.replace('/whoniverse/', '/star-trek/'))).status, 404);
+  const resolve = url => fetch(origin + '/api/resolve?' + new URLSearchParams({ url }));
+  const resolved = await (await resolve(origin + path)).json();
+  assert.equal(resolved.episode.uri, `at://${catalogDid}/${mediaCollections.episode}/doctor-who-2024-73-yards`);
+  assert.equal((await resolve('https://other.example' + path)).status, 404);
+  const canonical = await (await fetch(origin + '/episodes/73-yards')).text();
+  assert.ok(canonical.includes(`rel="canonical" href="${origin}/episodes/73-yards"`));
+  assert.match(canonical, /href="\/franchises\/whoniverse"/);
+  const starTrek = await (await fetch(origin + '/franchises/star-trek')).text();
+  assert.match(starTrek, /Star Trek: Short Treks/);
+  assert.match(starTrek, /Star Trek: very Short Treks/);
+  assert.match(starTrek, /Section 31/);
+  assert.match(starTrek, /Star Trek: Khan/);
+});
+
 test('the demo can post a reply but protects a private watch state between viewers', async t => {
   const { origin } = await pilot(t);
   const alice = browser(origin);

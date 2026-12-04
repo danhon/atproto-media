@@ -7,6 +7,8 @@ COPY --chown=node:node src/ ./src/
 COPY --chown=node:node public/ ./public/
 COPY --chown=node:node lexicons/ ./lexicons/
 COPY --chown=node:node data/doctor-who/catalog.json ./data/doctor-who/catalog.json
+COPY --chown=node:node data/star-trek/television.json ./data/star-trek/television.json
+COPY --chown=node:node data/star-trek/films.json data/star-trek/audio.json ./data/star-trek/
 ARG GIT_SHA=dev
 ENV NODE_ENV=production PORT=3000 BIND_HOST=0.0.0.0 DB_PATH=/data/live.sqlite GIT_SHA=$GIT_SHA
 USER node

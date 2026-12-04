@@ -27,7 +27,7 @@ export function createCatalogBrowser(did, { fetcher = publicRepoFetch, now = Dat
       const groups = await Promise.all(catalogBrowserKinds.map(async kind => {
         const entries = await listRepositoryRecords({
           did, origin, collection: collections[kind], fetcher, signal,
-          maxRecords: kind === 'episode' ? 2000 : undefined,
+          maxRecords: kind === 'episode' ? 3000 : undefined,
         });
         return entries.filter(entry => kind !== 'schema' || publicSchemas.has(entry.rkey)).map(({ uri, rkey, cid, value }) => {
           if (kind === 'schema') {

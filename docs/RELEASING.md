@@ -37,3 +37,13 @@ npm run catalog:publish -- --doctor-who
 ```
 
 The write uses create-only batches and verifies their values at a stable public repository head. If interrupted, review the new dry run and resume. An existing differing value stops publication. The final dry run should report zero missing records. The CLI can also read a mode-`0600` `~/.config/atproto-media/catalog-app-password.env` with a single `CATALOG_ACCOUNT_PASSWORD` assignment when the plain password file is absent. [Doctor Who scope and sources](../data/doctor-who/README.md)
+
+## Star Trek catalog backfill
+
+```sh
+npm run catalog:publish -- --star-trek
+npm run catalog:publish -- --star-trek --apply
+npm run catalog:publish -- --star-trek
+```
+
+Use the same publisher settings and check the PDS write budget before applying. A backfill can use `--max-creates=N` with `--apply` to verify a limited first pass and report the remaining count. Resume after capacity returns and confirm the final dry run reports zero. The television and web episodes use the existing television collections. The films and scripted audio inventories ship on the website and in the source release. [Bluesky PDS rate limits](https://bsky.network/docs/rate-limits/) · [Star Trek film and audio scope](research/star-trek-screen-scope.md)

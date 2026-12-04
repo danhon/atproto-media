@@ -94,25 +94,48 @@ const pilotEpisodes = [{
   ],
 }, ...widowsBayEpisodes];
 
-const doctorWhoCatalog = JSON.parse(readFileSync(new URL('../data/doctor-who/catalog.json', import.meta.url), 'utf8'));
-const doctorWhoSeries = new Map(doctorWhoCatalog.series.map(({ key, title }) => [key, { id: key, key, title }]));
-doctorWhoSeries.set(doctorWho.key, doctorWho);
-const doctorWhoSeasons = new Map(doctorWhoCatalog.seasons.map(season => [season.key, season]));
-const backfillEpisodes = doctorWhoCatalog.episodes.filter(({ key }) => key !== pilotEpisodes[0].key).map(row => {
-  const { key, title, firstAired, kind, seriesKey, seasonKey, number, sourceUrl, storyUrl } = row;
-  const referenceSources = [sourceUrl, storyUrl].filter((url, index, urls) => url && urls.indexOf(url) === index).map(url => {
+const backfillFiles = {
+  'doctor-who': '../data/doctor-who/catalog.json',
+  'star-trek': '../data/star-trek/television.json',
+};
+export const catalogBackfillScopes = Object.freeze(Object.keys(backfillFiles));
+const backfills = new Map(Object.entries(backfillFiles).map(([scope, file]) =>
+  [scope, JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))]));
+const existingEpisodeKeys = new Set(pilotEpisodes.map(({ key }) => key));
+const referenceLabels = new Map([
+  ['www.tvmaze.com', 'TVmaze'],
+  ['www.doctorwho.tv', 'Doctor Who official site'],
+  ['www.startrek.com', 'Star Trek official site'],
+  ['memory-alpha.fandom.com', 'Memory Alpha'],
+]);
+
+function references(...urls) {
+  return Array.from(new Set(urls.filter(Boolean)), url => {
     const hostname = new URL(url).hostname;
-    const label = hostname === 'www.tvmaze.com' ? 'TVmaze'
-      : hostname === 'www.doctorwho.tv' ? 'Doctor Who official site' : hostname.replace(/^www\./, '');
-    return { label, url };
+    return { label: referenceLabels.get(hostname) ?? hostname.replace(/^www\./, ''), url };
   });
-  return {
-    id: key, key, title, show: doctorWhoSeries.get(seriesKey), seasonKey,
-    seasonNumber: doctorWhoSeasons.get(seasonKey)?.number, episodeNumber: number, airDate: firstAired,
-    kind, sources: [], referenceSources, discussions: [],
-  };
-});
-const episodesById = new Map([...pilotEpisodes, ...backfillEpisodes].map(episode => [episode.id, episode]));
+}
+
+function catalogEpisodes({ series, seasons, episodes }) {
+  const parentSeries = new Map(series.map(({ key, title, officialUrl, memoryAlphaUrl }) =>
+    [key, { id: key, key, title, referenceSources: references(officialUrl, memoryAlphaUrl) }]));
+  if (parentSeries.has(doctorWho.key)) parentSeries.set(doctorWho.key, doctorWho);
+  const parentSeasons = new Map(seasons.map(season => [season.key, season]));
+  return episodes.filter(({ key }) => !existingEpisodeKeys.has(key)).map(row => {
+    const { key, title, firstAired, kind, seriesKey, seasonKey, number, sourceUrl, storyUrl, officialUrl, memoryAlphaUrl } = row;
+    return {
+      id: key, key, title, show: parentSeries.get(seriesKey), seasonKey,
+      seasonNumber: parentSeasons.get(seasonKey)?.number, episodeNumber: number, airDate: firstAired,
+      kind, sources: [], referenceSources: references(sourceUrl, storyUrl, officialUrl, memoryAlphaUrl), discussions: [],
+    };
+  });
+}
+
+const episodesById = new Map();
+for (const episode of [...pilotEpisodes, ...Array.from(backfills.values()).flatMap(catalogEpisodes)]) {
+  if (episodesById.has(episode.id)) throw new Error(`Duplicate catalog episode route ${episode.id}`);
+  episodesById.set(episode.id, episode);
+}
 
 function atUri(did, kind, key) {
   return did ? `at://${did}/${mediaCollections[kind]}/${key}` : null;
@@ -217,27 +240,37 @@ export function buildCatalogRecords({ catalogDid, publicOrigin } = {}) {
   return records;
 }
 
-export function buildDoctorWhoRecords({ catalogDid, publicOrigin } = {}) {
+export function buildDoctorWhoRecords(options) {
+  return buildBackfillRecords('doctor-who', options);
+}
+
+export function buildBackfillRecords(scope, { catalogDid, publicOrigin } = {}) {
+  const catalog = backfills.get(scope);
+  if (!catalog) throw new TypeError('Unknown catalog backfill scope');
   const pilot = buildCatalogRecords({ catalogDid, publicOrigin });
   const existing = new Set(pilot.map(({ collection, rkey }) => `${collection}/${rkey}`));
   function entry(kind, rkey, fields) {
     const collection = mediaCollections[kind];
     return { collection, rkey, record: { $type: collection, ...fields } };
   }
+  function describeSource(url) {
+    const attribution = new URL(url).hostname === 'www.tvmaze.com'
+      ? 'Catalog data adapted from TVmaze (CC BY-SA 4.0).' : 'Catalog source.';
+    return `${attribution} ${url}`;
+  }
 
+  const seasons = new Map(catalog.seasons.map(season => [season.key, season]));
   const records = [
-    ...doctorWhoCatalog.series.map(row => entry('series', row.key, {
-      title: row.title, description: `Catalog data adapted from TVmaze (CC BY-SA 4.0). ${row.sourceUrl}`,
+    ...catalog.series.map(row => entry('series', row.key, {
+      title: row.title, description: describeSource(row.sourceUrl),
     })),
-    ...doctorWhoCatalog.seasons.map(row => entry('season', row.key, {
+    ...catalog.seasons.map(row => entry('season', row.key, {
       title: row.title, number: row.number, seriesUri: atUri(catalogDid, 'series', row.seriesKey),
     })),
-    ...doctorWhoCatalog.episodes.map(row => {
-      const season = doctorWhoSeasons.get(row.seasonKey);
-      const attribution = new URL(row.sourceUrl).hostname === 'www.tvmaze.com'
-        ? 'Catalog data adapted from TVmaze (CC BY-SA 4.0).' : 'Catalog source.';
+    ...catalog.episodes.map(row => {
+      const season = seasons.get(row.seasonKey);
       return entry('episode', row.key, {
-        title: row.title, description: `${attribution} ${row.sourceUrl}`,
+        title: row.title, description: describeSource(row.sourceUrl),
         seriesUri: atUri(catalogDid, 'series', row.seriesKey),
         ...(season ? { seasonUri: atUri(catalogDid, 'season', season.key), seasonNumber: season.number } : {}),
         ...(row.number === undefined ? {} : { episodeNumber: row.number }),
@@ -251,7 +284,7 @@ export function buildDoctorWhoRecords({ catalogDid, publicOrigin } = {}) {
 }
 
 export function resolveEpisodeLink(input, media) {
-  const claims = matchMappingClaims(input, {
+  const claims = matchMappingClaims(media.resolveAlias ? media.resolveAlias(input) : input, {
     claims: media.resolverMappings ?? media.mappings, trustedPublishers: media.trustedPublishers, loopbackOrigin: media.publicOrigin,
   });
   const targets = mappingTargets(claims);

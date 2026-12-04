@@ -120,6 +120,7 @@ function showNavigation(episodes, currentShow) {
     if (slug && seriesTitle && !firstEpisodes.has(seriesTitle)) firstEpisodes.set(seriesTitle, slug);
   }
   if (firstEpisodes.size < 2) return '';
+  if (firstEpisodes.size > 8) return '<nav class="show-nav" aria-label="Shows"><a href="/catalog">Browse all shows</a></nav>';
 
   const links = Array.from(firstEpisodes, ([title, slug]) =>
     `<a href="${episodePath(slug)}"${title === currentShow ? ' aria-current="true"' : ''}>${escapeHtml(title)}</a>`).join('');
@@ -143,7 +144,7 @@ export function renderEpisodePage({
   origin, episode, episodes = [], links = [], replies = [], mentions = [], viewer = null,
   notice = '', error = '', csrfToken = '', watching = false, enableWatch = false,
   enableSignIn = true, enableReplies = true, enableMentions = true, demoMode = false,
-  reviewQueue = [], moderationEntries = [], canModerate = false,
+  reviewQueue = [], moderationEntries = [], canModerate = false, browseLinks = [],
 } = {}) {
   const slug = episode.slug || episode.id || '73-yards';
   const canonical = new URL(episodePath(slug), origin).href;
@@ -158,6 +159,8 @@ export function renderEpisodePage({
     : '';
   const kindLabel = { special: 'Special', movie: 'Television film', short: 'Short' }[episode.kind];
   const catalogSources = (episode.referenceSources ?? []).filter(source => webUrl(source.url));
+  const seriesReferences = (episode.seriesReferences ?? []).filter(source =>
+    webUrl(source.url) && !catalogSources.some(({ url }) => url === source.url));
   const appleSource = episode.sources?.find((source) => source.source === 'apple-tv');
   const watchUrl = webUrl(episode.watchUrl || appleSource?.url);
   const discussionHref = viewer ? '#discussion' : enableSignIn ? '#sign-in' : '#discussion';
@@ -199,6 +202,8 @@ export function renderEpisodePage({
   </header>
   <main class="page" id="main" tabindex="-1">
     ${showNavigation(episodes, episode.seriesTitle)}
+    ${browseLinks.length ? `<nav class="show-nav" aria-label="Episode hierarchy">${browseLinks.map(({ label, url }) =>
+      `<a href="${escapeHtml(url)}">${escapeHtml(label)}</a>`).join('')}</nav>` : ''}
     <section class="hero" aria-labelledby="episode-title">
       <div class="hero-content">
         <p class="series">${escapeHtml(episode.seriesTitle)}</p>
@@ -261,6 +266,8 @@ export function renderEpisodePage({
           <p><time datetime="${escapeHtml(episode.airDate)}">${escapeHtml(episode.airDate)}</time></p>
           <ul class="episode-list">${catalogSources.map(({ label, url }) =>
             `<li><a href="${escapeHtml(url)}" rel="noreferrer">${escapeHtml(label)}</a></li>`).join('')}</ul>
+          ${seriesReferences.length ? `<ul class="episode-list">${seriesReferences.map(({ label, url }) =>
+            `<li><a href="${escapeHtml(url)}" rel="noreferrer">${escapeHtml(label)} series guide</a></li>`).join('')}</ul>` : ''}
           ${catalogSources.some(({ label }) => label === 'TVmaze') ? '<p>TVmaze data under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>' : ''}
         </section>` : ''}
       </aside>

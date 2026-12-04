@@ -262,7 +262,7 @@ function searchResults(catalog, selected, query, matches, page) {
   return shows + additional;
 }
 
-export function renderCatalogPage({ snapshot, kind = '', query = '', page: requestedPage = 1 }) {
+export function renderCatalogPage({ snapshot, kind = '', query = '', page: requestedPage = 1, showNavigation = false }) {
   const selected = Object.hasOwn(kinds, kind) ? kind : '';
   const catalog = organize(snapshot.records);
   const matches = matchingRecords(snapshot.records, query, catalog);
@@ -275,7 +275,9 @@ export function renderCatalogPage({ snapshot, kind = '', query = '', page: reque
       <div>
         <h1>Media catalog</h1>
         <p>Browse the shows, episodes, mapping claims, and Lexicon schemas published on AT Protocol.</p>
+        ${showNavigation ? '<p><a href="/franchises">Browse franchises and shows</a></p>' : ''}
         ${catalog.byKind.series.some(({ rkey }) => rkey === 'doctor-who-1963') ? '<p>Doctor Who catalog data adapted from <a href="https://www.tvmaze.com/api">TVmaze</a> under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. <a href="https://github.com/danhon/atproto-media/tree/v0.1.0-alpha.5/data/doctor-who">Coverage and sources</a></p>' : ''}
+        ${catalog.byKind.series.some(({ rkey }) => rkey === 'star-trek-original-series') ? '<p>Star Trek television data adapted from <a href="https://www.tvmaze.com/api">TVmaze</a> under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. <a href="https://github.com/danhon/atproto-media/tree/v0.1.0-alpha.6/data/star-trek">Coverage and sources</a></p>' : ''}
       </div>
       ${publisher(snapshot)}
     </div></div>

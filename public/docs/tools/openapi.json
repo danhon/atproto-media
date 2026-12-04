@@ -264,8 +264,8 @@
           {
             "name": "scope",
             "in": "query",
-            "schema": { "type": "string", "enum": ["doctor-who"] },
-            "description": "Request the additive Doctor Who backfill. Omit for the original pilot manifest."
+            "schema": { "type": "string", "enum": ["doctor-who", "star-trek"] },
+            "description": "Request a scoped additive television backfill. Omit for the original pilot manifest."
           }
         ],
         "responses": {

@@ -1,0 +1,392 @@
+{
+  "through": "2026-12-04",
+  "series": [
+    {
+      "key": "star-trek-original-series",
+      "title": "Star Trek: The Original Series",
+      "year": 1966,
+      "tvmaze": 490,
+      "officialUrl": "https://www.startrek.com/series/star-trek-the-original-series",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_The_Original_Series"
+    },
+    {
+      "key": "star-trek-animated-series",
+      "title": "Star Trek: The Animated Series",
+      "year": 1973,
+      "tvmaze": 3513,
+      "officialUrl": "https://www.startrek.com/series/star-trek-the-animated-series",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_The_Animated_Series"
+    },
+    {
+      "key": "star-trek-next-generation",
+      "title": "Star Trek: The Next Generation",
+      "year": 1987,
+      "tvmaze": 491,
+      "officialUrl": "https://www.startrek.com/series/star-trek-the-next-generation",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_The_Next_Generation"
+    },
+    {
+      "key": "star-trek-deep-space-nine",
+      "title": "Star Trek: Deep Space Nine",
+      "year": 1993,
+      "tvmaze": 493,
+      "officialUrl": "https://www.startrek.com/series/deep-space-nine",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_Deep_Space_Nine"
+    },
+    {
+      "key": "star-trek-voyager",
+      "title": "Star Trek: Voyager",
+      "year": 1995,
+      "tvmaze": 492,
+      "officialUrl": "https://www.startrek.com/series/star-trek-voyager",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_Voyager"
+    },
+    {
+      "key": "star-trek-enterprise",
+      "title": "Star Trek: Enterprise",
+      "year": 2001,
+      "tvmaze": 714,
+      "officialUrl": "https://www.startrek.com/series/star-trek-enterprise",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_Enterprise"
+    },
+    {
+      "key": "star-trek-fables-and-folklore",
+      "title": "Star Trek: Fables and Folklore",
+      "year": 2003,
+      "kind": "short",
+      "officialUrl": "https://www.startrek.com/videos/klingon-fable-the-legend-of-gorath",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_Fables_and_Folklore",
+      "sourceIds": {
+        "imdb": "tt21084340"
+      },
+      "sourceUrl": "https://www.startrek.com/videos/klingon-fable-the-legend-of-gorath"
+    },
+    {
+      "key": "star-trek-discovery",
+      "title": "Star Trek: Discovery",
+      "year": 2017,
+      "tvmaze": 7480,
+      "officialUrl": "https://www.startrek.com/series/star-trek-discovery",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_Discovery"
+    },
+    {
+      "key": "star-trek-short-treks",
+      "title": "Star Trek: Short Treks",
+      "year": 2018,
+      "tvmaze": 39744,
+      "kind": "short",
+      "officialUrl": "https://www.startrek.com/news/star-trek-short-treks-now-streaming-on-youtube",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_Short_Treks"
+    },
+    {
+      "key": "star-trek-picard",
+      "title": "Star Trek: Picard",
+      "year": 2020,
+      "tvmaze": 42193,
+      "officialUrl": "https://www.startrek.com/series/star-trek-picard",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_Picard"
+    },
+    {
+      "key": "star-trek-lower-decks",
+      "title": "Star Trek: Lower Decks",
+      "year": 2020,
+      "tvmaze": 39323,
+      "officialUrl": "https://www.startrek.com/series/star-trek-lower-decks",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_Lower_Decks"
+    },
+    {
+      "key": "star-trek-prodigy",
+      "title": "Star Trek: Prodigy",
+      "year": 2021,
+      "tvmaze": 49333,
+      "officialUrl": "https://www.startrek.com/series/star-trek-prodigy",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_Prodigy"
+    },
+    {
+      "key": "star-trek-strange-new-worlds",
+      "title": "Star Trek: Strange New Worlds",
+      "year": 2022,
+      "tvmaze": 48090,
+      "officialUrl": "https://www.startrek.com/series/star-trek-strange-new-worlds",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_Strange_New_Worlds"
+    },
+    {
+      "key": "star-trek-very-short-treks",
+      "title": "Star Trek: very Short Treks",
+      "year": 2023,
+      "kind": "short",
+      "officialUrl": "https://www.startrek.com/video-category/star-trek-very-short-treks",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_very_Short_Treks",
+      "sourceIds": {
+        "startrek": "star-trek-very-short-treks"
+      },
+      "sourceUrl": "https://www.startrek.com/video-category/star-trek-very-short-treks"
+    },
+    {
+      "key": "star-trek-scouts",
+      "title": "Star Trek: Scouts",
+      "year": 2025,
+      "tvmaze": 87107,
+      "kind": "short",
+      "officialUrl": "https://www.youtube.com/playlist?list=PLQq7IVO7-BloFsCeWVHTyy7XYfaHHd_Ne",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_Scouts"
+    },
+    {
+      "key": "star-trek-starfleet-academy",
+      "title": "Star Trek: Starfleet Academy",
+      "year": 2026,
+      "tvmaze": 60302,
+      "officialUrl": "https://www.startrek.com/series/star-trek-starfleet-academy",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Star_Trek:_Starfleet_Academy"
+    }
+  ],
+  "includeSpecials": [
+    44376
+  ],
+  "episodeOverrides": {
+    "44376": {
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/The_Cage_(episode)"
+    },
+    "44377": {
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/The_Man_Trap_(episode)"
+    },
+    "44872": {
+      "firstAired": "1995-04-24",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Improbable_Cause_(episode)"
+    },
+    "44873": {
+      "firstAired": "1995-05-01",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/The_Die_is_Cast_(episode)"
+    },
+    "3365196": {
+      "officialUrl": "https://www.youtube.com/watch?v=j-KvjtSgfJs",
+      "sourceIds": {
+        "youtube": "j-KvjtSgfJs"
+      }
+    },
+    "3684062": {
+      "officialUrl": "https://www.youtube.com/watch?v=vs5cWH2pWE0",
+      "sourceIds": {
+        "youtube": "vs5cWH2pWE0"
+      }
+    },
+    "3684068": {
+      "officialUrl": "https://www.youtube.com/watch?v=GtJpqUH3gTA",
+      "sourceIds": {
+        "youtube": "GtJpqUH3gTA"
+      }
+    },
+    "3684069": {
+      "officialUrl": "https://www.youtube.com/watch?v=6lnl4qzwHt8",
+      "sourceIds": {
+        "youtube": "6lnl4qzwHt8"
+      }
+    },
+    "3684070": {
+      "officialUrl": "https://www.youtube.com/watch?v=ODb0D3ZTgug",
+      "sourceIds": {
+        "youtube": "ODb0D3ZTgug"
+      }
+    },
+    "3684072": {
+      "officialUrl": "https://www.youtube.com/watch?v=fSRr1CGFYiY",
+      "sourceIds": {
+        "youtube": "fSRr1CGFYiY"
+      }
+    },
+    "3684074": {
+      "officialUrl": "https://www.youtube.com/watch?v=69jkEMz87co",
+      "sourceIds": {
+        "youtube": "69jkEMz87co"
+      }
+    },
+    "3684075": {
+      "officialUrl": "https://www.youtube.com/watch?v=6AAJlEn3DeY",
+      "sourceIds": {
+        "youtube": "6AAJlEn3DeY"
+      }
+    },
+    "3684076": {
+      "officialUrl": "https://www.youtube.com/watch?v=fybF9xOzXs4",
+      "sourceIds": {
+        "youtube": "fybF9xOzXs4"
+      }
+    },
+    "3684078": {
+      "officialUrl": "https://www.youtube.com/watch?v=M02cKstXmjo",
+      "sourceIds": {
+        "youtube": "M02cKstXmjo"
+      }
+    },
+    "3684079": {
+      "officialUrl": "https://www.youtube.com/watch?v=dZznmiZYV-A",
+      "sourceIds": {
+        "youtube": "dZznmiZYV-A"
+      }
+    },
+    "3684080": {
+      "officialUrl": "https://www.youtube.com/watch?v=-m7ISEuAhac",
+      "sourceIds": {
+        "youtube": "-m7ISEuAhac"
+      }
+    },
+    "3684081": {
+      "officialUrl": "https://www.youtube.com/watch?v=cYRzkzu_zhg",
+      "sourceIds": {
+        "youtube": "cYRzkzu_zhg"
+      }
+    },
+    "3684082": {
+      "officialUrl": "https://www.youtube.com/watch?v=O5wUrGB_6qw",
+      "sourceIds": {
+        "youtube": "O5wUrGB_6qw"
+      }
+    },
+    "3684083": {
+      "officialUrl": "https://www.youtube.com/watch?v=TbZFOtuHpxk",
+      "sourceIds": {
+        "youtube": "TbZFOtuHpxk"
+      }
+    },
+    "3684084": {
+      "officialUrl": "https://www.youtube.com/watch?v=vlez2Dtu95E",
+      "sourceIds": {
+        "youtube": "vlez2Dtu95E"
+      }
+    },
+    "3757257": {
+      "officialUrl": "https://www.youtube.com/watch?v=Q3UDkIECZBY",
+      "sourceIds": {
+        "youtube": "Q3UDkIECZBY"
+      }
+    },
+    "3757258": {
+      "officialUrl": "https://www.youtube.com/watch?v=y6ZYUOmjNbE",
+      "sourceIds": {
+        "youtube": "y6ZYUOmjNbE"
+      }
+    },
+    "3757259": {
+      "officialUrl": "https://www.youtube.com/watch?v=LKG606nBMNo",
+      "sourceIds": {
+        "youtube": "LKG606nBMNo"
+      }
+    },
+    "3783033": {
+      "officialUrl": "https://www.youtube.com/watch?v=BiebKeIUlT4",
+      "sourceIds": {
+        "youtube": "BiebKeIUlT4"
+      }
+    },
+    "3785718": {
+      "officialUrl": "https://www.youtube.com/watch?v=DxgX7inszdQ",
+      "sourceIds": {
+        "youtube": "DxgX7inszdQ"
+      }
+    }
+  },
+  "extraEpisodes": [
+    {
+      "key": "star-trek-fables-and-folklore-the-young-hunter",
+      "seriesKey": "star-trek-fables-and-folklore",
+      "title": "The Young Hunter: A Klingon Folktale",
+      "firstAired": "2003-12-03",
+      "kind": "short",
+      "sourceIds": {
+        "imdb": "tt21087378",
+        "startrek": "klingon-fable-the-legend-of-gorath"
+      },
+      "sourceUrl": "https://www.imdb.com/title/tt21087378/releaseinfo/",
+      "officialUrl": "https://www.startrek.com/videos/klingon-fable-the-legend-of-gorath"
+    },
+    {
+      "key": "star-trek-very-short-treks-skin-a-cat",
+      "seriesKey": "star-trek-very-short-treks",
+      "title": "Skin a Cat",
+      "firstAired": "2023-09-08",
+      "kind": "short",
+      "sourceIds": {
+        "startrek": "very-short-treks-skin-a-cat"
+      },
+      "sourceUrl": "https://www.startrek.com/videos/very-short-treks-skin-a-cat",
+      "officialUrl": "https://www.startrek.com/videos/very-short-treks-skin-a-cat",
+      "memoryAlphaUrl": "https://memory-alpha.fandom.com/wiki/Skin_a_Cat_(episode)"
+    },
+    {
+      "key": "star-trek-very-short-treks-holiday-party",
+      "seriesKey": "star-trek-very-short-treks",
+      "title": "Holiday Party",
+      "firstAired": "2023-09-13",
+      "kind": "short",
+      "sourceIds": {
+        "startrek": "very-short-treks-holiday-party"
+      },
+      "sourceUrl": "https://www.startrek.com/videos/very-short-treks-holiday-party",
+      "officialUrl": "https://www.startrek.com/videos/very-short-treks-holiday-party"
+    },
+    {
+      "key": "star-trek-very-short-treks-worst-contact",
+      "seriesKey": "star-trek-very-short-treks",
+      "title": "Worst Contact",
+      "firstAired": "2023-09-20",
+      "kind": "short",
+      "sourceIds": {
+        "startrek": "very-short-treks-worst-contact"
+      },
+      "sourceUrl": "https://www.startrek.com/videos/very-short-treks-worst-contact",
+      "officialUrl": "https://www.startrek.com/videos/very-short-treks-worst-contact"
+    },
+    {
+      "key": "star-trek-very-short-treks-holograms-all-the-way-down",
+      "seriesKey": "star-trek-very-short-treks",
+      "title": "Holograms All the Way Down",
+      "firstAired": "2023-09-27",
+      "kind": "short",
+      "sourceIds": {
+        "startrek": "very-short-treks-holograms-all-the-way-down"
+      },
+      "sourceUrl": "https://www.startrek.com/videos/very-short-treks-holograms-all-the-way-down",
+      "officialUrl": "https://www.startrek.com/videos/very-short-treks-holograms-all-the-way-down"
+    },
+    {
+      "key": "star-trek-very-short-treks-walk-dont-run",
+      "seriesKey": "star-trek-very-short-treks",
+      "title": "Walk, Don’t Run",
+      "firstAired": "2023-10-04",
+      "kind": "short",
+      "sourceIds": {
+        "startrek": "very-short-treks-walk-dont-run"
+      },
+      "sourceUrl": "https://www.startrek.com/videos/very-short-treks-walk-dont-run",
+      "officialUrl": "https://www.startrek.com/videos/very-short-treks-walk-dont-run"
+    },
+    {
+      "key": "star-trek-scouts-holodeck-rescues-17",
+      "seriesKey": "star-trek-scouts",
+      "seasonKey": "star-trek-scouts-season-2",
+      "number": 7,
+      "title": "Sprocket Leads a Lava Rescue Mission with JR and Roo!",
+      "firstAired": "2026-11-07",
+      "kind": "short",
+      "sourceIds": {
+        "youtube": "T3ppZlgA0u4"
+      },
+      "sourceUrl": "https://www.youtube.com/watch?v=T3ppZlgA0u4",
+      "officialUrl": "https://www.youtube.com/watch?v=T3ppZlgA0u4"
+    },
+    {
+      "key": "star-trek-scouts-holodeck-rescues-18",
+      "seriesKey": "star-trek-scouts",
+      "seasonKey": "star-trek-scouts-season-2",
+      "number": 8,
+      "title": "Scouts Stop Finn’s Slime Pranks!",
+      "firstAired": "2026-11-14",
+      "kind": "short",
+      "sourceIds": {
+        "youtube": "hbfo7SzVde4"
+      },
+      "sourceUrl": "https://www.youtube.com/watch?v=hbfo7SzVde4",
+      "officialUrl": "https://www.youtube.com/watch?v=hbfo7SzVde4"
+    }
+  ]
+}

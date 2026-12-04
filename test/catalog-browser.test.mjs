@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import test from 'node:test';
 import { createCatalogBrowser } from '../src/catalog-browser.mjs';
 import { catalogLexicons } from '../src/catalog-contract.mjs';
-import { buildCatalogRecords, buildDoctorWhoRecords } from '../src/media.mjs';
+import { buildBackfillRecords, buildCatalogRecords, buildDoctorWhoRecords } from '../src/media.mjs';
 import { lexiconCollection, mediaCollections } from '../src/record-contract.mjs';
 import { createEpisodeServer } from '../src/server.mjs';
 
@@ -12,11 +12,12 @@ const pds = 'https://pds.example.com';
 const cid = 'bafyreifzcokgxt5t3bmpmjdpjkbo47m6govgyfz5oj23kqfpz6t7udkm3i';
 const rev = '3n3uh2gmnu32p';
 
-function publicRepo({ doctorWho = false } = {}) {
+function publicRepo({ doctorWho = false, starTrek = false } = {}) {
   const options = { catalogDid: did, publicOrigin: 'https://media.example.com' };
   const entries = [
     ...buildCatalogRecords(options),
     ...(doctorWho ? buildDoctorWhoRecords(options) : []),
+    ...(starTrek ? buildBackfillRecords('star-trek', options) : []),
     ...catalogLexicons.map(lexicon => ({ collection: lexiconCollection, rkey: lexicon.id, record: { ...lexicon, $type: lexiconCollection } })),
   ];
   let clock = 0;
@@ -74,6 +75,13 @@ test('the public catalog reads the entire expanded episode collection and pagina
   assert.match(filtered, /\/catalog\/episode\/doctor-who-1963-tvmaze-324313/);
   const detail = await (await fetch(`${base}/catalog/episode/doctor-who-1963-tvmaze-324313`)).text();
   assert.match(detail, /href="\/episodes\/doctor-who-1963-tvmaze-324313"/);
+});
+
+test('the repository browser can read more than two thousand released episodes', async () => {
+  const { browser } = publicRepo({ doctorWho: true, starTrek: true });
+  const snapshot = await browser.current();
+  assert.equal(snapshot?.records.filter(({ kind }) => kind === 'episode').length, 2060);
+  assert.ok(snapshot.records.some(({ rkey }) => rkey === 'star-trek-very-short-treks'));
 });
 
 test('the public catalog caches one complete anonymous read and reports a failed refresh as unavailable', async () => {

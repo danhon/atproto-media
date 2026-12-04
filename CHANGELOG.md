@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.6
+
+- Add franchise, series, and season browsing for the Whoniverse, Star Trek, and Widow’s Bay. Recognized episode aliases resolve to existing episode addresses and share pages.
+- Backfill Star Trek television and web installments, including both Short Treks series, and add separately sourced film and audio inventories.
+
 ## 0.1.0-alpha.5
 
 - Backfill 1,046 Doctor Who releases, including the complete main television run through 2025 and 154 supplemental releases. Add browseable season groups, paginated record results, episode discussions, and source attribution.

@@ -2,14 +2,14 @@ import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { isStringFormat } from '@atproto/lex';
 import { catalogLexicons } from './catalog-contract.mjs';
-import { buildCatalogRecords, buildDoctorWhoRecords } from './media.mjs';
+import { buildBackfillRecords, buildCatalogRecords, catalogBackfillScopes } from './media.mjs';
 import { listRepositoryRecords, publicRepoFetch, readRepositoryHead, repoRequest, resolvePublisher } from './publisher-repo.mjs';
 import { lexiconCollection } from './record-contract.mjs';
 
 export { lexiconCollection } from './record-contract.mjs';
 
 const writeBatchSize = 100;
-const backfillCollectionLimit = 2_000;
+const backfillCollectionLimit = 3_000;
 
 function recordMatches(entry, current, did) {
   const { collection, rkey, record } = entry;
@@ -71,8 +71,12 @@ async function createRecords(entries, { did, pds, fetcher, token, head, requireC
   return latest;
 }
 
-export async function publishCatalog({ did, handle, publicOrigin, expectedPds, authorityDid, appPassword, doctorWho = false,
+export async function publishCatalog({ did, handle, publicOrigin, expectedPds, authorityDid, appPassword, scope, maxCreates = Infinity,
   fetcher = publicRepoFetch }) {
+  if (scope !== undefined && !catalogBackfillScopes.includes(scope)) throw new Error('Unknown catalog backfill scope');
+  if (maxCreates !== Infinity && (!scope || !Number.isSafeInteger(maxCreates) || maxCreates < 1)) {
+    throw new Error('maxCreates must be a positive integer for a backfill');
+  }
   if (!isStringFormat(handle, 'handle') || authorityDid !== did) throw new Error('Catalog handle or Lexicon DNS authority did not match');
   const base = new URL(publicOrigin);
   if (base.protocol !== 'https:' || base.href !== `${base.origin}/`) throw new Error('PUBLIC_URL must be an HTTPS origin');
@@ -81,17 +85,17 @@ export async function publishCatalog({ did, handle, publicOrigin, expectedPds, a
   const resolution = await repoRequest(fetcher, 'https://public.api.bsky.app', 'com.atproto.identity.resolveHandle', { query: { handle } });
   if (resolution.did !== did) throw new Error('Catalog handle did not resolve to the expected DID');
 
-  const schemas = doctorWho ? [] : catalogLexicons.map(schema => ({
+  const schemas = scope ? [] : catalogLexicons.map(schema => ({
     collection: lexiconCollection,
     rkey: schema.id,
     record: { $type: lexiconCollection, ...schema },
   }));
-  const buildRecords = doctorWho ? buildDoctorWhoRecords : buildCatalogRecords;
-  const records = buildRecords({ catalogDid: did, publicOrigin: base.origin });
+  const catalog = { catalogDid: did, publicOrigin: base.origin };
+  const records = scope ? buildBackfillRecords(scope, catalog) : buildCatalogRecords(catalog);
   const manifest = [...schemas, ...records];
   const manifestHash = createHash('sha256').update(JSON.stringify(manifest)).digest('hex');
   const repo = { did, pds, fetcher };
-  const findMissing = doctorWho ? missingBackfillRecords : missingRecords;
+  const findMissing = scope ? missingBackfillRecords : missingRecords;
   const head = await readRepositoryHead(did, pds, fetcher);
   const missing = await findMissing(manifest, repo);
   const confirmed = await readRepositoryHead(did, pds, fetcher);
@@ -105,15 +109,18 @@ export async function publishCatalog({ did, handle, publicOrigin, expectedPds, a
     body: { identifier: did, password: appPassword },
   });
   if (session.did !== did || typeof session.accessJwt !== 'string' || !session.accessJwt) throw new Error('PDS returned a session for an unexpected account');
-  const committed = await createRecords(missing, { ...repo, token: session.accessJwt, head: confirmed, requireCommit: doctorWho });
+  const batch = missing.slice(0, maxCreates);
+  const committed = await createRecords(batch, { ...repo, token: session.accessJwt, head: confirmed, requireCommit: Boolean(scope) });
   const written = await readRepositoryHead(did, pds, fetcher);
   if (committed && !sameHead(committed, written)) {
     throw new Error('Catalog repository changed before verification. Run the dry run again.');
   }
   const unverified = await findMissing(manifest, repo);
   const verified = await readRepositoryHead(did, pds, fetcher);
-  if (unverified.length || !sameHead(verified, written)) {
+  if (!isDeepStrictEqual(unverified, missing.slice(batch.length)) || !sameHead(verified, written)) {
     throw new Error('PDS writes could not be confirmed at a stable public repository head. Run the dry run again.');
   }
-  return { ...result, status: 'verified', created: missing.length };
+  return unverified.length
+    ? { ...result, status: 'verified-partial', created: batch.length, remaining: unverified.length }
+    : { ...result, status: 'verified', created: batch.length };
 }
