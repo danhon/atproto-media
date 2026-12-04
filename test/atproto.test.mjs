@@ -26,6 +26,17 @@ test('OAuth publishes only the public ES256 key and requests a personal watch Sp
   assert.ok(!Object.hasOwn(at.jwks.keys[0], 'd'));
 });
 
+test('the watch check uses a different OAuth client and only read and clear permissions', async t => {
+  const key = await JoseKey.generate(['ES256'], 'test-key');
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const watchCheck = await buildAtproto({ origin: 'https://pilot.example.com', privateJwk: JSON.stringify(key.privateJwk), store, watchCheck: true });
+  assert.equal(watchCheck.clientMetadata.client_id, 'https://pilot.example.com/watch-check/oauth-client-metadata.json');
+  assert.deepEqual(watchCheck.clientMetadata.redirect_uris, ['https://pilot.example.com/watch-check/oauth/callback']);
+  assert.equal(watchCheck.clientMetadata.jwks_uri, 'https://pilot.example.com/.well-known/jwks.json');
+  assert.equal(watchCheck.scope, `atproto space:${WATCH_SPACE}?authority=self&skey=self&collection=${WATCH_COLLECTION}&action=read_self&action=delete`);
+});
+
 function nativeReactionFixture() {
   const reactionUri = `at://${TEST_DID}/com.verylittlegravitas.media.reply/native-one`;
   const profileUri = `at://${TEST_DID}/app.bsky.actor.profile/self`;

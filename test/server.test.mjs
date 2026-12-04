@@ -210,3 +210,22 @@ test('documentation-only mode serves public docs without creating a demo browser
   assert.equal((await fetch(`${origin}/episodes/73-yards`)).status, 404);
   assert.equal((await fetch(`${origin}/login`, { method: 'POST' })).status, 404);
 });
+
+test('the second watch client has a separate browser session and rejects an anonymous clear', async t => {
+  const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const watchCheck = { clientMetadata: { scope: 'watch-test' }, client: {}, scope: 'watch-test' };
+  const { origin } = await pilot(t, { catalogDid: did, pilotTester: { did, handle: 'tester.example' }, watchCheck, pilotKem: async () => ({ hasKem: true }) });
+  const response = await fetch(`${origin}/watch-check`);
+  const html = await response.text();
+  const cookie = response.headers.get('set-cookie');
+  assert.match(cookie, /^media_watch_check=/);
+  assert.match(cookie, /Path=\/watch-check;/);
+  assert.match(html, /Sign in as the pilot test account/);
+  const csrf = /name="_csrf" value="([a-f0-9]+)"/.exec(html)[1];
+  const clear = await fetch(`${origin}/watch-check/clear`, {
+    method: 'POST', headers: { origin, cookie: cookie.split(';')[0] }, body: new URLSearchParams({ _csrf: csrf }),
+  });
+  assert.equal(clear.status, 403);
+  const metadata = await fetch(`${origin}/watch-check/oauth-client-metadata.json`);
+  assert.deepEqual(await metadata.json(), watchCheck.clientMetadata);
+});

@@ -37,7 +37,10 @@ export async function resolvePublisher(did, fetcher = publicRepoFetch, signal) {
   if (services?.length !== 1 || services[0].type !== 'AtprotoPersonalDataServer') throw new Error('Expected one publisher PDS');
   const pds = new URL(services[0].serviceEndpoint);
   if (pds.protocol !== 'https:' || pds.port || pds.href !== `${pds.origin}/`) throw new Error('Expected a public HTTPS PDS origin');
-  return { origin: pds.origin, aliases: document.alsoKnownAs ?? [] };
+  const hasKem = Array.isArray(document.verificationMethod) && document.verificationMethod.some(key => (
+    (key?.id === `${did}#atproto_kem` || key?.id === '#atproto_kem') && typeof key.publicKeyMultibase === 'string' && key.publicKeyMultibase.length > 0
+  ));
+  return { origin: pds.origin, aliases: document.alsoKnownAs ?? [], hasKem };
 }
 
 export async function readRepositoryHead(did, origin, fetcher = publicRepoFetch, signal) {

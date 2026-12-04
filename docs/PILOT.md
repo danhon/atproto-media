@@ -27,6 +27,7 @@ Open the local demo at `http://127.0.0.1:3000/`. The app uses `.data/demo.sqlite
 | `PUBLIC_CATALOG_DID` | Optional publisher DID for the signed-out `/catalog` browser. It fetches published records from the publisher’s PDS and works in documentation-only mode. |
 | `AT_OAUTH_PRIVATE_JWK` | Private ES256 signing key for the OAuth client. Keep the key in deployment secrets. |
 | `DIRECTORY_MODERATOR_DIDS` | Optional comma-separated list of accounts allowed to moderate the directory. |
+| `PILOT_TEST_DID` and `PILOT_TEST_HANDLE` | Optional restriction to the designated test account for OAuth, reactions, and the second private watch client. The episode pages remain public. |
 | `MAPPING_PUBLISHER_DIDS` | Up to four trusted publisher DIDs, comma separated. A full live instance defaults to the catalog DID. Its resolver accepts repository snapshots for up to 60 seconds, with up to 200 records per publisher. If a selected publisher cannot be checked, the resolver withholds its results and reports unavailable. |
 | `DB_PATH` | Path to the SQLite database used by the app. |
 | `PORT` and `BIND_HOST` | Listener settings. Demo mode accepts only a loopback bind. |
@@ -39,6 +40,8 @@ Run `npm run oauth:key --silent` in a trusted environment to generate the OAuth 
 The Docker image runs the live app as a non-root user. Provide the live settings and persist `/data` between runs. Publish the Lexicons through a domain and repo under the namespace authority before treating private Spaces and third-party schema resolution as verified. [Lexicon resolution](https://atproto.com/specs/lexicon)
 
 ## Live acceptance checks
+
+Use the [live acceptance checklist](LIVE-ACCEPTANCE.md) for the public checker, exact test steps, and what evidence to record. The watch check waits for the test account’s `#atproto_kem` key. If the account signed in before its PDS added that key, sign out and back in to grant Space access once ready.
 
 - In a controlled public Bluesky post, share either the BBC or IMDb episode link. Submit that post’s Bluesky URL on the episode page and list it through the directory review queue. Test a root post and a reply. Change the author’s logged-out visibility and verify that the post disappears for guests after the change is recognized. [Bluesky visibility preferences](https://bsky.network/docs/about-bluesky-content/visibility-preferences/)
 - Verify browser OAuth, a public reaction write, and a PDS read with the designated Bluesky-hosted test account. Blacksky-hosted account verification is deferred. Keep restricted content out of all public results. [Blacksky-Only Posts](https://docs.blacksky.community/using-blacksky/posts-and-feed/blacksky-only-posts)

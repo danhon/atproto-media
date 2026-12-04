@@ -11,6 +11,8 @@ services:
       PUBLIC_CATALOG_DID: ${PUBLIC_CATALOG_DID:-}
       AT_OAUTH_PRIVATE_JWK: ${AT_OAUTH_PRIVATE_JWK:-}
       DIRECTORY_MODERATOR_DIDS: ${DIRECTORY_MODERATOR_DIDS:-}
+      PILOT_TEST_DID: ${PILOT_TEST_DID:-}
+      PILOT_TEST_HANDLE: ${PILOT_TEST_HANDLE:-}
     volumes:
       - media-data:/data
     healthcheck:

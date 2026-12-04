@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Media Discussions Public Reads",
-    "version": "0.1.0-alpha.3",
+    "version": "0.1.0-alpha.4",
     "description": "Read-only tools for the alpha pilot. A docs-only host serves documentation, Lexicons, and health. Episode, resolver, and catalog operations require a full app. Check /api/healthz for a deployment's software version."
   },
   "servers": [
@@ -30,7 +30,7 @@
                   "required": ["status", "version"],
                   "properties": {
                     "status": { "const": "ok" },
-                    "version": { "type": "string", "example": "0.1.0-alpha.3" },
+                    "version": { "type": "string", "example": "0.1.0-alpha.4" },
                     "sha": { "type": "string", "description": "Build revision where supplied." }
                   }
                 }

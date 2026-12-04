@@ -13,16 +13,19 @@ function sdkStore(store, namespace, ttl = null) {
   };
 }
 
-export async function buildAtproto({ origin, privateJwk, store, watchSupport }) {
-  const scope = [
+export async function buildAtproto({ origin, privateJwk, store, watchSupport, watchCheck = false }) {
+  const prefix = watchCheck ? '/watch-check' : '';
+  const scope = (watchCheck ? [
+    'atproto', `space:${WATCH_SPACE}?authority=self&skey=self&collection=${WATCH_COLLECTION}&action=read_self&action=delete`,
+  ] : [
     'atproto', `repo:${REPLY_COLLECTION}`,
     ...(watchSupport ? [`space:${WATCH_SPACE}?authority=self&skey=self&collection=${WATCH_COLLECTION}&action=read_self&action=create&action=delete&manage=create`] : []),
-  ].join(' ');
+  ]).join(' ');
   const clientMetadata = {
-    client_id: `${origin}/oauth-client-metadata.json`,
-    client_name: 'Media Discussions',
-    client_uri: origin,
-    redirect_uris: [`${origin}/oauth/callback`],
+    client_id: `${origin}${prefix}/oauth-client-metadata.json`,
+    client_name: watchCheck ? 'Media Discussions Watch Check' : 'Media Discussions',
+    client_uri: `${origin}${prefix}`,
+    redirect_uris: [`${origin}${prefix}/oauth/callback`],
     grant_types: ['authorization_code', 'refresh_token'],
     response_types: ['code'],
     application_type: 'web',
@@ -42,8 +45,8 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport }) 
     clientMetadata,
     keyset: new Keyset([key]),
     requestLock: requestLocalLock,
-    stateStore: sdkStore(store, 'oauth-state', 10 * 60 * 1000),
-    sessionStore: sdkStore(store, 'oauth-session'),
+    stateStore: sdkStore(store, watchCheck ? 'watch-check-oauth-state' : 'oauth-state', 10 * 60 * 1000),
+    sessionStore: sdkStore(store, watchCheck ? 'watch-check-oauth-session' : 'oauth-session'),
   });
   const jwks = { keys: [{ kty, crv, x, y, kid, alg: 'ES256', use: 'sig' }] };
   return { client, clientMetadata, jwks, scope, watchSupport };

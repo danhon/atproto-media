@@ -218,7 +218,7 @@ export function renderLexiconReference({ kind = null, version }) {
       <nav aria-label="Lexicon reference">${navigation}</nav>
     </header>
     <main>${schema ? detail(kind, schema) : overview()}</main>
-    <footer><a href="${schema ? '/docs' : '/docs/agents.md'}">${schema ? 'Interoperability docs' : 'Agent implementation guide'}</a></footer>
+    <footer><a href="${schema ? '/docs' : '/docs/agents.md'}">${schema ? 'Interoperability docs' : 'Agent implementation guide'}</a> · <a href="https://github.com/danhon/atproto-media/tree/v0.1.0-alpha.3/lexicons">Schema source</a> · <a href="https://github.com/danhon/atproto-media/issues/24">Give Lexicon feedback</a></footer>
   </div>
 </body>
 </html>`;

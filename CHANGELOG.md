@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.4
+
+- Enable the public episode pilot with a designated test account, a separate OAuth client for private watch verification, and a public health and share-preview checker.
+
 ## 0.1.0-alpha.3
 
 - Add a searchable, signed-out browser for the published catalog, with hierarchy, mapping details, and links to the publisher’s records.

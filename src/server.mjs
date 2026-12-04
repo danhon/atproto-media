@@ -14,10 +14,14 @@ import { mappingTargets, matchMappingClaims, normalizeEpisodeLink } from './mapp
 import { isStringFormat } from '@atproto/lex';
 import { catalogBrowserKinds, createCatalogBrowser } from './catalog-browser.mjs';
 import { renderCatalogPage, renderCatalogRecord, renderCatalogUnavailable } from './catalog-view.mjs';
+import { checkPilotWatch, renderWatchCheck } from './watch-check.mjs';
+import { resolvePublisher } from './publisher-repo.mjs';
 import { documentation, version } from './public-docs.mjs';
 
 const DEFAULT_EPISODE = '73-yards';
 const COOKIE = 'media_pilot';
+const mainBrowser = { cookie: COOKIE, path: '/', bucket: 'browser' };
+const checkBrowser = { cookie: 'media_watch_check', path: '/watch-check', bucket: 'watch-check-browser' };
 const BROWSER_TTL = 7 * 24 * 60 * 60 * 1000;
 const assets = new Map([
   ['/style.css', 'text/css; charset=utf-8'],
@@ -71,20 +75,20 @@ function episodePath(id, notice) {
   return `/episodes/${id}${notice ? `?notice=${notice}` : ''}`;
 }
 
-function setBrowser(res, id, secure) {
-  res.setHeader('Set-Cookie', `${COOKIE}=${id ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${id ? BROWSER_TTL / 1000 : 0}${secure ? '; Secure' : ''}`);
+function setBrowser(res, id, secure, session = mainBrowser) {
+  res.setHeader('Set-Cookie', `${session.cookie}=${id ?? ''}; Path=${session.path}; HttpOnly; SameSite=Lax; Max-Age=${id ? BROWSER_TTL / 1000 : 0}${secure ? '; Secure' : ''}`);
 }
 
-function readBrowser(req, store) {
-  const raw = req.headers.cookie?.split(';').map(value => value.trim()).find(value => value.startsWith(`${COOKIE}=`));
-  const id = raw?.slice(COOKIE.length + 1);
-  return /^[a-f0-9]{64}$/.test(id ?? '') ? store.get('browser', id) : undefined;
+function readBrowser(req, store, session = mainBrowser) {
+  const raw = req.headers.cookie?.split(';').map(value => value.trim()).find(value => value.startsWith(`${session.cookie}=`));
+  const id = raw?.slice(session.cookie.length + 1);
+  return /^[a-f0-9]{64}$/.test(id ?? '') ? store.get(session.bucket, id) : undefined;
 }
 
-function newBrowser(store, res, secure, viewer = null) {
+function newBrowser(store, res, secure, viewer = null, session = mainBrowser) {
   const browser = { id: randomBytes(32).toString('hex'), csrf: randomBytes(32).toString('hex'), viewer };
-  store.set('browser', browser.id, browser, Date.now() + BROWSER_TTL);
-  setBrowser(res, browser.id, secure);
+  store.set(session.bucket, browser.id, browser, Date.now() + BROWSER_TTL);
+  setBrowser(res, browser.id, secure, session);
   return browser;
 }
 
@@ -139,7 +143,8 @@ async function visibleSelections(entries, check) {
 }
 
 export function createEpisodeServer({ origin, store, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
-  inspector = inspectBlueskyPost, mappingDirectory, mappingPublisherDids = [], catalogBrowser }) {
+  inspector = inspectBlueskyPost, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
+  pilotKem = resolvePublisher }) {
   const live = Boolean(at);
   const allMedia = docsOnly ? [] : listPilotEpisodes({ catalogDid, publicOrigin: origin });
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
@@ -148,6 +153,52 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
   const mediaOptions = { catalogDid, publicOrigin: origin };
   const fixtureClaims = mappingPublisherDids.includes(catalogDid) ? [] : allMedia.flatMap(view => view.mappings);
   const trustedPublishers = [catalogDid ?? null, ...mappingPublisherDids];
+  let kem;
+  async function pilotCanWatch() {
+    if (!pilotTester) return true;
+    if (!kem || kem.until <= Date.now()) {
+      kem = { until: Date.now() + 60_000, available: pilotKem(pilotTester.did).then(result => result.hasKem === true).catch(() => false) };
+    }
+    return kem.available;
+  }
+
+  async function serveWatchCheck(req, res, path, head) {
+    if (!watchCheck || !pilotTester) return send(res, 404, 'Not found', undefined, head);
+    const pathname = path.pathname;
+    const browser = readBrowser(req, store, checkBrowser);
+    const subject = byId.get(DEFAULT_EPISODE)?.episode.uri;
+    if (req.method === 'GET' || head) {
+      if (pathname === '/watch-check/oauth-client-metadata.json') return json(res, 200, watchCheck.clientMetadata, head);
+      if (!head && pathname === '/watch-check/oauth/callback') {
+        if (!browser || path.searchParams.get('state') !== browser.id) return send(res, 400, 'Watch check sign-in expired.');
+        const result = await watchCheck.client.callback(path.searchParams);
+        if (result.state !== browser.id || result.session.did !== pilotTester.did) return send(res, 403, 'The pilot test account is required.');
+        store.delete(checkBrowser.bucket, browser.id);
+        newBrowser(store, res, true, { did: result.session.did }, checkBrowser);
+        return redirect(res, '/watch-check');
+      }
+      if (pathname !== '/watch-check') return send(res, 404, 'Not found', undefined, head);
+      if (head) return send(res, 200, '', 'text/html; charset=utf-8', head);
+      if (!await pilotCanWatch()) return send(res, 200, renderWatchCheck({ accountReady: false }), 'text/html; charset=utf-8');
+      const state = browser ?? newBrowser(store, res, true, null, checkBrowser);
+      const signedIn = state.viewer?.did === pilotTester.did;
+      const watched = signedIn ? await checkPilotWatch(watchCheck.client, pilotTester.did, subject).catch(() => null) : null;
+      return send(res, 200, renderWatchCheck({ csrf: state.csrf, signedIn, watched, cleared: state.cleared }), 'text/html; charset=utf-8');
+    }
+    if (req.method !== 'POST' || !['/watch-check/login', '/watch-check/clear'].includes(pathname)) return send(res, 404, 'Not found');
+    if (req.headers.origin !== origin || !validCsrf((await readForm(req))?.get('_csrf'), browser)) return send(res, 403, 'Form expired.');
+    if (!await pilotCanWatch()) return send(res, 503, 'The pilot account’s Spaces key is unavailable.');
+    if (pathname === '/watch-check/login') {
+      store.delete(checkBrowser.bucket, browser.id);
+      const attempt = newBrowser(store, res, true, null, checkBrowser);
+      const url = await watchCheck.client.authorize(pilotTester.handle, { state: attempt.id, scope: watchCheck.scope });
+      return redirect(res, url.href);
+    }
+    if (browser.viewer?.did !== pilotTester.did) return send(res, 403, 'The pilot test account is required.');
+    await checkPilotWatch(watchCheck.client, pilotTester.did, subject, { clear: true });
+    store.set(checkBrowser.bucket, browser.id, { ...browser, cleared: true }, Date.now() + BROWSER_TTL);
+    return redirect(res, '/watch-check');
+  }
 
   async function mappingSnapshot() {
     const upstream = mappingDirectory ? await mappingDirectory.current() : { available: true, claims: [] };
@@ -172,6 +223,9 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     try {
       const path = new URL(req.url, origin);
       if (path.origin !== origin) return send(res, 400, 'Invalid request', undefined, head);
+      if (!docsOnly && (path.pathname === '/watch-check' || path.pathname.startsWith('/watch-check/'))) {
+        return await serveWatchCheck(req, res, path, head);
+      }
       if (req.method === 'GET' || head) {
         if (path.pathname === '/') return redirect(res, docsOnly ? '/docs' : episodePath(DEFAULT_EPISODE));
         if (path.pathname === '/api/healthz') return json(res, 200, { status: 'ok', sha: process.env.GIT_SHA ?? 'dev', version }, head);
@@ -232,6 +286,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           try {
             const result = await at.client.callback(path.searchParams);
             if (result.state !== browser.id || result.session.did === undefined) return send(res, 400, 'OAuth session mismatch.');
+            if (pilotTester && result.session.did !== pilotTester.did) return send(res, 403, 'The pilot test account is required.');
             store.delete('browser', browser.id);
             newBrowser(store, res, live, { did: result.session.did });
             return redirect(res, episodePath(browser.episodeId ?? DEFAULT_EPISODE, 'signed-in'));
@@ -277,6 +332,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         const browser = readBrowser(req, store) ?? newBrowser(store, res, live);
         const viewer = browser.viewer;
         const moderator = viewer && (!live || modAccounts.has(viewer.did));
+        const watchAvailable = !live || Boolean(viewer && at.watchSupport && await pilotCanWatch());
         const [replies, mentions, watching] = await Promise.all([
           visibleSelections(store.list(repliesFor(episode.id), 25, 'listed'), entry => nativeReply(entry, episode, fetchImpl)),
           visibleSelections(store.list(mentionsFor(episode.id), 30, 'listed'), async entry => {
@@ -284,7 +340,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
             if (result.status !== 'eligible') return null;
             return { title: result.post.isReply ? 'Bluesky reply' : 'Bluesky discussion', url: result.post.url, author: result.post.author, createdAt: result.post.createdAt };
           }),
-          viewer && (live && at.watchSupport ? at.watchSupport.get(viewer, media, at.client)
+          viewer && (live && watchAvailable ? at.watchSupport.get(viewer, media, at.client)
             .catch(error => error instanceof WatchSpaceUnconfirmedError ? 'unconfirmed' : null)
             : !live && Boolean(store.get(watchedBy(viewer), episode.id)?.watched)),
         ]);
@@ -295,9 +351,9 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           showDescription: series.description,
           episodes: allMedia.map(({ episode, series }) => ({ slug: episode.id, title: episode.title, seriesTitle: series.title })),
           links: discussions.map(link => ({ ...link, spoilerPolicy: link.spoilers })),
-          replies, mentions, viewer, watching: watching === true, enableWatch: !live || Boolean(at.watchSupport && (!viewer || watching !== null)),
+          replies, mentions, viewer, watching: watching === true, enableWatch: watchAvailable && watching !== null,
           csrfToken: browser.csrf, notice: Object.hasOwn(messages, notice) ? messages[notice] : '', demoMode: !live,
-          error: viewer && live && (watching === null || watching === 'unconfirmed') ? 'Private watch history is unavailable.' : '',
+          error: viewer && live && (!watchAvailable || watching === null || watching === 'unconfirmed') ? 'Private watch history is unavailable.' : '',
           canModerate: Boolean(moderator),
           reviewQueue: moderator ? store.list(mentionsFor(episode.id), 30, 'pending') : [],
           moderationEntries: moderator ? store.list(mentionsFor(episode.id), 30, 'listed') : [],
@@ -319,10 +375,12 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         const handle = parseHandle(form.get('handle'));
         if (!handle) return back('invalid-handle');
         if (at) {
+          if (pilotTester && handle !== pilotTester.handle) return send(res, 403, 'The pilot test account is required.');
           store.delete('browser', browser.id);
           const attempt = newBrowser(store, res, live);
           store.set('browser', attempt.id, { ...attempt, episodeId: id }, Date.now() + BROWSER_TTL);
-          return redirect(res, (await at.client.authorize(handle, { state: attempt.id, scope: at.scope })).href);
+          const scope = await pilotCanWatch() ? at.scope : at.scope.split(' ').filter(permission => !permission.startsWith('space:')).join(' ');
+          return redirect(res, (await at.client.authorize(handle, { state: attempt.id, scope })).href);
         }
         store.delete('browser', browser.id);
         newBrowser(store, res, false, { handle, did: `demo:${handle}` });
@@ -385,7 +443,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       if (path.pathname === '/episode/watch') {
         const watched = form.get('watched') === 'true';
         if (at) {
-          if (!at.watchSupport) return send(res, 503, 'Private Spaces are unavailable.');
+          if (!at.watchSupport || !await pilotCanWatch()) return send(res, 503, 'Private Spaces are unavailable.');
           try { await at.watchSupport.set(viewer, media, watched, at.client); } catch { return back('watch-unavailable'); }
         } else store.set(watchedBy(viewer), id, { watched });
         return back('watch-saved');
@@ -411,13 +469,17 @@ export async function start(env = process.env) {
   }
   const store = docsOnly ? null : openStore(env.DB_PATH || `.data/${live ? 'live' : 'demo'}.sqlite`);
   const at = live && !docsOnly ? await buildAtproto({ origin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, watchSupport: personalWatch }) : null;
+  const pilotTester = at && env.PILOT_TEST_DID ? { did: env.PILOT_TEST_DID, handle: parseHandle(env.PILOT_TEST_HANDLE) } : undefined;
+  if (pilotTester && (!isActorDid(pilotTester.did) || !pilotTester.handle)) throw new Error('Pilot tester must have a DID and a valid handle');
+  const watchCheck = pilotTester ? await buildAtproto({ origin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, watchCheck: true }) : undefined;
   const mappingPublisherDids = live && !docsOnly
     ? (env.MAPPING_PUBLISHER_DIDS ?? env.AT_CATALOG_DID).split(',').map(did => did.trim()).filter(Boolean) : [];
   const mappingDirectory = mappingPublisherDids.length ? createMappingDirectory(mappingPublisherDids) : undefined;
   const publicCatalogDid = env.PUBLIC_CATALOG_DID || (!docsOnly ? env.AT_CATALOG_DID : undefined);
   const catalogBrowser = publicCatalogDid ? createCatalogBrowser(publicCatalogDid) : undefined;
   const server = createEpisodeServer({ origin, store, at, docsOnly, catalogDid: env.AT_CATALOG_DID || undefined,
-    moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()), mappingDirectory, mappingPublisherDids, catalogBrowser });
+    moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()), mappingDirectory, mappingPublisherDids, catalogBrowser,
+    pilotTester, watchCheck });
   server.on('close', () => store?.close());
   const mode = docsOnly ? 'docs' : live ? 'live' : 'demo';
   server.listen(port, host, () => console.log(`Media Discussions ${version} ${mode} listening at ${origin}`));
