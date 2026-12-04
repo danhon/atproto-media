@@ -134,7 +134,7 @@ async function visibleSelections(entries, check) {
 
 export function createEpisodeServer({ origin, store, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch, inspector = inspectBlueskyPost }) {
   const live = Boolean(at);
-  const allMedia = listPilotEpisodes({ catalogDid, publicOrigin: origin });
+  const allMedia = docsOnly ? [] : listPilotEpisodes({ catalogDid, publicOrigin: origin });
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
   const modAccounts = new Set(moderators);
   const mediaOptions = { catalogDid, publicOrigin: origin };
@@ -339,7 +339,7 @@ export async function start(env = process.env) {
   }
   const store = docsOnly ? null : openStore(env.DB_PATH || `.data/${live ? 'live' : 'demo'}.sqlite`);
   const at = live && !docsOnly ? await buildAtproto({ origin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, watchSupport: personalWatch }) : null;
-  const server = createEpisodeServer({ origin, store, at, docsOnly, catalogDid: env.AT_CATALOG_DID, moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()) });
+  const server = createEpisodeServer({ origin, store, at, docsOnly, catalogDid: env.AT_CATALOG_DID || undefined, moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()) });
   server.on('close', () => store?.close());
   const mode = docsOnly ? 'docs' : live ? 'live' : 'demo';
   server.listen(port, host, () => console.log(`Media Discussions ${version} ${mode} listening at ${origin}`));

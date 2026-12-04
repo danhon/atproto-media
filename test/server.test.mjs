@@ -142,7 +142,7 @@ test('guests can discover the versioned public specification and download each c
 });
 
 test('documentation-only mode serves public docs without creating a demo browser session', async t => {
-  const { origin } = await pilot(t, { docsOnly: true, store: null });
+  const { origin } = await pilot(t, { docsOnly: true, store: null, catalogDid: '' });
   const redirect = await fetch(`${origin}/`, { redirect: 'manual' });
   assert.equal(redirect.headers.get('location'), '/docs');
   const docs = await fetch(`${origin}/docs`);
