@@ -53,14 +53,47 @@ test('episode aliases require the matching franchise and catalog parent', () => 
   assert.equal(navigation.get('/franchises/star-trek/series/doctor-who-2023/seasons/1/episodes/4'), null);
 });
 
-test('duplicate episode numbers have no alias while distinct stable keys still work', () => {
+test('existing episode aliases survive season moves and reuse of a display number', () => {
   const lodging = createPilotMedia({ episodeId: 'widows-bay-s01e02', publicOrigin: origin });
   const swim = createPilotMedia({ episodeId: 'widows-bay-s01e03', publicOrigin: origin });
+  lodging.season = { ...lodging.season, key: 'widows-bay-season-2', number: 2 };
+  lodging.episode.episodeNumber = 17;
   swim.episode.episodeNumber = 2;
   const duplicate = createFranchiseNavigation([lodging, swim]);
-  assert.equal(duplicate.get('/series/widows-bay/seasons/1/episodes/2'), null);
+  assert.deepEqual(duplicate.get('/series/widows-bay/seasons/1/episodes/2'),
+    { episodePath: '/episodes/widows-bay-s01e02' });
+  assert.equal(duplicate.get('/series/widows-bay/seasons/2/episodes/17'), null);
   assert.deepEqual(duplicate.get('/series/widows-bay/seasons/1/episodes/widows-bay-s01e03'),
     { episodePath: '/episodes/widows-bay-s01e03' });
+});
+
+test('season browse paths can use record keys when season numbers are repeated or absent', () => {
+  const lodging = createPilotMedia({ episodeId: 'widows-bay-s01e02', publicOrigin: origin });
+  const swim = createPilotMedia({ episodeId: 'widows-bay-s01e03', publicOrigin: origin });
+  const first = createPilotMedia({ episodeId: 'widows-bay-s01e01', publicOrigin: origin });
+  swim.season.key = 'widows-bay:season-a';
+  first.season.key = 'widows-bay:season-b';
+  delete first.season.number;
+  const browse = createFranchiseNavigation([lodging, swim, first]);
+  const show = '/catalog/show/widows-bay';
+  assert.equal(browse.get(`${show}/season/1`), null);
+  for (const { episode, season } of [lodging, swim, first]) {
+    const path = `${show}/season/key/${season.key}`;
+    assert.ok(browse.get(show).html.includes(`href="${path}"`));
+    assert.ok(browse.get(path).html.includes(`href="${episode.path}"`));
+  }
+});
+
+test('a foreign publisher or replacement record cannot inherit a retired local permalink', () => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const foreign = createPilotMedia({ episodeId: 'widows-bay-s01e02', publicOrigin: origin, catalogDid: 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb' });
+  const replacement = createPilotMedia({ episodeId: 'widows-bay-s01e03', publicOrigin: origin, catalogDid });
+  replacement.episode.path = foreign.episode.path;
+  assert.throws(() => createFranchiseNavigation([replacement], { catalogDid }), /Cannot reuse published episode path/);
+  const browse = createFranchiseNavigation([foreign], { catalogDid });
+  assert.deepEqual(browse.get(foreign.episode.path), { retiredEpisode: true });
+  assert.equal(browse.resolveFirstParty(origin + foreign.episode.path, origin), null);
+  assert.equal(browse.get('/series/widows-bay/seasons/1/episodes/2'), null);
 });
 
 test('an installment with no ordinal resolves through its stable key', () => {
@@ -74,8 +107,10 @@ test('an installment with no ordinal resolves through its stable key', () => {
 
 test('URL resolution converts only supported aliases on the configured origin', () => {
   const alias = '/series/widows-bay/seasons/1/episodes/2';
-  assert.equal(navigation.resolveUrl(`${origin}${alias}?utm_source=example#about`, origin),
-    `${origin}/episodes/widows-bay-s01e02`);
+  assert.equal(navigation.resolveFirstParty(`${origin}${alias}?utm_source=example#about`, origin)?.path,
+    '/episodes/widows-bay-s01e02');
+  assert.equal(navigation.resolveFirstParty(`${origin}/episodes/widows-bay-s01e02`, origin)?.path,
+    '/episodes/widows-bay-s01e02');
   for (const input of [
     `https://archive.example${alias}`,
     `https://media.example:444${alias}`,
@@ -83,9 +118,8 @@ test('URL resolution converts only supported aliases on the configured origin', 
     `${origin}${alias}/related`,
     `${origin}/browse/..${alias}`,
     `${origin}\\.${alias}`,
-    `${origin}/episodes/widows-bay-s01e02`,
     alias,
-  ]) assert.equal(navigation.resolveUrl(input, origin), input);
+  ]) assert.equal(navigation.resolveFirstParty(input, origin), null);
 });
 
 test('episode breadcrumbs retain franchise and season context', () => {

@@ -15,7 +15,7 @@ async function pilot(t, options = {}) {
   const port = address.address().port;
   await new Promise(resolve => address.close(resolve));
   const origin = `http://127.0.0.1:${port}`;
-  const server = createEpisodeServer({ store, origin, ...options });
+  const server = createEpisodeServer({ store, origin, staticInspector: async () => false, ...options });
   server.listen(port, '127.0.0.1');
   await once(server, 'listening');
   t.after(async () => {
@@ -48,7 +48,7 @@ function browser(origin) {
 }
 
 test('guests get a canonical share card, source links and ten Widow’s Bay pages with Apple watch links', async t => {
-  const { origin } = await pilot(t);
+  const { origin } = await pilot(t, { staticInspector: async () => true });
   const guest = browser(origin);
   const { html } = await guest.page();
   assert.match(html, /property="og:title"/);
@@ -65,6 +65,25 @@ test('guests get a canonical share card, source links and ten Widow’s Bay page
     watchLinks.add(link);
   }
   assert.equal(watchLinks.size, 10);
+});
+
+test('episode HTML and JSON hide source metadata when fresh visibility checks fail', async t => {
+  let visible = true;
+  const { origin } = await pilot(t, { staticInspector: async ({ source }) => {
+    if (source === 'Reddit') throw new Error('Source unavailable');
+    return visible;
+  } });
+  const guest = browser(origin);
+  const api = () => fetch(`${origin}/api/episodes/73-yards`);
+  assert.match((await guest.page()).html, /FanFare episode discussion/);
+  const listed = await api();
+  assert.match(listed.headers.get('cache-control'), /no-store/);
+  assert.deepEqual((await listed.json()).discussions.map(({ source }) => source), ['FanFare']);
+  visible = false;
+  const { html, response } = await guest.page();
+  assert.match(response.headers.get('cache-control'), /no-store/);
+  assert.doesNotMatch(html, /FanFare episode discussion|metafilter\.com\/24173|Post-episode discussion/);
+  assert.deepEqual((await (await api()).json()).discussions, []);
 });
 
 test('guests can read and resolve a seasonless Doctor Who special without linking a serial to the wrong part', async t => {
@@ -114,6 +133,37 @@ test('franchise episode aliases preserve stable shares and resolve only in the c
   assert.match(starTrek, /Star Trek: very Short Treks/);
   assert.match(starTrek, /Section 31/);
   assert.match(starTrek, /Star Trek: Khan/);
+});
+
+test('owned episode URLs outrank external claims in the resolver and the discussion queue', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const reviewerDid = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  const original = `at://${catalogDid}/${mediaCollections.episode}/doctor-who-2024-73-yards`;
+  const wrong = `at://${catalogDid}/${mediaCollections.episode}/widows-bay-s01e01`;
+  const post = { uri: `at://${reviewerDid}/app.bsky.feed.post/3abc`, url: 'https://bsky.app/profile/curator.example/post/3abc' };
+  const alias = '/catalog/franchise/whoniverse/show/doctor-who-2023/season/1/episode/4';
+  let snapshot;
+  const { origin } = await pilot(t, {
+    catalogDid, mappingPublisherDids: [reviewerDid], mappingDirectory: { current: async () => snapshot },
+    inspector: async (url, { media }) => resolveEpisodeLink(origin + alias, media) ? { status: 'eligible', post } : { status: 'unavailable' },
+  });
+  const claim = { source: 'episode-page', externalId: '73-yards', url: `${origin}/episodes/73-yards`, publisherDid: reviewerDid, episodeUri: wrong };
+  snapshot = { available: true, claims: [claim, { ...claim, externalId: 'unknown', url: `${origin}/episodes/unknown` }] };
+  const resolve = path => fetch(`${origin}/api/resolve?${new URLSearchParams({ url: origin + path })}`);
+  for (const path of [alias, '/episodes/73-yards']) assert.equal((await (await resolve(path)).json()).episode.uri, original);
+  assert.equal((await resolve('/episodes/unknown')).status, 404);
+  const moderator = browser(origin);
+  await moderator.page();
+  await moderator.post('/login', { handle: 'moderator.example' });
+  await moderator.page();
+  await moderator.post('/episode/mention', { url: post.url });
+  assert.equal((await moderator.post('/episode/moderate', { key: post.uri, action: 'list' })).status, 303);
+  const guest = browser(origin);
+  assert.ok((await guest.page()).html.includes(post.url));
+  assert.ok(!(await guest.page('/episodes/widows-bay-s01e01')).html.includes(post.url));
+  snapshot = { available: false, claims: [] };
+  assert.equal((await (await resolve(alias)).json()).episode.uri, original);
+  assert.ok((await guest.page()).html.includes(post.url));
 });
 
 test('the full app homepage stays at root and links to all eight Blade Runner episodes through the catalog', async t => {
@@ -218,7 +268,7 @@ test('new mapping conflicts and edits withdraw a reviewed link without listing i
   });
   const resolve = async () => fetch(`${origin}/api/resolve?${new URLSearchParams({ url: source })}`);
   const originalEpisode = await (await fetch(`${origin}/api/episodes/73-yards`)).json();
-  assert.deepEqual(originalEpisode.mappings, [{ ...claim, episodeId: '73-yards' }]);
+  assert.deepEqual(originalEpisode.mappings.filter(({ source }) => source === 'imdb'), [{ ...claim, episodeId: '73-yards' }]);
   assert.deepEqual((await (await resolve()).json()).mapping, originalEpisode.mappings[0]);
   const moderator = browser(origin);
   const guest = browser(origin);

@@ -1,5 +1,13 @@
 import { mediaCollections, parsePublicRecordUri } from './record-contract.mjs';
 
+export function firstPartyMapping(episode, origin) {
+  return {
+    source: 'episode-page', externalId: episode.id, url: new URL(episode.path, origin).href,
+    episodeId: episode.id, episodeUri: episode.uri,
+    publisherDid: parsePublicRecordUri(episode.uri, mediaCollections.episode)?.did ?? null,
+  };
+}
+
 export function normalizeEpisodeLink(input, loopbackOrigin) {
   if (typeof input !== 'string' || input.length > 2048) return null;
   let url;

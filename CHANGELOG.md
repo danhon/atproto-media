@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.11
+
+- Keep published episode paths and ordinal aliases bound to their original records through numbering and season changes. Use season record keys for browse paths when display numbers are absent or repeated.
+- Recheck static discussion sources before listing them in HTML or JSON. Omit the source link and its metadata when anonymous visibility cannot be verified.
+
 ## 0.1.0-alpha.10
 
 - Keep published catalog browse pages and URL resolution tied to a verified repository snapshot when the catalog is available. Report missing or temporarily unavailable records without falling back to stale published claims.

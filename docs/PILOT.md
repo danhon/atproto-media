@@ -12,10 +12,14 @@ npm start
 
 Open the local demo at `http://127.0.0.1:3000/`. The app uses `.data/demo.sqlite` unless `DB_PATH` is set. Demo sessions and watch actions are local. Use the live environment to verify account hosting, PDS writes, and portability.
 
-1. Open *73 Yards* while signed out. Verify that source attribution and spoiler guidance are visible and that links lead to the original discussions.
+1. Open *73 Yards* while signed out. When the source verifies anonymous visibility, check that its attribution, spoiler guidance, and original link appear. A source that denies or cannot verify access must be absent from the page and `/api/episodes/73-yards`. FanFare may present a challenge. Reddit verification requires approved API access and is currently unavailable on the pilot.
 2. Open `/episodes/widows-bay-s01e01`. Use the season links to check that all ten released episodes have their own pages and each watch link opens the corresponding Apple TV episode page.
 3. Check the page source for its canonical URL and Open Graph metadata. Confirm the preview copy and artwork omit spoilers and restricted discussion material.
 4. Exercise local discussion and private watch history with two demo identities, such as `pilot-one.example` and `pilot-two.example`. Confirm switching identities changes whose private log is displayed.
+
+### Maintaining episode links
+
+`data/episode-routes.json` freezes the paths accepted by `0.1.0-alpha.10`. The route registry is scoped to the instance’s catalog DID and indexed by episode record key. Keep its existing paths and targets when changing numbering, season membership, or franchise navigation. Reserve paths to unavailable episodes. Append a new entry when publishing a new permanent alias and verify its redirect, `/api/resolve` result, and discussion attachment together. Use a concrete `/episodes/{slug}` link for an episode without a registered hierarchical alias.
 5. Resolve `https://www.imdb.com/title/tt28704625/` and the BBC iPlayer link through `/api/resolve?url=…`. Both resolve to `73-yards`. The AT URI is available when a catalog DID is configured.
 
 ## Live setup

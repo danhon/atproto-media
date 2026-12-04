@@ -4,13 +4,14 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { buildBackfillRecords, buildCatalogRecords, catalogBackfillScopes, listEpisodes, isActorDid } from './media.mjs';
 import { inspectBlueskyPost } from './bluesky.mjs';
+import { inspectStaticDiscussion } from './discussion-visibility.mjs';
 import { renderEpisodePage } from './view.mjs';
 import { buildAtproto, REPLY_COLLECTION, xrpc } from './atproto.mjs';
 import { openStore } from './store.mjs';
 import { personalWatch, WatchSpaceUnconfirmedError } from './watch.mjs';
 import { isPublicReaction, isPublicReactionText, readPublicReaction } from './public-reaction.mjs';
 import { createMappingDirectory } from './mapping-directory.mjs';
-import { mappingTargets, matchMappingClaims, normalizeEpisodeLink } from './mappings.mjs';
+import { firstPartyMapping, mappingTargets, matchMappingClaims, normalizeEpisodeLink } from './mappings.mjs';
 import { isStringFormat } from '@atproto/lex';
 import { catalogBrowserKinds, createCatalogBrowser } from './catalog-browser.mjs';
 import { renderCatalogPage, renderCatalogRecord, renderCatalogUnavailable } from './catalog-view.mjs';
@@ -146,19 +147,19 @@ async function visibleSelections(entries, check) {
 }
 
 export function createEpisodeServer({ origin, store, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
-  inspector = inspectBlueskyPost, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
+  inspector = inspectBlueskyPost, staticInspector = inspectStaticDiscussion, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
   pilotKem = resolvePublisher }) {
   const live = Boolean(at);
   const allMedia = docsOnly ? [] : listEpisodes({ catalogDid, publicOrigin: origin });
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
   const bySubject = new Map(allMedia.map(view => [view.episode.uri ?? view.episode.id, view]));
-  const navigation = createFranchiseNavigation(allMedia, { showCatalog: Boolean(catalogBrowser) });
+  const navigation = createFranchiseNavigation(allMedia, { showCatalog: Boolean(catalogBrowser), catalogDid });
   const usesPublishedCatalog = catalogBrowser && catalogBrowser.did === catalogDid;
   const discussionPaths = new Map([
     ...navigation.catalogPaths,
     ...allMedia.filter(({ episode }) => episode.uri).map(({ episode }) => [episode.uri, episode.path]),
   ]);
-  const resolveAlias = input => navigation.resolveUrl(input, origin);
+  const resolveFirstParty = input => navigation.resolveFirstParty(input, origin);
   const episodeNavigation = allMedia.map(({ episode, series }) => ({
     slug: episode.id, title: episode.title, seriesTitle: series.title, seasonNumber: episode.seasonNumber,
   }));
@@ -222,17 +223,24 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     }) : [];
     return {
       available: upstream.available,
-      claims: upstream.available ? [...fixtureClaims, ...claims] : [],
+      claims: upstream.available ? [...fixtureClaims, ...claims].filter(claim => URL.parse(claim.url)?.origin !== origin) : [],
       trustedPublishers,
       loopbackOrigin: origin,
     };
   }
 
+  async function hasPublishedEpisode(episode) {
+    if (!usesPublishedCatalog) return true;
+    const published = await catalogBrowser.current();
+    return Boolean(published?.records.some(record => record.kind === 'episode' && record.uri === episode.uri));
+  }
+
   async function currentMedia(base) {
-    const snapshot = await mappingSnapshot();
+    const [snapshot, firstPartyAvailable] = await Promise.all([mappingSnapshot(), hasPublishedEpisode(base.episode)]);
     const subject = base.episode.uri ?? base.episode.id;
     const mappings = snapshot.claims.filter(claim => (claim.episodeUri ?? claim.episodeId) === subject);
-    return { ...base, mappings, resolverMappings: snapshot.claims, resolveAlias, trustedPublishers };
+    if (firstPartyAvailable) mappings.push(firstPartyMapping(base.episode, origin));
+    return { ...base, mappings, resolverMappings: snapshot.claims, resolveFirstParty, firstPartyAvailable, trustedPublishers };
   }
 
   function catalogRecordPage(snapshot, record, paths) {
@@ -278,6 +286,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           }
         }
         const browsePage = !docsOnly && navigation.get(path.pathname);
+        if (browsePage?.retiredEpisode) return send(res, 404, 'Episode not found', undefined, head);
         if (browsePage?.episodePath) {
           res.writeHead(308, { Location: browsePage.episodePath + path.search });
           return res.end();
@@ -352,8 +361,13 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         }
         if (path.pathname === '/api/resolve') {
           const supplied = path.searchParams.get('url');
-          const input = supplied && supplied.length <= 2000 ? resolveAlias(supplied) : null;
-          if (!input || !normalizeEpisodeLink(input, origin)) {
+          const input = supplied && supplied.length <= 2000 ? supplied : null;
+          const owned = resolveFirstParty(input);
+          if (owned) {
+            if (!await hasPublishedEpisode(owned)) return publicJson(res, 503, { status: 'mapping-target-unavailable' }, head);
+            return publicJson(res, 200, { mapping: firstPartyMapping(owned, origin), episode: owned }, head);
+          }
+          if (!input || URL.parse(input)?.origin === origin || !normalizeEpisodeLink(input, origin)) {
             return publicJson(res, 404, { status: 'unresolved' }, head);
           }
           const snapshot = await mappingSnapshot();
@@ -363,12 +377,8 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           if (targets.size > 1) return publicJson(res, 409, { status: 'ambiguous' }, head);
           if (!claims.length) return publicJson(res, 404, { status: 'unresolved' }, head);
           const media = bySubject.get(claims[0].episodeUri ?? claims[0].episodeId);
-          if (!media) return publicJson(res, 503, { status: 'mapping-target-unavailable' }, head);
-          if (usesPublishedCatalog) {
-            const published = await catalogBrowser.current();
-            if (!published?.records.some(record => record.kind === 'episode' && record.uri === media.episode.uri)) {
-              return publicJson(res, 503, { status: 'mapping-target-unavailable' }, head);
-            }
+          if (!media || !await hasPublishedEpisode(media.episode)) {
+            return publicJson(res, 503, { status: 'mapping-target-unavailable' }, head);
           }
           return publicJson(res, 200, { mapping: claims[0], episode: media.episode }, head);
         }
@@ -380,15 +390,22 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           return publicJson(res, 200, { records }, head);
         }
         const match = /^\/(api\/)?episodes\/([a-z\d-]+)\/?$/.exec(path.pathname);
-        if (!match || !byId.has(match[2])) return send(res, 404, 'Episode not found', undefined, head);
-        if (path.pathname.endsWith('/')) {
-          res.writeHead(308, { Location: path.pathname.slice(0, -1) + path.search });
+        const episodePage = match && resolveFirstParty(`${origin}/episodes/${match[2]}`);
+        if (!episodePage) return send(res, 404, 'Episode not found', undefined, head);
+        const canonicalPath = `${match[1] ? '/api' : ''}${episodePage.path}`;
+        if (path.pathname !== canonicalPath) {
+          res.writeHead(308, { Location: canonicalPath + path.search });
           return res.end();
         }
-        const media = await currentMedia(byId.get(match[2]));
-        const { episode, series, discussions } = media;
-        if (match[1]) return publicJson(res, 200, summarizeMedia(media), head);
+        if (head && match[1]) return publicJson(res, 200, null, true);
         if (head) return send(res, 200, '', 'text/html; charset=utf-8', true);
+        const base = byId.get(episodePage.id);
+        const [media, discussions] = await Promise.all([
+          currentMedia(base),
+          visibleSelections(base.discussions, async entry => (await staticInspector(entry)) === true ? entry : null),
+        ]);
+        const { episode, series } = media;
+        if (match[1]) return publicJson(res, 200, summarizeMedia({ ...media, discussions }));
         const browser = readBrowser(req, store) ?? newBrowser(store, res, live);
         const viewer = browser.viewer;
         const moderator = viewer && (!live || modAccounts.has(viewer.did));

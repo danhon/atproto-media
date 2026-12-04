@@ -6,6 +6,7 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY --chown=node:node src/ ./src/
 COPY --chown=node:node public/ ./public/
 COPY --chown=node:node lexicons/ ./lexicons/
+COPY --chown=node:node data/episode-routes.json ./data/episode-routes.json
 COPY --chown=node:node data/doctor-who/catalog.json ./data/doctor-who/catalog.json
 COPY --chown=node:node data/doctor-who/bbc-pids.json ./data/doctor-who/bbc-pids.json
 COPY --chown=node:node data/star-trek/television.json ./data/star-trek/television.json

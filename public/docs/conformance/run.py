@@ -21,8 +21,6 @@ SEMVER = re.compile(
 DID = re.compile(r"did:(?:plc:[a-z2-7]{24}|web:[a-z0-9-]+(?:\.[a-z0-9-]+)+)")
 BBC = "https://www.bbc.co.uk/iplayer/episode/m001zpzs/doctor-who-season-1-4-73-yards"
 IMDB = "https://www.imdb.com/title/tt28704625/"
-FANFARE = "https://fanfare.metafilter.com/24173/Doctor-Who-73-Yards"
-REDDIT = "https://www.reddit.com/r/doctorwho/comments/1czz9u3/doctor_who_1x04_73_yards_postepisode_discussion/"
 APPLE_SHOW = "umc.cmc.1zzly0vah46bnvnwf0qkrjhh2"
 APPLE_EPISODES = (
     ("Welcome to Widow’s Bay!", "welcome-to-widows-bay", "66qky4nskhbw2mdz0dt3oc0gu", "2026-04-29"),
@@ -314,18 +312,12 @@ class Suite:
                 "url": url, "episodeId": episode_id, "episodeUri": uri, "publisherDid": self.publisher,
             }, f"{path}.{source} mapping")
         discussions = array_value(payload.get("discussions"), f"{path}.discussions")
-        if episode_id == "73-yards":
-            phases = set()
-            urls = set()
-            for discussion in discussions:
-                discussion = object_value(discussion, "discussion")
-                for key in ("title", "source", "phase", "spoilers", "url"):
-                    nonempty(discussion.get(key), f"discussion.{key}")
-                phases.add(discussion["phase"])
-                urls.add(discussion["url"])
-            require({"pre-episode", "release-night", "post-episode"} <= phases,
-                    "73-yards must attribute discussions across the three spoiler phases")
-            require({FANFARE, REDDIT} <= urls, "73-yards must preserve pilot FanFare and Reddit links")
+        for discussion in discussions:
+            discussion = object_value(discussion, "discussion")
+            for key in ("title", "source", "phase", "spoilers", "url"):
+                nonempty(discussion.get(key), f"discussion.{key}")
+            require(discussion["phase"] in {"pre-episode", "release-night", "post-episode"},
+                    "discussion.phase must be a supported spoiler phase")
         return payload
 
     def uri(self, kind, key):
@@ -367,8 +359,6 @@ class Suite:
         for key in ("og:title", "og:type", "og:description", "og:image", "og:image:alt", "twitter:card"):
             nonempty(page.meta.get(key), f"{path} {key}")
         require(watch_url is None or watch_url in page.links, f"{path}: missing official Apple TV watch link")
-        if episode_id == "73-yards":
-            require({FANFARE, REDDIT} <= page.links, f"{path}: missing original discussion links")
         image = urlsplit(page.meta["og:image"])
         require(image.scheme in ("http", "https") and image.netloc and not image.username and not image.password,
                 f"{path}: og:image must be a public absolute URL")
