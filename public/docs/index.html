@@ -38,7 +38,7 @@ curl -f "$BASE/api/catalog"</code></pre>
         <h2>Identify and publish media</h2>
         <ol>
           <li>Publish a series, an optional season, and each episode as separate records. Check that a referenced season points to the same series as the episode and that each parent has the type and address the reference declares. Store the publisher’s date as a real <code>YYYY-MM-DD</code> calendar date. Corrections to metadata preserve the record key and its case.</li>
-          <li>Use <code>at://&lt;publisher-did&gt;/com.verylittlegravitas.media.episode/&lt;rkey&gt;</code> as the episode reference. Require a complete public record URI with a DID, the episode collection, and a stable record key.</li>
+          <li>Use <code>at://&lt;publisher-did&gt;/com.verylittlegravitas.media.episode/&lt;rkey&gt;</code> as the episode reference. Require a complete public record URI with a DID, the episode collection, and a stable record key. Treat the key as opaque and read parents and numbering from validated record fields.</li>
           <li>Publish external matches as <code>mapping</code> records. Check the submitted HTTPS URL against its provider ID, such as BBC PID <code>m001zpzs</code> or IMDb title ID <code>tt28704625</code>. Include the origin in the identity of an episode-page URL. Derive publisher attribution from the repository DID. Apply edits and deletions by claim record URI. If a correction moves a reviewed post to another episode, withdraw the old linkage and ask a curator to verify a new one.</li>
           <li>When the schemas are ready for network registration, the namespace owner publishes <code>com.atproto.lexicon.schema</code> records keyed by their NSIDs and sets <code>_lexicon.media.verylittlegravitas.com</code> to a DNS TXT value of <code>did=&lt;publishing-did&gt;</code>. The publisher handle may change while the DID stays the same. <a href="https://atproto.com/guides/publishing-lexicons">AT Protocol Lexicon publishing guide</a></li>
         </ol>
@@ -56,7 +56,7 @@ curl -f "$BASE/api/catalog"</code></pre>
       </section>
       <section id="schemas">
         <h2>Lexicons and versioning</h2>
-        <p><a href="/docs/reference">Read the Lexicon reference</a> for field definitions, record keys, and working examples. <a href="/docs/lexicons">JSON schema index</a> · <a href="/llms.txt">Agent discovery index</a> · <a href="/docs/agents.md">Agent implementation guide</a></p>
+        <p><a href="/docs/reference">Read the Lexicon reference</a> for field definitions, record keys, and working examples. <a href="/docs/lexicons">JSON schema index</a> · <a href="/docs/evolution.md">Evolution, migration, and export</a> · <a href="/llms.txt">Agent discovery index</a> · <a href="/docs/agents.md">Agent implementation guide</a></p>
         <ul class="schemas">
           <li><a href="/docs/reference/series">Series</a></li>
           <li><a href="/docs/reference/season">Season</a></li>

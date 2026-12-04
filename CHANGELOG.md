@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.7
+
+- Document Lexicon evolution, forward migration, and export compatibility. Link the policy from the public reference, SDK and conformance guides, and agent discovery.
+- Record the franchise schema review and the follow-up work on stable alias bindings.
+
 ## 0.1.0-alpha.6
 
 - Add franchise, series, and season browsing for the Whoniverse, Star Trek, and Widow’s Bay. Recognized episode aliases resolve to existing episode addresses and share pages.

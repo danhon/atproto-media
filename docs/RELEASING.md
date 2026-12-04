@@ -8,6 +8,8 @@ Use [Semantic Versioning](https://semver.org/) for the software and documented H
 
 Once a Lexicon has been published, preserve backwards compatibility as specified by AT Protocol and use a new NSID for an incompatible schema. Keep the Lexicon format number at `1` while using that format. [Lexicon evolution rules](https://atproto.com/specs/lexicon#lexicon-evolution)
 
+For each schema change, archive the prior and target schema profiles, test both reader generations, and record supported exports and any lossy or unsupported cases. Use a reviewed migration plan for crosswalks and new writes. Keep the existing namespace records available through the transition. [Evolution, migration, and export specification](../public/docs/evolution.md)
+
 ## First catalog publication
 
 The catalog account is `media.verylittlegravitas.com` (`did:plc:3hadxdhrffrhzzbgki2tqty5`). Its current PDS is `https://cordyceps.us-west.host.bsky.network`. The account can change handles or PDS without changing its DID-based record addresses. The Lexicon authority is `_lexicon.media.verylittlegravitas.com`, with TXT value `did=did:plc:3hadxdhrffrhzzbgki2tqty5`. The publisher checks the current DID document, handle, DNS authority, expected PDS, and active repository before use.

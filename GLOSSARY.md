@@ -16,6 +16,15 @@ An individually referenceable installment of a **Show**. A release or airing is 
 **Catalog**
 A publisher’s collection of media records and the relationships between them.
 
+**Collection**
+A curator’s grouping of media subjects or other collections, optionally in a defined order.
+
+**Franchise**
+A **Collection** for works released as part of a shared media property.
+
+**Edition**
+A distinguishable version of a work or installment, such as a restored cut or a deluxe album.
+
 **Mapping claim**
 A **Catalog** publisher’s assertion that an external identifier or URL refers to a particular media record.
 

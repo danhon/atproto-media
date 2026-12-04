@@ -10,6 +10,7 @@ const staticDocs = new Map([
   ['/docs/style.css', ['docs/style.css', 'text/css; charset=utf-8']],
   ['/docs/reference.css', ['docs/reference.css', 'text/css; charset=utf-8']],
   ['/docs/agents.md', ['docs/agents.md', 'text/markdown; charset=utf-8', true]],
+  ['/docs/evolution.md', ['docs/evolution.md', 'text/markdown; charset=utf-8']],
   ['/docs/conformance/run.py', ['docs/conformance/run.py', 'text/x-python; charset=utf-8']],
   ['/docs/conformance/agents.md', ['docs/conformance/agents.md', 'text/markdown; charset=utf-8', true]],
   ['/docs/conformance/research.md', ['docs/conformance/research.md', 'text/markdown; charset=utf-8', true]],

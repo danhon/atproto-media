@@ -222,6 +222,7 @@ test('guests can discover the versioned public specification and download each c
   const discovery = await fetch(`${origin}/llms.txt`).then(result => result.text());
   const resources = [
     ['/docs/agents.md', 'text/markdown'],
+    ['/docs/evolution.md', 'text/markdown'],
     ['/docs/conformance/agents.md', 'text/markdown'],
     ['/docs/conformance/run.py', 'text/x-python'],
     ['/docs/examples', 'text/html'],

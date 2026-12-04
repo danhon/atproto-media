@@ -2,6 +2,8 @@
 
 Target the documented alpha pilot interface served by this reference at version {{VERSION}}. Use this guide to build and verify an independent server in one implementation pass. Choose your own language, framework, layout, storage, and AT Protocol SDK. The current pilot fixture defines the HTTP examples below. Its software version follows SemVer, and pre-release interfaces may change. The schemas use Lexicon format `1`. [Public reference]({{ORIGIN}}/docs) · [Machine-readable Lexicons]({{ORIGIN}}/docs/lexicons) · [Conformance runner]({{ORIGIN}}/docs/conformance/run.py)
 
+For a schema or export upgrade, exercise existing and new reader generations with both value sets. Check identity, provenance, partial exports, and stable alias bindings separately from HTTP conformance. [Evolution and migration fixtures]({{ORIGIN}}/docs/evolution.md)
+
 ## 1. Load the contract and seed the pilot
 
 1. Fetch the [Lexicon index]({{ORIGIN}}/docs/lexicons) and dereference every `href`. Pair each `id` with its downloaded schema. Use the seven schemas to build records under `com.verylittlegravitas.media.` Use an AT Protocol validator for field lengths, formats, and record keys.

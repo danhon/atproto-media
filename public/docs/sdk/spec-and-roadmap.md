@@ -58,6 +58,8 @@ Use bounded time, redirects, response bytes, pagination, and fan-out with explic
 
 ## Binding generation and distribution
 
+Pin input Lexicon revisions by NSID and CID, keep previously supported readers while introducing a new NSID, and report unsupported inputs or lossy exports. The catalog’s rkeys are opaque to client code. [Evolution and migration policy](../evolution.md)
+
 Author record contracts once in Lexicon JSON. Use `@atproto/lex` as build tooling. Track upstream schemas in a `lexicons.json` manifest with CIDs and an explicit local resolver for the draft namespace. Keep the reviewed input schemas available for offline reproducible code generation and generate TypeScript with `lex build --lib @atproto/lex-schema`. Use generated schemas for runtime validation and `@atproto/lex-client` for typed calls. Export generated schema definitions for advanced callers. Use `@atproto/lex-space` with those definitions for authorized Space operations after that stage passes. Keep authentication in the host app using the official OAuth client libraries and accept an existing session/agent only in an authorized entry point. [Upstream code generation and manifest conventions](https://github.com/bluesky-social/atproto/blob/main/CONTRIBUTING.md#working-with-lexicons) · [Published-library dependency guidance](https://github.com/bluesky-social/atproto/tree/main/packages/lex/lex) · [Official OAuth SDKs](https://atproto.com/guides/about-oauth)
 
 | Dependency | Reproducible starting point |
