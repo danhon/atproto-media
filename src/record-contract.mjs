@@ -1,6 +1,7 @@
 import { isStringFormat } from '@atproto/lex';
 
 export const mediaNamespace = 'com.verylittlegravitas.media';
+export const lexiconCollection = 'com.atproto.lexicon.schema';
 export const mediaCollections = Object.freeze({
   series: `${mediaNamespace}.series`,
   season: `${mediaNamespace}.season`,

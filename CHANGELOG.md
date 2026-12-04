@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.3
+
+- Add a searchable, signed-out browser for the published catalog, with hierarchy, mapping details, and links to the publisher’s records.
+- Add readable Lexicon pages with field requirements, examples, and publication status alongside the raw JSON.
+
 ## 0.1.0-alpha.2
 
 - Move the unpublished candidate Lexicons to `com.verylittlegravitas.media` and prepare a create-only, verified publication of four television catalog schemas and 38 records.

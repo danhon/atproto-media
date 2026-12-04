@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { mediaCollections } from './record-contract.mjs';
+import { renderLexiconReference } from './lexicon-reference.mjs';
 
 export const version = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
 
@@ -7,6 +8,7 @@ const schemas = new Map(Object.entries(mediaCollections).map(([name, id]) => [id
 const staticDocs = new Map([
   ['/docs', ['docs/index.html', 'text/html; charset=utf-8', true]],
   ['/docs/style.css', ['docs/style.css', 'text/css; charset=utf-8']],
+  ['/docs/reference.css', ['docs/reference.css', 'text/css; charset=utf-8']],
   ['/docs/agents.md', ['docs/agents.md', 'text/markdown; charset=utf-8', true]],
   ['/docs/conformance/run.py', ['docs/conformance/run.py', 'text/x-python; charset=utf-8']],
   ['/docs/conformance/agents.md', ['docs/conformance/agents.md', 'text/markdown; charset=utf-8', true]],
@@ -27,12 +29,21 @@ function escapeHtml(value) {
   return value.replace(/[&<>"']/g, character => entities[character]);
 }
 
-export async function documentation(path, origin) {
+export async function documentation(path, origin, { catalogBrowser = false } = {}) {
   const staticDoc = staticDocs.get(path);
   if (staticDoc) {
     const [file, type, template] = staticDoc;
     const body = await readFile(new URL(`../public/${file}`, import.meta.url));
-    return { body: template ? body.toString('utf8').replaceAll('{{VERSION}}', escapeHtml(version)).replaceAll('{{ORIGIN}}', escapeHtml(origin)) : body, type };
+    return {
+      body: template ? body.toString('utf8').replaceAll('{{VERSION}}', escapeHtml(version)).replaceAll('{{ORIGIN}}', escapeHtml(origin))
+        .replaceAll('{{CATALOG_NAV}}', catalogBrowser ? '<a href="/catalog">Browse catalog</a>' : '') : body,
+      type,
+    };
+  }
+  const reference = /^\/docs\/reference(?:\/([a-z]+))?\/?$/.exec(path);
+  if (reference) {
+    const body = await renderLexiconReference({ kind: reference[1] ?? null, version });
+    return body ? { body, type: 'text/html; charset=utf-8' } : null;
   }
   if (path === '/docs/lexicons') {
     return {

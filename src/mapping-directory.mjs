@@ -1,49 +1,16 @@
-import { isStringFormat } from '@atproto/lex';
 import { verifiedMappingClaim } from './mappings.mjs';
-import { publicRepoFetch, readRepositoryHead, repoRequest, resolvePublisher } from './publisher-repo.mjs';
-import { isActorDid, mediaCollections, parsePublicRecordUri } from './record-contract.mjs';
+import { listRepositoryRecords, publicRepoFetch, readRepositoryHead, resolvePublisher } from './publisher-repo.mjs';
+import { isActorDid, mediaCollections } from './record-contract.mjs';
 
 const MAX_PUBLISHERS = 4;
 const MAX_RECORDS = 200;
-const MAX_PAGE_SIZE = 100;
 const MAX_AGE_MS = 60_000;
 const RETRY_DELAY_MS = 5000;
 const unavailable = Object.freeze({ available: false, claims: Object.freeze([]) });
 
 async function readMappingClaims(did, origin, fetcher, signal) {
-  const claims = [];
-  const uris = new Set();
-  const cursors = new Set();
-  let cursor;
-  do {
-    // A PDS can return a cursor on its last populated page. Probe for an empty page at the cap.
-    const limit = Math.max(1, Math.min(MAX_PAGE_SIZE, MAX_RECORDS - uris.size));
-    const query = { repo: did, collection: mediaCollections.mapping, limit };
-    if (cursor !== undefined) query.cursor = cursor;
-    const page = await repoRequest(fetcher, origin, 'com.atproto.repo.listRecords', { query, signal });
-    if (!Array.isArray(page?.records) || page.records.length > limit || uris.size + page.records.length > MAX_RECORDS) {
-      throw new Error('Mapping list is invalid or exceeds the record limit');
-    }
-
-    for (const record of page.records) {
-      const address = parsePublicRecordUri(record?.uri, mediaCollections.mapping);
-      if (address?.did !== did || !isStringFormat(record.cid, 'cid') || uris.has(record.uri)) {
-        throw new Error('Mapping list returned an unexpected record');
-      }
-      uris.add(record.uri);
-      const claim = verifiedMappingClaim(record, did);
-      if (claim) claims.push(claim);
-    }
-
-    cursor = page.cursor;
-    if (cursor !== undefined) {
-      if (typeof cursor !== 'string' || !cursor || page.records.length === 0 || cursors.has(cursor)) {
-        throw new Error('Mapping list returned an invalid continuation');
-      }
-      cursors.add(cursor);
-    }
-  } while (cursor !== undefined);
-  return claims;
+  const records = await listRepositoryRecords({ did, origin, collection: mediaCollections.mapping, fetcher, signal, maxRecords: MAX_RECORDS });
+  return records.map(record => verifiedMappingClaim(record, did)).filter(Boolean);
 }
 
 export function createMappingDirectory(publisherDids = [], { fetcher = publicRepoFetch, now = Date.now, ttl = MAX_AGE_MS } = {}) {

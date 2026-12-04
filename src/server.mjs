@@ -11,6 +11,9 @@ import { personalWatch, WatchSpaceUnconfirmedError } from './watch.mjs';
 import { isPublicReaction, isPublicReactionText, readPublicReaction } from './public-reaction.mjs';
 import { createMappingDirectory } from './mapping-directory.mjs';
 import { mappingTargets, matchMappingClaims, normalizeEpisodeLink } from './mappings.mjs';
+import { isStringFormat } from '@atproto/lex';
+import { catalogBrowserKinds, createCatalogBrowser } from './catalog-browser.mjs';
+import { renderCatalogPage, renderCatalogRecord, renderCatalogUnavailable } from './catalog-view.mjs';
 import { documentation, version } from './public-docs.mjs';
 
 const DEFAULT_EPISODE = '73-yards';
@@ -136,7 +139,7 @@ async function visibleSelections(entries, check) {
 }
 
 export function createEpisodeServer({ origin, store, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
-  inspector = inspectBlueskyPost, mappingDirectory, mappingPublisherDids = [] }) {
+  inspector = inspectBlueskyPost, mappingDirectory, mappingPublisherDids = [], catalogBrowser }) {
   const live = Boolean(at);
   const allMedia = docsOnly ? [] : listPilotEpisodes({ catalogDid, publicOrigin: origin });
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
@@ -177,11 +180,42 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           return res.end();
         }
         if (path.pathname === '/llms.txt' || path.pathname === '/docs' || path.pathname.startsWith('/docs/')) {
-          const doc = await documentation(path.pathname, origin);
+          const doc = await documentation(path.pathname, origin, { catalogBrowser: Boolean(catalogBrowser) });
           if (!doc) return send(res, 404, 'Documentation not found', undefined, head);
           res.setHeader('Cache-Control', 'public, max-age=300');
           res.setHeader('Access-Control-Allow-Origin', '*');
           return send(res, 200, doc.body, doc.type, head);
+        }
+        if (catalogBrowser && path.pathname === '/catalog.css') {
+          const css = await readFile(new URL('../public/catalog.css', import.meta.url));
+          res.setHeader('Cache-Control', 'public, max-age=300');
+          return send(res, 200, css, 'text/css; charset=utf-8', head);
+        }
+        if (catalogBrowser && (path.pathname === '/catalog' || path.pathname.startsWith('/catalog/'))) {
+          const html = 'text/html; charset=utf-8';
+          const detail = /^\/catalog\/([a-z]+)\/([^/]+)$/.exec(path.pathname);
+          const browse = path.pathname === '/catalog';
+          if (path.pathname === '/catalog/') {
+            res.writeHead(308, { Location: `/catalog${path.search}` });
+            return res.end();
+          }
+          let rkey;
+          if (!browse) {
+            if (!detail || !catalogBrowserKinds.includes(detail[1])) return send(res, 404, 'Catalog record not found', undefined, head);
+            try { rkey = decodeURIComponent(detail[2]); } catch { return send(res, 400, 'Invalid record key', undefined, head); }
+            if (!isStringFormat(rkey, 'record-key')) return send(res, 400, 'Invalid record key', undefined, head);
+          }
+          const snapshot = await catalogBrowser.current();
+          if (!snapshot) return send(res, 503, renderCatalogUnavailable(), html, head);
+          if (browse) {
+            const requested = path.searchParams.get('kind');
+            const kind = catalogBrowserKinds.includes(requested) ? requested : '';
+            const query = path.searchParams.get('q')?.trim().slice(0, 160) ?? '';
+            return send(res, 200, renderCatalogPage({ snapshot, kind, query }), html, head);
+          }
+          const record = snapshot.records.find(record => record.kind === detail[1] && record.rkey === rkey);
+          return record ? send(res, 200, renderCatalogRecord({ snapshot, record }), html, head)
+            : send(res, 404, 'Catalog record not found', undefined, head);
         }
         if (docsOnly) return send(res, 404, 'Not found', undefined, head);
         if (path.pathname === '/oauth-client-metadata.json' && at) {
@@ -380,8 +414,10 @@ export async function start(env = process.env) {
   const mappingPublisherDids = live && !docsOnly
     ? (env.MAPPING_PUBLISHER_DIDS ?? env.AT_CATALOG_DID).split(',').map(did => did.trim()).filter(Boolean) : [];
   const mappingDirectory = mappingPublisherDids.length ? createMappingDirectory(mappingPublisherDids) : undefined;
+  const publicCatalogDid = env.PUBLIC_CATALOG_DID || (!docsOnly ? env.AT_CATALOG_DID : undefined);
+  const catalogBrowser = publicCatalogDid ? createCatalogBrowser(publicCatalogDid) : undefined;
   const server = createEpisodeServer({ origin, store, at, docsOnly, catalogDid: env.AT_CATALOG_DID || undefined,
-    moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()), mappingDirectory, mappingPublisherDids });
+    moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()), mappingDirectory, mappingPublisherDids, catalogBrowser });
   server.on('close', () => store?.close());
   const mode = docsOnly ? 'docs' : live ? 'live' : 'demo';
   server.listen(port, host, () => console.log(`Media Discussions ${version} ${mode} listening at ${origin}`));

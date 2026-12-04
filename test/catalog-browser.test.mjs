@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import test from 'node:test';
+import { createCatalogBrowser } from '../src/catalog-browser.mjs';
+import { catalogLexicons } from '../src/catalog-contract.mjs';
+import { buildCatalogRecords } from '../src/media.mjs';
+import { lexiconCollection, mediaCollections } from '../src/record-contract.mjs';
+import { createEpisodeServer } from '../src/server.mjs';
+
+const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+const pds = 'https://pds.example.com';
+const cid = 'bafyreifzcokgxt5t3bmpmjdpjkbo47m6govgyfz5oj23kqfpz6t7udkm3i';
+const rev = '3n3uh2gmnu32p';
+
+function publicRepo() {
+  const entries = [
+    ...buildCatalogRecords({ catalogDid: did, publicOrigin: 'https://media.example.com' }),
+    ...catalogLexicons.map(lexicon => ({ collection: lexiconCollection, rkey: lexicon.id, record: { ...lexicon, $type: lexiconCollection } })),
+  ];
+  let clock = 0;
+  let offline = false;
+  const lookups = [];
+  const json = (value, status = 200) => Response.json(value, { status });
+  const browser = createCatalogBrowser(did, {
+    now: () => clock,
+    async fetcher(input, request) {
+      const url = new URL(input);
+      assert.equal(request.credentials, 'omit');
+      assert.ok(!request.headers?.Authorization);
+      assert.ok(!request.method || request.method === 'GET');
+      lookups.push(url.pathname);
+      if (offline) return json({ error: 'Unavailable' }, 503);
+      if (url.origin === 'https://plc.directory') return json({
+        id: did, alsoKnownAs: ['at://catalog.example.com'],
+        service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: pds }],
+      });
+      assert.equal(url.origin, pds);
+      if (url.pathname.endsWith('/com.atproto.sync.getRepoStatus')) return json({ did, active: true, rev });
+      if (url.pathname.endsWith('/com.atproto.sync.getLatestCommit')) return json({ cid, rev });
+      assert.ok(url.pathname.endsWith('/com.atproto.repo.listRecords'));
+      assert.equal(url.searchParams.get('repo'), did);
+      const collection = url.searchParams.get('collection');
+      const records = entries.filter(entry => entry.collection === collection).map(({ rkey, record }) => ({
+        uri: `at://${did}/${collection}/${rkey}`, cid, value: record,
+      }));
+      // The first page always returns a cursor; the browser must consume it.
+      return url.searchParams.has('cursor') ? json({ records: records.slice(1) })
+        : json({ records: records.slice(0, 1), cursor: 'next' });
+    },
+  });
+  return { browser, lookups, goOffline: () => { clock = 61_000; offline = true; } };
+}
+
+test('the public catalog caches one complete anonymous read and reports a failed refresh as unavailable', async () => {
+  const repo = publicRepo();
+  const [first, concurrent] = await Promise.all([repo.browser.current(), repo.browser.current()]);
+  assert.equal(first, concurrent);
+  assert.equal(first.records.length, 42);
+  assert.equal(first.records.filter(record => record.kind === 'episode').length, 11);
+  assert.equal(first.handle, 'catalog.example.com');
+  assert.equal(repo.lookups.filter(path => path === `/${did}`).length, 1);
+  assert.equal(await repo.browser.current(), first);
+  repo.goOffline();
+  assert.equal(await repo.browser.current(), null);
+});
+
+test('docs-only deployment lets guests browse, filter, and follow provenance without enabling app routes', async t => {
+  const repo = publicRepo();
+  const server = createEpisodeServer({ origin: 'http://127.0.0.1', docsOnly: true, catalogBrowser: repo.browser });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const get = path => fetch(`${base}${path}`);
+
+  const index = await get('/catalog');
+  assert.equal(index.status, 200);
+  assert.equal(index.headers.get('set-cookie'), null);
+  const html = await index.text();
+  assert.match(html, /Media catalog/);
+  assert.match(html, /Doctor Who/);
+  assert.match(html, /\/catalog\/episode\/doctor-who-2024-73-yards/);
+  assert.match(html, /\/catalog\/episode\/widows-bay-s01e10/);
+
+  const filtered = await get('/catalog?kind=episode&q=Seasickness');
+  const results = await filtered.text();
+  assert.match(results, /Seasickness/);
+  assert.doesNotMatch(results, /73 Yards/);
+
+  const detail = await (await get('/catalog/episode/doctor-who-2024-73-yards')).text();
+  assert.ok(detail.includes(`at://${did}/${mediaCollections.episode}/doctor-who-2024-73-yards`));
+  assert.ok(detail.includes(cid));
+  assert.match(detail, /https:\/\/pds\.example\.com\/xrpc\/com\.atproto\.repo\.getRecord/);
+  assert.match(detail, /\/catalog\/series\/doctor-who-2024/);
+  assert.match(detail, /\/catalog\/mapping\//);
+
+  const help = await (await get('/docs')).text();
+  assert.match(help, /href="\/catalog"/);
+  assert.match(help, /href="\/docs\/reference\/episode"/);
+  const fieldReference = await (await get('/docs/reference/episode')).text();
+  assert.match(fieldReference, /seriesUri/);
+  assert.ok(fieldReference.includes(`/docs/lexicons/${mediaCollections.episode}.json`));
+  assert.equal((await get('/docs/reference/unknown')).status, 404);
+  assert.equal((await get('/catalog/watch/secret')).status, 404);
+  assert.equal((await get('/api/catalog')).status, 404);
+  repo.goOffline();
+  const error = await get('/catalog');
+  assert.equal(error.status, 503);
+  assert.match(await error.text(), /Catalog unavailable/);
+});

@@ -4,8 +4,9 @@ import { isStringFormat } from '@atproto/lex';
 import { catalogLexicons } from './catalog-contract.mjs';
 import { buildCatalogRecords } from './media.mjs';
 import { publicRepoFetch, readRepositoryHead, repoRequest, resolvePublisher } from './publisher-repo.mjs';
+import { lexiconCollection } from './record-contract.mjs';
 
-export const lexiconCollection = 'com.atproto.lexicon.schema';
+export { lexiconCollection } from './record-contract.mjs';
 
 async function missingRecords(expected, { did, pds, fetcher }) {
   const missing = [];

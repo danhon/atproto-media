@@ -24,12 +24,13 @@ Open the local demo at `http://127.0.0.1:3000/`. The app uses `.data/demo.sqlite
 | --- | --- |
 | `PUBLIC_URL` | `https://media.experiments.verylittlegravitas.com` for the public pilot. |
 | `AT_CATALOG_DID` | DID of the account publishing the pilot’s catalog records. |
+| `PUBLIC_CATALOG_DID` | Optional publisher DID for the signed-out `/catalog` browser. It fetches published records from the publisher’s PDS and works in documentation-only mode. |
 | `AT_OAUTH_PRIVATE_JWK` | Private ES256 signing key for the OAuth client. Keep the key in deployment secrets. |
 | `DIRECTORY_MODERATOR_DIDS` | Optional comma-separated list of accounts allowed to moderate the directory. |
 | `MAPPING_PUBLISHER_DIDS` | Up to four trusted publisher DIDs, comma separated. A full live instance defaults to the catalog DID. Its resolver accepts repository snapshots for up to 60 seconds, with up to 200 records per publisher. If a selected publisher cannot be checked, the resolver withholds its results and reports unavailable. |
 | `DB_PATH` | Path to the SQLite database used by the app. |
 | `PORT` and `BIND_HOST` | Listener settings. Demo mode accepts only a loopback bind. |
-| `DOCS_ONLY=1` | Public reference mode. Serves `/docs`, the schema index, `/llms.txt`, and health without OAuth credentials or a catalog account. |
+| `DOCS_ONLY=1` | Public reference mode. Serves `/docs`, the schema index, `/llms.txt`, and health without OAuth credentials. It also serves `/catalog` when `PUBLIC_CATALOG_DID` is configured. |
 
 Verify the browser can retrieve `/oauth-client-metadata.json` and `/.well-known/jwks.json` at `PUBLIC_URL`. Publish the show, season, episode, and mapping records using the account named by `AT_CATALOG_DID` before recording live interoperability results. [First catalog publication](RELEASING.md#first-catalog-publication)
 

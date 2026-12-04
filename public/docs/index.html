@@ -16,7 +16,7 @@
       <h1>Interoperability docs</h1>
       <p>Give each episode a stable AT URI so people can talk about it wherever they already post. An independent client can publish a catalog, resolve an episode link, or build its own directory.</p>
       <p>This alpha documents the current prototype. The first network catalog covers series, seasons, episodes, and mapping claims. The reaction and private watch schemas are candidates for further interoperability testing.</p>
-      <nav aria-label="Documentation"><a href="#try-it">Try it</a><a href="#identity">Identity</a><a href="#discussions">Discussions</a><a href="#watch">Private watch history</a><a href="#schemas">Lexicons</a><a href="#resources">Implementation resources</a></nav>
+      <nav aria-label="Documentation">{{CATALOG_NAV}}<a href="#try-it">Try it</a><a href="#identity">Identity</a><a href="#discussions">Discussions</a><a href="#watch">Private watch history</a><a href="#schemas">Lexicons</a><a href="#resources">Implementation resources</a></nav>
     </header>
     <main id="main">
       <section id="try-it">
@@ -55,15 +55,15 @@ curl -f "$BASE/api/catalog"</code></pre>
       </section>
       <section id="schemas">
         <h2>Lexicons and versioning</h2>
-        <p><a href="/docs/lexicons">JSON schema index</a> · <a href="/llms.txt">Agent discovery index</a> · <a href="/docs/agents.md">Agent implementation guide</a></p>
+        <p><a href="/docs/reference">Read the Lexicon reference</a> for field definitions, record keys, and working examples. <a href="/docs/lexicons">JSON schema index</a> · <a href="/llms.txt">Agent discovery index</a> · <a href="/docs/agents.md">Agent implementation guide</a></p>
         <ul class="schemas">
-          <li><a href="/docs/lexicons/com.verylittlegravitas.media.series.json">Series</a></li>
-          <li><a href="/docs/lexicons/com.verylittlegravitas.media.season.json">Season</a></li>
-          <li><a href="/docs/lexicons/com.verylittlegravitas.media.episode.json">Episode</a></li>
-          <li><a href="/docs/lexicons/com.verylittlegravitas.media.mapping.json">External mapping</a></li>
-          <li><a href="/docs/lexicons/com.verylittlegravitas.media.reply.json">Public reaction</a></li>
-          <li><a href="/docs/lexicons/com.verylittlegravitas.media.watch.json">Private watch record</a></li>
-          <li><a href="/docs/lexicons/com.verylittlegravitas.media.watchspace.json">Personal watch Space</a></li>
+          <li><a href="/docs/reference/series">Series</a></li>
+          <li><a href="/docs/reference/season">Season</a></li>
+          <li><a href="/docs/reference/episode">Episode</a></li>
+          <li><a href="/docs/reference/mapping">External mapping</a></li>
+          <li><a href="/docs/reference/reply">Public reaction</a></li>
+          <li><a href="/docs/reference/watch">Private watch record</a></li>
+          <li><a href="/docs/reference/watchspace">Personal watch Space</a></li>
         </ul>
         <p>The prototype uses <a href="https://semver.org/">Semantic Versioning</a> and this instance serves {{VERSION}}. Pre-release builds may change HTTP behavior. Once a Lexicon is published, preserve its compatible meaning and give incompatible schemas new NSIDs. The Lexicon JSON field <code>lexicon: 1</code> identifies the AT Protocol schema format.</p>
       </section>

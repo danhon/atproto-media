@@ -1,6 +1,6 @@
 import { createSafeFetch } from '@atproto-labs/fetch-node';
 import { isStringFormat } from '@atproto/lex';
-import { isActorDid } from './record-contract.mjs';
+import { isActorDid, parsePublicRecordUri } from './record-contract.mjs';
 
 export const publicRepoFetch = createSafeFetch({
   allowHttp: false, allowIpHost: false, allowPrivateIps: false, allowCustomPort: false,
@@ -49,4 +49,35 @@ export async function readRepositoryHead(did, origin, fetcher = publicRepoFetch,
     throw new Error('Could not confirm an active, stable repository head');
   }
   return head;
+}
+
+export async function listRepositoryRecords({ did, origin, collection, fetcher = publicRepoFetch, signal, maxRecords = 200 }) {
+  const records = new Map();
+  const cursors = new Set();
+  let cursor;
+  do {
+    // A full last page can still carry a cursor. Allow one empty probe at the bound.
+    const limit = Math.max(1, Math.min(100, maxRecords - records.size));
+    const query = { repo: did, collection, limit };
+    if (cursor !== undefined) query.cursor = cursor;
+    const page = await repoRequest(fetcher, origin, 'com.atproto.repo.listRecords', { query, signal });
+    if (!Array.isArray(page?.records) || page.records.length > limit || records.size + page.records.length > maxRecords) {
+      throw new Error('Repository list is invalid or exceeds its record limit');
+    }
+    for (const entry of page.records) {
+      const address = parsePublicRecordUri(entry?.uri, collection);
+      if (address?.did !== did || !isStringFormat(entry.cid, 'cid') || records.has(entry.uri)) {
+        throw new Error('Repository list returned an unexpected record');
+      }
+      records.set(entry.uri, { ...entry, rkey: address.rkey });
+    }
+    cursor = page.cursor;
+    if (cursor !== undefined) {
+      if (typeof cursor !== 'string' || !cursor || !page.records.length || cursors.has(cursor)) {
+        throw new Error('Repository list returned an invalid continuation');
+      }
+      cursors.add(cursor);
+    }
+  } while (cursor !== undefined);
+  return [...records.values()];
 }

@@ -7,6 +7,7 @@
 - [Implementation guide for agents]({{ORIGIN}}/docs/agents.md): Ordered implementation steps, expected results, and visibility rules.
 - [Human-readable specification]({{ORIGIN}}/docs): Identity, records, discussion linking, private watch history, and API behavior.
 - [Lexicon JSON index]({{ORIGIN}}/docs/lexicons): The seven machine-readable schemas served by this version.
+- [Lexicon field reference]({{ORIGIN}}/docs/reference): Record keys, field requirements, examples, and publication status.
 - [Independent implementation guide]({{ORIGIN}}/docs/conformance/agents.md): Build and verify a compatible server in one pass.
 - [Conformance runner]({{ORIGIN}}/docs/conformance/run.py): Standard-library Python checks for the documented profiles.
 - [Agent skill]({{ORIGIN}}/docs/skills/atproto-media/SKILL.md): Resolve episode links and check discussion visibility.
