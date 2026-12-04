@@ -119,6 +119,15 @@ test('hierarchical show and season pages use the current published snapshot', as
   assert.match(show, /Widow’s Bay · Revised/);
   assert.match(season, /A Different Episode/);
   assert.doesNotMatch(season, /Lodging/);
+  const mapped = await fetch(`${base}/api/resolve?${new URLSearchParams({
+    url: 'https://media.example.com/episodes/widows-bay-s01e02',
+  })}`);
+  assert.equal(mapped.status, 503);
+  assert.deepEqual(await mapped.json(), { status: 'mapping-target-unavailable' });
+  repo.goOffline();
+  const unavailable = await fetch(`${base}/catalog/show/widows-bay/season/1`);
+  assert.equal(unavailable.status, 503);
+  assert.doesNotMatch(await unavailable.text(), /Lodging|A Different Episode/);
 });
 
 test('the public catalog caches one complete anonymous read and reports a failed refresh as unavailable', async () => {

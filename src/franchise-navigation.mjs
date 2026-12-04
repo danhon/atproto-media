@@ -184,7 +184,7 @@ export function createFranchiseNavigation(allMedia, { showCatalog = false } = {}
     return { label: franchises.get(franchise), url: franchisePath(franchise) };
   }
 
-  function get(pathname, { showRecordLinks = showCatalog } = {}) {
+  function get(pathname) {
     if (pathname === '/') {
       const recent = orderedShows.filter(show => show.latestRelease).sort((left, right) =>
         right.latestRelease.localeCompare(left.latestRelease)).slice(0, 4);
@@ -224,7 +224,7 @@ export function createFranchiseNavigation(allMedia, { showCatalog = false } = {}
     if (season) return {
       recordUri: season.uri,
       html: page(`${show.label} · ${season.label}`, [...parents, { label: show.label, url }], [
-        showRecordLinks ? linkList([{ label: 'Published season record', url: `/catalog/season/${encodeURIComponent(season.key)}` }]) : '',
+        showCatalog ? linkList([{ label: 'Published season record', url: `/catalog/season/${encodeURIComponent(season.key)}` }]) : '',
         section('BBC programme links', season.bbcProgrammes),
         episodeSection('Episodes', season.episodes),
       ]),
@@ -237,7 +237,7 @@ export function createFranchiseNavigation(allMedia, { showCatalog = false } = {}
     return {
       recordUri: show.uri,
       html: page(show.label, parents, [
-        showRecordLinks ? linkList([{ label: 'Published show record', url: `/catalog/series/${encodeURIComponent(show.key)}` }]) : '',
+        showCatalog ? linkList([{ label: 'Published show record', url: `/catalog/series/${encodeURIComponent(show.key)}` }]) : '',
         section('BBC programme links', show.bbcProgrammes),
         section('Programme sources', show.programmeSources),
         section('Seasons', seasonLinks),

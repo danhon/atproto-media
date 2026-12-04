@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.10
+
+- Keep published catalog browse pages and URL resolution tied to a verified repository snapshot when the catalog is available. Report missing or temporarily unavailable records without falling back to stale published claims.
+
 ## 0.1.0-alpha.9
 
 - Link verified BBC Programme Identifiers from the catalogue and programme guides. Publish exact episode PID claims through an additive manifest and preserve the existing record addresses.

@@ -153,6 +153,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
   const bySubject = new Map(allMedia.map(view => [view.episode.uri ?? view.episode.id, view]));
   const navigation = createFranchiseNavigation(allMedia, { showCatalog: Boolean(catalogBrowser) });
+  const usesPublishedCatalog = catalogBrowser && catalogBrowser.did === catalogDid;
   const discussionPaths = new Map([
     ...navigation.catalogPaths,
     ...allMedia.filter(({ episode }) => episode.uri).map(({ episode }) => [episode.uri, episode.path]),
@@ -283,11 +284,12 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         }
         if (browsePage?.html) {
           const html = 'text/html; charset=utf-8';
-          if (catalogBrowser && path.pathname.startsWith('/catalog/') && browsePage.recordUri) {
+          if (usesPublishedCatalog && browsePage.recordUri) {
             const snapshot = await catalogBrowser.current();
-            const record = snapshot?.records.find(item => item.uri === browsePage.recordUri);
+            if (!snapshot) return send(res, 503, renderCatalogUnavailable(), html, head);
+            const record = snapshot.records.find(item => item.uri === browsePage.recordUri);
             if (record) return send(res, 200, catalogRecordPage(snapshot, record, discussionPaths), html, head);
-            return send(res, 200, navigation.get(path.pathname, { showRecordLinks: false }).html, html, head);
+            return send(res, 404, 'Catalog record not found', undefined, head);
           }
           return send(res, 200, browsePage.html, html, head);
         }
@@ -362,6 +364,12 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           if (!claims.length) return publicJson(res, 404, { status: 'unresolved' }, head);
           const media = bySubject.get(claims[0].episodeUri ?? claims[0].episodeId);
           if (!media) return publicJson(res, 503, { status: 'mapping-target-unavailable' }, head);
+          if (usesPublishedCatalog) {
+            const published = await catalogBrowser.current();
+            if (!published?.records.some(record => record.kind === 'episode' && record.uri === media.episode.uri)) {
+              return publicJson(res, 503, { status: 'mapping-target-unavailable' }, head);
+            }
+          }
           return publicJson(res, 200, { mapping: claims[0], episode: media.episode }, head);
         }
         if (path.pathname === '/api/catalog') {

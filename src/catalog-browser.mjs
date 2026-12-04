@@ -50,6 +50,7 @@ export function createCatalogBrowser(did, { fetcher = publicRepoFetch, now = Dat
   }
 
   return {
+    did,
     current() {
       const checkedAt = now();
       const age = checkedAt - (cached?.checkedAt ?? Infinity);
