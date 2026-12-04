@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.8
+
+- Include the documented local episode identifier in HTTP mapping results backed by a public PDS.
+- Define additional compatibility fixtures for reboots, remakes, adaptations, standalone specials, and alternate cuts.
+
 ## 0.1.0-alpha.7
 
 - Document Lexicon evolution, forward migration, and export compatibility. Link the policy from the public reference, SDK and conformance guides, and agent discovery.

@@ -209,9 +209,13 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
 
   async function mappingSnapshot() {
     const upstream = mappingDirectory ? await mappingDirectory.current() : { available: true, claims: [] };
+    const claims = upstream.available ? upstream.claims.map(claim => {
+      const target = bySubject.get(claim.episodeUri);
+      return target ? { ...claim, episodeId: target.episode.id } : claim;
+    }) : [];
     return {
       available: upstream.available,
-      claims: upstream.available ? [...fixtureClaims, ...upstream.claims] : [],
+      claims: upstream.available ? [...fixtureClaims, ...claims] : [],
       trustedPublishers,
       loopbackOrigin: origin,
     };

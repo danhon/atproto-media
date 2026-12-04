@@ -169,6 +169,9 @@ test('new mapping conflicts and edits withdraw a reviewed link without listing i
     inspector: async (url, { media }) => resolveEpisodeLink(source, media) ? { status: 'eligible', post } : { status: 'unavailable' },
   });
   const resolve = async () => fetch(`${origin}/api/resolve?${new URLSearchParams({ url: source })}`);
+  const originalEpisode = await (await fetch(`${origin}/api/episodes/73-yards`)).json();
+  assert.deepEqual(originalEpisode.mappings, [{ ...claim, episodeId: '73-yards' }]);
+  assert.deepEqual((await (await resolve()).json()).mapping, originalEpisode.mappings[0]);
   const moderator = browser(origin);
   const guest = browser(origin);
   await moderator.page();
