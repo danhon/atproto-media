@@ -189,7 +189,7 @@ export function renderEpisodePage({
   <header class="site-header">
     <div class="header-inner">
       <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span>Episode threads</span></a>
-      <nav class="header-nav" aria-label="Page">${relatedEpisodes ? '<a href="#other-episodes">Episodes</a>' : ''}<a href="#sources">Sources</a><a href="#discussion">Discussion</a>${viewer ? '<a href="#account">Account</a>' : enableSignIn ? '<a href="#sign-in">Sign in</a>' : ''}</nav>
+      <nav class="header-nav" aria-label="Page">${relatedEpisodes ? '<a href="#other-episodes">Episodes</a>' : ''}<a href="#sources">Sources</a><a href="#discussion">Discussion</a><a href="/docs">Docs</a>${viewer ? '<a href="#account">Account</a>' : enableSignIn ? '<a href="#sign-in">Sign in</a>' : ''}</nav>
     </div>
   </header>
   <main class="page" id="main" tabindex="-1">

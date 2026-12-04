@@ -1,0 +1,16 @@
+services:
+  media:
+    build:
+      context: .
+      args:
+        GIT_SHA: ${GIT_SHA:-dev}
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      DOCS_ONLY: ${DOCS_ONLY:-1}
+      AT_CATALOG_DID: ${AT_CATALOG_DID:-}
+      AT_OAUTH_PRIVATE_JWK: ${AT_OAUTH_PRIVATE_JWK:-}
+      DIRECTORY_MODERATOR_DIDS: ${DIRECTORY_MODERATOR_DIDS:-}
+    volumes:
+      - media-data:/data
+volumes:
+  media-data:

@@ -1,0 +1,9 @@
+# Media Discussions
+
+> Open AT Protocol interoperability prototype, version {{VERSION}}.
+
+## Implementation resources
+
+- [Implementation guide for agents]({{ORIGIN}}/docs/agents.md): Ordered implementation steps, expected results, and visibility rules.
+- [Human-readable specification]({{ORIGIN}}/docs): Identity, records, discussion linking, private watch history, and API behavior.
+- [Lexicon JSON index]({{ORIGIN}}/docs/lexicons): The seven machine-readable schemas served by this version.

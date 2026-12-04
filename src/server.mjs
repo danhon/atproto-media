@@ -9,6 +9,7 @@ import { buildAtproto, REPLY_COLLECTION, xrpc } from './atproto.mjs';
 import { openStore } from './store.mjs';
 import { personalWatch } from './watch.mjs';
 import { readPublicReaction } from './public-reaction.mjs';
+import { documentation, version } from './public-docs.mjs';
 
 const DEFAULT_EPISODE = '73-yards';
 const COOKIE = 'media_pilot';
@@ -48,6 +49,11 @@ function send(res, status, body, type = 'text/plain; charset=utf-8', head = fals
 
 function json(res, status, body, head) {
   send(res, status, JSON.stringify(body), 'application/json; charset=utf-8', head);
+}
+
+function publicJson(res, status, body, head) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  json(res, status, body, head);
 }
 
 function redirect(res, location) {
@@ -126,7 +132,7 @@ async function visibleSelections(entries, check) {
   return checks.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []);
 }
 
-export function createEpisodeServer({ origin, store, at = null, catalogDid, moderators = [], fetchImpl = fetch, inspector = inspectBlueskyPost }) {
+export function createEpisodeServer({ origin, store, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch, inspector = inspectBlueskyPost }) {
   const live = Boolean(at);
   const allMedia = listPilotEpisodes({ catalogDid, publicOrigin: origin });
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
@@ -139,8 +145,20 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, mode
       const path = new URL(req.url, origin);
       if (path.origin !== origin) return send(res, 400, 'Invalid request', undefined, head);
       if (req.method === 'GET' || head) {
-        if (path.pathname === '/') return redirect(res, episodePath(DEFAULT_EPISODE));
-        if (path.pathname === '/api/healthz') return json(res, 200, { status: 'ok', sha: process.env.GIT_SHA ?? 'dev' }, head);
+        if (path.pathname === '/') return redirect(res, docsOnly ? '/docs' : episodePath(DEFAULT_EPISODE));
+        if (path.pathname === '/api/healthz') return json(res, 200, { status: 'ok', sha: process.env.GIT_SHA ?? 'dev', version }, head);
+        if (path.pathname === '/docs/') {
+          res.writeHead(308, { Location: '/docs' });
+          return res.end();
+        }
+        if (path.pathname === '/llms.txt' || path.pathname === '/docs' || path.pathname.startsWith('/docs/')) {
+          const doc = await documentation(path.pathname, origin);
+          if (!doc) return send(res, 404, 'Documentation not found', undefined, head);
+          res.setHeader('Cache-Control', 'public, max-age=300');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          return send(res, 200, doc.body, doc.type, head);
+        }
+        if (docsOnly) return send(res, 404, 'Not found', undefined, head);
         if (path.pathname === '/oauth-client-metadata.json' && at) {
           res.setHeader('Cache-Control', 'public, max-age=300');
           return json(res, 200, at.clientMetadata, head);
@@ -173,13 +191,13 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, mode
             const match = resolveEpisodeLink(input, media);
             return match ? [match] : [];
           }) : [];
-          return json(res, matches.length === 1 ? 200 : matches.length > 1 ? 409 : 404,
+          return publicJson(res, matches.length === 1 ? 200 : matches.length > 1 ? 409 : 404,
             matches.length === 1 ? matches[0] : { status: matches.length > 1 ? 'ambiguous' : 'unresolved' }, head);
         }
         if (path.pathname === '/api/catalog') {
           return catalogDid
-            ? json(res, 200, { records: buildCatalogRecords(mediaOptions) }, head)
-            : json(res, 503, { status: 'catalog-identity-unconfigured' }, head);
+            ? publicJson(res, 200, { records: buildCatalogRecords(mediaOptions) }, head)
+            : publicJson(res, 503, { status: 'catalog-identity-unconfigured' }, head);
         }
         const match = /^\/(api\/)?episodes\/([a-z\d-]+)\/?$/.exec(path.pathname);
         if (!match || !byId.has(match[2])) return send(res, 404, 'Episode not found', undefined, head);
@@ -189,7 +207,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, mode
         }
         const media = byId.get(match[2]);
         const { episode, series, discussions } = media;
-        if (match[1]) return json(res, 200, summarizeMedia(media), head);
+        if (match[1]) return publicJson(res, 200, summarizeMedia(media), head);
         if (head) return send(res, 200, '', 'text/html; charset=utf-8', true);
         const browser = readBrowser(req, store) ?? newBrowser(store, res, live);
         const viewer = browser.viewer;
@@ -219,7 +237,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, mode
         }), 'text/html; charset=utf-8');
       }
 
-      if (req.method !== 'POST' || !mutationPaths.has(path.pathname)) return send(res, 404, 'Not found');
+      if (docsOnly || req.method !== 'POST' || !mutationPaths.has(path.pathname)) return send(res, 404, 'Not found');
       if (req.headers.origin && req.headers.origin !== origin) return send(res, 403, 'Invalid origin');
       const form = await readForm(req);
       const browser = readBrowser(req, store);
@@ -312,17 +330,19 @@ export async function start(env = process.env) {
   process.umask(0o077);
   const port = Number(env.PORT || 3000);
   const live = Boolean(env.PUBLIC_URL);
+  const docsOnly = env.DOCS_ONLY === '1';
   const origin = normalizeOrigin(env.PUBLIC_URL || `http://127.0.0.1:${port}`, live);
   const host = env.BIND_HOST || (live ? '0.0.0.0' : '127.0.0.1');
-  if (!live && !['127.0.0.1', 'localhost', '::1'].includes(host)) throw new Error('Demo mode must listen on loopback');
-  if (live && (!/^did:(?:plc:[a-z2-7]{24}|web:[a-z\d.-]+)$/i.test(env.AT_CATALOG_DID ?? '') || !env.AT_OAUTH_PRIVATE_JWK)) {
+  if (!live && !docsOnly && !['127.0.0.1', 'localhost', '::1'].includes(host)) throw new Error('Demo mode must listen on loopback');
+  if (live && !docsOnly && (!/^did:(?:plc:[a-z2-7]{24}|web:[a-z\d.-]+)$/i.test(env.AT_CATALOG_DID ?? '') || !env.AT_OAUTH_PRIVATE_JWK)) {
     throw new Error('Live mode needs AT_CATALOG_DID and AT_OAUTH_PRIVATE_JWK');
   }
-  const store = openStore(env.DB_PATH || `.data/${live ? 'live' : 'demo'}.sqlite`);
-  const at = live ? await buildAtproto({ origin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, watchSupport: personalWatch }) : null;
-  const server = createEpisodeServer({ origin, store, at, catalogDid: env.AT_CATALOG_DID, moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()) });
-  server.on('close', () => store.close());
-  server.listen(port, host, () => console.log(`Media Discussions ${live ? 'live' : 'demo'} listening at ${origin}`));
+  const store = docsOnly ? null : openStore(env.DB_PATH || `.data/${live ? 'live' : 'demo'}.sqlite`);
+  const at = live && !docsOnly ? await buildAtproto({ origin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, watchSupport: personalWatch }) : null;
+  const server = createEpisodeServer({ origin, store, at, docsOnly, catalogDid: env.AT_CATALOG_DID, moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()) });
+  server.on('close', () => store?.close());
+  const mode = docsOnly ? 'docs' : live ? 'live' : 'demo';
+  server.listen(port, host, () => console.log(`Media Discussions ${version} ${mode} listening at ${origin}`));
   return server;
 }
 

@@ -111,3 +111,43 @@ test('mutations require the form token and an authenticated browser', async t =>
   assert.equal((await guest.post('/episode/reply', { text: 'Hello' })).status, 401);
   assert.equal((await guest.post('/login', { _csrf: 'wrong', handle: 'guest.example.test' })).status, 403);
 });
+
+test('guests can discover the versioned public specification and download each checked-in schema', async t => {
+  const { origin } = await pilot(t);
+  const response = await fetch(`${origin}/docs`, { headers: { Origin: 'https://independent-client.example' } });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('set-cookie'), null);
+  assert.equal(response.headers.get('access-control-allow-origin'), '*');
+  const html = await response.text();
+  assert.match(html, /Interoperability docs/);
+  assert.match(html, /href="\/llms.txt"/);
+  const health = await fetch(`${origin}/api/healthz`).then(result => result.json());
+  assert.match(health.version, /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/);
+  assert.ok(html.includes(health.version));
+  const index = await fetch(`${origin}/docs/lexicons`).then(result => result.json());
+  assert.equal(index.version, health.version);
+  assert.equal(index.lexicons.length, 7);
+  for (const { id, href } of index.lexicons) {
+    const schema = await fetch(`${origin}${href}`);
+    assert.equal(schema.status, 200);
+    assert.equal((await schema.json()).id, id);
+  }
+  const discovery = await fetch(`${origin}/llms.txt`).then(result => result.text());
+  assert.ok(discovery.includes(`${origin}/docs/agents.md`));
+  const agents = await fetch(`${origin}/docs/agents.md`);
+  assert.match(agents.headers.get('content-type'), /^text\/markdown/);
+  assert.ok((await agents.text()).includes(health.version));
+  const unknown = await fetch(`${origin}/docs/lexicons/com.danhon.atprotomedia.missing.json`);
+  assert.equal(unknown.status, 404);
+});
+
+test('documentation-only mode serves public docs without creating a demo browser session', async t => {
+  const { origin } = await pilot(t, { docsOnly: true, store: null });
+  const redirect = await fetch(`${origin}/`, { redirect: 'manual' });
+  assert.equal(redirect.headers.get('location'), '/docs');
+  const docs = await fetch(`${origin}/docs`);
+  assert.equal(docs.status, 200);
+  assert.equal(docs.headers.get('set-cookie'), null);
+  assert.equal((await fetch(`${origin}/episodes/73-yards`)).status, 404);
+  assert.equal((await fetch(`${origin}/login`, { method: 'POST' })).status, 404);
+});

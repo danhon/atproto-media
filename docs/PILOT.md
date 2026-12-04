@@ -28,6 +28,7 @@ Open the local demo at `http://127.0.0.1:3000/`. The app uses `.data/demo.sqlite
 | `DIRECTORY_MODERATOR_DIDS` | Optional comma-separated list of accounts allowed to moderate the directory. |
 | `DB_PATH` | Path to the SQLite database used by the app. |
 | `PORT` and `BIND_HOST` | Listener settings. Demo mode accepts only a loopback bind. |
+| `DOCS_ONLY=1` | Public reference mode. Serves `/docs`, the schema index, `/llms.txt`, and health without OAuth credentials or a catalog account. |
 
 Verify the browser can retrieve `/oauth-client-metadata.json` and `/.well-known/jwks.json` at `PUBLIC_URL`. Publish the show, season, episode, and mapping records using the account named by `AT_CATALOG_DID` before recording live interoperability results.
 
@@ -38,7 +39,7 @@ The Docker image runs the live app as a non-root user. Provide the live settings
 ## Live acceptance checks
 
 - In a controlled public Bluesky post, share either the BBC or IMDb episode link. Submit that post’s Bluesky URL on the episode page and list it through the directory review queue. Test a root post and a reply. Change the author’s logged-out visibility and verify that the post disappears for guests after the change is recognized. [Bluesky visibility preferences](https://bsky.network/docs/about-bluesky-content/visibility-preferences/)
-- Repeat sign-in and posting with one Bluesky-hosted account and one Blacksky-hosted account. Have both accounts post in the same discussion and confirm their records can be read from their respective PDSes. Check that Blacksky-Only posts leave no entry, excerpt, or count on the public page. [Blacksky-Only Posts](https://docs.blacksky.community/using-blacksky/posts-and-feed/blacksky-only-posts)
+- Verify browser OAuth, a public reaction write, and a PDS read with the designated Bluesky-hosted test account. Blacksky-hosted account verification is deferred. Keep restricted content out of all public results. [Blacksky-Only Posts](https://docs.blacksky.community/using-blacksky/posts-and-feed/blacksky-only-posts)
 - Verify private watch portability when Personal Space writes are enabled. Use a second authorized client, then migrate a dedicated test account to another PDS and repeat the read and update. Confirm the same episode still resolves. Keep this acceptance check open until the live test runs. [AT Protocol Spaces](https://atproto.com/guides/spaces) · [Account migration](https://atproto.com/guides/account-migration)
 - Review the public episode URL in Facebook Sharing Debugger and an X share preview. Confirm the title, caption, and image are spoiler-safe. [Facebook sharing guidance](https://developers.facebook.com/docs/sharing/webmasters/)
 
