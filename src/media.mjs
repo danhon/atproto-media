@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
+import { bbcEpisodeKeys, bbcProgrammeLinks } from './bbc-programmes.mjs';
 import { validateCatalogGraph } from './catalog-contract.mjs';
 import { mappingTargets, matchMappingClaims, normalizeEpisodeLink, normalizeMappingClaim } from './mappings.mjs';
 import { isActorDid, mediaCollections } from './record-contract.mjs';
@@ -97,8 +98,9 @@ const pilotEpisodes = [{
 const backfillFiles = {
   'doctor-who': '../data/doctor-who/catalog.json',
   'star-trek': '../data/star-trek/television.json',
+  'blade-runner-2099': '../data/blade-runner-2099/catalog.json',
 };
-export const catalogBackfillScopes = Object.freeze(Object.keys(backfillFiles));
+export const catalogBackfillScopes = Object.freeze([...Object.keys(backfillFiles), 'bbc']);
 const backfills = new Map(Object.entries(backfillFiles).map(([scope, file]) =>
   [scope, JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))]));
 const existingEpisodeKeys = new Set(pilotEpisodes.map(({ key }) => key));
@@ -107,6 +109,7 @@ const referenceLabels = new Map([
   ['www.doctorwho.tv', 'Doctor Who official site'],
   ['www.startrek.com', 'Star Trek official site'],
   ['memory-alpha.fandom.com', 'Memory Alpha'],
+  ['www.primevideo.com', 'Prime Video'],
 ]);
 
 function references(...urls) {
@@ -122,11 +125,13 @@ function catalogEpisodes({ series, seasons, episodes }) {
   if (parentSeries.has(doctorWho.key)) parentSeries.set(doctorWho.key, doctorWho);
   const parentSeasons = new Map(seasons.map(season => [season.key, season]));
   return episodes.filter(({ key }) => !existingEpisodeKeys.has(key)).map(row => {
-    const { key, title, firstAired, kind, seriesKey, seasonKey, number, sourceUrl, storyUrl, officialUrl, memoryAlphaUrl } = row;
+    const { key, title, firstAired, kind, seriesKey, seasonKey, number, sourceUrl, storyUrl, officialUrl, memoryAlphaUrl, watchUrl } = row;
     return {
       id: key, key, title, show: parentSeries.get(seriesKey), seasonKey,
       seasonNumber: parentSeasons.get(seasonKey)?.number, episodeNumber: number, airDate: firstAired,
-      kind, sources: [], referenceSources: references(sourceUrl, storyUrl, officialUrl, memoryAlphaUrl), discussions: [],
+      ...(watchUrl ? { watchUrl } : {}),
+      kind, sources: [], referenceSources: references(sourceUrl, storyUrl, officialUrl, memoryAlphaUrl),
+      bbcStories: bbcProgrammeLinks('story', storyUrl), discussions: [],
     };
   });
 }
@@ -157,7 +162,7 @@ export function createPilotMedia({ catalogDid = null, publicOrigin, episodeId = 
   const fixture = episodesById.get(episodeId);
   if (!fixture) return null;
   const origin = parseHttpUrl(publicOrigin)?.origin ?? null;
-  const { show, discussions, sources, seasonKey: importedSeasonKey, ...episodeFields } = fixture;
+  const { show, discussions, sources, bbcStories = [], seasonKey: importedSeasonKey, ...episodeFields } = fixture;
   const { seasonKey, ...seriesFields } = show;
   const series = { sources: [], ...seriesFields, uri: atUri(catalogDid, 'series', show.key) };
   const parentSeasonKey = fixture.kind ? importedSeasonKey : seasonKey;
@@ -178,6 +183,13 @@ export function createPilotMedia({ catalogDid = null, publicOrigin, episodeId = 
     ...(season ? { seasonUri: season.uri } : {}),
     uri: atUri(catalogDid, 'episode', fixture.key),
   };
+  for (const [item, links] of [
+    [series, bbcProgrammeLinks('series', series.key)],
+    [season, bbcProgrammeLinks('season', season?.key)],
+    [episode, [...bbcProgrammeLinks('episode', episode.key), ...bbcStories]],
+  ]) {
+    if (item && links.length) item.bbcProgrammes = links;
+  }
   const urls = sources.map(({ url }) => url);
   if (episode.url) urls.push(episode.url);
   const mappings = urls.map(url => {
@@ -245,6 +257,7 @@ export function buildDoctorWhoRecords(options) {
 }
 
 export function buildBackfillRecords(scope, { catalogDid, publicOrigin } = {}) {
+  if (scope === 'bbc') return buildBbcMappings({ catalogDid, publicOrigin });
   const catalog = backfills.get(scope);
   if (!catalog) throw new TypeError('Unknown catalog backfill scope');
   const pilot = buildCatalogRecords({ catalogDid, publicOrigin });
@@ -279,6 +292,34 @@ export function buildBackfillRecords(scope, { catalogDid, publicOrigin } = {}) {
     }),
   ].filter(({ collection, rkey }) => !existing.has(`${collection}/${rkey}`));
   validateCatalogGraph(new Map([...pilot, ...records].map(({ collection, rkey, record }) =>
+    [`at://${catalogDid}/${collection}/${rkey}`, record])));
+  return records;
+}
+
+function buildBbcMappings({ catalogDid, publicOrigin }) {
+  const options = { catalogDid, publicOrigin };
+  const previous = buildCatalogRecords(options);
+  const collection = mediaCollections.mapping;
+  const published = new Map(previous.filter(row => row.collection === collection).map(row => [row.rkey, row.record]));
+  const records = [];
+  for (const key of bbcEpisodeKeys) {
+    const episodeUri = atUri(catalogDid, 'episode', key);
+    for (const { pid, url } of bbcProgrammeLinks('episode', key).filter(({ kind }) => kind === 'episode')) {
+      if (!normalizeMappingClaim({ source: 'bbc', externalId: pid, url }, publicOrigin)) {
+        throw new TypeError(`Invalid BBC episode PID ${pid}`);
+      }
+      const rkey = `bbc-${createHash('sha256').update(pid).digest('hex').slice(0, 24)}`;
+      const existing = published.get(rkey);
+      if (existing) {
+        if (existing.episodeUri !== episodeUri) throw new TypeError(`BBC episode PID ${pid} identifies competing targets`);
+        continue;
+      }
+      const record = { $type: collection, source: 'bbc', externalId: pid, url, episodeUri };
+      records.push({ collection, rkey, record });
+      published.set(rkey, record);
+    }
+  }
+  validateCatalogGraph(new Map([...previous, ...buildDoctorWhoRecords(options), ...records].map(({ collection, rkey, record }) =>
     [`at://${catalogDid}/${collection}/${rkey}`, record])));
   return records;
 }

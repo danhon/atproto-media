@@ -158,11 +158,14 @@ export function renderEpisodePage({
     ? `Season ${escapeHtml(episode.seasonNumber)} <span aria-hidden="true">·</span> Episode ${escapeHtml(episode.episodeNumber)}`
     : '';
   const kindLabel = { special: 'Special', movie: 'Television film', short: 'Short' }[episode.kind];
-  const catalogSources = (episode.referenceSources ?? []).filter(source => webUrl(source.url));
+  const catalogSources = [...(episode.bbcProgrammes ?? []), ...(episode.referenceSources ?? [])].filter(source => webUrl(source.url));
   const seriesReferences = (episode.seriesReferences ?? []).filter(source =>
     webUrl(source.url) && !catalogSources.some(({ url }) => url === source.url));
   const appleSource = episode.sources?.find((source) => source.source === 'apple-tv');
   const watchUrl = webUrl(episode.watchUrl || appleSource?.url);
+  const watchHost = watchUrl && new URL(watchUrl).hostname;
+  const watchLabel = watchHost === 'tv.apple.com' ? 'Watch on Apple TV'
+    : ['primevideo.com', 'www.primevideo.com'].includes(watchHost) ? 'Watch on Prime Video' : 'Watch episode';
   const discussionHref = viewer ? '#discussion' : enableSignIn ? '#sign-in' : '#discussion';
   const relatedEpisodes = relatedEpisodeList(episodes, episode, slug);
 
@@ -211,7 +214,7 @@ export function renderEpisodePage({
         ${episodeNumber ? `<p class="episode-number">${episodeNumber}</p>` : ''}
         ${kindLabel ? `<p class="episode-number">${kindLabel}</p>` : ''}
         ${episode.description ? `<p class="hero-description">${escapeHtml(episode.description)}</p>` : ''}
-        <div class="hero-links"><a class="button button-light" href="#sources">Find discussions</a>${watchUrl ? `<a class="button button-secondary" href="${escapeHtml(watchUrl)}" rel="noreferrer">Watch ${new URL(watchUrl).hostname === 'tv.apple.com' ? 'on Apple TV' : 'episode'} <span aria-hidden="true">↗</span></a>` : ''}</div>
+        <div class="hero-links"><a class="button button-light" href="#sources">Find discussions</a>${watchUrl ? `<a class="button button-secondary" href="${escapeHtml(watchUrl)}" rel="noreferrer">${watchLabel} <span aria-hidden="true">↗</span></a>` : ''}</div>
       </div>
       <div class="hero-art" aria-hidden="true"><span></span><span></span><span></span></div>
     </section>

@@ -4,6 +4,8 @@ Target the documented alpha pilot interface served by this reference at version 
 
 For a schema or export upgrade, exercise existing and new reader generations with both value sets. Check identity, provenance, partial exports, and stable alias bindings separately from HTTP conformance. [Evolution and migration fixtures]({{ORIGIN}}/docs/evolution.md)
 
+In the full app, serve a homepage at `/` with links to the franchise catalog and the `73-yards` pilot episode. Keep the direct episode URL and its preview metadata canonical. The documentation-only profile redirects `/` to `/docs`.
+
 ## 1. Load the contract and seed the pilot
 
 1. Fetch the [Lexicon index]({{ORIGIN}}/docs/lexicons) and dereference every `href`. Pair each `id` with its downloaded schema. Use the seven schemas to build records under `com.verylittlegravitas.media.` Use an AT Protocol validator for field lengths, formats, and record keys.

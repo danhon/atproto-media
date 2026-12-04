@@ -179,11 +179,11 @@ test('older and inconsistent publisher heads leave the snapshot unavailable unti
 });
 
 test('mapping snapshots bound pagination and require record envelopes from the configured repository', async () => {
-  const records = Array.from({ length: 200 }, (_, index) => mapping(first, { key: `mapping-${index}` }));
+  const records = Array.from({ length: 1500 }, (_, index) => mapping(first, { key: `mapping-${index}` }));
   const state = provider(first, records);
   const { directory } = fixture(state);
   const { current } = directory([first], 0);
-  assert.equal((await current()).claims.length, 200);
+  assert.equal((await current()).claims.length, 1500);
 
   state.records = [...records, mapping(first)];
   assert.deepEqual(await current(), unavailable);

@@ -48,16 +48,17 @@ async function lexiconAuthority() {
 
 try {
   const args = process.argv.slice(2);
-  const scopeFlags = args.filter(arg => arg === '--doctor-who' || arg === '--star-trek');
+  const scopeFlags = args.filter(arg => ['--doctor-who', '--star-trek', '--blade-runner-2099', '--bbc'].includes(arg));
   const maxima = args.filter(arg => /^--max-creates=[1-9]\d*$/.test(arg));
   const apply = args.includes('--apply');
   if (new Set(args).size !== args.length || scopeFlags.length > 1 || maxima.length > 1
     || args.length !== scopeFlags.length + maxima.length + Number(apply)
     || (maxima.length && (!apply || !scopeFlags.length))) {
-    throw new Error('Usage: npm run catalog:publish -- [--doctor-who | --star-trek] [--apply [--max-creates=N]]');
+    throw new Error('Usage: npm run catalog:publish -- [--doctor-who | --star-trek | --blade-runner-2099 | --bbc] [--apply [--max-creates=N]]');
   }
   const scope = scopeFlags[0]?.slice(2);
   const maxCreates = maxima.length ? Number(maxima[0].split('=')[1]) : undefined;
+  if (maxCreates !== undefined && !Number.isSafeInteger(maxCreates)) throw new Error('--max-creates must be a positive safe integer');
   const { AT_CATALOG_DID: did, AT_CATALOG_HANDLE: handle, AT_CATALOG_PDS: expectedPds, PUBLIC_URL: publicOrigin } = process.env;
   if (!did || !handle || !expectedPds || !publicOrigin) throw new Error('Set AT_CATALOG_DID, AT_CATALOG_HANDLE, AT_CATALOG_PDS, and PUBLIC_URL');
   const authorityDid = await lexiconAuthority();

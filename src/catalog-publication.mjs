@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { isStringFormat } from '@atproto/lex';
-import { catalogLexicons } from './catalog-contract.mjs';
+import { catalogLexicons, validateCatalogRecord } from './catalog-contract.mjs';
 import { buildBackfillRecords, buildCatalogRecords, catalogBackfillScopes } from './media.mjs';
 import { listRepositoryRecords, publicRepoFetch, readRepositoryHead, repoRequest, resolvePublisher } from './publisher-repo.mjs';
-import { lexiconCollection } from './record-contract.mjs';
+import { lexiconCollection, mediaCollections } from './record-contract.mjs';
 
 export { lexiconCollection } from './record-contract.mjs';
 
@@ -42,6 +42,17 @@ async function missingBackfillRecords(expected, { did, pds, fetcher }) {
   })));
   const current = new Map(groups.flat().map(entry => [entry.uri, entry]));
   return expected.filter(entry => !recordMatches(entry, current.get(`at://${did}/${entry.collection}/${entry.rkey}`), did));
+}
+
+async function verifyBbcTargets(mappings, { did, pds, fetcher }) {
+  const entries = await listRepositoryRecords({
+    did, origin: pds, collection: mediaCollections.episode, fetcher, maxRecords: backfillCollectionLimit,
+  });
+  const episodes = new Map(entries.map(({ uri, value }) => [uri, value]));
+  for (const { record: { episodeUri } } of mappings) {
+    if (!episodes.has(episodeUri)) throw new Error(`Publish the target episode before its BBC mapping. Missing ${episodeUri}`);
+    validateCatalogRecord(episodeUri, episodes.get(episodeUri));
+  }
 }
 
 function sameHead(left, right) {
@@ -95,7 +106,16 @@ export async function publishCatalog({ did, handle, publicOrigin, expectedPds, a
   const manifest = [...schemas, ...records];
   const manifestHash = createHash('sha256').update(JSON.stringify(manifest)).digest('hex');
   const repo = { did, pds, fetcher };
-  const findMissing = scope ? missingBackfillRecords : missingRecords;
+  let findMissing = scope ? missingBackfillRecords : missingRecords;
+  if (scope === 'bbc') {
+    findMissing = async (expected, publisher) => {
+      const [missing] = await Promise.all([
+        missingBackfillRecords(expected, publisher),
+        verifyBbcTargets(expected, publisher),
+      ]);
+      return missing;
+    };
+  }
   const head = await readRepositoryHead(did, pds, fetcher);
   const missing = await findMissing(manifest, repo);
   const confirmed = await readRepositoryHead(did, pds, fetcher);

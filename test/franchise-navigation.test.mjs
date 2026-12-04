@@ -7,12 +7,12 @@ const origin = 'https://media.example';
 const navigation = createFranchiseNavigation(listEpisodes({ publicOrigin: origin }));
 
 test('franchise and series pages link to the available catalog and the original episode pages', () => {
-  assert.match(navigation.get('/franchises').html, /href="\/franchises\/whoniverse"/);
-  assert.match(navigation.get('/franchises').html, /href="\/series\/widows-bay"/);
+  assert.match(navigation.get('/catalog/franchises').html, /href="\/catalog\/franchise\/whoniverse"/);
+  assert.match(navigation.get('/franchises').html, /href="\/catalog\/show\/widows-bay"/);
   assert.match(navigation.get('/franchises/whoniverse').html,
-    /href="\/franchises\/whoniverse\/series\/doctor-who-2023"/);
+    /href="\/catalog\/show\/doctor-who-2023"/);
   assert.match(navigation.get('/series/doctor-who-2005').html,
-    /href="\/series\/doctor-who-2005\/seasons\/1">Series 1</);
+    /href="\/catalog\/show\/doctor-who-2005\/season\/1">Series 1</);
   assert.match(navigation.get('/series/doctor-who-2023/seasons/1').html,
     /href="\/episodes\/73-yards">73 Yards\b/);
   assert.match(navigation.get('/franchises/whoniverse/series/doctor-who-2023/seasons/1').html,
@@ -22,8 +22,8 @@ test('franchise and series pages link to the available catalog and the original 
 
 test('Star Trek navigation lists each short series, the films and scripted audio', () => {
   const { html } = navigation.get('/franchises/star-trek');
-  assert.match(html, /href="\/franchises\/star-trek\/series\/star-trek-short-treks"/);
-  assert.match(html, /href="\/franchises\/star-trek\/series\/star-trek-very-short-treks"/);
+  assert.match(html, /href="\/catalog\/show\/star-trek-short-treks"/);
+  assert.match(html, /href="\/catalog\/show\/star-trek-very-short-treks"/);
   assert.match(html, /Star Trek: First Contact/);
   assert.match(html, /Star Trek: Khan/);
   assert.match(html, /href="https:\/\/(?:www\.)?startrek\.com\/[^"]+"/);
@@ -32,6 +32,9 @@ test('Star Trek navigation lists each short series, the films and scripted audio
 });
 
 test('episode aliases require the matching franchise and catalog parent', () => {
+  assert.deepEqual(navigation.get('/catalog/show/widows-bay/season/1/episode/2'),
+    { episodePath: '/episodes/widows-bay-s01e02' });
+  assert.equal(navigation.get('/catalog/franchise/star-trek/show/widows-bay/season/1/episode/2'), null);
   assert.deepEqual(navigation.get('/series/widows-bay/seasons/1/episodes/2'),
     { episodePath: '/episodes/widows-bay-s01e02' });
   assert.deepEqual(navigation.get('/series/doctor-who-1963/seasons/1/episodes/1'),
@@ -87,13 +90,13 @@ test('URL resolution converts only supported aliases on the configured origin', 
 
 test('episode breadcrumbs retain franchise and season context', () => {
   assert.deepEqual(navigation.episodeLinks('73-yards'), [
-    { label: 'Whoniverse', url: '/franchises/whoniverse' },
-    { label: 'Doctor Who (2023–)', url: '/series/doctor-who-2023' },
-    { label: 'Season 1', url: '/series/doctor-who-2023/seasons/1' },
+    { label: 'Whoniverse', url: '/catalog/franchise/whoniverse' },
+    { label: 'Doctor Who (2023–)', url: '/catalog/show/doctor-who-2023' },
+    { label: 'Season 1', url: '/catalog/show/doctor-who-2023/season/1' },
   ]);
   assert.deepEqual(navigation.episodeLinks('doctor-who-2024-tvmaze-2688613'), [
-    { label: 'Whoniverse', url: '/franchises/whoniverse' },
-    { label: 'Doctor Who (2023–)', url: '/series/doctor-who-2023' },
+    { label: 'Whoniverse', url: '/catalog/franchise/whoniverse' },
+    { label: 'Doctor Who (2023–)', url: '/catalog/show/doctor-who-2023' },
   ]);
   assert.deepEqual(navigation.episodeLinks('missing'), []);
 });

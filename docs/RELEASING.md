@@ -49,3 +49,7 @@ npm run catalog:publish -- --star-trek
 ```
 
 Use the same publisher settings and check the PDS write budget before applying. A backfill can use `--max-creates=N` with `--apply` to verify a limited first pass and report the remaining count. Resume after capacity returns and confirm the final dry run reports zero. The television and web episodes use the existing television collections. The films and scripted audio inventories ship on the website and in the source release. [Bluesky PDS rate limits](https://bsky.network/docs/rate-limits/) · [Star Trek film and audio scope](research/star-trek-screen-scope.md)
+
+## BBC episode PID claims
+
+Use `npm run catalog:publish -- --bbc` to verify the additive manifest. Deploy the corresponding catalog and resolver, then apply with `--bbc --apply` and confirm a new dry run reports zero missing. The manifest includes exact episode claims. The show, season, and serial links remain typed catalogue provenance. Existing episode addresses and pilot mapping records remain available. [BBC PID coverage](research/bbc-pid-coverage.md)

@@ -12,7 +12,7 @@ const pds = 'https://pds.example.com';
 const cid = 'bafyreifzcokgxt5t3bmpmjdpjkbo47m6govgyfz5oj23kqfpz6t7udkm3i';
 const rev = '3n3uh2gmnu32p';
 
-function publicRepo({ doctorWho = false, starTrek = false } = {}) {
+function publicRepo({ doctorWho = false, starTrek = false, revise } = {}) {
   const options = { catalogDid: did, publicOrigin: 'https://media.example.com' };
   const entries = [
     ...buildCatalogRecords(options),
@@ -20,6 +20,7 @@ function publicRepo({ doctorWho = false, starTrek = false } = {}) {
     ...(starTrek ? buildBackfillRecords('star-trek', options) : []),
     ...catalogLexicons.map(lexicon => ({ collection: lexiconCollection, rkey: lexicon.id, record: { ...lexicon, $type: lexiconCollection } })),
   ];
+  revise?.(entries);
   let clock = 0;
   let offline = false;
   const lookups = [];
@@ -55,7 +56,7 @@ function publicRepo({ doctorWho = false, starTrek = false } = {}) {
   return { browser, lookups, goOffline: () => { clock = 61_000; offline = true; } };
 }
 
-test('the public catalog reads the entire expanded episode collection and paginates search results', async t => {
+test('the public catalog groups expanded season and episode results by show', async t => {
   const repo = publicRepo({ doctorWho: true });
   const snapshot = await repo.browser.current();
   assert.equal(snapshot.records.length, 1129);
@@ -67,14 +68,25 @@ test('the public catalog reads the entire expanded episode collection and pagina
   await once(server, 'listening');
   t.after(() => server.close());
   const base = `http://127.0.0.1:${server.address().port}`;
-  const first = await (await fetch(`${base}/catalog?kind=episode`)).text();
-  const next = await (await fetch(`${base}/catalog?kind=episode&page=2`)).text();
-  assert.match(first, /Page 1 of 18/);
-  assert.match(next, /Page 2 of 18/);
+  const episodes = await (await fetch(`${base}/catalog/episode`)).text();
+  const seasons = await (await fetch(`${base}/catalog/season`)).text();
+  const seasonRedirect = await fetch(`${base}/catalog/season/?q=Classic`, { redirect: 'manual' });
+  assert.equal(seasonRedirect.status, 308);
+  assert.equal(seasonRedirect.headers.get('location'), '/catalog/season?q=Classic');
+  assert.match(episodes, /class="show-card"/);
+  assert.match(episodes, /href="\/catalog\/show\/doctor-who-1963\/season\/1"/);
+  assert.match(seasons, /href="\/catalog\/show\/widows-bay\/season\/1"/);
+  assert.doesNotMatch(seasons, /widows-bay-s01e02/);
+  const shows = await (await fetch(`${base}/catalog/show`)).text();
+  assert.match(shows, /href="\/catalog\/show\/widows-bay"/);
   const filtered = await (await fetch(`${base}/catalog?kind=episode&q=The+Five+Doctors`)).text();
   assert.match(filtered, /\/catalog\/episode\/doctor-who-1963-tvmaze-324313/);
   const detail = await (await fetch(`${base}/catalog/episode/doctor-who-1963-tvmaze-324313`)).text();
   assert.match(detail, /href="\/episodes\/doctor-who-1963-tvmaze-324313"/);
+  const classic = await (await fetch(`${base}/catalog/episode/doctor-who-1963-tvmaze-67360`)).text();
+  assert.match(classic, /https:\/\/www\.bbc\.co\.uk\/programmes\/b03jprm9/);
+  const series = await (await fetch(`${base}/catalog/series/doctor-who-1963`)).text();
+  assert.match(series, /https:\/\/www\.bbc\.co\.uk\/programmes\/p0ggwr8l/);
 });
 
 test('the repository browser can read more than two thousand released episodes', async () => {
@@ -82,6 +94,31 @@ test('the repository browser can read more than two thousand released episodes',
   const snapshot = await browser.current();
   assert.equal(snapshot?.records.filter(({ kind }) => kind === 'episode').length, 2060);
   assert.ok(snapshot.records.some(({ rkey }) => rkey === 'star-trek-very-short-treks'));
+});
+
+test('hierarchical show and season pages use the current published snapshot', async t => {
+  const repo = publicRepo({
+    revise(entries) {
+      entries.find(({ rkey }) => rkey === 'widows-bay').record.title = 'Widow’s Bay · Revised';
+      const index = entries.findIndex(({ rkey }) => rkey === 'widows-bay-s01e02');
+      const removed = entries[index];
+      entries.splice(index, 1, {
+        ...removed, rkey: 'new-widows-bay-episode', record: { ...removed.record, title: 'A Different Episode' },
+      });
+    },
+  });
+  const server = createEpisodeServer({
+    origin: 'https://media.example.com', catalogBrowser: repo.browser, catalogDid: did,
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const show = await (await fetch(`${base}/catalog/show/widows-bay`)).text();
+  const season = await (await fetch(`${base}/catalog/show/widows-bay/season/1`)).text();
+  assert.match(show, /Widow’s Bay · Revised/);
+  assert.match(season, /A Different Episode/);
+  assert.doesNotMatch(season, /Lodging/);
 });
 
 test('the public catalog caches one complete anonymous read and reports a failed refresh as unavailable', async () => {

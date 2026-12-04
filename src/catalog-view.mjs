@@ -8,6 +8,7 @@ const kinds = {
   schema: { label: 'Lexicon schema', plural: 'Schemas' },
 };
 const providerNames = { 'apple-tv': 'Apple TV', bbc: 'BBC', 'episode-page': 'Episode page', imdb: 'IMDb' };
+const browsePaths = { series: '/catalog/show', season: '/catalog/season', episode: '/catalog/episode' };
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const htmlEntities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -35,18 +36,19 @@ function description({ kind, value }) {
 
 function catalogHref(kind, query = '', page = 1) {
   const params = new URLSearchParams();
-  if (kind) params.set('kind', kind);
+  const path = browsePaths[kind] ?? '/catalog';
+  if (kind && path === '/catalog') params.set('kind', kind);
   if (query) params.set('q', query);
   if (page > 1) params.set('page', page);
-  return params.size ? `/catalog?${params}` : '/catalog';
+  return params.size ? `${path}?${params}` : path;
 }
 
 function recordHref({ kind, rkey }) {
   return `/catalog/${kind}/${encodeURIComponent(rkey)}`;
 }
 
-function recordLink(record) {
-  return `<a href="${escapeHtml(recordHref(record))}">${escapeHtml(recordTitle(record))}</a>`;
+function recordLink(record, paths) {
+  return `<a href="${escapeHtml(paths?.get(record.uri) ?? recordHref(record))}">${escapeHtml(recordTitle(record))}</a>`;
 }
 
 function recordOrder(left, right) {
@@ -75,7 +77,7 @@ function parentUri({ kind, value }, byUri) {
   }
 }
 
-function organize(records) {
+function organize(records, paths) {
   const byUri = new Map(records.map(record => [record.uri, record]));
   const byKind = Object.fromEntries(Object.keys(kinds).map(kind => [kind, []]));
   const children = new Map();
@@ -90,7 +92,7 @@ function organize(records) {
       ungrouped.push(record);
     }
   }
-  return { byUri, byKind, children, ungrouped };
+  return { byUri, byKind, children, ungrouped, paths };
 }
 
 function parents({ kind, value }, { byUri }) {
@@ -156,9 +158,9 @@ function filters(catalog, selected, query, total) {
   const categories = [['', 'All records', total],
     ...Object.entries(kinds).map(([kind, { plural }]) => [kind, plural, catalog.byKind[kind].length])];
   return `<div class="browse-controls">
-    <form class="search" action="/catalog" method="get" role="search">
+    <form class="search" action="${browsePaths[selected] ?? '/catalog'}" method="get" role="search">
       <label for="catalog-query">Search the catalog</label>
-      ${selected ? `<input type="hidden" name="kind" value="${selected}">` : ''}
+      ${selected && !browsePaths[selected] ? `<input type="hidden" name="kind" value="${selected}">` : ''}
       <div class="search-controls">
         <input type="search" name="q" id="catalog-query" value="${escapeHtml(query)}">
         <button type="submit">Search</button>
@@ -184,7 +186,7 @@ function recordList(records, catalog, { context = false } = {}) {
     const supplement = [...ancestorTitles, details(record)].filter(Boolean);
     const summary = record.kind === 'schema' ? description(record) : '';
     const airDate = record.kind === 'episode' ? record.value.airDate : '';
-    return `<li><a class="record-link" href="${escapeHtml(recordHref(record))}">
+    return `<li><a class="record-link" href="${escapeHtml(catalog.paths?.get(record.uri) ?? recordHref(record))}">
       <span class="record-primary">
         <span class="record-title">${escapeHtml(recordTitle(record))}</span>
         ${supplement.length ? `<span class="record-secondary">${escapeHtml(supplement.join(' · '))}</span>` : ''}
@@ -207,9 +209,11 @@ function groupedEpisodes(records, catalog, matches, headingTag, collapse = false
     const seasonEpisodes = (catalog.children.get(record.uri) ?? []).filter(episode => matches.has(episode));
     if (matches.has(record) || seasonEpisodes.length) {
       seasons.push(`<div class="season-group">
-        <${headingTag}>${recordLink(record)}</${headingTag}>
+        <${headingTag}>${recordLink(record, catalog.paths)}</${headingTag}>
         ${collapse && seasonEpisodes.length
-          ? `<details class="season-episodes"><summary>${seasonEpisodes.length} episodes</summary>${recordList(seasonEpisodes, catalog)}</details>`
+          ? catalog.paths?.has(record.uri)
+            ? `<p>${seasonEpisodes.length} episodes</p>`
+            : `<details class="season-episodes"><summary>${seasonEpisodes.length} episodes</summary>${recordList(seasonEpisodes, catalog)}</details>`
           : recordList(seasonEpisodes, catalog)}
       </div>`);
     }
@@ -229,7 +233,7 @@ function showHierarchy(catalog, matches, collapse) {
     if (!matches.has(series) && !contents) return '';
     const summary = description(series);
     return `<section class="show-card">
-      <div class="show-title"><h3>${recordLink(series)}</h3>${summary ? `<p>${escapeHtml(summary)}</p>` : ''}</div>
+      <div class="show-title"><h3>${recordLink(series, catalog.paths)}</h3>${summary ? `<p>${escapeHtml(summary)}</p>` : ''}</div>
       ${contents ? `<div class="show-seasons">${contents}</div>` : ''}
     </section>`;
   }).join('');
@@ -238,6 +242,10 @@ function showHierarchy(catalog, matches, collapse) {
 }
 
 function searchResults(catalog, selected, query, matches, page) {
+  if (selected === 'season' || selected === 'episode') {
+    const selectedMatches = new Set(catalog.byKind[selected].filter(record => matches.has(record)));
+    return showHierarchy(catalog, selectedMatches, !query && selected === 'episode' && selectedMatches.size > 60);
+  }
   if (selected) {
     const records = catalog.byKind[selected].filter(record => matches.has(record));
     const pageSize = 60;
@@ -262,9 +270,9 @@ function searchResults(catalog, selected, query, matches, page) {
   return shows + additional;
 }
 
-export function renderCatalogPage({ snapshot, kind = '', query = '', page: requestedPage = 1, showNavigation = false }) {
+export function renderCatalogPage({ snapshot, kind = '', query = '', page: requestedPage = 1, showNavigation = false, paths }) {
   const selected = Object.hasOwn(kinds, kind) ? kind : '';
-  const catalog = organize(snapshot.records);
+  const catalog = organize(snapshot.records, paths);
   const matches = matchingRecords(snapshot.records, query, catalog);
   const results = searchResults(catalog, selected, query, matches, requestedPage);
   const heading = query.trim() ? 'Search results' : selected ? kinds[selected].plural : 'Browse shows';
@@ -275,7 +283,7 @@ export function renderCatalogPage({ snapshot, kind = '', query = '', page: reque
       <div>
         <h1>Media catalog</h1>
         <p>Browse the shows, episodes, mapping claims, and Lexicon schemas published on AT Protocol.</p>
-        ${showNavigation ? '<p><a href="/franchises">Browse franchises and shows</a></p>' : ''}
+        ${showNavigation ? '<p><a href="/catalog/franchises">Browse franchises and shows</a></p>' : ''}
         ${catalog.byKind.series.some(({ rkey }) => rkey === 'doctor-who-1963') ? '<p>Doctor Who catalog data adapted from <a href="https://www.tvmaze.com/api">TVmaze</a> under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. <a href="https://github.com/danhon/atproto-media/tree/v0.1.0-alpha.5/data/doctor-who">Coverage and sources</a></p>' : ''}
         ${catalog.byKind.series.some(({ rkey }) => rkey === 'star-trek-original-series') ? '<p>Star Trek television data adapted from <a href="https://www.tvmaze.com/api">TVmaze</a> under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. <a href="https://github.com/danhon/atproto-media/tree/v0.1.0-alpha.6/data/star-trek">Coverage and sources</a></p>' : ''}
       </div>
@@ -345,8 +353,8 @@ function recordRelationships(record, catalog, records) {
   return `<section class="related"><h2>${heading}</h2>${recordList(related, catalog)}</section>`;
 }
 
-export function renderCatalogRecord({ snapshot, record, episodeUrl }) {
-  const catalog = organize(snapshot.records);
+export function renderCatalogRecord({ snapshot, record, episodeUrl, programmeLinks = [], paths }) {
+  const catalog = organize(snapshot.records, paths);
   const title = recordTitle(record);
   const kind = kinds[record.kind];
   const relatedParents = parents(record, catalog);
@@ -358,13 +366,16 @@ export function renderCatalogRecord({ snapshot, record, episodeUrl }) {
       </nav>
       <p class="record-kind">${kind.label}</p>
       <h1${record.kind === 'schema' ? ' class="nsid"' : ''}>${escapeHtml(title)}</h1>
-      ${relatedParents.length ? `<p class="parent-links">${relatedParents.map(recordLink).join(' <span aria-hidden="true">/</span> ')}</p>` : ''}
+      ${relatedParents.length ? `<p class="parent-links">${relatedParents.map(parent => recordLink(parent, paths)).join(' <span aria-hidden="true">/</span> ')}</p>` : ''}
       ${summary ? `<p>${escapeHtml(summary)}</p>` : ''}
       ${episodeUrl ? `<p><a class="action" href="${escapeHtml(episodeUrl)}">Episode discussion</a></p>` : ''}
     </div></div>
     <div class="shell detail-grid">
       <div class="detail-content">
         ${recordFacts(record)}
+        ${programmeLinks.length ? `<section class="related"><h2>BBC programme links</h2><ul class="record-list">${programmeLinks
+          .map(({ label, url }) => `<li><a class="record-link" href="${escapeHtml(url)}" rel="noreferrer">${escapeHtml(label)}</a></li>`)
+          .join('')}</ul></section>` : ''}
         ${recordRelationships(record, catalog, snapshot.records)}
         <details class="payload">
           <summary>Record value</summary>

@@ -92,7 +92,7 @@ function publicationFixture() {
     if (method === 'com.atproto.repo.listRecords') {
       assert.equal(url.searchParams.get('repo'), did);
       const collection = url.searchParams.get('collection');
-      assert.ok([mediaCollections.series, mediaCollections.season, mediaCollections.episode].includes(collection));
+      assert.ok([mediaCollections.series, mediaCollections.season, mediaCollections.episode, mediaCollections.mapping].includes(collection));
       const entries = [...records.entries()].filter(([path]) => path.startsWith(`${collection}/`)).map(([, record]) => record);
       const offset = Number(url.searchParams.get('cursor') ?? '0');
       const limit = Number(url.searchParams.get('limit'));
@@ -302,6 +302,22 @@ test('a Star Trek pass verifies only its planned creates and a fresh dry run fin
   assert.equal(first.remaining, manifest.length - 3);
   assert.deepEqual([...records.keys()], manifest.slice(0, 3).map(pathOf));
   assert.equal((await dryRun({ scope })).missing, first.remaining);
+});
+
+test('BBC claims require their live episode targets before even requesting a session', async () => {
+  const { apply, dryRun, records, calls } = publicationFixture();
+  const options = { catalogDid: did, publicOrigin };
+  const claims = buildBackfillRecords('bbc', options);
+  await assert.rejects(apply({ scope: 'bbc' }), /Publish the target episode before its BBC mapping/);
+  assert.ok(!calls.includes('com.atproto.server.createSession'));
+  const targets = new Set(claims.map(({ record }) => record.episodeUri));
+  for (const row of [...catalog, ...buildBackfillRecords('doctor-who', options)]) {
+    const entry = responseRecord(row);
+    if (targets.has(entry.uri)) records.set(pathOf(row), entry);
+  }
+  const plan = await dryRun({ scope: 'bbc' });
+  assert.equal(plan.records, claims.length);
+  assert.equal(plan.missing, claims.length);
 });
 
 test('Doctor Who publication stops at a concurrent commit and the next preflight finds only remaining creates', async () => {

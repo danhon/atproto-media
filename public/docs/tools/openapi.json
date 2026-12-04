@@ -264,8 +264,8 @@
           {
             "name": "scope",
             "in": "query",
-            "schema": { "type": "string", "enum": ["doctor-who", "star-trek"] },
-            "description": "Request a scoped additive television backfill. Omit for the original pilot manifest."
+            "schema": { "type": "string", "enum": ["doctor-who", "star-trek", "blade-runner-2099", "bbc"] },
+            "description": "Request a scoped additive television or BBC episode identifier manifest. Omit for the original pilot manifest."
           }
         ],
         "responses": {
@@ -334,6 +334,7 @@
           "airDate": { "type": "string", "format": "date" },
           "watchUrl": { "type": "string", "format": "uri" },
           "kind": { "enum": ["episode", "special", "movie", "short"] },
+          "bbcProgrammes": { "type": "array", "items": { "$ref": "#/components/schemas/BbcProgramme" } },
           "referenceSources": {
             "type": "array",
             "description": "Metadata provenance and story links. A story link can cover multiple installments.",
@@ -367,6 +368,7 @@
           "key": { "type": "string" },
           "title": { "type": "string" },
           "description": { "type": "string" },
+          "bbcProgrammes": { "type": "array", "items": { "$ref": "#/components/schemas/BbcProgramme" } },
           "uri": { "$ref": "#/components/schemas/NullableAtUri" }
         }
       },
@@ -377,8 +379,20 @@
           "key": { "type": "string" },
           "title": { "type": "string" },
           "number": { "type": "integer", "minimum": 0 },
+          "bbcProgrammes": { "type": "array", "items": { "$ref": "#/components/schemas/BbcProgramme" } },
           "uri": { "$ref": "#/components/schemas/NullableAtUri" },
           "seriesUri": { "$ref": "#/components/schemas/NullableAtUri" }
+        }
+      },
+      "BbcProgramme": {
+        "type": "object",
+        "required": ["pid", "kind", "label", "url", "sourceUrl"],
+        "properties": {
+          "pid": { "type": "string", "pattern": "^[a-z0-9]{8}$" },
+          "kind": { "enum": ["brand", "series", "season", "story", "episode", "clip"] },
+          "label": { "type": "string" },
+          "url": { "type": "string", "format": "uri" },
+          "sourceUrl": { "type": "string", "format": "uri" }
         }
       },
       "Mapping": {

@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { openStore } from '../src/store.mjs';
 import { createEpisodeServer } from '../src/server.mjs';
-import { resolveEpisodeLink } from '../src/media.mjs';
+import { buildBackfillRecords, resolveEpisodeLink } from '../src/media.mjs';
 import { mediaCollections } from '../src/record-contract.mjs';
 
 async function pilot(t, options = {}) {
@@ -108,12 +108,60 @@ test('franchise episode aliases preserve stable shares and resolve only in the c
   assert.equal((await resolve('https://other.example' + path)).status, 404);
   const canonical = await (await fetch(origin + '/episodes/73-yards')).text();
   assert.ok(canonical.includes(`rel="canonical" href="${origin}/episodes/73-yards"`));
-  assert.match(canonical, /href="\/franchises\/whoniverse"/);
+  assert.match(canonical, /href="\/catalog\/franchise\/whoniverse"/);
   const starTrek = await (await fetch(origin + '/franchises/star-trek')).text();
   assert.match(starTrek, /Star Trek: Short Treks/);
   assert.match(starTrek, /Star Trek: very Short Treks/);
   assert.match(starTrek, /Section 31/);
   assert.match(starTrek, /Star Trek: Khan/);
+});
+
+test('the full app homepage stays at root and links to all eight Blade Runner episodes through the catalog', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const { origin } = await pilot(t, { catalogDid });
+  const home = await fetch(origin, { redirect: 'manual' });
+  assert.equal(home.status, 200);
+  assert.match(await home.text(), /href="\/catalog\/show\/blade-runner-2099"/);
+  const season = await fetch(`${origin}/catalog/show/blade-runner-2099/season/1`);
+  assert.equal(season.status, 200);
+  const paths = Array.from((await season.text()).matchAll(/href="(\/episodes\/blade-runner-2099-[^"]+)"/g), match => match[1]);
+  assert.equal(new Set(paths).size, 8);
+  for (const path of paths) {
+    const episode = await fetch(origin + path);
+    assert.equal(episode.status, 200);
+    assert.match(await episode.text(), /href="https:\/\/www\.primevideo\.com\/detail\/[A-Z0-9]+"/);
+  }
+  const manifest = await fetch(`${origin}/api/catalog?scope=blade-runner-2099`).then(res => res.json());
+  assert.equal(manifest.records.length, 10);
+});
+
+test('BBC links preserve subject scope and only exact episode PIDs enter the additive manifest', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const claims = buildBackfillRecords('bbc', { catalogDid, publicOrigin: 'https://media.example.com' })
+    .map(({ record }) => ({ ...record, publisherDid: catalogDid }));
+  const { origin } = await pilot(t, {
+    catalogDid, mappingDirectory: { current: async () => ({ available: true, claims }) },
+  });
+  const key = 'doctor-who-1963-tvmaze-67360';
+  const detail = await fetch(`${origin}/api/episodes/${key}`).then(res => res.json());
+  const original = detail.episode.bbcProgrammes.find(({ pid }) => pid === 'b03jprm9');
+  assert.equal(original.kind, 'episode');
+  assert.equal(original.url, 'https://www.bbc.co.uk/programmes/b03jprm9');
+  assert.ok(detail.series.bbcProgrammes.some(({ pid, kind }) => pid === 'p0ggwr8l' && kind === 'brand'));
+  const { records } = await fetch(`${origin}/api/catalog?scope=bbc`).then(res => res.json());
+  assert.ok(records.length >= 850);
+  assert.ok(records.every(row => row.collection === mediaCollections.mapping && row.record.source === 'bbc'));
+  assert.equal(records.find(row => row.record.externalId === original.pid).record.episodeUri, detail.episode.uri);
+  assert.ok(!records.some(row => ['m001zpzs', 'p0ggwr8l', 'b00049w3'].includes(row.record.externalId)));
+  const resolve = url => fetch(`${origin}/api/resolve?${new URLSearchParams({ url })}`);
+  for (const url of [original.url, 'https://www.bbc.co.uk/iplayer/episode/b03jprm9']) {
+    const lookup = await resolve(url);
+    assert.equal(lookup.status, 200);
+    assert.equal((await lookup.json()).episode.uri, detail.episode.uri);
+  }
+  assert.equal((await resolve('https://www.bbc.co.uk/programmes/b00049w3')).status, 404);
+  const show = await fetch(`${origin}/series/doctor-who-1963`).then(res => res.text());
+  assert.match(show, /https:\/\/www\.bbc\.co\.uk\/programmes\/p0ggwr8l/);
 });
 
 test('the demo can post a reply but protects a private watch state between viewers', async t => {

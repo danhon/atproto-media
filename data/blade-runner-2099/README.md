@@ -1,0 +1,7 @@
+# Blade Runner 2099 catalog
+
+Checked December 4, 2026. Prime Video’s first-season listing supplies the eight episode titles, numbers, and watch URLs. Each episode’s compact Prime Video ID comes from the listing’s public page metadata and matches the ID in its detail URL. Anonymous requests to the detail links returned the Season 1 listing on successful checks. Some attempts returned HTTP 503. The season listing is also available directly. [Prime Video listing](https://www.primevideo.com/detail/0LB7N1ZYZ2AFOEXO5IJ1YUWQVF)
+
+The records use November 25, 2026, Amazon’s announced launch date for all eight episodes and the date shown in some Prime Video regions. The US Prime Video listing and TVmaze show November 24. [Amazon’s release announcement](https://www.aboutamazon.com/news/entertainment/prime-video-november-films-shows-sports-2026) · [Amazon’s release-day update](https://www.aboutamazon.com/news/entertainment/blade-runner-2099-prime-video) · [Prime Video regional listing](https://www.primevideo.com/detail/0LB7N1ZYZ2AFOEXO5IJ1YUWQVF?tr=pf)
+
+Episode record keys use TVmaze’s episode IDs. The show is TVmaze ID `60458` and its first season is ID `135249`. Prime Video supplies the displayed title, including the capitalization of *Kill The Killers*. [TVmaze episode guide](https://www.tvmaze.com/shows/60458/blade-runner-2099/episodeguide) · [TVmaze season API](https://api.tvmaze.com/shows/60458/seasons) · [TVmaze episode API](https://api.tvmaze.com/shows/60458/episodes)

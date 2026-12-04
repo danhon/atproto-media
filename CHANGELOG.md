@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.9
+
+- Link verified BBC Programme Identifiers from the catalogue and programme guides. Publish exact episode PID claims through an additive manifest and preserve the existing record addresses.
+- Keep the full app homepage at `/` and group catalog season and episode browsing by show. Add catalog routes for franchises and show seasons.
+- Add all eight *Blade Runner 2099* episodes with their official Prime Video episode links.
+
 ## 0.1.0-alpha.8
 
 - Include the documented local episode identifier in HTTP mapping results backed by a public PDS.

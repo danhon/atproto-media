@@ -351,6 +351,12 @@ class Suite:
         require("episode" not in payload and "mapping" not in payload,
                 "ambiguous response must leave the episode and mapping unassigned")
 
+    def homepage(self):
+        _, body = self.get("/", mime="text/html")
+        page = Page(body.decode("utf-8"), self.origin)
+        required = {self.origin + "/catalog/franchises", self.origin + "/episodes/73-yards"}
+        require(required <= page.links, "/: expected catalog navigation and a link to the pilot discussion")
+
     def page(self, episode_id, watch_url=None):
         path = f"/episodes/{episode_id}"
         _, body = self.get(path, mime="text/html")
@@ -458,7 +464,10 @@ class Suite:
 
     def run(self, profile, catalog, oauth, expected_version, ambiguous_url):
         self.case("health and version", self.health, expected_version)
-        self.case("root redirect", self.redirect, "/", "/docs" if profile == "docs" else "/episodes/73-yards", 303)
+        if profile == "docs":
+            self.case("root redirect", self.redirect, "/", "/docs", 303)
+        else:
+            self.case("public root homepage", self.homepage)
         self.case("documentation canonical redirect", self.redirect, "/docs/", "/docs", 308)
         self.case("documentation and agent discovery", self.docs_discovery)
         self.case("Lexicon index", self.schema_index)

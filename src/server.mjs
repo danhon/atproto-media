@@ -15,11 +15,13 @@ import { isStringFormat } from '@atproto/lex';
 import { catalogBrowserKinds, createCatalogBrowser } from './catalog-browser.mjs';
 import { renderCatalogPage, renderCatalogRecord, renderCatalogUnavailable } from './catalog-view.mjs';
 import { createFranchiseNavigation } from './franchise-navigation.mjs';
+import { bbcProgrammeLinks } from './bbc-programmes.mjs';
 import { checkPilotWatch, renderWatchCheck } from './watch-check.mjs';
 import { resolvePublisher } from './publisher-repo.mjs';
 import { documentation, version } from './public-docs.mjs';
 
 const DEFAULT_EPISODE = '73-yards';
+const catalogIndexes = new Map([['/catalog/show', 'series'], ['/catalog/season', 'season'], ['/catalog/episode', 'episode']]);
 const COOKIE = 'media_pilot';
 const mainBrowser = { cookie: COOKIE, path: '/', bucket: 'browser' };
 const checkBrowser = { cookie: 'media_watch_check', path: '/watch-check', bucket: 'watch-check-browser' };
@@ -150,7 +152,11 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
   const allMedia = docsOnly ? [] : listEpisodes({ catalogDid, publicOrigin: origin });
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
   const bySubject = new Map(allMedia.map(view => [view.episode.uri ?? view.episode.id, view]));
-  const navigation = createFranchiseNavigation(allMedia);
+  const navigation = createFranchiseNavigation(allMedia, { showCatalog: Boolean(catalogBrowser) });
+  const discussionPaths = new Map([
+    ...navigation.catalogPaths,
+    ...allMedia.filter(({ episode }) => episode.uri).map(({ episode }) => [episode.uri, episode.path]),
+  ]);
   const resolveAlias = input => navigation.resolveUrl(input, origin);
   const episodeNavigation = allMedia.map(({ episode, series }) => ({
     slug: episode.id, title: episode.title, seriesTitle: series.title, seasonNumber: episode.seasonNumber,
@@ -228,6 +234,13 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     return { ...base, mappings, resolverMappings: snapshot.claims, resolveAlias, trustedPublishers };
   }
 
+  function catalogRecordPage(snapshot, record, paths) {
+    const episode = bySubject.get(record.uri)?.episode;
+    const programmeLinks = snapshot.did === catalogDid
+      ? episode?.bbcProgrammes ?? bbcProgrammeLinks(record.kind, record.rkey) : [];
+    return renderCatalogRecord({ snapshot, record, episodeUrl: episode?.path, programmeLinks, paths });
+  }
+
   return createServer(async (req, res) => {
     headers(res, live);
     const head = req.method === 'HEAD';
@@ -238,7 +251,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         return await serveWatchCheck(req, res, path, head);
       }
       if (req.method === 'GET' || head) {
-        if (path.pathname === '/') return redirect(res, docsOnly ? '/docs' : episodePath(DEFAULT_EPISODE));
+        if (docsOnly && path.pathname === '/') return redirect(res, '/docs');
         if (path.pathname === '/api/healthz') return json(res, 200, { status: 'ok', sha: process.env.GIT_SHA ?? 'dev', version }, head);
         if (path.pathname === '/docs/') {
           res.writeHead(308, { Location: '/docs' });
@@ -256,10 +269,32 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           res.setHeader('Cache-Control', 'public, max-age=300');
           return send(res, 200, css, 'text/css; charset=utf-8', head);
         }
+        if (path.pathname.startsWith('/catalog/') && path.pathname.endsWith('/')) {
+          const canonical = path.pathname.slice(0, -1);
+          if ((catalogBrowser && catalogIndexes.has(canonical)) || (!docsOnly && navigation.get(canonical))) {
+            res.writeHead(308, { Location: canonical + path.search });
+            return res.end();
+          }
+        }
+        const browsePage = !docsOnly && navigation.get(path.pathname);
+        if (browsePage?.episodePath) {
+          res.writeHead(308, { Location: browsePage.episodePath + path.search });
+          return res.end();
+        }
+        if (browsePage?.html) {
+          const html = 'text/html; charset=utf-8';
+          if (catalogBrowser && path.pathname.startsWith('/catalog/') && browsePage.recordUri) {
+            const snapshot = await catalogBrowser.current();
+            const record = snapshot?.records.find(item => item.uri === browsePage.recordUri);
+            if (record) return send(res, 200, catalogRecordPage(snapshot, record, discussionPaths), html, head);
+            return send(res, 200, navigation.get(path.pathname, { showRecordLinks: false }).html, html, head);
+          }
+          return send(res, 200, browsePage.html, html, head);
+        }
         if (catalogBrowser && (path.pathname === '/catalog' || path.pathname.startsWith('/catalog/'))) {
           const html = 'text/html; charset=utf-8';
           const detail = /^\/catalog\/([a-z]+)\/([^/]+)$/.exec(path.pathname);
-          const browse = path.pathname === '/catalog';
+          const browse = path.pathname === '/catalog' || catalogIndexes.has(path.pathname);
           if (path.pathname === '/catalog/') {
             res.writeHead(308, { Location: `/catalog${path.search}` });
             return res.end();
@@ -273,24 +308,19 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           const snapshot = await catalogBrowser.current();
           if (!snapshot) return send(res, 503, renderCatalogUnavailable(), html, head);
           if (browse) {
-            const requested = path.searchParams.get('kind');
+            const requested = catalogIndexes.get(path.pathname) ?? path.searchParams.get('kind');
             const kind = catalogBrowserKinds.includes(requested) ? requested : '';
             const query = path.searchParams.get('q')?.trim().slice(0, 160) ?? '';
             const page = Number(path.searchParams.get('page') || 1);
-            return send(res, 200, renderCatalogPage({ snapshot, kind, query, page, showNavigation: !docsOnly }), html, head);
+            return send(res, 200, renderCatalogPage({
+              snapshot, kind, query, page, showNavigation: !docsOnly, paths: navigation.catalogPaths,
+            }), html, head);
           }
           const record = snapshot.records.find(record => record.kind === detail[1] && record.rkey === rkey);
-          const episodeUrl = bySubject.get(record?.uri)?.episode.path;
-          return record ? send(res, 200, renderCatalogRecord({ snapshot, record, episodeUrl }), html, head)
+          return record ? send(res, 200, catalogRecordPage(snapshot, record), html, head)
             : send(res, 404, 'Catalog record not found', undefined, head);
         }
         if (docsOnly) return send(res, 404, 'Not found', undefined, head);
-        const browse = navigation.get(path.pathname);
-        if (browse?.episodePath) {
-          res.writeHead(308, { Location: browse.episodePath + path.search });
-          return res.end();
-        }
-        if (browse?.html) return send(res, 200, browse.html, 'text/html; charset=utf-8', head);
         if (path.pathname === '/oauth-client-metadata.json' && at) {
           res.setHeader('Cache-Control', 'public, max-age=300');
           return json(res, 200, at.clientMetadata, head);
