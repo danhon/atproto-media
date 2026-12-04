@@ -133,9 +133,30 @@ test('guests can discover the versioned public specification and download each c
     assert.equal((await schema.json()).id, id);
   }
   const discovery = await fetch(`${origin}/llms.txt`).then(result => result.text());
-  assert.ok(discovery.includes(`${origin}/docs/agents.md`));
+  const resources = [
+    ['/docs/agents.md', 'text/markdown'],
+    ['/docs/conformance/agents.md', 'text/markdown'],
+    ['/docs/conformance/run.py', 'text/x-python'],
+    ['/docs/examples', 'text/html'],
+    ['/docs/sdk/spec-and-roadmap.md', 'text/markdown'],
+    ['/docs/skills/atproto-media/SKILL.md', 'text/markdown'],
+    ['/docs/tools/openapi.json', 'application/json'],
+  ];
+  for (const [path, mime] of resources) {
+    assert.ok(html.includes(`href="${path}"`), path);
+    assert.ok(discovery.includes(`${origin}${path}`), path);
+    const resource = await fetch(`${origin}${path}`);
+    assert.equal(resource.status, 200, path);
+    assert.equal(resource.headers.get('content-type')?.split(';')[0], mime, path);
+    assert.doesNotMatch(await resource.text(), /\{\{(?:ORIGIN|VERSION)\}\}/, path);
+  }
+  for (const filename of ['compose.png', 'feed.png']) {
+    const image = await fetch(`${origin}/docs/examples/${filename}`);
+    assert.equal(image.status, 200);
+    assert.equal(image.headers.get('content-type'), 'image/png');
+    assert.equal(Buffer.from(await image.arrayBuffer()).subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  }
   const agents = await fetch(`${origin}/docs/agents.md`);
-  assert.match(agents.headers.get('content-type'), /^text\/markdown/);
   assert.ok((await agents.text()).includes(health.version));
   const unknown = await fetch(`${origin}/docs/lexicons/com.danhon.atprotomedia.missing.json`);
   assert.equal(unknown.status, 404);

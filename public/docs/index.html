@@ -16,7 +16,7 @@
       <h1>Interoperability docs</h1>
       <p>Give each episode a stable AT URI so people can talk about it wherever they already post. An independent client can publish a catalog, resolve an episode link, or build its own directory.</p>
       <p>This alpha documents the current prototype. The downloadable Lexicons are candidate schemas for local interoperability work. Network registration is pending the catalog reuse and compatibility review.</p>
-      <nav aria-label="Documentation"><a href="#try-it">Try it</a><a href="#identity">Identity</a><a href="#discussions">Discussions</a><a href="#watch">Private watch history</a><a href="#schemas">Lexicons</a><a href="/docs/agents.md">Agent guide</a></nav>
+      <nav aria-label="Documentation"><a href="#try-it">Try it</a><a href="#identity">Identity</a><a href="#discussions">Discussions</a><a href="#watch">Private watch history</a><a href="#schemas">Lexicons</a><a href="#resources">Implementation resources</a></nav>
     </header>
     <main id="main">
       <section id="try-it">
@@ -66,6 +66,16 @@ curl -f "$BASE/api/catalog"</code></pre>
           <li><a href="/docs/lexicons/com.danhon.atprotomedia.watchspace.json">Personal watch Space</a></li>
         </ul>
         <p>The prototype uses <a href="https://semver.org/">Semantic Versioning</a> and this instance serves {{VERSION}}. Pre-release builds may change HTTP behavior. Once a Lexicon is published, preserve its compatible meaning and give incompatible schemas new NSIDs. The Lexicon JSON field <code>lexicon: 1</code> identifies the AT Protocol schema format.</p>
+      </section>
+      <section id="resources">
+        <h2>Implementation resources</h2>
+        <ul>
+          <li><a href="/docs/examples">Client design examples</a> show episode links in a composer and a feed.</li>
+          <li><a href="/docs/conformance/agents.md">Independent implementation guide</a> · <a href="/docs/conformance/run.py" download>Download the conformance runner</a> · <a href="/docs/conformance/research.md">Conformance coverage</a></li>
+          <li><a href="/docs/agents.md">Agent implementation reference</a> · <a href="/docs/skills/atproto-media/SKILL.md">Agent skill</a> · <a href="/docs/tools/openapi.json">OpenAPI tool definitions</a></li>
+          <li><a href="/docs/sdk/spec-and-roadmap.md">Draft SDK specification and roadmap</a></li>
+          <li><a href="https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/prior-art.md">AT Protocol prior-art research</a> · <a href="https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/reviews/lexicon-adversarial.md">Adversarial Lexicon review</a></li>
+        </ul>
       </section>
     </main>
     <footer><a href="https://github.com/danhon/atproto-media/issues">Track interoperability work</a></footer>

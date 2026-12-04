@@ -9,3 +9,5 @@ Version {{VERSION}}. [Human interoperability docs]({{ORIGIN}}/docs) · [Lexicon 
 5. **Keep watch records private.** Obtain OAuth permission for the viewer’s own `watchspace/self`; use its `watch` collection. Derive the key as lowercase hexadecimal SHA-256 of the episode AT URI. A second authorized client must read and update the same record. Report missing authorization or PDS failure as unavailable.
 
 Use local test fixtures for mutations until an operator supplies a test identity and authorizes a network write. [Repository setup](https://github.com/danhon/atproto-media) · [AT Protocol Spaces](https://atproto.com/guides/spaces-data) · [Lexicon publication](https://atproto.com/guides/publishing-lexicons)
+
+Use the one-pass guide to implement the public interface and check it with the downloadable runner. Clients can load the read-only tool definitions and agent skill directly. [Independent implementation guide]({{ORIGIN}}/docs/conformance/agents.md) · [OpenAPI tools]({{ORIGIN}}/docs/tools/openapi.json) · [Agent skill]({{ORIGIN}}/docs/skills/atproto-media/SKILL.md)
