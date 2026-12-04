@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.2
+
+- Move the unpublished candidate Lexicons to `com.verylittlegravitas.media` and prepare a create-only, verified publication of four television catalog schemas and 38 records.
+- Validate DID record references, hierarchy and calendar dates. Reconcile bounded mapping snapshots from configured publishers and stop showing links when current claims are unavailable or conflict.
+- Validate native public reactions on read and write, recheck eligible Bluesky reply context, and verify the owner and policy of private watch Spaces before use.
+- Add a strict read-only TitleGraph adapter and record the incompatibilities found in two publicly readable episode hierarchies.
+
 ## 0.1.0-alpha.1
 
 - Start the episode pilot with *Doctor Who: 73 Yards* and all ten *Widow’s Bay* episodes, each with an official Apple TV link.

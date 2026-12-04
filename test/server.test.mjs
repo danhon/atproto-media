@@ -4,6 +4,8 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { openStore } from '../src/store.mjs';
 import { createEpisodeServer } from '../src/server.mjs';
+import { resolveEpisodeLink } from '../src/media.mjs';
+import { mediaCollections } from '../src/record-contract.mjs';
 
 async function pilot(t, options = {}) {
   const store = openStore(':memory:');
@@ -104,6 +106,42 @@ test('an approved external post disappears as soon as its public eligibility is 
   assert.ok(!(await guest.page()).html.includes(url));
 });
 
+test('new mapping conflicts and edits withdraw a reviewed link without listing it under a different episode', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const reviewerDid = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  const first = `at://${catalogDid}/${mediaCollections.episode}/doctor-who-2024-73-yards`;
+  const second = `at://${catalogDid}/${mediaCollections.episode}/widows-bay-s01e01`;
+  const source = 'https://www.imdb.com/title/tt28704625/';
+  const post = { uri: `at://${reviewerDid}/app.bsky.feed.post/3abc`, url: 'https://bsky.app/profile/curator.example/post/3abc' };
+  const claim = { source: 'imdb', externalId: 'tt28704625', url: source, publisherDid: catalogDid, episodeUri: first };
+  let snapshot = { available: true, claims: [claim] };
+  const { origin } = await pilot(t, {
+    catalogDid, mappingPublisherDids: [catalogDid, reviewerDid], mappingDirectory: { current: async () => snapshot },
+    inspector: async (url, { media }) => resolveEpisodeLink(source, media) ? { status: 'eligible', post } : { status: 'unavailable' },
+  });
+  const resolve = async () => fetch(`${origin}/api/resolve?${new URLSearchParams({ url: source })}`);
+  const moderator = browser(origin);
+  const guest = browser(origin);
+  await moderator.page();
+  await moderator.post('/login', { handle: 'moderator.example' });
+  await moderator.page();
+  await moderator.post('/episode/mention', { url: post.url });
+  assert.equal((await moderator.post('/episode/moderate', { key: post.uri, action: 'list' })).status, 303);
+  assert.ok((await guest.page()).html.includes(post.url));
+
+  snapshot = { available: true, claims: [claim, { ...claim, publisherDid: reviewerDid, episodeUri: second }] };
+  assert.equal((await resolve()).status, 409);
+  assert.ok(!(await guest.page()).html.includes(post.url));
+  snapshot = { available: true, claims: [{ ...claim, episodeUri: second }] };
+  assert.equal((await (await resolve()).json()).episode.uri, second);
+  assert.ok(!(await guest.page()).html.includes(post.url));
+  assert.ok(!(await guest.page('/episodes/widows-bay-s01e01')).html.includes(post.url));
+  snapshot = { available: false, claims: [] };
+  assert.equal((await resolve()).status, 503);
+  snapshot = { available: true, claims: [] };
+  assert.equal((await resolve()).status, 404);
+});
+
 test('mutations require the form token and an authenticated browser', async t => {
   const { origin } = await pilot(t);
   const guest = browser(origin);
@@ -158,7 +196,7 @@ test('guests can discover the versioned public specification and download each c
   }
   const agents = await fetch(`${origin}/docs/agents.md`);
   assert.ok((await agents.text()).includes(health.version));
-  const unknown = await fetch(`${origin}/docs/lexicons/com.danhon.atprotomedia.missing.json`);
+  const unknown = await fetch(`${origin}/docs/lexicons/com.verylittlegravitas.media.missing.json`);
   assert.equal(unknown.status, 404);
 });
 

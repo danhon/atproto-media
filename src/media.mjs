@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 
-const namespace = 'com.danhon.atprotomedia';
+import { validateCatalogGraph } from './catalog-contract.mjs';
+import { mappingTargets, matchMappingClaims, normalizeEpisodeLink, normalizeMappingClaim } from './mappings.mjs';
+import { isActorDid, mediaCollections } from './record-contract.mjs';
+
+export { isActorDid } from './record-contract.mjs';
 
 const doctorWho = {
   id: 'doctor-who',
@@ -25,19 +29,17 @@ const widowsBay = {
 
 // Season 1 dates follow Apple TV Press. Episode identifiers and slugs come from Apple TV's own episode pages.
 const widowsBayEpisodes = [
-  ['Welcome to Widow’s Bay!', 'welcome-to-widows-bay', '66qky4nskhbw2mdz0dt3oc0gu', '2026-04-29', 'The mayor of a fogbound island town tries to put it on the tourist map.'],
-  ['Lodging', 'lodging', '4r38lqta57d7elcn17jadr9q2', '2026-04-29', 'Mayor Loftis checks in at the town’s historic inn.'],
-  ['The Inaugural Swim', 'the-inaugural-swim', '3hc8pqdxv425z28dimn20okjt', '2026-05-06', 'The annual beach opening puts the mayor to the test.'],
-  ['Beach Reads', 'beach-reads', '33zziday39uosnuudyanogle9', '2026-05-13', 'A trip to the beach calls for care in choosing what to read.'],
-  ['What to Expect on Your Trip', 'what-to-expect-on-your-trip', '50a7x3k38hqzxi6h5ucx227z8', '2026-05-20', 'An unexpected curfew changes the plans of residents and visitors.'],
-  ['Our History', 'our-history', '2po66zn56kkldifsqlibssv6h', '2026-05-27', 'The story looks back at the island’s past.'],
-  ['Seasickness', 'seasickness', '78ny2d98bpcyoos8rwte9yits', '2026-05-27', 'A journey away from the island proves uneasy.'],
-  ['Your Baggage', 'your-baggage', '1hqqihwv5pry1xpvkvpr89twr', '2026-06-03', 'The past catches up with Widow’s Bay.'],
-  ['Emergency Shelter', 'emergency-shelter', '1obp09hh8ujq92x8nen6u0pj7', '2026-06-10', 'The island turns its attention to finding shelter.'],
-  ['We Hope You Enjoyed Your Time!', 'we-hope-you-enjoyed-your-time', '590b26bcb5cnm7wh2lhtd65hl', '2026-06-17', 'The first season of Widow’s Bay comes to a close.'],
-].map(([title, slug, appleId, airDate, description], index) => {
-  const episodeNumber = index + 1;
-  const id = `widows-bay-s01e${String(episodeNumber).padStart(2, '0')}`;
+  ['widows-bay-s01e01', 1, 'Welcome to Widow’s Bay!', 'welcome-to-widows-bay', '66qky4nskhbw2mdz0dt3oc0gu', '2026-04-29', 'The mayor of a fogbound island town tries to put it on the tourist map.'],
+  ['widows-bay-s01e02', 2, 'Lodging', 'lodging', '4r38lqta57d7elcn17jadr9q2', '2026-04-29', 'Mayor Loftis checks in at the town’s historic inn.'],
+  ['widows-bay-s01e03', 3, 'The Inaugural Swim', 'the-inaugural-swim', '3hc8pqdxv425z28dimn20okjt', '2026-05-06', 'The annual beach opening puts the mayor to the test.'],
+  ['widows-bay-s01e04', 4, 'Beach Reads', 'beach-reads', '33zziday39uosnuudyanogle9', '2026-05-13', 'A trip to the beach calls for care in choosing what to read.'],
+  ['widows-bay-s01e05', 5, 'What to Expect on Your Trip', 'what-to-expect-on-your-trip', '50a7x3k38hqzxi6h5ucx227z8', '2026-05-20', 'An unexpected curfew changes the plans of residents and visitors.'],
+  ['widows-bay-s01e06', 6, 'Our History', 'our-history', '2po66zn56kkldifsqlibssv6h', '2026-05-27', 'The story looks back at the island’s past.'],
+  ['widows-bay-s01e07', 7, 'Seasickness', 'seasickness', '78ny2d98bpcyoos8rwte9yits', '2026-05-27', 'A journey away from the island proves uneasy.'],
+  ['widows-bay-s01e08', 8, 'Your Baggage', 'your-baggage', '1hqqihwv5pry1xpvkvpr89twr', '2026-06-03', 'The past catches up with Widow’s Bay.'],
+  ['widows-bay-s01e09', 9, 'Emergency Shelter', 'emergency-shelter', '1obp09hh8ujq92x8nen6u0pj7', '2026-06-10', 'The island turns its attention to finding shelter.'],
+  ['widows-bay-s01e10', 10, 'We Hope You Enjoyed Your Time!', 'we-hope-you-enjoyed-your-time', '590b26bcb5cnm7wh2lhtd65hl', '2026-06-17', 'The first season of Widow’s Bay comes to a close.'],
+].map(([id, episodeNumber, title, slug, appleId, airDate, description]) => {
   const watchUrl = `https://tv.apple.com/us/episode/${slug}/umc.cmc.${appleId}?showId=umc.cmc.1zzly0vah46bnvnwf0qkrjhh2`;
   return {
     id,
@@ -91,15 +93,8 @@ const episodes = [{
   ],
 }, ...widowsBayEpisodes];
 
-export function isActorDid(value) {
-  return typeof value === 'string' && (
-    /^did:plc:[a-z2-7]{24}$/.test(value)
-    || /^did:web:(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/.test(value)
-  );
-}
-
-function atUri(did, collection, key) {
-  return did ? `at://${did}/${namespace}.${collection}/${key}` : null;
+function atUri(did, kind, key) {
+  return did ? `at://${did}/${mediaCollections[kind]}/${key}` : null;
 }
 
 function parseHttpUrl(input) {
@@ -111,32 +106,6 @@ function parseHttpUrl(input) {
   } catch {
     return null;
   }
-}
-
-function episodeIdentity(input, publicOrigin) {
-  const url = parseHttpUrl(input);
-  if (!url) return null;
-
-  if (url.origin === publicOrigin) {
-    const externalId = /^\/episodes\/([a-z0-9-]+)\/?$/.exec(url.pathname)?.[1];
-    if (externalId) return { source: 'episode-page', externalId };
-  }
-  if (url.port) return null;
-
-  if (['bbc.co.uk', 'www.bbc.co.uk', 'bbc.com', 'www.bbc.com'].includes(url.hostname)) {
-    const externalId = /^\/programmes\/([a-z0-9]{8})\/?$/.exec(url.pathname)?.[1]
-      ?? /^\/iplayer\/episode\/([a-z0-9]{8})(?:\/[a-z0-9-]+)?\/?$/.exec(url.pathname)?.[1];
-    if (externalId) return { source: 'bbc', externalId };
-  }
-  if (['imdb.com', 'www.imdb.com'].includes(url.hostname)) {
-    const externalId = /^\/title\/(tt\d{7,})\/?$/.exec(url.pathname)?.[1];
-    if (externalId) return { source: 'imdb', externalId };
-  }
-  if (url.hostname === 'tv.apple.com') {
-    const externalId = /^\/[a-z]{2}\/episode\/[a-z0-9-]+\/(umc\.cmc\.[a-z0-9]+)\/?$/.exec(url.pathname)?.[1];
-    if (externalId) return { source: 'apple-tv', externalId };
-  }
-  return null;
 }
 
 export function createPilotMedia({ catalogDid = null, publicOrigin, episodeId = '73-yards' } = {}) {
@@ -166,13 +135,12 @@ export function createPilotMedia({ catalogDid = null, publicOrigin, episodeId = 
   };
   const urls = sources.map(({ url }) => url);
   if (episode.url) urls.push(episode.url);
-  const mappings = urls.map((url) => ({
-    ...episodeIdentity(url, origin),
-    url,
-    episodeId,
-    episodeUri: episode.uri,
-    publisherDid: catalogDid,
-  }));
+  const mappings = urls.map(url => {
+    const identity = normalizeEpisodeLink(url, origin);
+    if (!identity) throw new TypeError(`Invalid pilot episode URL ${url}`);
+    const { source, externalId } = identity;
+    return { source, externalId, url, episodeId, episodeUri: episode.uri, publisherDid: catalogDid };
+  });
 
   return { series, season, episode, mappings, discussions, publicOrigin: origin, trustedPublishers: [catalogDid] };
 }
@@ -186,8 +154,14 @@ export function buildCatalogRecords({ catalogDid, publicOrigin } = {}) {
 
   const output = new Map();
   function add(kind, rkey, fields) {
-    const collection = `${namespace}.${kind}`;
-    output.set(`${collection}/${rkey}`, { collection, rkey, record: { $type: collection, ...fields } });
+    const collection = mediaCollections[kind];
+    const key = `${collection}/${rkey}`;
+    const record = { $type: collection, ...fields };
+    const existing = output.get(key);
+    if (existing && JSON.stringify(existing.record) !== JSON.stringify(record)) {
+      throw new TypeError(`Conflicting catalog record ${key}`);
+    }
+    output.set(key, { collection, rkey, record });
   }
 
   for (const { series, season, episode, mappings } of listPilotEpisodes({ catalogDid, publicOrigin })) {
@@ -203,28 +177,25 @@ export function buildCatalogRecords({ catalogDid, publicOrigin } = {}) {
       airDate: episode.airDate,
     });
 
-    for (const { source, externalId, url, episodeUri } of mappings) {
+    for (const claim of mappings) {
+      if (!normalizeMappingClaim(claim, publicOrigin)) throw new TypeError('Invalid catalog mapping');
+      const { source, externalId, url, episodeUri } = claim;
       const identity = source === 'episode-page' ? url : externalId;
       const hash = createHash('sha256').update(identity).digest('hex').slice(0, 24);
       add('mapping', `${source}-${hash}`, { source, externalId, url, episodeUri });
     }
   }
 
-  return [...output.values()];
+  const records = [...output.values()];
+  validateCatalogGraph(new Map(records.map(({ collection, rkey, record }) => [`at://${catalogDid}/${collection}/${rkey}`, record])));
+  return records;
 }
 
 export function resolveEpisodeLink(input, media) {
-  const identity = episodeIdentity(input, media.publicOrigin);
-  if (!identity) return null;
-  const claims = media.mappings.filter((mapping) => (
-    mapping.source === identity.source
-    && mapping.externalId === identity.externalId
-    && media.trustedPublishers.includes(mapping.publisherDid)
-  ));
-  const [match] = claims;
-  const matchesEpisode = (claim) => media.episode.uri
-    ? claim.episodeUri === media.episode.uri
-    : !claim.episodeUri && claim.episodeId === media.episode.id;
-  if (!match || !claims.every(matchesEpisode)) return null;
-  return { mapping: match, episode: media.episode };
+  const claims = matchMappingClaims(input, {
+    claims: media.resolverMappings ?? media.mappings, trustedPublishers: media.trustedPublishers, loopbackOrigin: media.publicOrigin,
+  });
+  const targets = mappingTargets(claims);
+  if (targets.size !== 1 || !targets.has(media.episode.uri ?? media.episode.id)) return null;
+  return { mapping: claims[0], episode: media.episode };
 }

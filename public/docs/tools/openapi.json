@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Media Discussions Public Reads",
-    "version": "0.1.0-alpha.1",
+    "version": "0.1.0-alpha.2",
     "description": "Read-only tools for the alpha pilot. A docs-only host serves documentation, Lexicons, and health. Episode, resolver, and catalog operations require a full app. Check /api/healthz for a deployment's software version."
   },
   "servers": [
@@ -30,7 +30,7 @@
                   "required": ["status", "version"],
                   "properties": {
                     "status": { "const": "ok" },
-                    "version": { "type": "string", "example": "0.1.0-alpha.1" },
+                    "version": { "type": "string", "example": "0.1.0-alpha.2" },
                     "sha": { "type": "string", "description": "Build revision where supplied." }
                   }
                 }
@@ -97,8 +97,8 @@
                         "type": "object",
                         "required": ["id", "href"],
                         "properties": {
-                          "id": { "type": "string", "example": "com.danhon.atprotomedia.episode" },
-                          "href": { "type": "string", "format": "uri-reference", "example": "/docs/lexicons/com.danhon.atprotomedia.episode.json" }
+                          "id": { "type": "string", "example": "com.verylittlegravitas.media.episode" },
+                          "href": { "type": "string", "format": "uri-reference", "example": "/docs/lexicons/com.verylittlegravitas.media.episode.json" }
                         }
                       }
                     }
@@ -120,8 +120,8 @@
             "name": "nsid",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "pattern": "^com\\.danhon\\.atprotomedia\\.[a-z]+$" },
-            "example": "com.danhon.atprotomedia.episode"
+            "schema": { "type": "string", "pattern": "^com\\.verylittlegravitas\\.media\\.[a-z]+$" },
+            "example": "com.verylittlegravitas.media.episode"
           }
         ],
         "responses": {
@@ -192,7 +192,7 @@
             "name": "url",
             "in": "query",
             "required": true,
-            "description": "Absolute HTTP or HTTPS source URL.",
+            "description": "Absolute HTTPS source URL. The local demo also accepts its own loopback HTTP episode URLs.",
             "schema": { "type": "string", "format": "uri", "maxLength": 2000 },
             "example": "https://www.imdb.com/title/tt28704625/"
           }
@@ -234,6 +234,20 @@
                   "type": "object",
                   "required": ["status"],
                   "properties": { "status": { "const": "ambiguous" } }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A trusted repository snapshot or the selected subject could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status"],
+                  "properties": {
+                    "status": { "enum": ["mapping-evidence-unavailable", "mapping-target-unavailable"] }
+                  }
                 }
               }
             }
@@ -375,10 +389,10 @@
         "properties": {
           "collection": {
             "enum": [
-              "com.danhon.atprotomedia.series",
-              "com.danhon.atprotomedia.season",
-              "com.danhon.atprotomedia.episode",
-              "com.danhon.atprotomedia.mapping"
+              "com.verylittlegravitas.media.series",
+              "com.verylittlegravitas.media.season",
+              "com.verylittlegravitas.media.episode",
+              "com.verylittlegravitas.media.mapping"
             ]
           },
           "rkey": { "type": "string" },

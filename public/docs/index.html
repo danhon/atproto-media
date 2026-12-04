@@ -15,7 +15,7 @@
       <p class="product">Media Discussions <span>{{VERSION}}</span></p>
       <h1>Interoperability docs</h1>
       <p>Give each episode a stable AT URI so people can talk about it wherever they already post. An independent client can publish a catalog, resolve an episode link, or build its own directory.</p>
-      <p>This alpha documents the current prototype. The downloadable Lexicons are candidate schemas for local interoperability work. Network registration is pending the catalog reuse and compatibility review.</p>
+      <p>This alpha documents the current prototype. The first network catalog covers series, seasons, episodes, and mapping claims. The reaction and private watch schemas are candidates for further interoperability testing.</p>
       <nav aria-label="Documentation"><a href="#try-it">Try it</a><a href="#identity">Identity</a><a href="#discussions">Discussions</a><a href="#watch">Private watch history</a><a href="#schemas">Lexicons</a><a href="#resources">Implementation resources</a></nav>
     </header>
     <main id="main">
@@ -29,41 +29,41 @@ curl -f -G "$BASE/api/resolve" \
 curl -f "$BASE/api/catalog"</code></pre>
         <dl>
           <dt><code>GET /api/episodes/{slug}</code></dt><dd>Returns <code>episode</code>, <code>series</code>, <code>season</code>, <code>mappings</code>, and curated source-link <code>discussions</code>. The episode has a stable web path; the record URI is present when a catalog DID is configured.</dd>
-          <dt><code>GET /api/resolve?url={external-url}</code></dt><dd>Returns <code>{mapping, episode}</code> on a trusted match, <code>404</code> when unresolved, or <code>409</code> when multiple episode results remain. Each client should surface ambiguity for human confirmation and retain the original link.</dd>
+          <dt><code>GET /api/resolve?url={external-url}</code></dt><dd>Returns <code>{mapping, episode}</code> on a trusted match, <code>404</code> when unresolved, <code>409</code> for competing subjects, or <code>503</code> when current evidence or its selected target cannot be verified. Each client should surface ambiguity for human confirmation and retain the original link.</dd>
           <dt><code>GET /api/catalog</code></dt><dd>Returns <code>{records: [{collection, rkey, record}]}</code>, the publication manifest. <code>503</code> means the publishing identity is unconfigured. Read the publisher’s PDS to verify which records are actually published.</dd>
         </dl>
       </section>
       <section id="identity">
         <h2>Identify and publish media</h2>
         <ol>
-          <li>Publish a series, an optional season, and each episode as separate records. An episode’s <code>seriesUri</code> references the series. Set <code>seasonUri</code> when there is a season. Treat episode and season numbers as metadata that may be corrected.</li>
-          <li>Use <code>at://&lt;publisher-did&gt;/com.danhon.atprotomedia.episode/&lt;rkey&gt;</code> as the episode reference. Require a complete public record URI with a DID, the episode collection, and a stable record key.</li>
-          <li>Publish external matches as <code>mapping</code> records. Normalize URLs to the source’s own identifier, such as BBC PID <code>m001zpzs</code> or IMDb title ID <code>tt28704625</code>. The mapping author is the DID of the repository holding the claim. Choose which publishers to trust. Keep disagreeing claims visible to reviewers and leave an ambiguous link unresolved.</li>
-          <li>When the schemas are ready for network registration, the namespace owner publishes <code>com.atproto.lexicon.schema</code> records keyed by their NSIDs and sets <code>_lexicon.atprotomedia.danhon.com</code> to a DNS TXT value of <code>did=&lt;publishing-did&gt;</code>. The publisher handle may change while the DID stays the same. <a href="https://atproto.com/guides/publishing-lexicons">AT Protocol Lexicon publishing guide</a></li>
+          <li>Publish a series, an optional season, and each episode as separate records. Check that a referenced season points to the same series as the episode and that each parent has the type and address the reference declares. Store the publisher’s date as a real <code>YYYY-MM-DD</code> calendar date. Corrections to metadata preserve the record key and its case.</li>
+          <li>Use <code>at://&lt;publisher-did&gt;/com.verylittlegravitas.media.episode/&lt;rkey&gt;</code> as the episode reference. Require a complete public record URI with a DID, the episode collection, and a stable record key.</li>
+          <li>Publish external matches as <code>mapping</code> records. Check the submitted HTTPS URL against its provider ID, such as BBC PID <code>m001zpzs</code> or IMDb title ID <code>tt28704625</code>. Include the origin in the identity of an episode-page URL. Derive publisher attribution from the repository DID. Apply edits and deletions by claim record URI. If a correction moves a reviewed post to another episode, withdraw the old linkage and ask a curator to verify a new one.</li>
+          <li>When the schemas are ready for network registration, the namespace owner publishes <code>com.atproto.lexicon.schema</code> records keyed by their NSIDs and sets <code>_lexicon.media.verylittlegravitas.com</code> to a DNS TXT value of <code>did=&lt;publishing-did&gt;</code>. The publisher handle may change while the DID stays the same. <a href="https://atproto.com/guides/publishing-lexicons">AT Protocol Lexicon publishing guide</a></li>
         </ol>
       </section>
       <section id="discussions">
         <h2>Connect discussions</h2>
-        <p>For a native public reaction, write a <code>com.danhon.atprotomedia.reply</code> under the author’s DID, with <code>episode</code> set to the episode AT URI and <code>text</code> and <code>createdAt</code> populated. Use the author’s PDS and AT Protocol OAuth for end-user authorization. <a href="https://atproto.com/specs/oauth">AT Protocol OAuth</a></p>
+        <p>For a native public reaction, write a <code>com.verylittlegravitas.media.reply</code> under the author’s DID, with <code>episode</code> set to the episode AT URI and <code>text</code> and <code>createdAt</code> populated. Use the author’s PDS and AT Protocol OAuth for end-user authorization. <a href="https://atproto.com/specs/oauth">AT Protocol OAuth</a></p>
         <p>For a Bluesky link, use a real external link facet or embed in an ordinary post. Resolve its destination URL. A link in the root post can identify the discussion; a reply link identifies that reply and its original thread context. Keep links to the source and apply its current audience restrictions before listing them. The prototype accepts explicit submissions into a moderation queue. Independent directories can use the same records with their own curation.</p>
-        <p>Keep gated material within its original audience. A public episode reference does not grant access to the associated discussion. Recheck availability and visibility on display, including signed-out preferences, and honor deletions. Put the spoiler policy on each discussion and keep share images and snippets spoiler-safe. <a href="https://bsky.network/docs/about-bluesky-content/visibility-preferences/">Bluesky visibility preferences</a></p>
+        <p>Keep gated material within its original audience. Recheck each contribution on display, including signed-out preferences and deletions. Show a Bluesky reply’s original root context only after checking that context separately. The pilot lists native reactions submitted here and moderator-approved links. Keep share images and snippets spoiler-safe. <a href="https://bsky.network/docs/about-bluesky-content/visibility-preferences/">Bluesky visibility preferences</a></p>
       </section>
       <section id="watch">
         <h2>Read and write a private watch record</h2>
-        <p>Use the account’s <code>com.danhon.atprotomedia.watchspace</code> Personal Space with key <code>self</code>. Request the Space permission for that owner and its watch collection. Store <code>episode</code> and <code>watchedAt</code> in a <code>watch</code> record. The prototype uses the lowercase hexadecimal SHA-256 of the episode AT URI as its record key. Delete the record to clear watched state. Treat a PDS or permission failure as unavailable.</p>
+        <p>Use the account’s <code>com.verylittlegravitas.media.watchspace</code> with key <code>self</code>. Verify the signed-in account owns the addressed Space and that its policy is <code>com.atproto.personalspace.policy</code>. Store <code>episode</code> and <code>watchedAt</code> at the lowercase hexadecimal SHA-256 of the canonical episode AT URI encoded in UTF-8. Preserve the timestamp on a repeated mark. An authenticated missing row in a confirmed Personal Space means unwatched. Unverified Space access, mismatched rows, or an uncertain clear report unavailable.</p>
         <p>To verify portability, authorize a second client and read and update the same record there. Test a PDS migration independently of the client switch. <a href="https://atproto.com/guides/spaces-data">Spaces data guide</a></p>
       </section>
       <section id="schemas">
         <h2>Lexicons and versioning</h2>
         <p><a href="/docs/lexicons">JSON schema index</a> · <a href="/llms.txt">Agent discovery index</a> · <a href="/docs/agents.md">Agent implementation guide</a></p>
         <ul class="schemas">
-          <li><a href="/docs/lexicons/com.danhon.atprotomedia.series.json">Series</a></li>
-          <li><a href="/docs/lexicons/com.danhon.atprotomedia.season.json">Season</a></li>
-          <li><a href="/docs/lexicons/com.danhon.atprotomedia.episode.json">Episode</a></li>
-          <li><a href="/docs/lexicons/com.danhon.atprotomedia.mapping.json">External mapping</a></li>
-          <li><a href="/docs/lexicons/com.danhon.atprotomedia.reply.json">Public reaction</a></li>
-          <li><a href="/docs/lexicons/com.danhon.atprotomedia.watch.json">Private watch record</a></li>
-          <li><a href="/docs/lexicons/com.danhon.atprotomedia.watchspace.json">Personal watch Space</a></li>
+          <li><a href="/docs/lexicons/com.verylittlegravitas.media.series.json">Series</a></li>
+          <li><a href="/docs/lexicons/com.verylittlegravitas.media.season.json">Season</a></li>
+          <li><a href="/docs/lexicons/com.verylittlegravitas.media.episode.json">Episode</a></li>
+          <li><a href="/docs/lexicons/com.verylittlegravitas.media.mapping.json">External mapping</a></li>
+          <li><a href="/docs/lexicons/com.verylittlegravitas.media.reply.json">Public reaction</a></li>
+          <li><a href="/docs/lexicons/com.verylittlegravitas.media.watch.json">Private watch record</a></li>
+          <li><a href="/docs/lexicons/com.verylittlegravitas.media.watchspace.json">Personal watch Space</a></li>
         </ul>
         <p>The prototype uses <a href="https://semver.org/">Semantic Versioning</a> and this instance serves {{VERSION}}. Pre-release builds may change HTTP behavior. Once a Lexicon is published, preserve its compatible meaning and give incompatible schemas new NSIDs. The Lexicon JSON field <code>lexicon: 1</code> identifies the AT Protocol schema format.</p>
       </section>
@@ -74,7 +74,7 @@ curl -f "$BASE/api/catalog"</code></pre>
           <li><a href="/docs/conformance/agents.md">Independent implementation guide</a> · <a href="/docs/conformance/run.py" download>Download the conformance runner</a> · <a href="/docs/conformance/research.md">Conformance coverage</a></li>
           <li><a href="/docs/agents.md">Agent implementation reference</a> · <a href="/docs/skills/atproto-media/SKILL.md">Agent skill</a> · <a href="/docs/tools/openapi.json">OpenAPI tool definitions</a></li>
           <li><a href="/docs/sdk/spec-and-roadmap.md">Draft SDK specification and roadmap</a></li>
-          <li><a href="https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/prior-art.md">AT Protocol prior-art research</a> · <a href="https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/reviews/lexicon-adversarial.md">Adversarial Lexicon review</a></li>
+          <li><a href="https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/prior-art.md">AT Protocol prior-art research</a> · <a href="https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/titlegraph-compatibility.md">TitleGraph compatibility</a> · <a href="https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/reviews/lexicon-adversarial.md">Adversarial Lexicon review</a></li>
         </ul>
       </section>
     </main>

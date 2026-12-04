@@ -1,10 +1,45 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildCatalogRecords, createPilotMedia, listPilotEpisodes, resolveEpisodeLink } from '../src/media.mjs';
+import { validateCatalogGraph } from '../src/catalog-contract.mjs';
+import { mediaCollections, parsePublicRecordUri } from '../src/record-contract.mjs';
 
 const catalogDid = 'did:plc:abcdefghijklmnopqrstuvwx';
-const catalogEpisode = `at://${catalogDid}/com.danhon.atprotomedia.episode/doctor-who-2024-73-yards`;
+const catalogEpisode = `at://${catalogDid}/com.verylittlegravitas.media.episode/doctor-who-2024-73-yards`;
 const appOrigin = 'https://media.example';
+
+test('public references keep record-key case and reject aliases, incomplete paths and other collections', () => {
+  const prefix = `at://${catalogDid}/${mediaCollections.episode}`;
+  assert.deepEqual(parsePublicRecordUri(`${prefix}/Mixed-Key`, mediaCollections.episode), {
+    did: catalogDid, collection: mediaCollections.episode, rkey: 'Mixed-Key',
+  });
+  for (const uri of [prefix, `${prefix}/.`, `${prefix}/id#/title`, `${prefix}/id?alias=1`, `${prefix}/extra/id`,
+    `at://example.com/${mediaCollections.episode}/id`, `at:space/${catalogDid}/space/self`,
+    `at://${catalogDid}/${mediaCollections.series}/id`]) {
+    assert.equal(parsePublicRecordUri(uri, mediaCollections.episode), null, uri);
+  }
+});
+
+test('catalog validation rejects invalid dates and parent disagreement but permits a verified foreign parent', () => {
+  const foreign = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const seriesUri = `at://${catalogDid}/${mediaCollections.series}/MyShow`;
+  const seasonUri = `at://${foreign}/${mediaCollections.season}/SeasonKey`;
+  const episodeUri = `at://${catalogDid}/${mediaCollections.episode}/OldKey`;
+  const records = new Map([
+    [seriesUri, { $type: mediaCollections.series, title: 'A show' }],
+    [seasonUri, { $type: mediaCollections.season, title: 'Specials', seriesUri, number: 0 }],
+    [episodeUri, { $type: mediaCollections.episode, title: 'An episode', seriesUri, seasonUri, airDate: '2024-02-29' }],
+  ]);
+  assert.doesNotThrow(() => validateCatalogGraph(records));
+  const episode = records.get(episodeUri);
+  records.set(episodeUri, { ...episode, airDate: '2026-02-30' });
+  assert.throws(() => validateCatalogGraph(records), /calendar date/);
+  records.set(episodeUri, episode);
+  records.set(seasonUri, { ...records.get(seasonUri), seriesUri: `at://${foreign}/${mediaCollections.series}/different` });
+  assert.throws(() => validateCatalogGraph(records), /series|hierarchy/);
+  records.delete(seasonUri);
+  assert.throws(() => validateCatalogGraph(records), /season/);
+});
 
 test('the pilot issues linked AT URIs only with a configured catalog DID', () => {
   const media = createPilotMedia({ catalogDid });

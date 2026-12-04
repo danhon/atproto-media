@@ -1,6 +1,6 @@
 {
   "lexicon": 1,
-  "id": "com.danhon.atprotomedia.season",
+  "id": "com.verylittlegravitas.media.season",
   "defs": {
     "main": {
       "type": "record",
@@ -10,7 +10,7 @@
         "type": "object",
         "required": ["title", "seriesUri"],
         "properties": {
-          "title": { "type": "string", "maxLength": 512 },
+          "title": { "type": "string", "minLength": 1, "maxLength": 512 },
           "number": { "type": "integer", "minimum": 0 },
           "seriesUri": { "type": "string", "format": "at-uri" }
         }

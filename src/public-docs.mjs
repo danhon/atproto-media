@@ -1,10 +1,9 @@
 import { readFile } from 'node:fs/promises';
+import { mediaCollections } from './record-contract.mjs';
 
 export const version = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
 
-const nsidPrefix = 'com.danhon.atprotomedia.';
-const schemas = new Map(['series', 'season', 'episode', 'mapping', 'reply', 'watch', 'watchspace']
-  .map(name => [`${nsidPrefix}${name}`, name]));
+const schemas = new Map(Object.entries(mediaCollections).map(([name, id]) => [id, name]));
 const staticDocs = new Map([
   ['/docs', ['docs/index.html', 'text/html; charset=utf-8', true]],
   ['/docs/style.css', ['docs/style.css', 'text/css; charset=utf-8']],

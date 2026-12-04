@@ -1,8 +1,9 @@
 import { Keyset, JoseKey, NodeOAuthClient, requestLocalLock } from '@atproto/oauth-client-node';
+import { mediaCollections } from './record-contract.mjs';
 
-export const REPLY_COLLECTION = 'com.danhon.atprotomedia.reply';
-export const WATCH_COLLECTION = 'com.danhon.atprotomedia.watch';
-export const WATCH_SPACE = 'com.danhon.atprotomedia.watchspace';
+export const REPLY_COLLECTION = mediaCollections.reply;
+export const WATCH_COLLECTION = mediaCollections.watch;
+export const WATCH_SPACE = mediaCollections.watchspace;
 
 function sdkStore(store, namespace, ttl = null) {
   return {
@@ -15,7 +16,7 @@ function sdkStore(store, namespace, ttl = null) {
 export async function buildAtproto({ origin, privateJwk, store, watchSupport }) {
   const scope = [
     'atproto', `repo:${REPLY_COLLECTION}`,
-    ...(watchSupport ? [`space:${WATCH_SPACE}?authority=self&collection=${WATCH_COLLECTION}&action=read_self&action=create&action=update&action=delete&manage=create`] : []),
+    ...(watchSupport ? [`space:${WATCH_SPACE}?authority=self&skey=self&collection=${WATCH_COLLECTION}&action=read_self&action=create&action=delete&manage=create`] : []),
   ].join(' ');
   const clientMetadata = {
     client_id: `${origin}/oauth-client-metadata.json`,

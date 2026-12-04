@@ -16,74 +16,105 @@ test('OAuth publishes only the public ES256 key and requests a personal watch Sp
   const at = await buildAtproto({ origin: 'https://pilot.example.com', privateJwk: JSON.stringify(key.privateJwk), store, watchSupport: personalWatch });
   assert.equal(at.clientMetadata.client_id, 'https://pilot.example.com/oauth-client-metadata.json');
   assert.deepEqual(at.clientMetadata.redirect_uris, ['https://pilot.example.com/oauth/callback']);
-  assert.match(at.scope, /space:com\.danhon\.atprotomedia\.watchspace\?authority=self/);
+  const watchScope = at.scope.split(' ').find(scope => scope.startsWith(`space:${WATCH_SPACE}?`));
+  const grant = new URLSearchParams(watchScope?.split('?')[1]);
+  assert.deepEqual([...grant], [
+    ['authority', 'self'], ['skey', 'self'], ['collection', WATCH_COLLECTION],
+    ['action', 'read_self'], ['action', 'create'], ['action', 'delete'], ['manage', 'create'],
+  ]);
   assert.equal(at.jwks.keys[0].kid, 'test-key');
   assert.ok(!Object.hasOwn(at.jwks.keys[0], 'd'));
 });
 
-test('portable watch writes target the personal Space on the signed-in account’s PDS', async () => {
-  const methods = [];
-  let hasSpace = false;
-  const viewer = { did: TEST_DID };
-  const client = {
-    async restore(did) {
-      assert.equal(did, TEST_DID);
-      return {
-        did,
-        async fetchHandler(raw, init) {
-          const url = new URL(raw, 'https://pds.example.com');
-          const method = url.pathname.split('/').at(-1);
-          methods.push(method);
-          const body = init.body ? JSON.parse(init.body) : null;
-          if (method === 'com.atproto.space.createSpace') {
-            hasSpace = true;
-            assert.equal(body.spaceType, WATCH_SPACE);
-            assert.equal(body.policy.$type, 'com.atproto.personalspace.policy');
-            return Response.json({ space: `at:space/${did}/${WATCH_SPACE}/self` });
-          }
-          if (method === 'com.atproto.space.putRecord' && !hasSpace) {
-            return Response.json({ error: 'SpaceNotFound' }, { status: 400 });
-          }
-          if (method === 'com.atproto.space.putRecord') {
-            assert.equal(body.repo, did);
-            assert.equal(body.collection, WATCH_COLLECTION);
-            assert.equal(body.record.episode, media.episode.uri);
-            return Response.json({
-              uri: `at:space/${did}/${WATCH_SPACE}/self/${did}/${WATCH_COLLECTION}/${body.rkey}`,
-              cid: 'bafyreiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-            });
-          }
-          assert.fail(`Unexpected request ${method}`);
-        },
-      };
+function nativeReactionFixture() {
+  const reactionUri = `at://${TEST_DID}/com.verylittlegravitas.media.reply/native-one`;
+  const profileUri = `at://${TEST_DID}/app.bsky.actor.profile/self`;
+  const initialReaction = {
+    $type: 'com.verylittlegravitas.media.reply',
+    episode: media.episode.uri,
+    text: 'Public reaction',
+    createdAt: '2026-12-04T18:00:00Z',
+  };
+  const initialProfile = {
+    $type: 'app.bsky.actor.profile',
+    labels: { $type: 'com.atproto.label.defs#selfLabels', values: [] },
+  };
+  const fixture = {
+    entry: { key: 'native-one', uri: reactionUri, did: TEST_DID },
+    repo: { did: TEST_DID, active: true },
+    profile: { uri: profileUri, value: initialProfile },
+    reaction: { uri: reactionUri, value: initialReaction },
+    identity: async () => Response.json({ did: TEST_DID, pds: 'https://pds.example.com', handle: 'viewer.example.com' }),
+    async pdsFetch(raw, init) {
+      assert.equal(init.redirect, 'error');
+      const url = new URL(raw);
+      assert.equal(url.origin, 'https://pds.example.com');
+      if (url.pathname === '/xrpc/com.atproto.sync.getRepoStatus') return Response.json(fixture.repo);
+      const record = url.searchParams.get('collection') === 'app.bsky.actor.profile' ? fixture.profile : fixture.reaction;
+      return record ? Response.json(record) : Response.json({ error: 'RecordNotFound' }, { status: 400 });
     },
   };
-  await personalWatch.set(viewer, media, true, client);
-  assert.deepEqual(methods, ['com.atproto.space.putRecord', 'com.atproto.space.createSpace', 'com.atproto.space.putRecord']);
+  return fixture;
+}
+
+test('native reactions use the publishing PDS and follow current author and record availability', async () => {
+  const { readPublicReaction } = await import('../src/public-reaction.mjs');
+  const fixture = nativeReactionFixture();
+  const read = () => readPublicReaction(fixture.entry, media.episode, fixture.identity, fixture.pdsFetch);
+  assert.equal((await read()).text, 'Public reaction');
+  fixture.profile.value.labels.values = [{ val: '!no-unauthenticated' }];
+  assert.equal(await read(), null);
+  fixture.profile.value.labels.values = [];
+  fixture.repo = { did: TEST_DID, active: false, status: 'deactivated' };
+  assert.equal(await read(), null);
+  fixture.repo = { did: TEST_DID, active: true };
+  fixture.profile = null;
+  assert.equal(await read(), null);
+
+  const deleted = nativeReactionFixture();
+  deleted.reaction = null;
+  assert.equal(await readPublicReaction(deleted.entry, media.episode, deleted.identity, deleted.pdsFetch), null);
 });
 
-test('native reactions use the publishing PDS and follow the current author visibility label', async () => {
+test('native reactions require canonical provenance from the current publishing PDS', async () => {
   const { readPublicReaction } = await import('../src/public-reaction.mjs');
-  const { REPLY_COLLECTION } = await import('../src/atproto.mjs');
-  const reactionUri = `at://${TEST_DID}/${REPLY_COLLECTION}/native-one`;
-  const entry = { key: 'native-one', uri: reactionUri, did: TEST_DID };
-  const identity = async () => Response.json({ did: TEST_DID, pds: 'https://pds.example.com', handle: 'viewer.example.com' });
-  let visibility = [];
-  let present = true;
-  const publishingPds = async (raw, init) => {
-    assert.equal(init.redirect, 'error');
-    const url = new URL(raw);
-    assert.equal(url.origin, 'https://pds.example.com');
-    if (url.searchParams.get('collection') === 'app.bsky.actor.profile') {
-      return Response.json({ uri: `at://${TEST_DID}/app.bsky.actor.profile/self`, value: { labels: { values: visibility } } });
-    }
-    if (!present) return Response.json({ error: 'RecordNotFound' }, { status: 400 });
-    return Response.json({ uri: reactionUri, value: { $type: REPLY_COLLECTION, episode: media.episode.uri, text: 'Public reaction' } });
-  };
-  assert.equal((await readPublicReaction(entry, media.episode, identity, publishingPds)).text, 'Public reaction');
-  visibility = [{ val: '!no-unauthenticated' }];
-  assert.equal(await readPublicReaction(entry, media.episode, identity, publishingPds), null);
-  visibility = [];
-  present = false;
-  assert.equal(await readPublicReaction(entry, media.episode, identity, publishingPds), null);
+  const foreignDid = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  for (const change of [
+    ({ entry }) => { entry.uri = entry.uri.replace(TEST_DID, foreignDid); },
+    ({ entry }) => { entry.uri = entry.uri.replace('at://', 'at://viewer.example/'); },
+    ({ entry }) => { entry.uri = entry.uri.replace('.reply/', '.episode/'); },
+    ({ reaction }) => { reaction.uri += '#text'; },
+    ({ profile }) => { profile.uri = profile.uri.replace(TEST_DID, foreignDid); },
+    ({ profile }) => { profile.value.$type = 'app.bsky.feed.post'; },
+    ({ repo }) => { repo.did = foreignDid; },
+  ]) {
+    const fixture = nativeReactionFixture();
+    change(fixture);
+    assert.equal(await readPublicReaction(fixture.entry, media.episode, fixture.identity, fixture.pdsFetch), null);
+  }
+});
+
+test('native reactions validate graphemes, bytes, timestamp, and exact canonical episode reference', async () => {
+  const { readPublicReaction } = await import('../src/public-reaction.mjs');
+  const fixture = nativeReactionFixture();
+  const original = fixture.reaction.value;
+  const read = (episode = media.episode) => readPublicReaction(fixture.entry, episode, fixture.identity, fixture.pdsFetch);
+  for (const value of [
+    { text: 'a'.repeat(1001) },
+    { text: 'á\u0301'.repeat(999) + '🤍' + '\u0301' },
+    { text: ' \n ' },
+    { createdAt: 'yesterday' },
+    { createdAt: '2026-12-04' },
+    { createdAt: undefined },
+    { episode: media.episode.uri.replace('/doctor-who-2024-73-yards', '/another-episode') },
+  ]) {
+    fixture.reaction.value = { ...original, ...value };
+    assert.equal(await read(), null);
+  }
+  const handleSubject = media.episode.uri.replace(TEST_DID, 'catalog.example');
+  fixture.reaction.value = { ...original, episode: handleSubject };
+  assert.equal(await read({ uri: handleSubject }), null);
+  const text = 'e\u0301'.repeat(1000);
+  fixture.reaction.value = { ...original, text };
+  assert.equal((await read()).text, text);
 });

@@ -10,7 +10,7 @@ import json
 import re
 from urllib.parse import urlencode, urljoin, urlsplit
 
-NSID = "com.danhon.atprotomedia."
+NSID = "com.verylittlegravitas.media."
 MAX_BODY = 4 * 1024 * 1024
 SEMVER = re.compile(
     r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"

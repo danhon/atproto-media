@@ -7,3 +7,21 @@ Use [Semantic Versioning](https://semver.org/) for the software and documented H
 3. Tag the approved release commit `v<version>` and publish release notes with that tag. Point a deployment at the tested commit and check the release version in its health response.
 
 Once a Lexicon has been published, preserve backwards compatibility as specified by AT Protocol and use a new NSID for an incompatible schema. Keep the Lexicon format number at `1` while using that format. [Lexicon evolution rules](https://atproto.com/specs/lexicon#lexicon-evolution)
+
+## First catalog publication
+
+The catalog account is `media.verylittlegravitas.com` (`did:plc:3hadxdhrffrhzzbgki2tqty5`). Its current PDS is `https://cordyceps.us-west.host.bsky.network`. The account can change handles or PDS without changing its DID-based record addresses. The Lexicon authority is `_lexicon.media.verylittlegravitas.com`, with TXT value `did=did:plc:3hadxdhrffrhzzbgki2tqty5`. The publisher checks the current DID document, handle, DNS authority, expected PDS, and active repository before use.
+
+On a verified checkout, run the credential-free preflight. The public origin names the intended full pilot instance for episode-page mapping URLs.
+
+```sh
+export AT_CATALOG_HANDLE=media.verylittlegravitas.com
+export AT_CATALOG_DID=did:plc:3hadxdhrffrhzzbgki2tqty5
+export AT_CATALOG_PDS=https://cordyceps.us-west.host.bsky.network
+export PUBLIC_URL=https://media.experiments.verylittlegravitas.com
+npm run catalog:publish
+```
+
+Review the publisher, manifest hash, and planned count. The initial manifest has four `com.atproto.lexicon.schema` records (`series`, `season`, `episode`, `mapping`) and 38 catalog records. The reaction and watch schemas remain candidates pending separate live checks. Keep the app password in `~/.config/atproto-media/catalog-app-password`, a regular file owned by the operator with mode `0600` and one password on one line. The CLI reads that file only with `npm run catalog:publish -- --apply`. It creates missing records in one repository transaction, guarded by the previously verified commit, and refuses differing records. After the write it reads every record from the public PDS at a stable repository head. A repeat dry run should report zero missing records. Inspect conflicting records or a changed repository before retrying. [AT Protocol Lexicon publication](https://atproto.com/guides/publishing-lexicons)
+
+After the write, resolve a published schema through its DNS authority with an independent client and link the first read-only release to its verification. Keep the fleet service in documentation-only mode until full pilot acceptance. [Pilot review](PILOT.md) · [TitleGraph compatibility](research/titlegraph-compatibility.md)
