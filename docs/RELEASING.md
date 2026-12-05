@@ -57,3 +57,7 @@ Use `npm run catalog:publish -- --bbc` to verify the additive manifest. Deploy t
 ## Television compatibility fixtures
 
 Use the existing catalog publisher settings. `npm run catalog:publish -- --television-fixtures` verifies the additive episode, season, and series manifest. Apply with `--television-fixtures --apply`, then confirm the dry run reports zero missing records. Verify that the public catalog can open the franchise and show pages and that the episode aliases and resolver agree. [Fixture scope and sources](research/television-edge-case-fixtures.md)
+
+## Episode release events
+
+Use the existing catalog publisher settings. `npm run catalog:publish -- --episode-events` verifies the additive `community.lexicon.calendar.event` manifest and any existing episode record referenced by the events. Apply with `--episode-events --apply` and confirm a repeat dry run reports zero missing. Compare the repository records with `/api/catalog?scope=episode-events`. Check the club’s public event links and iCalendar dates independently of external indexing. [Episode event guide](../public/docs/events.md)

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { bbcEpisodeKeys, bbcProgrammeLinks } from './bbc-programmes.mjs';
 import { validateCatalogGraph } from './catalog-contract.mjs';
+import { buildEpisodeEventRecords } from './episode-events.mjs';
 import { firstPartyMapping, mappingTargets, matchMappingClaims, normalizeEpisodeLink, normalizeMappingClaim } from './mappings.mjs';
 import { isActorDid, mediaCollections } from './record-contract.mjs';
 
@@ -106,7 +107,7 @@ const backfillFiles = {
     '../data/television-fixtures/the-simpsons.json',
   ],
 };
-export const catalogBackfillScopes = Object.freeze([...Object.keys(backfillFiles), 'bbc']);
+export const catalogBackfillScopes = Object.freeze([...Object.keys(backfillFiles), 'bbc', 'episode-events']);
 const backfills = new Map(Object.entries(backfillFiles).map(([scope, files]) => {
   const catalogs = files.map(file => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8')));
   return [scope, Object.fromEntries(['series', 'seasons', 'episodes'].map(kind =>
@@ -267,6 +268,9 @@ export function buildDoctorWhoRecords(options) {
 
 export function buildBackfillRecords(scope, { catalogDid, publicOrigin } = {}) {
   if (scope === 'bbc') return buildBbcMappings({ catalogDid, publicOrigin });
+  if (scope === 'episode-events') return buildEpisodeEventRecords({ origin: publicOrigin, catalogDid,
+    episodeById: episodeId => createPilotMedia({ catalogDid, publicOrigin, episodeId })?.episode,
+  });
   const catalog = backfills.get(scope);
   if (!catalog) throw new TypeError('Unknown catalog backfill scope');
   const pilot = buildCatalogRecords({ catalogDid, publicOrigin });

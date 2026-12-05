@@ -1,12 +1,10 @@
-export const clubPath = '/clubs/neuromancer';
-const apple = 'https://tv.apple.com/us/show/neuromancer/umc.cmc.ym2z4w07kwsi1wywwxtyckr';
-const announcement = 'https://www.apple.com/tv-pr/news/2026/07/apple-tvs-highly-anticipated-cyberpunk-series-neuromancer-hacks-into-san-diego-comic-con-with-first-ever-teaser/';
-const releaseDays = Array.from({ length: 9 }, (_, week) => new Date(Date.UTC(2027, 0, 22 + 7 * week)).toISOString().slice(0, 10));
+import { clubEpisodeEvents, clubPath, neuromancerReleases, neuromancerSource, neuromancerWatch } from './episode-events.mjs';
+
+export { clubPath };
+const releaseDays = [...new Set(neuromancerReleases.map(release => release.date))];
 const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 const dateText = date => dateFormat.format(new Date(`${date}T00:00:00Z`));
-const episodes = releaseDays.flatMap((date, week) => (week === 0 ? [1, 2] : [week + 2]).map(number => ({
-  key: `episode-${number}`, label: `Episode ${number}`, path: `${clubPath}/episodes/${number}`, date, number,
-})));
+const episodes = neuromancerReleases.map(({ date, number, path }) => ({ key: `episode-${number}`, label: `Episode ${number}`, date, number, path }));
 const kickoff = { key: 'kickoff', label: 'Before the premiere', path: `${clubPath}/kickoff` };
 const topics = [kickoff, ...episodes];
 const prompts = [
@@ -28,21 +26,23 @@ function escape(value) {
   return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 }
 
-export function clubCalendar(origin) {
+export function clubCalendar(origin, catalogDid) {
   const host = new URL(origin).host;
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Media Discussions//Neuromancer TV Club//EN',
     'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Neuromancer TV Club'];
-  for (const [week, date] of releaseDays.entries()) {
-    const episode = week === 0 ? episodes[0] : episodes[week + 1];
-    lines.push('BEGIN:VEVENT', `UID:neuromancer-release-${week + 1}@${host}`, 'DTSTAMP:20261204T000000Z',
-      `DTSTART;VALUE=DATE:${date.replaceAll('-', '')}`,
-      `SUMMARY:Neuromancer - ${week === 0 ? 'Episodes 1 and 2' : episode.label}`,
-      `URL:${origin}${episode.path}`, 'END:VEVENT');
+  const events = clubEpisodeEvents({ origin, catalogDid });
+  for (const [index, episode] of episodes.entries()) {
+    // Keep the original release UIDs. Episode 2 is the new entry split from the premiere.
+    const release = episode.number === 2 ? 'episode-2' : `release-${Math.max(1, index)}`;
+    lines.push('BEGIN:VEVENT', `UID:neuromancer-${release}@${host}`, 'DTSTAMP:20261205T010806Z',
+      `SEQUENCE:${episode.number === 1 ? 1 : 0}`, `DTSTART;VALUE=DATE:${episode.date.replaceAll('-', '')}`,
+      `SUMMARY:Neuromancer - ${episode.label}`, `URL:${origin}${episode.path}`, 'TRANSP:TRANSPARENT',
+      ...(events[index].uri ? [`X-ATPROTO-URI:${events[index].uri}`] : []), 'END:VEVENT');
   }
   return [...lines, 'END:VCALENDAR', ''].map(line => line.match(/.{1,74}/g)?.join('\r\n ') ?? '').join('\r\n');
 }
 
-export function renderClub({ origin, topic, canSignIn, csrf, viewer, host, posts, spaceUri, status = '', today = new Date().toISOString().slice(0, 10) }) {
+export function renderClub({ origin, topic, canSignIn, csrf, viewer, host, posts, spaceUri, event, status = '', today = new Date().toISOString().slice(0, 10) }) {
   const canonical = origin + (topic?.path ?? clubPath);
   const title = topic ? `${topic.label} · Neuromancer TV Club` : 'Neuromancer TV Club';
   const inputs = `<input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="topic" value="${escape(topic?.key)}">`;
@@ -65,7 +65,7 @@ export function renderClub({ origin, topic, canSignIn, csrf, viewer, host, posts
     ${spaceUri ? `<details><summary>ATProto Space address</summary><code>${escape(spaceUri)}</code></details>` : ''}
     </section>` : '';
   const schedule = `<section class="results"><h2>Watch schedule</h2><ol class="record-list">${releaseDays.map(date =>
-    `<li class="club-release"><time datetime="${date}">${dateText(date)}</time><div>${episodes.filter(episode => episode.date === date).map(episode => `<a href="${episode.path}">${episode.label}</a>`).join('')}</div></li>`).join('')}</ol><p><a href="${announcement}">Apple’s release announcement</a></p></section>`;
+    `<li class="club-release"><time datetime="${date}">${dateText(date)}</time><div>${episodes.filter(episode => episode.date === date).map(episode => `<span><a href="${episode.path}">${episode.label}</a> <a class="club-event-link" href="${episode.path}/event.json" aria-label="ATProto event for ${episode.label}">Event</a></span>`).join('')}</div></li>`).join('')}</ol><p><a href="${neuromancerSource}">Apple’s release announcement</a></p></section>`;
   const current = releaseDays.findLast(date => date <= today);
   const currentEpisodes = episodes.filter(episode => episode.date === current);
   const startingPoint = current
@@ -85,7 +85,7 @@ export function renderClub({ origin, topic, canSignIn, csrf, viewer, host, posts
 ${topic ? `<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="${clubPath}">Neuromancer TV Club</a></nav>` : ''}
 <h1>${escape(topic?.label ?? title)}</h1>
 ${topic?.date ? `<p>Apple TV release <time datetime="${topic.date}">${dateText(topic.date)}</time></p>` : topic ? '' : '<p>Watch on your own time and discuss one episode at a time. Apple TV premieres with two episodes on January 22, 2027.</p>'}
-<div class="club-links"><a href="${apple}">Open on Apple TV</a>${topic ? '' : `<a href="${clubPath}/releases.ics">Download calendar</a>`}</div>
+<div class="club-links"><a href="${neuromancerWatch}">Open on Apple TV</a>${!topic ? `<a href="${clubPath}/releases.ics">Download calendar</a><a href="${clubPath}/events.json">ATProto events</a>` : topic.date ? `<a href="${topic.path}/event.json">ATProto event</a>${event?.smokeSignalUrl ? `<a href="${escape(event.smokeSignalUrl)}">Open in Smoke Signal</a>` : ''}` : ''}</div>
 </div></div><div class="shell catalog-body">
 ${status ? `<p role="status">${escape(status)}</p>` : ''}
 ${topic ? `<section class="results"><h2>Discussion prompt</h2><p>${prompt}</p>${topic.date ? '<p>Keep spoilers to this episode and earlier episodes.</p>' : ''}</section>${discussion}` : `${startingPoint}${schedule}<p>Club discussion is invitation-only. Ask your host to invite your ATProto handle.</p>`}

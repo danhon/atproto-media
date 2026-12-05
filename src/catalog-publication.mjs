@@ -4,7 +4,7 @@ import { isStringFormat } from '@atproto/lex';
 import { catalogLexicons, validateCatalogRecord } from './catalog-contract.mjs';
 import { buildBackfillRecords, buildCatalogRecords, catalogBackfillScopes } from './media.mjs';
 import { listRepositoryRecords, publicRepoFetch, readRepositoryHead, repoRequest, resolvePublisher } from './publisher-repo.mjs';
-import { lexiconCollection, mediaCollections } from './record-contract.mjs';
+import { lexiconCollection, mediaCollections, parsePublicRecordUri } from './record-contract.mjs';
 
 export { lexiconCollection } from './record-contract.mjs';
 
@@ -52,6 +52,20 @@ async function verifyBbcTargets(mappings, { did, pds, fetcher }) {
   for (const { record: { episodeUri } } of mappings) {
     if (!episodes.has(episodeUri)) throw new Error(`Publish the target episode before its BBC mapping. Missing ${episodeUri}`);
     validateCatalogRecord(episodeUri, episodes.get(episodeUri));
+  }
+}
+
+async function verifyEpisodeEventTargets(events, { did, pds, fetcher }) {
+  const targets = new Set(events.flatMap(({ record }) => record.uris
+    .map(link => link.uri).filter(uri => parsePublicRecordUri(uri, mediaCollections.episode))));
+  for (const uri of targets) {
+    const { did: author, collection, rkey } = parsePublicRecordUri(uri, mediaCollections.episode);
+    if (author !== did) throw new Error(`Unexpected episode event authority at ${uri}`);
+    const published = await repoRequest(fetcher, pds, 'com.atproto.repo.getRecord', {
+      query: { repo: did, collection, rkey }, allowMissing: true,
+    });
+    if (published?.uri !== uri) throw new Error(`Publish the episode before its calendar event. Missing ${uri}`);
+    validateCatalogRecord(uri, published.value);
   }
 }
 
@@ -113,6 +127,12 @@ export async function publishCatalog({ did, handle, publicOrigin, expectedPds, a
         missingBackfillRecords(expected, publisher),
         verifyBbcTargets(expected, publisher),
       ]);
+      return missing;
+    };
+  }
+  if (scope === 'episode-events') {
+    findMissing = async (expected, publisher) => {
+      const [missing] = await Promise.all([missingRecords(expected, publisher), verifyEpisodeEventTargets(expected, publisher)]);
       return missing;
     };
   }

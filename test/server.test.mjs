@@ -61,13 +61,47 @@ test('Neuromancer club has a public calendar and ten scheduled episode discussio
   const calendar = await fetch(origin + path + '/releases.ics');
   assert.match(calendar.headers.get('content-type'), /^text\/calendar/);
   const ics = await calendar.text();
-  assert.equal(ics.match(/BEGIN:VEVENT/g)?.length, 9);
+  assert.equal(ics.match(/BEGIN:VEVENT/g)?.length, 10);
+  assert.equal(ics.match(/DTSTART;VALUE=DATE:20270122/g)?.length, 2);
   assert.match(ics, /DTSTART;VALUE=DATE:20270122\r\n/);
   assert.match(ics, /DTSTART;VALUE=DATE:20270319\r\n/);
   assert.equal((await fetch(origin + path + '/episodes/11')).status, 404);
   const thread = await fetch(origin + path + '/episodes/2');
   assert.equal(thread.status, 200);
   assert.match(await thread.text(), /Sign in to open the club discussion/);
+});
+
+test('calendar events describe individual episodes and preserve the precision of the release evidence', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const { origin } = await pilot(t, { catalogDid });
+  const calendarType = 'community.lexicon.calendar.event';
+  const club = await fetch(`${origin}/clubs/neuromancer/events.json`).then(response => response.json());
+  assert.equal(club.events.length, 10);
+  const premiere = club.events.filter(entry => entry.date === '2027-01-22');
+  assert.equal(premiere.length, 2);
+  assert.equal(new Set(premiere.map(entry => entry.uri)).size, 2);
+  for (const [index, event] of premiere.entries()) {
+    assert.equal(event.kind, 'availability');
+    assert.equal(event.episodePage, `${origin}/clubs/neuromancer/episodes/${index + 1}`);
+    assert.equal(event.episodeUri, null);
+    assert.equal(event.record.$type, calendarType);
+    assert.equal(event.record.rsvpExpected, false);
+    assert.equal(Object.hasOwn(event.record, 'startsAt'), false);
+    assert.equal(Object.hasOwn(event.record, 'endsAt'), false);
+  }
+  const detail = await fetch(`${origin}/api/episodes/73-yards`).then(response => response.json());
+  const broadcast = detail.events.find(entry => entry.kind === 'broadcast');
+  const streaming = detail.events.find(entry => entry.kind === 'availability');
+  assert.equal(broadcast.record.startsAt, '2024-05-25T18:50:00+01:00');
+  assert.equal(streaming.date, '2024-05-24');
+  assert.equal(streaming.region, 'US');
+  for (const event of [broadcast, streaming]) {
+    assert.equal(event.episodeUri, detail.episode.uri);
+    assert.ok(event.record.uris.some(link => link.uri === detail.episode.uri));
+  }
+  const { records } = await fetch(`${origin}/api/catalog?scope=episode-events`).then(response => response.json());
+  assert.equal(records.length, 12);
+  assert.ok(records.every(entry => entry.collection === calendarType));
 });
 
 test('Neuromancer club binds posts to the member session and topic and reserves management for the host', async t => {

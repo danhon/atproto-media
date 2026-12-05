@@ -22,6 +22,7 @@ import { resolvePublisher } from './publisher-repo.mjs';
 import { documentation, version } from './public-docs.mjs';
 import { clubCalendar, clubPath, clubTopic, clubTopicAt, renderClub } from './club.mjs';
 import { createClubSpace, isClubText } from './club-space.mjs';
+import { catalogEpisodeEvents, clubEpisodeEvents } from './episode-events.mjs';
 
 const DEFAULT_EPISODE = '73-yards';
 const catalogIndexes = new Map([['/catalog/show', 'series'], ['/catalog/season', 'season'], ['/catalog/episode', 'episode']]);
@@ -139,9 +140,9 @@ function mentionsFor(episodeId) { return `mentions:${episodeId}`; }
 function repliesFor(episodeId) { return `replies:${episodeId}`; }
 function watchedBy(viewer) { return `watch:${viewer.did}`; }
 
-function summarizeMedia(view) {
+function summarizeMedia(view, events) {
   const { episode, series, season, mappings, discussions } = view;
-  return { episode, series, season, mappings, discussions };
+  return { episode, series, season, mappings, discussions, events };
 }
 
 async function nativeReply(entry, episode, fetchImpl) {
@@ -163,6 +164,8 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
   const bySubject = new Map(allMedia.map(view => [view.episode.uri ?? view.episode.id, view]));
   const navigation = createFranchiseNavigation(allMedia, { showCatalog: Boolean(catalogBrowser), catalogDid });
+  const clubEvents = docsOnly ? [] : clubEpisodeEvents({ origin, catalogDid });
+  const clubEventsByPath = new Map(clubEvents.map(event => [new URL(event.episodePage).pathname, event]));
   const usesPublishedCatalog = catalogBrowser && catalogBrowser.did === catalogDid;
   const discussionPaths = new Map([
     ...navigation.catalogPaths,
@@ -234,7 +237,12 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     if (req.method === 'GET' || head) {
       if (action === 'releases.ics') {
         res.setHeader('Content-Disposition', 'attachment; filename="neuromancer-tv-club.ics"');
-        return send(res, 200, clubCalendar(origin), 'text/calendar; charset=utf-8', head);
+        return send(res, 200, clubCalendar(origin, catalogDid), 'text/calendar; charset=utf-8', head);
+      }
+      if (action === 'events.json') return publicJson(res, 200, { events: clubEvents }, head);
+      if (action.endsWith('/event.json')) {
+        const event = clubEventsByPath.get(pathname.slice(0, -'/event.json'.length));
+        return event ? publicJson(res, 200, event, head) : publicJson(res, 404, { status: 'unknown-episode-event' }, head);
       }
       if (oauth && action === 'oauth-client-metadata.json') return json(res, 200, oauth.clientMetadata, head);
       if (oauth && action === 'oauth/callback' && !head) {
@@ -260,7 +268,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         catch { status = 'Club discussion is unavailable. A Space invitation and permission from your account are required.'; }
       }
       return send(res, 200, renderClub({ origin, topic, canSignIn: Boolean(oauth), csrf: state?.csrf, viewer, host, posts,
-        spaceUri: posts && clubSpace.uri, status }), 'text/html; charset=utf-8');
+        spaceUri: posts && clubSpace.uri, event: clubEventsByPath.get(pathname), status }), 'text/html; charset=utf-8');
     }
     if (!oauth || req.method !== 'POST' || !clubActions.has(action)) return send(res, 404, 'Not found');
     const form = await readForm(req);
@@ -499,7 +507,8 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           visibleSelections(base.discussions, async entry => (await staticInspector(entry)) === true ? entry : null),
         ]);
         const { episode, series } = media;
-        if (match[1]) return publicJson(res, 200, summarizeMedia({ ...media, discussions }));
+        const events = catalogEpisodeEvents(episode, { origin, catalogDid });
+        if (match[1]) return publicJson(res, 200, summarizeMedia({ ...media, discussions }, events));
         const browser = readBrowser(req, store) ?? newBrowser(store, res, live);
         const viewer = browser.viewer;
         const moderator = viewer && (!live || modAccounts.has(viewer.did));
@@ -523,6 +532,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           episodes: episodeNavigation,
           browseLinks: navigation.episodeLinks(episode.id),
           links: discussions.map(link => ({ ...link, spoilerPolicy: link.spoilers })),
+          events,
           replies, mentions, viewer, watching: watching === true, enableWatch: watchAvailable && watching !== null,
           csrfToken: browser.csrf, notice: Object.hasOwn(messages, notice) ? messages[notice] : '', demoMode: !live,
           error: viewer && live && (!watchAvailable || watching === null || watching === 'unconfirmed') ? 'Private watch history is unavailable.' : '',

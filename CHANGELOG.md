@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.14
+
+- Add individual episode broadcast and streaming release events using the community calendar Lexicon. Expose every Neuromancer episode’s event on the club page and retain Apple’s release-day precision in iCalendar.
+
 ## 0.1.0-alpha.13
 
 - Add the Neuromancer TV Club with Apple’s release calendar, separate episode discussions, and invitation-only ATProto Space support.
