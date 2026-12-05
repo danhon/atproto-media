@@ -20,7 +20,8 @@ import { bbcProgrammeLinks } from './bbc-programmes.mjs';
 import { checkPilotWatch, renderWatchCheck } from './watch-check.mjs';
 import { resolvePublisher } from './publisher-repo.mjs';
 import { documentation, version } from './public-docs.mjs';
-import { clubCalendar, clubPath, clubTopic, clubTopicAt, renderClub } from './club.mjs';
+import { clubCalendar, clubPath, renderClub } from './club.mjs';
+import { clubTopic, clubTopicAt } from './club-topics.mjs';
 import { createClubSpace, isClubText } from './club-space.mjs';
 import { catalogEpisodeEvents, clubEpisodeEvents } from './episode-events.mjs';
 
@@ -42,9 +43,11 @@ const assets = new Map([
 const mutationPaths = new Set(['/login', '/logout', '/episode/reply', '/episode/mention', '/episode/watch', '/episode/moderate']);
 const clubActions = new Set(['login', 'logout', 'create', 'member', 'post']);
 const clubNotices = new Map([
-  ['created', 'The invitation-only Space is ready.'], ['invited', 'Member access granted.'],
+  ['created', 'The invitation-only Space is ready.'], ['invited', 'Member access granted. Share the club link so they can sign in.'],
   ['revoked', 'Member access revoked.'], ['posted', 'Posted in the club Space.'],
-  ['failed', 'The Space could not confirm this action. Check your access and try again.'],
+  ['create-failed', 'Space setup could not be confirmed. Sign out and use Host sign-in to renew your permissions before trying again.'],
+  ['member-failed', 'The membership change could not be confirmed. Check the account handle and Space status, then try again.'],
+  ['post-failed', 'The Space could not confirm your post. Check the thread before trying again.'],
 ]);
 const messages = {
   'signed-in': 'You’re signed in.',
@@ -267,14 +270,14 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       if (!topic && pathname !== clubPath) return send(res, 404, 'Club page not found', undefined, head);
       if (head) return send(res, 200, '', 'text/html; charset=utf-8', true);
       const state = browser ?? (oauth && newBrowser(store, res, live, null, clubBrowser));
-      let posts;
-      let status = clubNotices.get(path.searchParams.get('notice'));
-      if (viewer && topic) {
-        try { posts = await clubSpace.list(viewer, topic.key); }
-        catch { status = 'Club discussion is unavailable. A Space invitation and permission from your account are required.'; }
+      let access;
+      if (viewer) {
+        try { access = await clubSpace.read(viewer, topic?.key); }
+        catch { access = { state: 'unavailable' }; }
       }
-      return send(res, 200, renderClub({ origin, topic, canSignIn: Boolean(oauth), csrf: state?.csrf, viewer, host, posts,
-        spaceUri: posts && clubSpace.uri, event: clubEventsByPath.get(pathname), status }), 'text/html; charset=utf-8');
+      const status = viewer ? clubNotices.get(path.searchParams.get('notice')) : '';
+      return send(res, 200, renderClub({ origin, topic, canSignIn: Boolean(oauth), csrf: state?.csrf, viewer, host, access,
+        spaceUri: access?.posts && clubSpace.uri, event: clubEventsByPath.get(pathname), status }), 'text/html; charset=utf-8');
     }
     if (!oauth || req.method !== 'POST' || !clubActions.has(action)) return send(res, 404, 'Not found');
     const form = await readForm(req);
@@ -316,7 +319,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       await clubSpace.member(viewer, form.get('member')?.trim().replace(/^@/, '').toLowerCase(), change === 'invite');
       return back(change === 'invite' ? 'invited' : 'revoked');
     } catch {
-      return back('failed');
+      return back(`${action}-failed`);
     }
   }
 

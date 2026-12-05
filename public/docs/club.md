@@ -4,15 +4,17 @@ The club follows Apple’s announced release calendar. Two episodes are schedule
 
 ## Joining and catching up
 
-1. Open the shared club link. The schedule, spoiler-free kickoff prompt, and Apple TV link are visible immediately. Download the calendar to follow the release dates.
+1. Open the shared club link. The schedule, spoiler-free discussion prompts, and Apple TV link are visible immediately. Download the calendar to follow the release dates.
 2. Give the host your ATProto handle so they can grant access. Sign in through ATProto on the club page using an account and host that support Spaces. A club invitation grants access to the club Space. Apple TV access is separate.
 3. Pick the discussion for the episode you’ve watched. Episodes 1 and 2 have separate conversations even though they arrive together. Each discussion can contain spoilers for that episode and earlier ones. Keep book spoilers out. Open only the topics you want to read.
 
-The club works asynchronously. The main page highlights the current scheduled release and keeps the earlier discussions reachable from the calendar. The pilot keeps later discussion text and activity off the main page. A member can use another compatible client after authorizing it to read the same Space. Spoiler boundaries are an app convention within the membership boundary. Any invited reader with the right scope can access the club's Space records. [Spaces model](https://atproto.com/guides/spaces)
+Before the premiere, start with [Introductions](/clubs/neuromancer/kickoff), [Teaser impressions](/clubs/neuromancer/teaser), and [Expectations](/clubs/neuromancer/expectations). Keep spoilers for the novel and episodes out of all three. Guests can read the prompts. Space members can read and write messages.
+
+The club works asynchronously. The main page highlights the current scheduled release and keeps earlier discussions reachable from the calendar. A member can use another compatible client after authorizing it to read the same Space. Spoiler boundaries are an app convention within the membership boundary. Any invited reader with the right scope can access the club's Space records. [Spaces model](https://atproto.com/guides/spaces)
 
 ## Host setup
 
-The operator configures `TV_CLUB_AUTHORITY_DID` with the DID of the host account. The public pilot uses Dan’s personal account, `danhon.com`. On the club page, choose **Host sign-in**, authorize the club with the configured account, then choose **Create or verify Space**. Enter a guest’s verified handle or DID to grant access, then share the club link so they can sign in. Use the same control to revoke access. [Neuromancer TV Club](/clubs/neuromancer)
+The operator configures `TV_CLUB_AUTHORITY_DID` with the DID of the host account. The public pilot uses Dan’s personal account, `danhon.com`. On the club page, choose **Host sign-in**, authorize the club with the configured account, then choose **Create or verify Space**. Once the page reports **Space ready**, find the guest’s account, choose **Invite member**, and send them the club link shown below the form. Guests sign in with the account you invited. Use **Revoke access** on the same form to remove access. [Neuromancer TV Club](/clubs/neuromancer)
 
 If a sign-in expires, return to the club page and start a fresh sign-in. Complete authorization in the browser that started it.
 
@@ -24,6 +26,6 @@ Check with two accounts on Spaces-capable PDSes. Confirm that the guest and a si
 
 The public club route and calendar are separate from member data. The Space uses the `neuromancer` key in the `com.verylittlegravitas.media.clubspace` type. The configured host’s DID determines the Space address. For `danhon.com` that is `at:space/did:plc:okcllivvkleedwsmroggepzd/com.verylittlegravitas.media.clubspace/neuromancer`. The authority creates it with a `memberspace` policy and disables public reads, public writes, and publishing the member list. Each author writes `com.verylittlegravitas.media.clubpost` to their own repo in that Space. [Space schema](/docs/club/clubspace.json) · [Post schema](/docs/club/clubpost.json)
 
-The schedule keys are `kickoff` and `episode-1` through `episode-10`. They identify club discussion topics. Add exact catalog references to the schedule once episode metadata can be verified. The pilot fetches a bounded set of current writers and their records per discussion. Report incomplete or unavailable source data accurately in independent implementations. Requests for a public club page or calendar carry no membership data, message text, or private watch progress.
+The discussion keys are `kickoff`, `teaser`, `expectations`, and `episode-1` through `episode-10`. Introductions keeps the `kickoff` key and its original URL. Add exact catalog references to the schedule once episode metadata can be verified. The pilot fetches a bounded set of current writers and their records per discussion. It reports that history may be incomplete when a read hits those bounds or a writer’s repository is missing or inactive. Guest responses for a club page or calendar carry no membership data, message text, or private watch progress.
 
 The club uses a dedicated OAuth client for `neuromancer` and its post collection. Other club clients should likewise ask members for read and create permission scoped to this authority and Space key. Only the configured authority receives the create and update management permissions requested through the host sign-in. [Spaces read/write API](https://atproto.com/guides/spaces-data) · [OAuth Space permissions](https://atproto.com/guides/permission-requests#space-permissions)

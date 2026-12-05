@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.18
+
+- Guide club hosts through Space setup, member invitations, and link sharing. Tell signed-in viewers when an invitation or renewed authorization is required.
+- Add separate pre-premiere discussions for introductions, teaser impressions, and expectations. Flag discussion history that may be incomplete.
+
 ## 0.1.0-alpha.17
 
 - Add public Bluesky account typeahead to episode sign-in, club sign-in, and club membership controls. Accept exact identifiers alongside suggestions.

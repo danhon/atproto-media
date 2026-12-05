@@ -127,6 +127,28 @@ h2 { font-size: clamp(1.65rem, 4vw, 2.25rem); }
 
 .club-links, .club-form, .club-release div { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem 1.25rem; }
 .club-links { margin-top: 1.25rem; }
+.club-topics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .65rem;
+  padding: 0;
+  list-style: none;
+}
+.club-topics a {
+  display: grid;
+  gap: .3rem;
+  height: 100%;
+  padding: .75rem .9rem;
+  border: 1px solid var(--line);
+  border-radius: .3rem;
+  background: var(--surface);
+  text-decoration: none;
+}
+.club-topics a:hover strong { text-decoration: underline; }
+.club-topics span { color: var(--muted); font-size: .9rem; }
+.club-access { scroll-margin-top: 1rem; }
+.club-share { display: grid; max-width: 35rem; gap: .25rem; }
+.club-share input { width: 100%; font: inherit; padding: .48rem .7rem; border: 1px solid var(--line); border-radius: .25rem; }
 .club-release { display: grid; grid-template-columns: 11rem 1fr; gap: .35rem 1rem; padding: .65rem 0; }
 .club-release time, .club-posts time { color: var(--muted); }
 .club-event-link { font-size: .8rem; margin-inline-start: .2rem; }

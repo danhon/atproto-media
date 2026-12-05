@@ -4,6 +4,8 @@ Give fans a place to find discussions about a piece of media and make it easy to
 
 The next pilot exercise is to host an invited Neuromancer club and see whether people return for a second episode discussion. In parallel, finish the public discovery and private watch acceptance checks. [Pilot retrospective and priorities](docs/reviews/pilot-retro-2026-12-04.md)
 
+The host has verified sign-in as `danhon.com`. The next club acceptance check is to invite a second Spaces-capable account, exchange a message in a pre-premiere discussion, and confirm that a fresh request loses access after revocation. [Host and invitations](https://github.com/danhon/atproto-media/issues/33) · [Pre-premiere discussions](https://github.com/danhon/atproto-media/issues/34)
+
 ## 1. Episode pilot
 
 Use *Doctor Who: 73 Yards* for the discussion pilot. Backfill all ten *Widow’s Bay* episodes during the same stage, with an official Apple TV watch link on every episode page. The public TV catalog and its four Lexicons were verified in `0.1.0-alpha.2`. [Milestone](https://github.com/danhon/atproto-media/milestone/2) · [Catalog release](https://github.com/danhon/atproto-media/releases/tag/v0.1.0-alpha.2) · [Apple TV catalog](https://tv.apple.com/us/show/widows-bay/umc.cmc.1zzly0vah46bnvnwf0qkrjhh2)

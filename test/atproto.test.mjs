@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JoseKey } from '@atproto/oauth-client-node';
+import { XrpcResponseError } from '@atproto/lex';
+import { memberspace } from '@atproto/lex-space';
 import { buildAtproto, WATCH_COLLECTION, WATCH_SPACE } from '../src/atproto.mjs';
 import { createPilotMedia } from '../src/media.mjs';
 import { openStore } from '../src/store.mjs';
@@ -67,22 +69,34 @@ test('the club OAuth client scopes member and host access to the one Space', asy
 
 test('club Space requires current access before displaying topic records or writing', async () => {
   const author = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
-  let allowed = true;
+  let denial;
+  let hostDenial = false;
+  let exists = false;
+  let cursor;
   let writes = 0;
   const candidate = { valid: true, collection: clubPostCollection, rkey: '3jzfcijpj2z2a',
     value: { topic: 'episode-1', text: 'In the first episode only', createdAt: '2027-01-22T18:00:00Z' } };
-  const club = createClubSpace({ authority: TEST_DID, oauth: { client: { restore: async did => ({ did }) } },
+  const club = createClubSpace({ authority: TEST_DID, oauth: { client: {
+    restore: async did => ({ did, async fetchHandler() {
+      if (hostDenial) return Response.json({ error: 'NotAuthorized' }, { status: 403 });
+      return exists ? Response.json({ space: club.uri, policy: memberspace.policy.$build({
+        publicRead: false, publicWrite: false, publishMembers: false,
+      }) }) : Response.json({ error: 'SpaceNotFound' }, { status: 404 });
+    } }),
+  } },
     openSpace: (schema, ref, { agent }) => ({
       uri: ref.toString(),
       async listWriters() {
-        if (!allowed) throw new Error('Reader denied');
+        if (denial) throw new XrpcResponseError('com.atproto.space.listWriters', new Response(null, { status: 403 }), {
+          encoding: 'application/json', body: { error: denial, message: 'Reader denied' },
+        });
         return { body: { repos: [{ $type: 'com.atproto.space.defs#repoWrite', repo: author },
           { $type: 'com.atproto.space.defs#repoRemoved', repo: TEST_DID }] } };
       },
       async list(collection, { repo }) {
         assert.equal(repo, author);
         assert.equal(collection, clubPostCollection);
-        return { records: [candidate, { ...candidate, value: { ...candidate.value, topic: 'episode-2' } }] };
+        return { cursor, records: [candidate, { ...candidate, value: { ...candidate.value, topic: 'episode-2' } }] };
       },
       async create(record) {
         assert.equal(record.topic, 'kickoff');
@@ -91,10 +105,21 @@ test('club Space requires current access before displaying topic records or writ
       },
     }),
   });
-  assert.deepEqual(await club.list(author, 'episode-1'), [{ ...candidate.value, author }]);
+  assert.deepEqual(await club.read(TEST_DID), { state: 'setup' });
+  exists = true;
+  assert.deepEqual(await club.read(TEST_DID), { state: 'ready' });
+  hostDenial = true;
+  assert.deepEqual(await club.read(TEST_DID), { state: 'reauthorize' });
+  hostDenial = false;
+  const posts = [{ ...candidate.value, author }];
+  assert.deepEqual(await club.read(author, 'episode-1'), { state: 'ready', posts, partial: false });
+  cursor = 'more';
+  assert.deepEqual(await club.read(author, 'episode-1'), { state: 'ready', posts, partial: true });
   await club.post(author, 'kickoff', 'Ready to watch');
-  allowed = false;
-  await assert.rejects(club.list(author, 'episode-1'), /Reader denied/);
+  denial = 'AppNotAuthorized';
+  assert.deepEqual(await club.read(author, 'episode-1'), { state: 'reauthorize' });
+  denial = 'SpaceNotFound';
+  assert.deepEqual(await club.read(author, 'episode-1'), { state: 'invitation' });
   await assert.rejects(club.post(author, 'kickoff', 'Can I still write?'), /Reader denied/);
   assert.equal(writes, 1);
 });

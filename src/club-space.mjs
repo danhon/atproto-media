@@ -2,7 +2,7 @@ import { isStringFormat, l, XrpcResponseError } from '@atproto/lex';
 import { MemberspacePolicyManager, memberspace, SpaceClient, SpaceManager } from '@atproto/lex-space';
 import postLexicon from '../lexicons/clubpost.json' with { type: 'json' };
 import spaceLexicon from '../lexicons/clubspace.json' with { type: 'json' };
-import { clubTopic } from './club.mjs';
+import { clubTopic } from './club-topics.mjs';
 import { isActorDid } from './record-contract.mjs';
 import { publicRepoFetch, repoRequest, resolvePublisher } from './publisher-repo.mjs';
 
@@ -16,6 +16,7 @@ const record = l.record(postDef.key, clubPostCollection, l.object({
   topic: l.string(fields.topic), text: textSchema, createdAt: l.string(fields.createdAt),
 }));
 const schema = l.space(spaceLexicon.defs.main.key, clubSpaceType, [record]);
+const unavailableRepositories = new Set(['RepoNotFound', 'RepoDeactivated', 'RepoSuspended', 'RepoTakendown']);
 
 export function isClubText(text) {
   return textSchema.matches(text) && text.trim() !== '';
@@ -86,23 +87,46 @@ export function createClubSpace({ authority, oauth, openSpace = SpaceClient.open
       if (invite) await members.putMembers([memberspace.defs.member.$build({ did, read: true, write: true })], { signal: host.signal });
       else await members.removeMembers([did], { signal: host.signal });
     },
-    async list(viewer, topic) {
-      const { space, signal } = await open(viewer);
-      // The host supplies a current writer set only after issuing a Space credential to this viewer.
-      const { body } = await space.listWriters({ limit: 25, signal });
+    async read(viewer, topic) {
+      let access;
+      try {
+        if (viewer === authority && !topic) {
+          const host = await manager(viewer);
+          await verifyPolicy(host.manager, host.signal);
+          return { state: 'ready' };
+        }
+        const { space, signal } = await open(viewer);
+        // Each request uses a fresh Space client so the authority rechecks membership.
+        const { body } = await space.listWriters({ limit: topic ? 25 : 1, signal });
+        access = { space, signal, body };
+      } catch (error) {
+        if (error instanceof XrpcResponseError && error.error === 'SpaceNotFound') {
+          return { state: viewer === authority ? 'setup' : 'invitation' };
+        }
+        if (error instanceof XrpcResponseError
+          && (error.error === 'AppNotAuthorized' || (viewer === authority && error.error === 'NotAuthorized'))) {
+          return { state: 'reauthorize' };
+        }
+        return { state: 'unavailable' };
+      }
+      if (!topic) return { state: 'ready' };
+      const { space, signal, body } = access;
       const authors = new Set(body.repos.filter(entry => entry.$type === 'com.atproto.space.defs#repoWrite'
         && isActorDid(entry.repo)).map(entry => entry.repo));
       const batches = await Promise.all([...authors].map(async author => {
         try {
-          const { records } = await space.list(clubPostCollection, { repo: author, limit: 50, signal });
-          return records.filter(row => row.valid && row.collection === clubPostCollection && isStringFormat(row.rkey, 'tid')
+          const { records, cursor } = await space.list(clubPostCollection, { repo: author, limit: 50, signal });
+          const posts = records.filter(row => row.valid && row.collection === clubPostCollection && isStringFormat(row.rkey, 'tid')
             && row.value.topic === topic && isClubText(row.value.text)).map(row => ({ ...row.value, author }));
+          return { posts, partial: Boolean(cursor) };
         } catch (error) {
-          if (!(error instanceof XrpcResponseError) || !['RepoNotFound', 'RepoDeactivated', 'RepoSuspended', 'RepoTakendown'].includes(error.error)) throw error;
-          return [];
+          if (!(error instanceof XrpcResponseError) || !unavailableRepositories.has(error.error)) throw error;
+          return { posts: [], partial: true };
         }
       }));
-      return batches.flat().sort((left, right) => left.createdAt.localeCompare(right.createdAt)).slice(-50);
+      const posts = batches.flatMap(batch => batch.posts);
+      const partial = Boolean(body.cursor) || posts.length > 50 || batches.some(batch => batch.partial);
+      return { state: 'ready', posts: posts.sort((left, right) => left.createdAt.localeCompare(right.createdAt)).slice(-50), partial };
     },
     async post(viewer, topic, text) {
       if (!clubTopic(topic) || !isClubText(text)) throw new Error('Invalid club post');

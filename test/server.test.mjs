@@ -48,7 +48,7 @@ function browser(origin) {
 }
 
 test('Neuromancer club has a public calendar and ten scheduled episode discussions without exposing Space posts', async t => {
-  const { origin } = await pilot(t, { clubSpace: { oauth: {}, list: async () => assert.fail('guests cannot read the Space') } });
+  const { origin } = await pilot(t, { clubSpace: { oauth: {}, read: async () => assert.fail('guests cannot read the Space') } });
   const path = '/clubs/neuromancer';
   const page = await fetch(origin + path);
   assert.equal(page.status, 200);
@@ -57,6 +57,15 @@ test('Neuromancer club has a public calendar and ten scheduled episode discussio
   assert.match(html, /datetime="2027-01-22"/);
   assert.match(html, /datetime="2027-03-19"/);
   assert.match(html, /ym2z4w07kwsi1wywwxtyckr/);
+  for (const [slug, label] of [['kickoff', 'Introductions'], ['teaser', 'Teaser impressions'], ['expectations', 'Expectations']]) {
+    assert.ok(html.includes(`href="${path}/${slug}"`));
+    const page = await fetch(`${origin}${path}/${slug}`);
+    assert.equal(page.status, 200);
+    const topic = await page.text();
+    assert.match(topic, new RegExp(label));
+    assert.match(topic, /book spoilers/i);
+    assert.doesNotMatch(topic, /Post to the Space/);
+  }
   for (let number = 1; number <= 10; number++) assert.ok(html.includes(`${path}/episodes/${number}"`));
   const calendar = await fetch(origin + path + '/releases.ics');
   assert.match(calendar.headers.get('content-type'), /^text\/calendar/);
@@ -116,6 +125,8 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   let appState;
   let signedInDid;
   let sdkNonce;
+  let created = false;
+  let invited = false;
   const { origin } = await pilot(t, { clubSpace: {
     authority,
     oauth: { hostScope: 'host scope', memberScope: 'member scope',
@@ -137,9 +148,15 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
         },
       },
     },
-    list: async (did, topic) => data.filter(post => post.author === did && post.topic === topic),
+    async read(did, topic) {
+      if (did === authority && !created) return { state: 'setup' };
+      if (did === member && !invited) return { state: 'invitation' };
+      return { state: 'ready', partial: topic === 'teaser',
+        posts: topic ? data.filter(post => post.topic === topic) : undefined };
+    },
     async post(did, topic, text) { data.push({ author: did, topic, text, createdAt: '2026-12-04T12:00:00Z' }); },
-    create: async did => assert.equal(did, authority),
+    async create(did) { assert.equal(did, authority); created = true; },
+    async member(did, target, invite) { assert.equal(did, authority); assert.equal(target, 'member.example'); invited = invite; },
   } });
   const fan = browser(origin);
   await fan.page(path + '/kickoff');
@@ -157,8 +174,27 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.equal(signedIn.response.status, 303, signedIn.html);
   assert.equal(signedIn.response.headers.get('location'), path + '/kickoff');
   assert.equal((await fan.page(path + '/oauth/callback' + params, 'manual')).response.status, 400);
-  assert.match((await fan.page(path + '/kickoff')).html, /Post to the Space/);
+  const uninvited = await fan.page(path + '/kickoff');
+  assert.match(uninvited.html, /Invitation required/);
+  assert.doesNotMatch(uninvited.html, /Post to the Space/);
   assert.equal((await fan.post(path + '/create', {})).status, 403);
+  const hostLogin = await otherBrowser.post(path + '/login', { as: 'host' });
+  assert.equal(hostLogin.status, 303);
+  assert.equal(scope, 'host scope');
+  const hostParams = new URL(hostLogin.headers.get('location')).search;
+  const hostSignedIn = await otherBrowser.page(path + '/oauth/callback' + hostParams, 'manual');
+  assert.equal(hostSignedIn.response.status, 303, hostSignedIn.html);
+  const setup = await otherBrowser.page(path);
+  assert.match(setup.html, /Set up the club Space/);
+  assert.match(setup.html, /Create or verify Space/);
+  assert.doesNotMatch(setup.html, /Invite member/);
+  assert.equal((await otherBrowser.post(path + '/create', {})).headers.get('location'), path + '?notice=created');
+  const hostPage = (await otherBrowser.page(path)).html;
+  assert.match(hostPage, /Space ready/);
+  assert.match(hostPage, /<input[^>]+name="member"[^>]+data-actor-query/);
+  assert.ok(hostPage.includes(`value="${origin}${path}"`));
+  assert.equal((await otherBrowser.post(path + '/member', { member: 'member.example', action: 'invite' })).headers.get('location'), path + '?notice=invited');
+  assert.match((await fan.page(path + '/kickoff')).html, /Post to the Space/);
   assert.equal((await fan.post(path + '/post', { topic: 'episode-11', text: 'wrong topic' })).status, 400);
   assert.equal((await fan.post(path + '/post', { topic: 'kickoff', text: '<b>Still just text</b>' })).status, 303);
   assert.equal(data.length, 1);
@@ -167,16 +203,15 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.match(personal.html, /&lt;b&gt;Still just text&lt;\/b&gt;/);
   assert.doesNotMatch((await fan.page(path + '/episodes/1')).html, /Still just text/);
   assert.doesNotMatch((await browser(origin).page(path + '/kickoff')).html, /Still just text/);
-  const hostLogin = await otherBrowser.post(path + '/login', { as: 'host' });
-  assert.equal(hostLogin.status, 303);
-  assert.equal(scope, 'host scope');
-  const hostParams = new URL(hostLogin.headers.get('location')).search;
-  const hostSignedIn = await otherBrowser.page(path + '/oauth/callback' + hostParams, 'manual');
-  assert.equal(hostSignedIn.response.status, 303, hostSignedIn.html);
-  const hostPage = (await otherBrowser.page(path)).html;
-  assert.match(hostPage, /Create or verify Space/);
-  assert.match(hostPage, /<input[^>]+name="member"[^>]+data-actor-query/);
-  assert.equal((await otherBrowser.post(path + '/create', {})).headers.get('location'), path + '?notice=created');
+  assert.match((await otherBrowser.page(path + '/kickoff')).html, /Still just text/);
+  assert.match((await fan.page(path + '/teaser')).html, /Some club history may be missing/);
+  assert.equal((await fan.post(path + '/post', { topic: 'teaser', text: 'Teaser details' })).status, 303);
+  assert.doesNotMatch((await fan.page(path + '/expectations')).html, /Teaser details/);
+  await otherBrowser.page(path);
+  assert.equal((await otherBrowser.post(path + '/member', { member: 'member.example', action: 'revoke' })).headers.get('location'), path + '?notice=revoked');
+  const revoked = await fan.page(path + '/kickoff');
+  assert.match(revoked.html, /Invitation required/);
+  assert.doesNotMatch(revoked.html, /Still just text/);
 });
 
 test('account fields suggest public Bluesky actors by name or handle', async t => {
