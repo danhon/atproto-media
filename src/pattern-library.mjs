@@ -58,7 +58,7 @@ export function renderPatternLibrary() {
       <div class="ui-field"><label for="example-link">Club link</label><input class="ui-input" id="example-link" type="url" value="tv-club.example" aria-invalid="true" aria-describedby="link-error"><p class="ui-error" id="link-error">Enter a complete URL starting with https://.</p></div>
     </div>
     <div class="ui-card pattern-stack"><h3>Account autocomplete</h3>
-      <p>Try <strong>Morgan</strong> for two people with the same name, <strong>missing</strong> for no matches, or <strong>offline</strong> for a failed lookup. Use the arrow keys and Enter to select.</p>
+      <p>Try <strong>Morgan</strong> for matching display names or <strong>night</strong> for a handle-only account. These fixture accounts use the initials shown when a profile photo is missing. Try <strong>missing</strong> for no matches or <strong>offline</strong> for an unavailable search.</p>
       ${renderActorPicker({ id: 'pattern-account', name: 'member', label: 'Member account', allowDid: true, fixture: true })}
     </div>
     <div class="ui-card pattern-stack"><h3>Cards, lists, badges, and avatars</h3><ul class="pattern-members">

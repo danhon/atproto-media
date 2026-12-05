@@ -57,6 +57,7 @@ test('pattern reference uses shared app styles and a local account picker fixtur
   const page = await fetch(origin + '/docs/patterns');
   assert.equal(page.status, 200);
   assert.equal(page.headers.get('set-cookie'), null);
+  assert.doesNotMatch(page.headers.get('content-security-policy'), /cdn\.bsky\.app/);
   const html = await page.text();
   assert.match(html, /TV Club pattern library/);
   assert.match(html, /data-actor-source="\/docs\/patterns\/accounts"/);
@@ -352,6 +353,7 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   const uninvited = await fan.page(path + '/kickoff');
   assert.match(uninvited.html, /Invitation required/);
   assert.doesNotMatch(uninvited.html, /Post to the Space/);
+  assert.doesNotMatch(uninvited.response.headers.get('content-security-policy'), /cdn\.bsky\.app/);
   assert.equal((await fan.post(path + '/create', {})).status, 403);
   const hostLogin = await otherBrowser.post(path + '/login', { as: 'host' });
   assert.equal(hostLogin.status, 303);
@@ -364,14 +366,16 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.match(setup.html, /Create or verify Space/);
   assert.doesNotMatch(setup.html, /Invite member/);
   assert.equal((await otherBrowser.post(path + '/create', {})).headers.get('location'), path + '?notice=created');
-  const hostPage = (await otherBrowser.page(path)).html;
+  const { html: hostPage, response: hostResponse } = await otherBrowser.page(path);
   assert.match(hostPage, /Space ready/);
+  assert.match(hostResponse.headers.get('content-security-policy'), /img-src 'self' https:\/\/cdn\.bsky\.app\/img\/avatar\/plain\//);
   assert.match(hostPage, /<input[^>]+name="member"[^>]+data-actor-query/);
   assert.ok(hostPage.includes(`value="${origin}${path}"`));
   const editorPath = path + '/appearance';
   assert.equal((await fan.page(editorPath)).response.status, 403);
   const editor = await otherBrowser.page(editorPath);
   assert.equal(editor.response.status, 200);
+  assert.match(editor.response.headers.get('content-security-policy'), /img-src 'self' blob:;/);
   assert.match(editor.html, /multipart\/form-data/);
   const revision = html => /name="revision" value="([^"]*)"/.exec(html)[1];
   const form = new FormData();
@@ -429,20 +433,28 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.doesNotMatch(revoked.html, /Still just text/);
 });
 
-test('account fields suggest public Bluesky actors by name or handle', async t => {
+test('account fields suggest public Bluesky actors with only permitted avatar URLs', async t => {
   const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const cid = 'bafkreiegqvxwt5fpn4l5m274bdfx5c4q6bozeoly43523n7shg25xaczly';
+  const imageOrigin = 'https://cdn.bsky.app';
+  const avatar = `${imageOrigin}/img/avatar/plain/${did}/${cid}`;
   const calls = [];
   const { origin } = await pilot(t, { at: {}, clubSpace: { oauth: {} }, fetchImpl: async (url, options) => {
     calls.push({ url: new URL(url), options });
     return Response.json({ actors: [
-      { did, handle: 'dan.example.com', displayName: 'Dan Example', labels: [], avatar: 'https://cdn.example/private' },
-      { did, handle: 'hidden.example.com', displayName: 'Hidden', labels: [{ val: '!no-unauthenticated' }] },
+      { did, handle: 'dan.example.com', displayName: 'Dan Example', labels: [], avatar },
+      { did, handle: 'dawn.example.com', displayName: 'Dan Example', labels: [], avatar: avatar + '@jpeg' },
+      { did, handle: 'untrusted.example.com', labels: [], avatar: avatar.replace('cdn.bsky.app', 'cdn.bsky.app.example') },
+      { did, handle: 'other-path.example.com', labels: [], avatar: avatar.replace('/img/avatar/', '/img/banner/') },
+      { did, handle: 'other-author.example.com', labels: [], avatar: avatar.replace(did, 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb') },
+      { did, handle: 'hidden.example.com', displayName: 'Hidden', labels: [{ val: '!no-unauthenticated' }], avatar },
       { did, handle: 'handle.invalid', displayName: 'Invalid', labels: [] },
     ] });
   } });
   for (const path of ['/episodes/73-yards', '/clubs/neuromancer']) {
     const page = await fetch(origin + path);
     assert.match(page.headers.get('content-security-policy'), /connect-src 'self'/);
+    assert.match(page.headers.get('content-security-policy'), /img-src 'self' https:\/\/cdn\.bsky\.app\/img\/avatar\/plain\//);
     const html = await page.text();
     assert.match(html, /<input[^>]+name="handle"[^>]+data-actor-query/);
     assert.match(html, /src="\/actor-picker\.js"/);
@@ -456,7 +468,14 @@ test('account fields suggest public Bluesky actors by name or handle', async t =
   const matches = await fetch(endpoint + '?q=' + encodeURIComponent('@Dan Example'));
   assert.equal(matches.status, 200);
   assert.equal(matches.headers.get('set-cookie'), null);
-  assert.deepEqual(await matches.json(), { actors: [{ handle: 'dan.example.com', displayName: 'Dan Example' }] });
+  assert.doesNotMatch(matches.headers.get('content-security-policy'), /cdn\.bsky\.app/);
+  assert.deepEqual(await matches.json(), { actors: [
+    { handle: 'dan.example.com', displayName: 'Dan Example', avatar },
+    { handle: 'dawn.example.com', displayName: 'Dan Example', avatar: avatar + '@jpeg' },
+    { handle: 'untrusted.example.com', displayName: '' },
+    { handle: 'other-path.example.com', displayName: '' },
+    { handle: 'other-author.example.com', displayName: '' },
+  ] });
   const [{ url, options }] = calls;
   assert.equal(url.origin + url.pathname, 'https://public.api.bsky.app/xrpc/app.bsky.actor.searchActorsTypeahead');
   assert.equal(url.searchParams.get('q'), 'Dan Example');

@@ -4,6 +4,7 @@
 
 - Publish the TV Club style guide and interactive pattern library at `/docs/patterns`.
 - Share typography, spacing, focus, buttons, form fields, and notices across the pattern examples and the club and episode pages.
+- Show public Bluesky avatars, display names, and handles in the shared account picker, with initials when a photo is unavailable.
 
 ## 0.1.0-alpha.25
 

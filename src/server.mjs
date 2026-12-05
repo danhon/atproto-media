@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { buildBackfillRecords, buildCatalogRecords, catalogBackfillScopes, listEpisodes, isActorDid } from './media.mjs';
-import { inspectBlueskyPost, searchBlueskyActors } from './bluesky.mjs';
+import { blueskyAvatarSource, inspectBlueskyPost, searchBlueskyActors } from './bluesky.mjs';
 import { inspectStaticDiscussion } from './discussion-visibility.mjs';
 import { renderEpisodePage } from './view.mjs';
 import { buildAtproto, REPLY_COLLECTION, xrpc } from './atproto.mjs';
@@ -79,9 +79,9 @@ const messages = {
   'action-failed': 'Your request could not be completed. Please try again.',
 };
 
-function headers(res, live, localImagePreview = false) {
+function headers(res, live, { localImagePreview = false, blueskyAvatars = false } = {}) {
   const loginDestinations = live ? "'self' https:" : "'self'";
-  const imageSources = localImagePreview ? "'self' blob:" : "'self'";
+  const imageSources = "'self'" + (localImagePreview ? ' blob:' : '') + (blueskyAvatars ? ` ${blueskyAvatarSource}` : '');
   res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'self'; script-src 'self'; img-src ${imageSources}; connect-src 'self'; form-action ${loginDestinations}; base-uri 'none'; frame-ancestors 'none'`);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -318,7 +318,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     if (action === 'appearance' && pathname === `${clubPath}/appearance`) {
       if (!host) return send(res, 403, 'Only the club host can edit the page.', undefined, head);
       const edit = (code, error = '', draft) => {
-        headers(res, live, true);
+        headers(res, live, { localImagePreview: true });
         const appearance = readClubAppearance(store);
         return send(res, code, renderClubAppearance({ appearance, csrf: browser.csrf, error, draft }), 'text/html; charset=utf-8', head);
       };
@@ -377,6 +377,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       const notice = path.searchParams.get('notice');
       const status = viewer && (notice !== 'appearance-saved' || host) ? clubNotices.get(notice) : '';
       const appearance = readClubAppearance(store);
+      if ((oauth && !viewer) || (host && !topic && access?.state === 'ready')) headers(res, live, { blueskyAvatars: true });
       return send(res, 200, renderClub({ origin: appOrigin, shareOrigin: clubOrigin ?? appOrigin, topic, appearance,
         canSignIn: Boolean(oauth), csrf: state?.csrf, viewer, host, access,
         spaceUri: access?.posts && space.uri, event: clubEventsByPath.get(pathname), status }), 'text/html; charset=utf-8');
@@ -662,6 +663,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           moderator ? reviewQueueFor(media) : [],
         ]);
         const notice = path.searchParams.get('notice');
+        if (live && !viewer) headers(res, live, { blueskyAvatars: true });
         return send(res, 200, renderEpisodePage({
           origin,
           episode: { ...withShareUrl(episode), slug: episode.id, atUri: episode.uri, seriesKey: series.key,

@@ -3,6 +3,7 @@ import { resolveEpisodeLink } from './media.mjs';
 import { isActorDid, parsePublicRecordUri } from './record-contract.mjs';
 
 const appView = 'https://public.api.bsky.app';
+export const blueskyAvatarSource = 'https://cdn.bsky.app/img/avatar/plain/';
 const postCollection = 'app.bsky.feed.post';
 const handlePattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 const restrictedLabels = new Set(['!no-unauthenticated', '!hide', '!takedown', '!warn', 'porn', 'sexual', 'graphic-media', 'nudity']);
@@ -42,6 +43,13 @@ function isPublicProfile(profile, actor) {
     && hasPublicLabels(profile.labels);
 }
 
+function publicAvatar(source, did) {
+  if (typeof source !== 'string' || source.length > 2048 || !source.startsWith(blueskyAvatarSource)) return undefined;
+  const parts = /^([^/]+)\/([^/@]+)(?:@(?:jpeg|png|webp|avif))?$/.exec(source.slice(blueskyAvatarSource.length));
+  if (parts?.[1] !== did || !isStringFormat(parts[2], 'cid')) return undefined;
+  return source;
+}
+
 export async function searchBlueskyActors(input, { fetchImpl = fetch, signal = AbortSignal.timeout(3500) } = {}) {
   const q = (input ?? '').trim().replace(/^@/, '').trim();
   if (q.length < 2 || q.length > 253 || /^did:/i.test(q) || /[\p{Cc}]/u.test(q)) return [];
@@ -53,7 +61,8 @@ export async function searchBlueskyActors(input, { fetchImpl = fetch, signal = A
     const handle = profile.handle.toLowerCase();
     if (handle === 'handle.invalid' || matches.has(handle)) continue;
     const displayName = typeof profile.displayName === 'string' ? profile.displayName.trim().slice(0, 128) : '';
-    matches.set(handle, { handle, displayName });
+    const avatar = publicAvatar(profile.avatar, profile.did);
+    matches.set(handle, avatar ? { handle, displayName, avatar } : { handle, displayName });
   }
   return [...matches.values()];
 }

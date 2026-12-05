@@ -1,3 +1,21 @@
+function actorAvatar(handle, displayName, avatar) {
+  const badge = document.createElement('span');
+  badge.className = 'ui-avatar actor-avatar';
+  badge.setAttribute('aria-hidden', 'true');
+  const words = displayName ? displayName.split(/\s+/u).slice(0, 2) : [handle];
+  badge.textContent = words.map(word => [...word][0]).join('').toUpperCase();
+  if (avatar) {
+    const image = document.createElement('img');
+    image.alt = '';
+    image.referrerPolicy = 'no-referrer';
+    image.decoding = 'async';
+    image.addEventListener('error', () => image.remove(), { once: true });
+    image.src = avatar;
+    badge.append(image);
+  }
+  return badge;
+}
+
 for (const input of document.querySelectorAll('[data-actor-query]')) {
   const picker = input.closest('.actor-picker');
   const list = picker.querySelector('[role="listbox"]');
@@ -12,6 +30,11 @@ for (const input of document.querySelectorAll('[data-actor-query]')) {
   input.setAttribute('aria-controls', list.id);
   input.setAttribute('aria-expanded', 'false');
 
+  function announce(message, quiet = false) {
+    status.classList.toggle('actor-search-status--quiet', quiet);
+    status.textContent = message;
+  }
+
   function dismiss() {
     clearTimeout(timer);
     pending?.abort();
@@ -20,7 +43,7 @@ for (const input of document.querySelectorAll('[data-actor-query]')) {
     list.replaceChildren();
     input.setAttribute('aria-expanded', 'false');
     input.removeAttribute('aria-activedescendant');
-    status.textContent = '';
+    announce('');
     selected = -1;
   }
 
@@ -32,29 +55,32 @@ for (const input of document.querySelectorAll('[data-actor-query]')) {
 
   function showMatches(actors) {
     if (!actors.length) {
-      status.textContent = 'No matching Bluesky accounts. You can enter the full account identifier.';
+      announce('No matching Bluesky accounts. You can enter the full account identifier.');
       return;
     }
-    const options = actors.map(({ handle, displayName }, index) => {
+    const options = actors.map(({ handle, displayName, avatar }, index) => {
       const option = document.createElement('li');
       option.id = `${list.id}-${index}`;
       option.setAttribute('role', 'option');
       option.setAttribute('aria-selected', 'false');
       option.dataset.handle = handle;
+      const details = document.createElement('div');
+      details.className = 'actor-option-details';
+      const primary = document.createElement('strong');
+      primary.textContent = displayName || '@' + handle;
+      details.append(primary);
       if (displayName) {
-        const name = document.createElement('strong');
-        name.textContent = displayName;
-        option.append(name);
+        const identifier = document.createElement('span');
+        identifier.textContent = '@' + handle;
+        details.append(identifier);
       }
-      const identifier = document.createElement('span');
-      identifier.textContent = '@' + handle;
-      option.append(identifier);
+      option.append(actorAvatar(handle, displayName, avatar), details);
       return option;
     });
     list.replaceChildren(...options);
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');
-    status.textContent = '';
+    announce(`${actors.length} matching ${actors.length === 1 ? 'account' : 'accounts'}. Use the arrow keys to choose.`, true);
   }
 
   function search(event) {
@@ -65,7 +91,7 @@ for (const input of document.querySelectorAll('[data-actor-query]')) {
     timer = setTimeout(async () => {
       const request = new AbortController();
       pending = request;
-      status.textContent = 'Searching Bluesky…';
+      announce('Searching Bluesky…');
       try {
         const params = new URLSearchParams({ q });
         const response = await fetch(source + '?' + params, { signal: request.signal });
@@ -73,7 +99,7 @@ for (const input of document.querySelectorAll('[data-actor-query]')) {
         const { actors } = await response.json();
         if (pending === request) showMatches(actors);
       } catch {
-        if (pending === request) status.textContent = 'Bluesky search is unavailable. Enter the full account identifier.';
+        if (pending === request) announce('Bluesky search is unavailable. Enter the full account identifier.');
       } finally {
         if (pending === request) pending = null;
       }
