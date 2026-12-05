@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Media Discussions Public Reads",
-    "version": "0.1.0-alpha.4",
+    "version": "0.1.0-alpha.14",
     "description": "Read-only tools for the alpha pilot. A docs-only host serves documentation, Lexicons, and health. Episode, resolver, and catalog operations require a full app. Check /api/healthz for a deployment's software version."
   },
   "servers": [
@@ -30,7 +30,7 @@
                   "required": ["status", "version"],
                   "properties": {
                     "status": { "const": "ok" },
-                    "version": { "type": "string", "example": "0.1.0-alpha.4" },
+                    "version": { "type": "string", "example": "0.1.0-alpha.14" },
                     "sha": { "type": "string", "description": "Build revision where supplied." }
                   }
                 }
@@ -148,7 +148,7 @@
     "/api/episodes/{slug}": {
       "get": {
         "operationId": "getMediaEpisode",
-        "summary": "Read an episode, its catalog hierarchy, mappings, and curated discussions",
+        "summary": "Read an episode, its catalog hierarchy, mappings, release events, and curated discussions",
         "description": "Available on the full app. With no catalog identity, portable AT URI fields are null.",
         "parameters": [
           {
@@ -166,13 +166,14 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["episode", "series", "season", "mappings", "discussions"],
+                  "required": ["episode", "series", "season", "mappings", "discussions", "events"],
                   "properties": {
                     "episode": { "$ref": "#/components/schemas/Episode" },
                     "series": { "$ref": "#/components/schemas/Series" },
                     "season": { "anyOf": [{ "$ref": "#/components/schemas/Season" }, { "type": "null" }] },
                     "mappings": { "type": "array", "items": { "$ref": "#/components/schemas/Mapping" } },
-                    "discussions": { "type": "array", "items": { "$ref": "#/components/schemas/Discussion" } }
+                    "discussions": { "type": "array", "items": { "$ref": "#/components/schemas/Discussion" } },
+                    "events": { "type": "array", "items": { "$ref": "#/components/schemas/EpisodeEvent" } }
                   }
                 }
               }
@@ -255,6 +256,23 @@
         }
       }
     },
+    "/clubs/neuromancer/events.json": {
+      "get": {
+        "operationId": "getNeuromancerReleaseEvents",
+        "summary": "Read the ten public episode availability events",
+        "responses": {
+          "200": {
+            "description": "Individual announced releases with provider date precision",
+            "content": {
+              "application/json": { "schema": { "type": "object", "required": ["events"], "properties": {
+                "events": { "type": "array", "items": { "$ref": "#/components/schemas/EpisodeEvent" } }
+              } } }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/api/catalog": {
       "get": {
         "operationId": "getMediaCatalogManifest",
@@ -264,8 +282,8 @@
           {
             "name": "scope",
             "in": "query",
-            "schema": { "type": "string", "enum": ["doctor-who", "star-trek", "blade-runner-2099", "bbc"] },
-            "description": "Request a scoped additive television or BBC episode identifier manifest. Omit for the original pilot manifest."
+            "schema": { "type": "string", "enum": ["doctor-who", "star-trek", "blade-runner-2099", "television-fixtures", "bbc", "episode-events"] },
+            "description": "Request a scoped additive television, BBC identifier, or calendar event manifest. Omit for the original pilot manifest."
           }
         ],
         "responses": {
@@ -418,6 +436,32 @@
           "url": { "type": "string", "format": "uri" }
         }
       },
+      "EpisodeEvent": {
+        "type": "object",
+        "required": ["uri", "episodeUri", "episodePage", "kind", "provider", "region", "date", "sourceUrl", "record"],
+        "properties": {
+          "uri": { "$ref": "#/components/schemas/NullableAtUri" },
+          "episodeUri": { "$ref": "#/components/schemas/NullableAtUri" },
+          "episodePage": { "type": "string", "format": "uri" },
+          "kind": { "enum": ["broadcast", "availability"] },
+          "provider": { "type": "string" },
+          "region": { "type": "string" },
+          "date": { "type": "string", "format": "date" },
+          "sourceUrl": { "type": "string", "format": "uri" },
+          "smokeSignalUrl": { "type": "string", "format": "uri" },
+          "atmoRsvpUrl": { "type": "string", "format": "uri" },
+          "record": {
+            "type": "object", "required": ["$type", "name", "createdAt"],
+            "properties": {
+              "$type": { "const": "community.lexicon.calendar.event" },
+              "name": { "type": "string" },
+              "createdAt": { "type": "string", "format": "date-time" },
+              "startsAt": { "type": "string", "format": "date-time" },
+              "endsAt": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      },
       "CatalogEntry": {
         "type": "object",
         "required": ["collection", "rkey", "record"],
@@ -427,7 +471,8 @@
               "com.verylittlegravitas.media.series",
               "com.verylittlegravitas.media.season",
               "com.verylittlegravitas.media.episode",
-              "com.verylittlegravitas.media.mapping"
+              "com.verylittlegravitas.media.mapping",
+              "community.lexicon.calendar.event"
             ]
           },
           "rkey": { "type": "string" },

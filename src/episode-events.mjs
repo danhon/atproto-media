@@ -50,6 +50,7 @@ function eventView(release, { origin, catalogDid, episode }) {
   return {
     uri: catalogDid ? `at://${catalogDid}/${eventCollection}/${rkey}` : null,
     ...(catalogDid ? { smokeSignalUrl: `https://smokesignal.events/${catalogDid}/${rkey}` } : {}),
+    ...(catalogDid && startsAt ? { atmoRsvpUrl: `https://atmo.rsvp/p/${catalogDid}/e/${rkey}` } : {}),
     episodeUri, episodePage, kind, provider, region, date, sourceUrl, record,
   };
 }

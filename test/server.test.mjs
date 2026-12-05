@@ -88,11 +88,14 @@ test('calendar events describe individual episodes and preserve the precision of
     assert.equal(event.record.rsvpExpected, false);
     assert.equal(Object.hasOwn(event.record, 'startsAt'), false);
     assert.equal(Object.hasOwn(event.record, 'endsAt'), false);
+    assert.equal(Object.hasOwn(event, 'atmoRsvpUrl'), false);
+    assert.deepEqual(await fetch(`${event.episodePage}/event.json`).then(response => response.json()), event);
   }
   const detail = await fetch(`${origin}/api/episodes/73-yards`).then(response => response.json());
   const broadcast = detail.events.find(entry => entry.kind === 'broadcast');
   const streaming = detail.events.find(entry => entry.kind === 'availability');
   assert.equal(broadcast.record.startsAt, '2024-05-25T18:50:00+01:00');
+  assert.match(broadcast.atmoRsvpUrl, /^https:\/\/atmo\.rsvp\/p\//);
   assert.equal(streaming.date, '2024-05-24');
   assert.equal(streaming.region, 'US');
   for (const event of [broadcast, streaming]) {

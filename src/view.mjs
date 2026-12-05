@@ -227,10 +227,10 @@ export function renderEpisodePage({
       <div class="main-column">
         ${events.length ? `<section aria-labelledby="broadcasts-heading" class="content-section">
           <h2 id="broadcasts-heading">Broadcast and streaming releases</h2>
-          <ul>${events.map(({ kind, provider, region, date, record, sourceUrl, smokeSignalUrl }) => {
+          <ul>${events.map(({ kind, provider, region, date, record, sourceUrl, smokeSignalUrl, atmoRsvpUrl }) => {
             const when = record.startsAt ?? date;
             const time = record.startsAt ? ` · ${when.slice(11, 16)} UTC${when.endsWith('Z') ? '' : when.slice(-6)}` : '';
-            return `<li><b>${escapeHtml(provider)}</b> · ${kind === 'broadcast' ? 'Broadcast' : 'Streaming release'} (${escapeHtml(region)}) · <time datetime="${escapeHtml(when)}">${escapeHtml(date + time)}</time> · <a href="${escapeHtml(sourceUrl)}">Source</a>${smokeSignalUrl ? ` · <a href="${escapeHtml(smokeSignalUrl)}">Open in Smoke Signal</a>` : ''}</li>`;
+            return `<li><b>${escapeHtml(provider)}</b> · ${kind === 'broadcast' ? 'Broadcast' : 'Streaming release'} (${escapeHtml(region)}) · <time datetime="${escapeHtml(when)}">${escapeHtml(date + time)}</time> · <a href="${escapeHtml(sourceUrl)}">Source</a>${smokeSignalUrl ? ` · <a href="${escapeHtml(smokeSignalUrl)}">Smoke Signal</a>` : ''}${atmoRsvpUrl ? ` · <a href="${escapeHtml(atmoRsvpUrl)}">atmo.rsvp</a>` : ''}</li>`;
           }).join('')}</ul></section>` : ''}
         <section aria-labelledby="sources-heading" id="sources" class="content-section">
           <h2 id="sources-heading">Discussion directory</h2>
