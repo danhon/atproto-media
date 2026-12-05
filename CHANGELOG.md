@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.23
+
+- Link episode pages directly to their published events in Smoke Signal and atmo.rsvp. The calendar and episode pages read the same configured event publishers.
+- Publish separate BBC One and Disney+ release records for the Doctor Who special *Joy to the World*.
+
 ## 0.1.0-alpha.22
 
 - Infer midnight US Eastern for a streaming episode premiere with an announced day and no reported start time. Label the inference in shared events and keep the announced day in the club calendar download.

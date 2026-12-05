@@ -128,10 +128,17 @@ test('calendar events describe individual episodes and preserve the precision of
     assert.ok(event.record.uris.some(link => link.uri === detail.episode.uri));
   }
   const { records } = await fetch(`${origin}/api/catalog?scope=episode-events`).then(response => response.json());
-  assert.equal(records.length, 12);
+  assert.equal(records.length, 14);
   assert.ok(records.every(entry => entry.collection === calendarType));
   assert.equal(records.find(entry => entry.rkey === '3n3v4k34hvn6b').record.name, broadcast.record.name);
   assert.equal(records.find(entry => entry.rkey === '3n3v4k34hvm6b').record.name, streaming.record.name);
+  const joy = await fetch(`${origin}/api/episodes/doctor-who-2024-tvmaze-2956383`).then(response => response.json());
+  assert.equal(joy.events.length, 2);
+  assert.equal(joy.events[0].record.name, 'Doctor Who — Joy to the World · BBC One broadcast');
+  assert.equal(joy.events[1].record.name, 'Doctor Who — Joy to the World · Disney+ release');
+  assert.equal(Date.parse(joy.events[0].record.startsAt), Date.parse(joy.events[1].record.startsAt));
+  assert.notEqual(joy.events[0].uri, joy.events[1].uri);
+  assert.ok(joy.events.every(event => event.episodeUri === joy.episode.uri));
 });
 
 test('the event calendar combines verified publishers and keeps day precision and episode provenance', async t => {
@@ -163,6 +170,9 @@ test('the event calendar combines verified publishers and keeps day precision an
       $type: eventCollection, name: 'A separately published repeat', createdAt: broadcast.record.createdAt,
       startsAt: '2027-01-23T20:30:00+00:00', uris: [{ uri: episodeUri }],
     } },
+    { uri: `at://${partnerDid}/${eventCollection}/3n3v4k34hvr6b`, pds: 'https://partner.example', value: {
+      $type: eventCollection, name: 'An undated repeat', createdAt: broadcast.record.createdAt, uris: [{ uri: episodeUri }],
+    } },
     { uri: `at://${partnerDid}/${eventCollection}/3n3v4k34hvq6b`, pds: 'https://partner.example',
       value: { ...release.record, name: 'Another publisher claiming the local slot' } },
   ] };
@@ -183,11 +193,23 @@ test('the event calendar combines verified publishers and keeps day precision an
   const filtered = await fetch(origin + '/events?show=doctor-who-2023').then(r => r.text());
   assert.match(filtered, /A separately published repeat/);
   assert.doesNotMatch(filtered, /Neuromancer — Episode 1/);
+  const episodeHtml = await fetch(origin + '/episodes/73-yards').then(r => r.text());
+  assert.match(episodeHtml, /A separately published repeat/);
+  assert.ok(episodeHtml.includes(broadcast.smokeSignalUrl));
+  assert.ok(episodeHtml.includes(broadcast.atmoRsvpUrl));
+  assert.ok(episodeHtml.includes(`https://smokesignal.events/${partnerDid}/3n3v4k34hvp6b`));
+  assert.ok(episodeHtml.includes(`https://atmo.rsvp/p/${partnerDid}/e/3n3v4k34hvp6b`));
+  assert.ok(episodeHtml.includes(`https://smokesignal.events/${partnerDid}/3n3v4k34hvr6b`));
+  assert.ok(!episodeHtml.includes(`https://atmo.rsvp/p/${partnerDid}/e/3n3v4k34hvr6b`));
+  assert.doesNotMatch(episodeHtml, /Another publisher claiming the local slot|Neuromancer — Episode 1/);
 
   published = { did: catalogDid, records: [] };
   const withdrawn = await fetch(origin + '/events').then(r => r.text());
   assert.doesNotMatch(withdrawn, /73 Yards|A separately published repeat/);
   assert.match(withdrawn, /Neuromancer — Episode 1/);
+  const withdrawnEpisode = await fetch(origin + '/episodes/73-yards').then(r => r.text());
+  assert.doesNotMatch(withdrawnEpisode, /A separately published repeat/);
+  assert.ok(!withdrawnEpisode.includes(broadcast.smokeSignalUrl));
 
   current = { publishers: 2, unavailable: 2, records: [] };
   const offline = await fetch(origin + '/events');

@@ -79,6 +79,29 @@
       "date": "2024-05-25",
       "startsAt": "2024-05-25T18:50:00+01:00",
       "sourceUrl": "https://www.bbc.co.uk/schedules/p00fzl6p/2024/05/25"
+    },
+    {
+      "rkey": "3n3x4d5wkyc22",
+      "createdAt": "2026-12-05T20:09:34.124Z",
+      "episodeId": "doctor-who-2024-tvmaze-2956383",
+      "kind": "broadcast",
+      "provider": "BBC One",
+      "region": "GB",
+      "date": "2024-12-25",
+      "startsAt": "2024-12-25T17:10:00Z",
+      "sourceUrl": "https://www.bbc.co.uk/schedules/p00fzl6p/2024/12/25"
+    },
+    {
+      "rkey": "3n3x4d5wkyd22",
+      "createdAt": "2026-12-05T20:09:34.124Z",
+      "episodeId": "doctor-who-2024-tvmaze-2956383",
+      "kind": "availability",
+      "premiere": true,
+      "provider": "Disney+",
+      "region": "US",
+      "date": "2024-12-25",
+      "startsAt": "2024-12-25T12:10:00-05:00",
+      "sourceUrl": "https://abc.com/news/eaeb6fa0-0fe0-4638-b047-4d3b61031c19/category/2743918"
     }
   ]
 }

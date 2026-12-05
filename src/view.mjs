@@ -232,11 +232,10 @@ export function renderEpisodePage({
         ${events.length ? `<section aria-labelledby="broadcasts-heading" class="content-section">
           <h2 id="broadcasts-heading">Broadcast and streaming releases</h2>
           <p><a href="/events">Browse the episode release calendar</a></p>
-          <ul>${events.map(({ kind, provider, region, date, record, sourceUrl, startTimeBasis, smokeSignalUrl, atmoRsvpUrl }) => {
-            const when = record.startsAt ?? date;
-            const time = startTimeBasis === 'inferred' ? ' · Midnight Eastern (inferred)'
-              : record.startsAt ? ` · ${when.slice(11, 16)} UTC${when.endsWith('Z') ? '' : when.slice(-6)}` : '';
-            return `<li><b>${escapeHtml(provider)}</b> · ${kind === 'broadcast' ? 'Broadcast' : 'Streaming release'} (${escapeHtml(region)}) · <time datetime="${escapeHtml(when)}">${escapeHtml(date + time)}</time> · <a href="${escapeHtml(sourceUrl)}">Source</a>${smokeSignalUrl ? ` · <a href="${escapeHtml(smokeSignalUrl)}">Smoke Signal</a>` : ''}${atmoRsvpUrl ? ` · <a href="${escapeHtml(atmoRsvpUrl)}">atmo.rsvp</a>` : ''}</li>`;
+          <ul>${events.map(({ name, date, startsAt, inferred, status, source, smoke, atmo }) => {
+            const time = inferred ? ' · Midnight Eastern (inferred)'
+              : startsAt ? ` · ${startsAt.slice(11, 16)} UTC${startsAt.endsWith('Z') ? '' : startsAt.slice(-6)}` : '';
+            return `<li><b>${escapeHtml(name)}</b>${status ? ` · ${escapeHtml(status)}` : ''}${date ? ` · <time datetime="${escapeHtml(startsAt ?? date)}">${escapeHtml(date + time)}</time>` : ''}${source ? ` · <a href="${escapeHtml(source)}">Source</a>` : ''}${smoke ? ` · <a href="${escapeHtml(smoke)}">Smoke Signal</a>` : ''}${atmo ? ` · <a href="${escapeHtml(atmo)}">atmo.rsvp</a>` : ''}</li>`;
           }).join('')}</ul></section>` : ''}
         <section aria-labelledby="sources-heading" id="sources" class="content-section">
           <h2 id="sources-heading">Discussion directory</h2>

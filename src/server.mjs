@@ -184,6 +184,14 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
   const eventHints = new Map(eventDirectory ? [
     ...clubEvents, ...allMedia.flatMap(media => catalogEpisodeEvents(media, { origin, catalogDid })),
   ].map(event => [event.uri, event]) : []);
+  async function readEpisodeEvents() {
+    const [snapshot, catalog] = await Promise.all([
+      eventDirectory?.current() ?? { publishers: 0, unavailable: 0, records: [] },
+      publishedEpisodeCatalog?.current(),
+    ]);
+    const events = projectEpisodeEvents(snapshot.records, { catalog, catalogDid, bySubject, navigation, hints: eventHints });
+    return { snapshot, catalog, events };
+  }
   const discussionPaths = new Map([
     ...navigation.catalogPaths,
     ...allMedia.filter(({ episode }) => episode.uri).map(({ episode }) => [episode.uri, episode.path]),
@@ -406,13 +414,9 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           return res.end();
         }
         if (!docsOnly && path.pathname === '/events') {
-          const [snapshot, catalog] = await Promise.all([
-            eventDirectory?.current() ?? { publishers: 0, unavailable: 0, records: [] },
-            publishedEpisodeCatalog?.current(),
-          ]);
-          const events = projectEpisodeEvents(snapshot.records, { catalog, catalogDid, bySubject, navigation, hints: eventHints });
           const show = path.searchParams.get('show') || '';
           if (show && !/^[a-z0-9-]{1,96}$/.test(show)) return send(res, 400, 'Invalid show filter', undefined, head);
+          const { snapshot, catalog, events } = await readEpisodeEvents();
           const status = snapshot.unavailable && snapshot.unavailable === snapshot.publishers ? 503 : 200;
           res.setHeader('Cache-Control', snapshot.unavailable || !catalog ? 'no-store' : 'public, max-age=30');
           return send(res, status, renderEventCalendar({ events, show, snapshot, catalogAvailable: Boolean(catalog) }),
@@ -534,13 +538,18 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         if (head && match[1]) return publicJson(res, 200, null, true);
         if (head) return send(res, 200, '', 'text/html; charset=utf-8', true);
         const base = byId.get(episodePage.id);
-        const [media, discussions] = await Promise.all([
+        const [media, discussions, publishedEvents] = await Promise.all([
           discovery.forEpisode(base),
           visibleSelections(base.discussions, async entry => (await staticInspector(entry)) === true ? entry : null),
+          !match[1] && eventDirectory ? readEpisodeEvents() : undefined,
         ]);
         const { episode, series } = media;
-        const events = catalogEpisodeEvents(media, { origin, catalogDid });
-        if (match[1]) return publicJson(res, 200, summarizeMedia({ ...media, discussions }, events));
+        if (match[1]) return publicJson(res, 200, summarizeMedia({ ...media, discussions }, catalogEpisodeEvents(media, { origin, catalogDid })));
+        const events = publishedEvents ? publishedEvents.events.filter(event => event.episode.path === episode.path)
+          : catalogEpisodeEvents(media, { origin, catalogDid }).map(event => ({
+            name: event.record.name, date: event.date, startsAt: event.record.startsAt, inferred: event.startTimeBasis === 'inferred',
+            source: event.sourceUrl, smoke: event.smokeSignalUrl, atmo: event.atmoRsvpUrl,
+          }));
         const browser = readBrowser(req, store) ?? newBrowser(store, res, live);
         const viewer = browser.viewer;
         const moderator = viewer && (!live || modAccounts.has(viewer.did));

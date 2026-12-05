@@ -40,7 +40,7 @@ function eventView(release, { origin, catalogDid, episode, series }) {
   const timingNote = inferred ? ' Inferred start for calendar apps: midnight US Eastern time. The provider announced a date only.'
     : startsAt ? '' : ' Release time unspecified.';
   const record = calendarEvent.build({
-    createdAt,
+    createdAt: release.createdAt ?? createdAt,
     name: `${subjectName} · ${provider} ${kind === 'broadcast' ? 'broadcast' : 'release'}`,
     description: kind === 'broadcast' ? `Scheduled television broadcast on ${provider} in the ${location}.`
       : `Announced ${provider} streaming release on ${date} (${location}).${timingNote}`,
