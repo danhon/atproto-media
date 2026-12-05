@@ -182,7 +182,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
   const usesPublishedCatalog = catalogBrowser && catalogBrowser.did === catalogDid;
   const publishedEpisodeCatalog = episodeCatalog ?? (usesPublishedCatalog ? catalogBrowser : undefined);
   const eventHints = new Map(eventDirectory ? [
-    ...clubEvents, ...allMedia.flatMap(({ episode }) => catalogEpisodeEvents(episode, { origin, catalogDid })),
+    ...clubEvents, ...allMedia.flatMap(media => catalogEpisodeEvents(media, { origin, catalogDid })),
   ].map(event => [event.uri, event]) : []);
   const discussionPaths = new Map([
     ...navigation.catalogPaths,
@@ -539,7 +539,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           visibleSelections(base.discussions, async entry => (await staticInspector(entry)) === true ? entry : null),
         ]);
         const { episode, series } = media;
-        const events = catalogEpisodeEvents(episode, { origin, catalogDid });
+        const events = catalogEpisodeEvents(media, { origin, catalogDid });
         if (match[1]) return publicJson(res, 200, summarizeMedia({ ...media, discussions }, events));
         const browser = readBrowser(req, store) ?? newBrowser(store, res, live);
         const viewer = browser.viewer;

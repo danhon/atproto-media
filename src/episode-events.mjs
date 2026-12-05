@@ -20,7 +20,7 @@ const calendarEvent = l.record('tid', eventCollection, l.object({
   status: l.string(), mode: l.optional(l.string()), uris: l.array(link), rsvpExpected: l.boolean(),
 }));
 
-function eventView(release, { origin, catalogDid, episode }) {
+function eventView(release, { origin, catalogDid, episode, series }) {
   const { rkey, kind, date, startsAt, endsAt, provider, region, sourceUrl, watchUrl } = release;
   const episodePage = new URL(episode?.path ?? release.path, origin).href;
   const episodeUri = parsePublicRecordUri(episode?.uri, mediaCollections.episode) ? episode.uri : null;
@@ -29,9 +29,10 @@ function eventView(release, { origin, catalogDid, episode }) {
     || (startsAt && !startsAt.startsWith(date)) || (startsAt && endsAt && Date.parse(endsAt) < Date.parse(startsAt))) {
     throw new Error(`Invalid calendar source at ${rkey}`);
   }
+  const subjectName = release.name ?? `${series.title} — ${episode.title}`;
   const record = calendarEvent.build({
     createdAt,
-    name: `${release.name ?? episode.title} · ${provider} ${kind === 'broadcast' ? 'broadcast' : 'release'}`,
+    name: `${subjectName} · ${provider} ${kind === 'broadcast' ? 'broadcast' : 'release'}`,
     description: kind === 'broadcast' ? `Scheduled television broadcast on ${provider} in the ${location}.`
       : `Announced ${provider} streaming release on ${date} (${location}).${startsAt ? '' : ' Release time unspecified.'}`,
     ...(startsAt ? { startsAt } : {}),
@@ -59,15 +60,15 @@ export function clubEpisodeEvents(options) {
   return neuromancerReleases.map(release => eventView(release, options));
 }
 
-export function catalogEpisodeEvents(episode, options) {
-  return catalog.filter(event => event.episodeId === episode.id).map(event => eventView(event, { ...options, episode }));
+export function catalogEpisodeEvents({ episode, series }, options) {
+  return catalog.filter(event => event.episodeId === episode.id).map(event => eventView(event, { ...options, episode, series }));
 }
 
-export function buildEpisodeEventRecords({ origin, catalogDid, episodeById }) {
+export function buildEpisodeEventRecords({ origin, catalogDid, mediaByEpisodeId }) {
   const eventRows = catalog.map(row => {
-    const episode = episodeById(row.episodeId);
-    if (!episode?.uri) throw new Error(`Missing catalog episode for event ${row.rkey}`);
-    return eventView(row, { origin, catalogDid, episode });
+    const media = mediaByEpisodeId(row.episodeId);
+    if (!media?.episode.uri) throw new Error(`Missing catalog episode for event ${row.rkey}`);
+    return eventView(row, { origin, catalogDid, episode: media.episode, series: media.series });
   });
   return [...eventRows, ...clubEpisodeEvents({ origin, catalogDid })].map(({ uri, record }) => ({
     collection: eventCollection, rkey: parsePublicRecordUri(uri, eventCollection).rkey, record,

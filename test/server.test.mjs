@@ -110,6 +110,8 @@ test('calendar events describe individual episodes and preserve the precision of
   const detail = await fetch(`${origin}/api/episodes/73-yards`).then(response => response.json());
   const broadcast = detail.events.find(entry => entry.kind === 'broadcast');
   const streaming = detail.events.find(entry => entry.kind === 'availability');
+  assert.equal(broadcast.record.name, 'Doctor Who — 73 Yards · BBC One broadcast');
+  assert.equal(streaming.record.name, 'Doctor Who — 73 Yards · Disney+ release');
   assert.equal(broadcast.record.startsAt, '2024-05-25T18:50:00+01:00');
   assert.match(broadcast.atmoRsvpUrl, /^https:\/\/atmo\.rsvp\/p\//);
   assert.equal(streaming.date, '2024-05-24');
@@ -121,6 +123,8 @@ test('calendar events describe individual episodes and preserve the precision of
   const { records } = await fetch(`${origin}/api/catalog?scope=episode-events`).then(response => response.json());
   assert.equal(records.length, 12);
   assert.ok(records.every(entry => entry.collection === calendarType));
+  assert.equal(records.find(entry => entry.rkey === '3n3v4k34hvn6b').record.name, broadcast.record.name);
+  assert.equal(records.find(entry => entry.rkey === '3n3v4k34hvm6b').record.name, streaming.record.name);
 });
 
 test('the event calendar combines verified publishers and keeps day precision and episode provenance', async t => {
@@ -137,7 +141,10 @@ test('the event calendar combines verified publishers and keeps day precision an
     eventDirectory: { current: async () => current },
   });
   const opts = { origin, catalogDid };
-  const broadcast = catalogEpisodeEvents({ id: '73-yards', title: '73 Yards', path: '/episodes/73-yards', uri: episodeUri }, opts)
+  const broadcast = catalogEpisodeEvents({
+    episode: { id: '73-yards', title: '73 Yards', path: '/episodes/73-yards', uri: episodeUri },
+    series: { title: 'Doctor Who' },
+  }, opts)
     .find(event => event.kind === 'broadcast');
   const release = clubEpisodeEvents(opts)[0];
   const partnerUri = `at://${partnerDid}/${eventCollection}/3n3v4k34hvp6b`;

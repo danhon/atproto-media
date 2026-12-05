@@ -3,6 +3,7 @@
 ## 0.1.0-alpha.21
 
 - Add a signed-out episode release calendar that reads shared AT Protocol event records from configured publishers. Filter by show, distinguish scheduled broadcasts from release days, and open the same records in external event apps.
+- Include the show title in standalone Doctor Who event names and preserve both existing event addresses.
 - Rehearse a breaking catalog migration for the current Doctor Who production and its Christmas special *Joy to the World*. Verify the old record addresses and links and a repeat plan with zero writes.
 - Document the television cases most likely to require catalog changes, including regional splits, alternative numbering, editions, and release dates without a time.
 

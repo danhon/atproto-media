@@ -269,7 +269,7 @@ export function buildDoctorWhoRecords(options) {
 export function buildBackfillRecords(scope, { catalogDid, publicOrigin } = {}) {
   if (scope === 'bbc') return buildBbcMappings({ catalogDid, publicOrigin });
   if (scope === 'episode-events') return buildEpisodeEventRecords({ origin: publicOrigin, catalogDid,
-    episodeById: episodeId => createPilotMedia({ catalogDid, publicOrigin, episodeId })?.episode,
+    mediaByEpisodeId: episodeId => createPilotMedia({ catalogDid, publicOrigin, episodeId }),
   });
   const catalog = backfills.get(scope);
   if (!catalog) throw new TypeError('Unknown catalog backfill scope');
