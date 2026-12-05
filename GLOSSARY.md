@@ -44,3 +44,9 @@ The parts of a work that a **Discussion** may reveal to participants.
 
 **Watch history**
 A person’s private record of the media they have watched.
+
+**Episode rating**
+A fan’s assessment of an episode on a star scale.
+
+**Emoji reaction**
+A fan’s expression about an episode using one emoji.
