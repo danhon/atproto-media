@@ -25,6 +25,8 @@ import { clubTopic, clubTopicAt } from './club-topics.mjs';
 import { readClubAppearance, readClubAppearanceForm, saveClubAppearance } from './club-appearance.mjs';
 import { createClubSpace, isClubText } from './club-space.mjs';
 import { catalogEpisodeEvents, clubEpisodeEvents } from './episode-events.mjs';
+import { createEventDirectory } from './event-directory.mjs';
+import { projectEpisodeEvents, renderEventCalendar } from './event-view.mjs';
 
 const DEFAULT_EPISODE = '73-yards';
 const catalogIndexes = new Map([['/catalog/show', 'series'], ['/catalog/season', 'season'], ['/catalog/episode', 'episode']]);
@@ -169,7 +171,7 @@ async function visibleSelections(entries, check) {
 
 export function createEpisodeServer({ origin, store, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
   inspector = inspectBlueskyPost, staticInspector = inspectStaticDiscussion, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
-  pilotKem = resolvePublisher, clubSpace, episodeCatalog }) {
+  pilotKem = resolvePublisher, clubSpace, episodeCatalog, eventDirectory }) {
   const live = Boolean(at);
   const allMedia = docsOnly ? [] : listEpisodes({ catalogDid, publicOrigin: origin });
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
@@ -178,6 +180,10 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
   const clubEvents = docsOnly ? [] : clubEpisodeEvents({ origin, catalogDid });
   const clubEventsByPath = new Map(clubEvents.map(event => [new URL(event.episodePage).pathname, event]));
   const usesPublishedCatalog = catalogBrowser && catalogBrowser.did === catalogDid;
+  const publishedEpisodeCatalog = episodeCatalog ?? (usesPublishedCatalog ? catalogBrowser : undefined);
+  const eventHints = new Map(eventDirectory ? [
+    ...clubEvents, ...allMedia.flatMap(({ episode }) => catalogEpisodeEvents(episode, { origin, catalogDid })),
+  ].map(event => [event.uri, event]) : []);
   const discussionPaths = new Map([
     ...navigation.catalogPaths,
     ...allMedia.filter(({ episode }) => episode.uri).map(({ episode }) => [episode.uri, episode.path]),
@@ -185,7 +191,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
   const resolveFirstParty = input => navigation.resolveFirstParty(input, origin);
   const discovery = createEpisodeDiscovery({
     origin, catalogDid, bySubject, resolveFirstParty, mappingDirectory, mappingPublisherDids,
-    episodeCatalog: episodeCatalog ?? (usesPublishedCatalog ? catalogBrowser : undefined),
+    episodeCatalog: publishedEpisodeCatalog,
   });
   const episodeNavigation = allMedia.map(({ episode, series }) => ({
     slug: episode.id, title: episode.title, seriesTitle: series.title, seasonNumber: episode.seasonNumber,
@@ -394,6 +400,23 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           const css = await readFile(new URL('../public/catalog.css', import.meta.url));
           res.setHeader('Cache-Control', 'public, max-age=300');
           return send(res, 200, css, 'text/css; charset=utf-8', head);
+        }
+        if (!docsOnly && path.pathname === '/events/') {
+          res.writeHead(308, { Location: '/events' + path.search });
+          return res.end();
+        }
+        if (!docsOnly && path.pathname === '/events') {
+          const [snapshot, catalog] = await Promise.all([
+            eventDirectory?.current() ?? { publishers: 0, unavailable: 0, records: [] },
+            publishedEpisodeCatalog?.current(),
+          ]);
+          const events = projectEpisodeEvents(snapshot.records, { catalog, catalogDid, bySubject, navigation, hints: eventHints });
+          const show = path.searchParams.get('show') || '';
+          if (show && !/^[a-z0-9-]{1,96}$/.test(show)) return send(res, 400, 'Invalid show filter', undefined, head);
+          const status = snapshot.unavailable && snapshot.unavailable === snapshot.publishers ? 503 : 200;
+          res.setHeader('Cache-Control', snapshot.unavailable || !catalog ? 'no-store' : 'public, max-age=30');
+          return send(res, status, renderEventCalendar({ events, show, snapshot, catalogAvailable: Boolean(catalog) }),
+            'text/html; charset=utf-8', head);
         }
         if (path.pathname.startsWith('/catalog/') && path.pathname.endsWith('/')) {
           const canonical = path.pathname.slice(0, -1);
@@ -676,11 +699,14 @@ export async function start(env = process.env) {
   const mappingDirectory = mappingPublisherDids.length ? createMappingDirectory(mappingPublisherDids) : undefined;
   const publicCatalogDid = env.PUBLIC_CATALOG_DID || (!docsOnly ? env.AT_CATALOG_DID : undefined);
   const catalogBrowser = publicCatalogDid ? createCatalogBrowser(publicCatalogDid) : undefined;
-  const episodeCatalog = live && !docsOnly && publicCatalogDid !== env.AT_CATALOG_DID
+  const episodeCatalog = !docsOnly && env.AT_CATALOG_DID && publicCatalogDid !== env.AT_CATALOG_DID
     ? createCatalogBrowser(env.AT_CATALOG_DID) : undefined;
+  const eventDids = docsOnly ? [] : (env.EVENT_PUBLISHER_DIDS || env.AT_CATALOG_DID || '')
+    .split(',').map(did => did.trim()).filter(Boolean);
+  const eventDirectory = eventDids.length ? createEventDirectory(eventDids) : undefined;
   const server = createEpisodeServer({ origin, store, at, docsOnly, catalogDid: env.AT_CATALOG_DID || undefined,
     moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()), mappingDirectory, mappingPublisherDids, catalogBrowser,
-    pilotTester, watchCheck, clubSpace, episodeCatalog });
+    pilotTester, watchCheck, clubSpace, episodeCatalog, eventDirectory });
   server.on('close', () => store?.close());
   const mode = docsOnly ? 'docs' : live ? 'live' : 'demo';
   server.listen(port, host, () => console.log(`Media Discussions ${version} ${mode} listening at ${origin}`));

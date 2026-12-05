@@ -231,6 +231,7 @@ export function renderEpisodePage({
       <div class="main-column">
         ${events.length ? `<section aria-labelledby="broadcasts-heading" class="content-section">
           <h2 id="broadcasts-heading">Broadcast and streaming releases</h2>
+          <p><a href="/events">Browse the episode release calendar</a></p>
           <ul>${events.map(({ kind, provider, region, date, record, sourceUrl, smokeSignalUrl, atmoRsvpUrl }) => {
             const when = record.startsAt ?? date;
             const time = record.startsAt ? ` · ${when.slice(11, 16)} UTC${when.endsWith('Z') ? '' : when.slice(-6)}` : '';

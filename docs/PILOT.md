@@ -20,6 +20,7 @@ Open the local demo at `http://127.0.0.1:3000/`. The app uses `.data/demo.sqlite
 4. Exercise local discussion and private watch history with two demo identities, such as `pilot-one.example` and `pilot-two.example`. Confirm switching identities changes whose private log is displayed.
 5. Resolve `https://www.imdb.com/title/tt28704625/` and the BBC iPlayer link through `/api/resolve?url=…`. Both resolve to `73-yards`. The AT URI is available when a catalog DID is configured.
 6. Check `/catalog/franchise/battlestar-galactica`, `/catalog/franchise/power-rangers`, `/catalog/show/detective-conan`, and `/catalog/show/the-simpsons`. Compare what each episode page preserves against the source notes. [Fixture scope and sources](research/television-edge-case-fixtures.md)
+7. With the public catalog DID configured, open `/events`. Filter to `doctor-who-2023` to see the timed BBC broadcast and separate Disney+ release of *73 Yards*, or to `neuromancer` for Apple’s date-only releases. Open **PDS record** and **Smoke Signal** and confirm the title and event key match. [Event AppView guide](../public/docs/events.md)
 
 ### Maintaining episode links
 
@@ -37,6 +38,7 @@ Open the local demo at `http://127.0.0.1:3000/`. The app uses `.data/demo.sqlite
 | `PILOT_TEST_DID` and `PILOT_TEST_HANDLE` | Optional restriction to the designated test account for OAuth, reactions, and the second private watch client. The episode pages remain public. |
 | `TV_CLUB_AUTHORITY_DID` | Enables dedicated OAuth for the Neuromancer TV Club. Configure the DID of its invitation-only Space authority. The public watch schedule works without this setting. |
 | `MAPPING_PUBLISHER_DIDS` | Up to four trusted publisher DIDs, comma separated. A full live instance defaults to the catalog DID. Its resolver accepts repository snapshots for up to 60 seconds, with up to 1,500 records per publisher. If a selected publisher cannot be checked, the resolver withholds its results and reports unavailable. |
+| `EVENT_PUBLISHER_DIDS` | Optional list of up to four comma-separated public event publisher DIDs. Defaults to `AT_CATALOG_DID` for the read-only AppView at `/events`. |
 | `DB_PATH` | Path to the SQLite database used by the app. |
 | `PORT` and `BIND_HOST` | Listener settings. Demo mode accepts only a loopback bind. |
 | `DOCS_ONLY=1` | Public reference mode. Serves `/docs`, the schema index, `/llms.txt`, and health without OAuth credentials. It also serves `/catalog` when `PUBLIC_CATALOG_DID` is configured. |

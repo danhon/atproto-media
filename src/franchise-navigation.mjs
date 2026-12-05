@@ -58,7 +58,7 @@ function page(title, parents, sections) {
   <header class="site-header">
     <div class="shell site-bar">
       <a class="site-name" href="/">Media Discussions</a>
-      <nav aria-label="Site"><a href="/catalog/franchises">Franchises</a><a href="/docs">Docs</a></nav>
+      <nav aria-label="Site"><a href="/catalog/franchises">Franchises</a><a href="/events">Calendar</a><a href="/docs">Docs</a></nav>
     </div>
   </header>
   <main id="main" tabindex="-1">

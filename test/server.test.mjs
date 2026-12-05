@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { openStore } from '../src/store.mjs';
 import { createEpisodeServer } from '../src/server.mjs';
 import { buildBackfillRecords, resolveEpisodeLink } from '../src/media.mjs';
+import { catalogEpisodeEvents, clubEpisodeEvents, eventCollection } from '../src/episode-events.mjs';
 import { mediaCollections } from '../src/record-contract.mjs';
 
 async function pilot(t, options = {}) {
@@ -120,6 +121,64 @@ test('calendar events describe individual episodes and preserve the precision of
   const { records } = await fetch(`${origin}/api/catalog?scope=episode-events`).then(response => response.json());
   assert.equal(records.length, 12);
   assert.ok(records.every(entry => entry.collection === calendarType));
+});
+
+test('the event calendar combines verified publishers and keeps day precision and episode provenance', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const partnerDid = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  const episodeUri = `at://${catalogDid}/${mediaCollections.episode}/doctor-who-2024-73-yards`;
+  const seriesUri = `at://${catalogDid}/${mediaCollections.series}/doctor-who-2024`;
+  let current;
+  let published = { did: catalogDid, records: [
+    { kind: 'episode', uri: episodeUri, value: { seriesUri, title: '73 Yards' } }, { kind: 'series', uri: seriesUri },
+  ] };
+  const { origin } = await pilot(t, {
+    catalogDid, episodeCatalog: { did: catalogDid, current: async () => published },
+    eventDirectory: { current: async () => current },
+  });
+  const opts = { origin, catalogDid };
+  const broadcast = catalogEpisodeEvents({ id: '73-yards', title: '73 Yards', path: '/episodes/73-yards', uri: episodeUri }, opts)
+    .find(event => event.kind === 'broadcast');
+  const release = clubEpisodeEvents(opts)[0];
+  const partnerUri = `at://${partnerDid}/${eventCollection}/3n3v4k34hvp6b`;
+  const publish = (event, pds) => ({ uri: event.uri, value: event.record, pds });
+  current = { publishers: 2, unavailable: 0, records: [
+    publish(broadcast, 'https://catalog.example'),
+    publish(release, 'https://catalog.example'),
+    { uri: partnerUri, pds: 'https://partner.example', value: {
+      $type: eventCollection, name: 'A separately published repeat', createdAt: broadcast.record.createdAt,
+      startsAt: '2027-01-23T20:30:00+00:00', uris: [{ uri: episodeUri }],
+    } },
+    { uri: `at://${partnerDid}/${eventCollection}/3n3v4k34hvq6b`, pds: 'https://partner.example',
+      value: { ...release.record, name: 'Another publisher claiming the local slot' } },
+  ] };
+  const all = await fetch(origin + '/events');
+  assert.equal(all.status, 200);
+  assert.equal(all.headers.get('set-cookie'), null);
+  const html = await all.text();
+  assert.match(html, /73 Yards/);
+  assert.match(html, /A separately published repeat/);
+  assert.match(html, /Neuromancer/);
+  assert.match(html, /Release day/);
+  assert.match(html, /Scheduled time/);
+  assert.doesNotMatch(html, /Another publisher claiming the local slot/);
+  assert.ok(html.includes(broadcast.smokeSignalUrl));
+  assert.ok(html.includes(broadcast.atmoRsvpUrl));
+  assert.ok(html.includes(partnerUri));
+  assert.ok(html.includes('https://partner.example/xrpc/com.atproto.repo.getRecord?'));
+  const filtered = await fetch(origin + '/events?show=doctor-who-2023').then(r => r.text());
+  assert.match(filtered, /A separately published repeat/);
+  assert.doesNotMatch(filtered, /Neuromancer — Episode 1/);
+
+  published = { did: catalogDid, records: [] };
+  const withdrawn = await fetch(origin + '/events').then(r => r.text());
+  assert.doesNotMatch(withdrawn, /73 Yards|A separately published repeat/);
+  assert.match(withdrawn, /Neuromancer — Episode 1/);
+
+  current = { publishers: 2, unavailable: 2, records: [] };
+  const offline = await fetch(origin + '/events');
+  assert.equal(offline.status, 503);
+  assert.match(await offline.text(), /publishers are unavailable/);
 });
 
 test('Neuromancer club binds posts to the member session and topic and reserves management for the host', async t => {

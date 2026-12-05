@@ -177,6 +177,6 @@ ${topic ? `<div class="intro"><div class="shell">
 </div></div>` : hero}
 <div class="shell catalog-body">
 ${status ? `<p role="status">${escape(status)}</p>` : ''}
-${!topic ? `<nav class="club-links club-page-links" aria-label="Club resources"><a href="${neuromancerWatch}">Open on Apple TV</a><a href="${clubPath}/releases.ics">Download calendar</a><a href="${clubPath}/events.json">ATProto events</a>${host ? `<a href="${clubPath}/appearance">Edit club page</a>` : ''}</nav>` : ''}
+${!topic ? `<nav class="club-links club-page-links" aria-label="Club resources"><a href="${neuromancerWatch}">Open on Apple TV</a><a href="/events?show=neuromancer">Release calendar</a><a href="${clubPath}/releases.ics">Download calendar</a><a href="${clubPath}/events.json">ATProto events</a>${host ? `<a href="${clubPath}/appearance">Edit club page</a>` : ''}</nav>` : ''}
 ${topic ? `${prompt}${discussion}${account}` : `${startingPoint}${account}${hostTools}${schedule}${current ? kickoff : ''}`}</div></main></body></html>`;
 }
