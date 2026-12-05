@@ -33,6 +33,7 @@ Open the local demo at `http://127.0.0.1:3000/`. The app uses `.data/demo.sqlite
 | `AT_OAUTH_PRIVATE_JWK` | Private ES256 signing key for the OAuth client. Keep the key in deployment secrets. |
 | `DIRECTORY_MODERATOR_DIDS` | Optional comma-separated list of accounts allowed to moderate the directory. |
 | `PILOT_TEST_DID` and `PILOT_TEST_HANDLE` | Optional restriction to the designated test account for OAuth, reactions, and the second private watch client. The episode pages remain public. |
+| `TV_CLUB_AUTHORITY_DID` | Enables dedicated OAuth for the Neuromancer TV Club. Configure the DID of its invitation-only Space authority. The public watch schedule works without this setting. |
 | `MAPPING_PUBLISHER_DIDS` | Up to four trusted publisher DIDs, comma separated. A full live instance defaults to the catalog DID. Its resolver accepts repository snapshots for up to 60 seconds, with up to 1,500 records per publisher. If a selected publisher cannot be checked, the resolver withholds its results and reports unavailable. |
 | `DB_PATH` | Path to the SQLite database used by the app. |
 | `PORT` and `BIND_HOST` | Listener settings. Demo mode accepts only a loopback bind. |

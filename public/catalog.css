@@ -125,6 +125,20 @@ h2 { font-size: clamp(1.65rem, 4vw, 2.25rem); }
   font-size: 1.05rem;
 }
 
+.club-links, .club-form, .club-release div { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem 1.25rem; }
+.club-links { margin-top: 1.25rem; }
+.club-release { display: grid; grid-template-columns: 11rem 1fr; gap: .35rem 1rem; padding: .65rem 0; }
+.club-release time, .club-posts time { color: var(--muted); }
+.club-form { margin-block: 1rem; }
+.club-form label { display: grid; gap: .25rem; flex: 1 1 15rem; }
+.club-form :is(input, textarea, button) { font: inherit; padding: .48rem .7rem; border: 1px solid var(--line); border-radius: .25rem; }
+.club-form button { cursor: pointer; color: white; background: var(--green); }
+.club-form textarea { resize: vertical; }
+.club-posts { padding-inline-start: 1.35rem; }
+.club-posts li + li { margin-top: .8rem; }
+.club-posts p { white-space: pre-wrap; }
+@media (max-width: 33rem) { .club-release { grid-template-columns: 1fr; } }
+
 .publisher {
   display: grid;
   gap: .55rem;

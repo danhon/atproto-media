@@ -20,12 +20,15 @@ import { bbcProgrammeLinks } from './bbc-programmes.mjs';
 import { checkPilotWatch, renderWatchCheck } from './watch-check.mjs';
 import { resolvePublisher } from './publisher-repo.mjs';
 import { documentation, version } from './public-docs.mjs';
+import { clubCalendar, clubPath, clubTopic, clubTopicAt, renderClub } from './club.mjs';
+import { createClubSpace, isClubText } from './club-space.mjs';
 
 const DEFAULT_EPISODE = '73-yards';
 const catalogIndexes = new Map([['/catalog/show', 'series'], ['/catalog/season', 'season'], ['/catalog/episode', 'episode']]);
 const COOKIE = 'media_pilot';
 const mainBrowser = { cookie: COOKIE, path: '/', bucket: 'browser' };
 const checkBrowser = { cookie: 'media_watch_check', path: '/watch-check', bucket: 'watch-check-browser' };
+const clubBrowser = { cookie: 'media_club', path: clubPath, bucket: 'club-browser' };
 const BROWSER_TTL = 7 * 24 * 60 * 60 * 1000;
 const assets = new Map([
   ['/style.css', 'text/css; charset=utf-8'],
@@ -34,6 +37,12 @@ const assets = new Map([
   ['/og/episode.png', 'image/png'],
 ]);
 const mutationPaths = new Set(['/login', '/logout', '/episode/reply', '/episode/mention', '/episode/watch', '/episode/moderate']);
+const clubActions = new Set(['login', 'logout', 'create', 'member', 'post']);
+const clubNotices = new Map([
+  ['created', 'The invitation-only Space is ready.'], ['invited', 'Member access granted.'],
+  ['revoked', 'Member access revoked.'], ['posted', 'Posted in the club Space.'],
+  ['failed', 'The Space could not confirm this action. Check your access and try again.'],
+]);
 const messages = {
   'signed-in': 'You’re signed in.',
   'signed-out': 'You’re signed out.',
@@ -148,7 +157,7 @@ async function visibleSelections(entries, check) {
 
 export function createEpisodeServer({ origin, store, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
   inspector = inspectBlueskyPost, staticInspector = inspectStaticDiscussion, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
-  pilotKem = resolvePublisher }) {
+  pilotKem = resolvePublisher, clubSpace }) {
   const live = Boolean(at);
   const allMedia = docsOnly ? [] : listEpisodes({ catalogDid, publicOrigin: origin });
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
@@ -215,6 +224,88 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     return redirect(res, '/watch-check');
   }
 
+  async function serveClub(req, res, path, head) {
+    const pathname = path.pathname;
+    const action = pathname.slice(clubPath.length + 1);
+    const oauth = clubSpace?.oauth;
+    const browser = readBrowser(req, store, clubBrowser);
+    const viewer = browser?.viewer?.did;
+    const host = Boolean(viewer && viewer === clubSpace?.authority);
+    if (req.method === 'GET' || head) {
+      if (action === 'releases.ics') {
+        res.setHeader('Content-Disposition', 'attachment; filename="neuromancer-tv-club.ics"');
+        return send(res, 200, clubCalendar(origin), 'text/calendar; charset=utf-8', head);
+      }
+      if (oauth && action === 'oauth-client-metadata.json') return json(res, 200, oauth.clientMetadata, head);
+      if (oauth && action === 'oauth/callback' && !head) {
+        if (!browser || path.searchParams.get('state') !== browser.id) return send(res, 400, 'Club sign-in expired.');
+        try {
+          const result = await oauth.client.callback(path.searchParams);
+          if (result.state !== browser.id || !isActorDid(result.session.did)) return send(res, 400, 'Club sign-in could not be verified.');
+          store.delete(clubBrowser.bucket, browser.id);
+          newBrowser(store, res, live, { did: result.session.did }, clubBrowser);
+          return redirect(res, clubTopic(browser.topic)?.path ?? clubPath);
+        } catch {
+          return send(res, 400, 'The PDS could not finish club sign-in.');
+        }
+      }
+      const topic = clubTopicAt(pathname);
+      if (!topic && pathname !== clubPath) return send(res, 404, 'Club page not found', undefined, head);
+      if (head) return send(res, 200, '', 'text/html; charset=utf-8', true);
+      const state = browser ?? (oauth && newBrowser(store, res, live, null, clubBrowser));
+      let posts;
+      let status = clubNotices.get(path.searchParams.get('notice'));
+      if (viewer && topic) {
+        try { posts = await clubSpace.list(viewer, topic.key); }
+        catch { status = 'Club discussion is unavailable. A Space invitation and permission from your account are required.'; }
+      }
+      return send(res, 200, renderClub({ origin, topic, canSignIn: Boolean(oauth), csrf: state?.csrf, viewer, host, posts,
+        spaceUri: posts && clubSpace.uri, status }), 'text/html; charset=utf-8');
+    }
+    if (!oauth || req.method !== 'POST' || !clubActions.has(action)) return send(res, 404, 'Not found');
+    const form = await readForm(req);
+    if (req.headers.origin !== origin || !validCsrf(form?.get('_csrf'), browser)) return send(res, 403, 'Club form expired.');
+    const topic = clubTopic(form.get('topic'));
+    const back = notice => redirect(res, `${topic?.path ?? clubPath}${notice ? `?notice=${notice}` : ''}`);
+    if (action === 'login') {
+      const input = form.get('handle')?.trim();
+      const account = form.get('as') === 'host' ? clubSpace.authority : isActorDid(input) ? input : parseHandle(input);
+      if (!account) return send(res, 400, 'Enter an ATProto handle or DID.');
+      const hostLogin = account === clubSpace.authority;
+      store.delete(clubBrowser.bucket, browser.id);
+      const attempt = newBrowser(store, res, live, null, clubBrowser);
+      store.set(clubBrowser.bucket, attempt.id, { ...attempt, topic: topic?.key }, Date.now() + BROWSER_TTL);
+      const url = await oauth.client.authorize(account, { state: attempt.id, scope: hostLogin ? oauth.hostScope : oauth.memberScope });
+      return redirect(res, url.href);
+    }
+    if (!viewer) return send(res, 401, 'Sign in to join the discussion.');
+    if (action === 'logout') {
+      store.delete(clubBrowser.bucket, browser.id);
+      try { await (await oauth.client.restore(viewer)).signOut(); } catch { /* Clear the local session as well. */ }
+      setBrowser(res, null, live, clubBrowser);
+      return back();
+    }
+    if (action !== 'post' && !host) return send(res, 403, 'Only the club host manages the Space.');
+    try {
+      if (action === 'post') {
+        const text = form.get('text');
+        if (!topic || !isClubText(text)) return send(res, 400, 'Enter a message of up to 1,000 characters.');
+        await clubSpace.post(viewer, topic.key, text);
+        return back('posted');
+      }
+      if (action === 'create') {
+        await clubSpace.create(viewer);
+        return back('created');
+      }
+      const change = form.get('action');
+      if (!['invite', 'revoke'].includes(change)) return send(res, 400, 'Choose an access change.');
+      await clubSpace.member(viewer, form.get('member')?.trim().toLowerCase(), change === 'invite');
+      return back(change === 'invite' ? 'invited' : 'revoked');
+    } catch {
+      return back('failed');
+    }
+  }
+
   async function mappingSnapshot() {
     const upstream = mappingDirectory ? await mappingDirectory.current() : { available: true, claims: [] };
     const claims = upstream.available ? upstream.claims.map(claim => {
@@ -258,6 +349,9 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       if (path.origin !== origin) return send(res, 400, 'Invalid request', undefined, head);
       if (!docsOnly && (path.pathname === '/watch-check' || path.pathname.startsWith('/watch-check/'))) {
         return await serveWatchCheck(req, res, path, head);
+      }
+      if (!docsOnly && (path.pathname === clubPath || path.pathname.startsWith(`${clubPath}/`))) {
+        return await serveClub(req, res, path, head);
       }
       if (req.method === 'GET' || head) {
         if (docsOnly && path.pathname === '/') return redirect(res, '/docs');
@@ -550,6 +644,10 @@ export async function start(env = process.env) {
   const pilotTester = at && env.PILOT_TEST_DID ? { did: env.PILOT_TEST_DID, handle: parseHandle(env.PILOT_TEST_HANDLE) } : undefined;
   if (pilotTester && (!isActorDid(pilotTester.did) || !pilotTester.handle)) throw new Error('Pilot tester must have a DID and a valid handle');
   const watchCheck = pilotTester ? await buildAtproto({ origin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, watchCheck: true }) : undefined;
+  const clubAuthority = at && env.TV_CLUB_AUTHORITY_DID;
+  const clubSpace = clubAuthority ? createClubSpace({ authority: clubAuthority,
+    oauth: await buildAtproto({ origin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, clubAuthority }),
+  }) : undefined;
   const mappingPublisherDids = live && !docsOnly
     ? (env.MAPPING_PUBLISHER_DIDS ?? env.AT_CATALOG_DID).split(',').map(did => did.trim()).filter(Boolean) : [];
   const mappingDirectory = mappingPublisherDids.length ? createMappingDirectory(mappingPublisherDids) : undefined;
@@ -557,7 +655,7 @@ export async function start(env = process.env) {
   const catalogBrowser = publicCatalogDid ? createCatalogBrowser(publicCatalogDid) : undefined;
   const server = createEpisodeServer({ origin, store, at, docsOnly, catalogDid: env.AT_CATALOG_DID || undefined,
     moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()), mappingDirectory, mappingPublisherDids, catalogBrowser,
-    pilotTester, watchCheck });
+    pilotTester, watchCheck, clubSpace });
   server.on('close', () => store?.close());
   const mode = docsOnly ? 'docs' : live ? 'live' : 'demo';
   server.listen(port, host, () => console.log(`Media Discussions ${version} ${mode} listening at ${origin}`));

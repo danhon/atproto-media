@@ -29,8 +29,8 @@ function browser(origin) {
   let cookie = '';
   let csrf;
   return {
-    async page(path = '/episodes/73-yards') {
-      const response = await fetch(`${origin}${path}`, { headers: { cookie } });
+    async page(path = '/episodes/73-yards', redirect = 'follow') {
+      const response = await fetch(`${origin}${path}`, { headers: { cookie }, redirect });
       if (response.headers.has('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0];
       const html = await response.text();
       csrf = /name="_csrf" value="([^"]+)"/.exec(html)?.[1] ?? csrf;
@@ -46,6 +46,70 @@ function browser(origin) {
     },
   };
 }
+
+test('Neuromancer club has a public calendar and ten scheduled episode discussions without exposing Space posts', async t => {
+  const { origin } = await pilot(t, { clubSpace: { oauth: {}, list: async () => assert.fail('guests cannot read the Space') } });
+  const path = '/clubs/neuromancer';
+  const page = await fetch(origin + path);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /Neuromancer TV Club/);
+  assert.match(html, /datetime="2027-01-22"/);
+  assert.match(html, /datetime="2027-03-19"/);
+  assert.match(html, /ym2z4w07kwsi1wywwxtyckr/);
+  for (let number = 1; number <= 10; number++) assert.ok(html.includes(`${path}/episodes/${number}"`));
+  const calendar = await fetch(origin + path + '/releases.ics');
+  assert.match(calendar.headers.get('content-type'), /^text\/calendar/);
+  const ics = await calendar.text();
+  assert.equal(ics.match(/BEGIN:VEVENT/g)?.length, 9);
+  assert.match(ics, /DTSTART;VALUE=DATE:20270122\r\n/);
+  assert.match(ics, /DTSTART;VALUE=DATE:20270319\r\n/);
+  assert.equal((await fetch(origin + path + '/episodes/11')).status, 404);
+  const thread = await fetch(origin + path + '/episodes/2');
+  assert.equal(thread.status, 200);
+  assert.match(await thread.text(), /Sign in to open the club discussion/);
+});
+
+test('Neuromancer club binds posts to the member session and topic and reserves management for the host', async t => {
+  const authority = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const member = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  const path = '/clubs/neuromancer';
+  const data = [];
+  let scope;
+  const { origin } = await pilot(t, { clubSpace: {
+    authority,
+    oauth: { hostScope: 'host scope', memberScope: 'member scope', client: {
+      async authorize(handle, options) {
+        assert.equal(handle, 'member.example');
+        scope = options.scope;
+        return new URL(`https://issuer.example/authorize?state=${options.state}`);
+      },
+      async callback(params) { return { state: params.get('state'), session: { did: member } }; },
+    } },
+    list: async (did, topic) => data.filter(post => post.author === did && post.topic === topic),
+    async post(did, topic, text) { data.push({ author: did, topic, text, createdAt: '2026-12-04T12:00:00Z' }); },
+    create: async () => assert.fail('members cannot create the Space'),
+  } });
+  const fan = browser(origin);
+  await fan.page(path + '/kickoff');
+  assert.equal((await fan.post(path + '/post', { topic: 'kickoff', text: 'guest message' })).status, 401);
+  const signIn = await fan.post(path + '/login', { handle: 'member.example', topic: 'kickoff' });
+  assert.equal(signIn.status, 303);
+  assert.equal(scope, 'member scope');
+  const params = new URL(signIn.headers.get('location')).search;
+  const signedIn = await fan.page(path + '/oauth/callback' + params, 'manual');
+  assert.equal(signedIn.response.headers.get('location'), path + '/kickoff');
+  assert.match((await fan.page(path + '/kickoff')).html, /Post to the Space/);
+  assert.equal((await fan.post(path + '/create', {})).status, 403);
+  assert.equal((await fan.post(path + '/post', { topic: 'episode-11', text: 'wrong topic' })).status, 400);
+  assert.equal((await fan.post(path + '/post', { topic: 'kickoff', text: '<b>Still just text</b>' })).status, 303);
+  assert.equal(data.length, 1);
+  const personal = await fan.page(path + '/kickoff');
+  assert.match(personal.response.headers.get('cache-control'), /no-store/);
+  assert.match(personal.html, /&lt;b&gt;Still just text&lt;\/b&gt;/);
+  assert.doesNotMatch((await fan.page(path + '/episodes/1')).html, /Still just text/);
+  assert.doesNotMatch((await browser(origin).page(path + '/kickoff')).html, /Still just text/);
+});
 
 test('guests get a canonical share card, source links and ten Widow’s Bay pages with Apple watch links', async t => {
   const { origin } = await pilot(t, { staticInspector: async () => true });

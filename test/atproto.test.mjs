@@ -5,6 +5,7 @@ import { buildAtproto, WATCH_COLLECTION, WATCH_SPACE } from '../src/atproto.mjs'
 import { createPilotMedia } from '../src/media.mjs';
 import { openStore } from '../src/store.mjs';
 import { personalWatch } from '../src/watch.mjs';
+import { clubPostCollection, clubSpaceType, createClubSpace } from '../src/club-space.mjs';
 
 const TEST_DID = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
 const media = createPilotMedia({ catalogDid: TEST_DID, publicOrigin: 'https://pilot.example.com' });
@@ -35,6 +36,60 @@ test('the watch check uses a different OAuth client and only read and clear perm
   assert.deepEqual(watchCheck.clientMetadata.redirect_uris, ['https://pilot.example.com/watch-check/oauth/callback']);
   assert.equal(watchCheck.clientMetadata.jwks_uri, 'https://pilot.example.com/.well-known/jwks.json');
   assert.equal(watchCheck.scope, `atproto space:${WATCH_SPACE}?authority=self&skey=self&collection=${WATCH_COLLECTION}&action=read_self&action=delete`);
+});
+
+test('the club OAuth client scopes member and host access to the one Space', async t => {
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const key = await JoseKey.generate(['ES256'], 'test-key');
+  const { clientMetadata, memberScope, hostScope } = await buildAtproto({
+    origin: 'https://pilot.example.com', privateJwk: JSON.stringify(key.privateJwk), store, clubAuthority: TEST_DID,
+  });
+  assert.equal(clientMetadata.client_id, 'https://pilot.example.com/clubs/neuromancer/oauth-client-metadata.json');
+  assert.deepEqual(clientMetadata.redirect_uris, ['https://pilot.example.com/clubs/neuromancer/oauth/callback']);
+  for (const [scope, authority, manage] of [[memberScope, TEST_DID, []], [hostScope, 'self', ['create', 'update']]]) {
+    assert.ok(scope.startsWith(`atproto space:${clubSpaceType}?`));
+    const permission = new URLSearchParams(scope.split('?')[1]);
+    assert.equal(permission.get('skey'), 'neuromancer');
+    assert.equal(permission.get('authority'), authority);
+    assert.equal(permission.get('collection'), clubPostCollection);
+    assert.deepEqual(permission.getAll('action'), ['read', 'create']);
+    assert.deepEqual(permission.getAll('manage'), manage);
+  }
+});
+
+test('club Space requires current access before displaying topic records or writing', async () => {
+  const author = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  let allowed = true;
+  let writes = 0;
+  const candidate = { valid: true, collection: clubPostCollection, rkey: '3jzfcijpj2z2a',
+    value: { topic: 'episode-1', text: 'In the first episode only', createdAt: '2027-01-22T18:00:00Z' } };
+  const club = createClubSpace({ authority: TEST_DID, oauth: { client: { restore: async did => ({ did }) } },
+    openSpace: (schema, ref, { agent }) => ({
+      uri: ref.toString(),
+      async listWriters() {
+        if (!allowed) throw new Error('Reader denied');
+        return { body: { repos: [{ $type: 'com.atproto.space.defs#repoWrite', repo: author },
+          { $type: 'com.atproto.space.defs#repoRemoved', repo: TEST_DID }] } };
+      },
+      async list(collection, { repo }) {
+        assert.equal(repo, author);
+        assert.equal(collection, clubPostCollection);
+        return { records: [candidate, { ...candidate, value: { ...candidate.value, topic: 'episode-2' } }] };
+      },
+      async create(record) {
+        assert.equal(record.topic, 'kickoff');
+        writes++;
+        return { uri: `${ref}/${agent.did}/${clubPostCollection}/3jzfcijpj2z2a` };
+      },
+    }),
+  });
+  assert.deepEqual(await club.list(author, 'episode-1'), [{ ...candidate.value, author }]);
+  await club.post(author, 'kickoff', 'Ready to watch');
+  allowed = false;
+  await assert.rejects(club.list(author, 'episode-1'), /Reader denied/);
+  await assert.rejects(club.post(author, 'kickoff', 'Can I still write?'), /Reader denied/);
+  assert.equal(writes, 1);
 });
 
 function nativeReactionFixture() {

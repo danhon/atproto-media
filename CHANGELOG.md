@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.13
+
+- Add the Neuromancer TV Club with Apple’s release calendar, separate episode discussions, and invitation-only ATProto Space support.
+
 ## 0.1.0-alpha.12
 
 - Backfill the television compatibility fixtures for Battlestar Galactica, Detective Conan, Power Rangers and The Simpsons. Browse productions independently and preserve absolute episode numbers, specials, and web installments in the episode catalog.

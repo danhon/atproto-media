@@ -13,6 +13,7 @@ services:
       DIRECTORY_MODERATOR_DIDS: ${DIRECTORY_MODERATOR_DIDS:-}
       PILOT_TEST_DID: ${PILOT_TEST_DID:-}
       PILOT_TEST_HANDLE: ${PILOT_TEST_HANDLE:-}
+      TV_CLUB_AUTHORITY_DID: ${TV_CLUB_AUTHORITY_DID:-}
     volumes:
       - media-data:/data
     healthcheck:

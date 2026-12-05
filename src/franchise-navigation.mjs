@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { mediaCollections, parsePublicRecordUri } from './record-contract.mjs';
+import { clubPath } from './club.mjs';
 
 const { films } = JSON.parse(readFileSync(new URL('../data/star-trek/films.json', import.meta.url), 'utf8'));
 const { series: audioSeries } = JSON.parse(readFileSync(new URL('../data/star-trek/audio.json', import.meta.url), 'utf8'));
@@ -225,6 +226,7 @@ export function createFranchiseNavigation(allMedia, { showCatalog = false, catal
       if (showCatalog) explore.push({ label: 'Published catalog', url: '/catalog' });
       return { html: page('Episode discussions', [], [
         section('Recently released shows', recent.map(show => ({ label: show.label, url: seriesPath(show), date: show.latestRelease }))),
+        section('TV clubs', [{ label: 'Neuromancer TV Club', url: clubPath }]),
         section('Explore the catalog', explore),
         section('Featured discussion', pilot),
       ]) };

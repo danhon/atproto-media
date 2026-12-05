@@ -1,0 +1,25 @@
+# Neuromancer TV Club
+
+The club follows Apple’s announced release calendar. Two episodes are scheduled for January 22, 2027, followed by one each Friday through March 19. Fans watch when it suits them. The calendar records release days without prescribing a meeting time. Apple’s show page is the viewing destination. [Club schedule](/clubs/neuromancer) · [Apple’s release announcement](https://www.apple.com/tv-pr/news/2026/07/apple-tvs-highly-anticipated-cyberpunk-series-neuromancer-hacks-into-san-diego-comic-con-with-first-ever-teaser/)
+
+## Joining and catching up
+
+1. Open the shared club link. The schedule, spoiler-free kickoff prompt, and Apple TV link are visible immediately. Download the calendar to follow the release dates.
+2. Give the host your ATProto handle so they can grant access. Sign in through ATProto on the club page using an account and host that support Spaces. A club invitation grants access to the club Space. Apple TV access is separate.
+3. Pick the discussion for the episode you’ve watched. Episodes 1 and 2 have separate conversations even though they arrive together. Each discussion can contain spoilers for that episode and earlier ones. Keep book spoilers out. Open only the topics you want to read.
+
+The club works asynchronously. The main page highlights the current scheduled release and keeps the earlier discussions reachable from the calendar. The pilot keeps later discussion text and activity off the main page. A member can use another compatible client after authorizing it to read the same Space. Spoiler boundaries are an app convention within the membership boundary. Any invited reader with the right scope can access the club's Space records. [Spaces model](https://atproto.com/guides/spaces)
+
+## Host setup
+
+The operator configures `TV_CLUB_AUTHORITY_DID` with the DID of the account that will own the Space. The new account `tvclub.bsky.social` resolves to `did:plc:sqys6ri5vkxddlkz7n77rpgc`. After enabling the club OAuth client, choose **Host sign-in**, complete consent with that account, then choose **Create or verify Space**. The host can grant or revoke access by a verified handle or DID. An invitation grants access in the provider’s member list. Share the club link separately.
+
+Check with two accounts on Spaces-capable PDSes. Confirm that the guest and a signed-in uninvited account have no club messages. Invite the second account, have it post a throwaway message in the kickoff discussion, and verify that the host can read it from the other account’s Space repo. Revoke access and retest from a new request. Keep the original public schedule readable throughout. [Moderating Spaces](https://atproto.com/guides/moderating-spaces)
+
+## Candidate contracts
+
+The public club route and calendar are separate from member data. The proposed Space uses the `neuromancer` key in the `com.verylittlegravitas.media.clubspace` type. Once created by the configured authority, its address is `at:space/did:plc:sqys6ri5vkxddlkz7n77rpgc/com.verylittlegravitas.media.clubspace/neuromancer`. The authority creates it with a `memberspace` policy and disables public reads, public writes, and publishing the member list. Each author writes `com.verylittlegravitas.media.clubpost` to their own repo in that Space. [Space schema](/docs/club/clubspace.json) · [Post schema](/docs/club/clubpost.json)
+
+The schedule keys are `kickoff` and `episode-1` through `episode-10`. They identify club discussion topics. Add exact catalog references to the schedule once episode metadata can be verified. The pilot fetches a bounded set of current writers and their records per discussion. Report incomplete or unavailable source data accurately in independent implementations. Requests for a public club page or calendar carry no membership data, message text, or private watch progress.
+
+The club uses a dedicated OAuth client for `neuromancer` and its post collection. Other club clients should likewise ask members for read and create permission scoped to this authority and Space key. Only the configured authority receives the create and update management permissions requested through the host sign-in. [Spaces read/write API](https://atproto.com/guides/spaces-data) · [OAuth Space permissions](https://atproto.com/guides/permission-requests#space-permissions)

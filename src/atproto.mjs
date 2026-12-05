@@ -1,5 +1,7 @@
 import { Keyset, JoseKey, NodeOAuthClient, requestLocalLock } from '@atproto/oauth-client-node';
 import { mediaCollections } from './record-contract.mjs';
+import { clubPath } from './club.mjs';
+import { clubPostCollection, clubSpaceKey, clubSpaceType } from './club-space.mjs';
 
 export const REPLY_COLLECTION = mediaCollections.reply;
 export const WATCH_COLLECTION = mediaCollections.watch;
@@ -13,9 +15,12 @@ function sdkStore(store, namespace, ttl = null) {
   };
 }
 
-export async function buildAtproto({ origin, privateJwk, store, watchSupport, watchCheck = false }) {
-  const prefix = watchCheck ? '/watch-check' : '';
-  const scope = (watchCheck ? [
+export async function buildAtproto({ origin, privateJwk, store, watchSupport, watchCheck = false, clubAuthority }) {
+  const prefix = clubAuthority ? clubPath : watchCheck ? '/watch-check' : '';
+  const clubPermission = `space:${clubSpaceType}?skey=${clubSpaceKey}&collection=${clubPostCollection}&action=read&action=create`;
+  const memberScope = clubAuthority ? `atproto ${clubPermission}&authority=${encodeURIComponent(clubAuthority)}` : null;
+  const hostScope = clubAuthority ? `atproto ${clubPermission}&authority=self&manage=create&manage=update` : null;
+  const scope = clubAuthority ? `${memberScope} ${hostScope.slice('atproto '.length)}` : (watchCheck ? [
     'atproto', `space:${WATCH_SPACE}?authority=self&skey=self&collection=${WATCH_COLLECTION}&action=read_self&action=delete`,
   ] : [
     'atproto', `repo:${REPLY_COLLECTION}`,
@@ -23,7 +28,7 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport, wa
   ]).join(' ');
   const clientMetadata = {
     client_id: `${origin}${prefix}/oauth-client-metadata.json`,
-    client_name: watchCheck ? 'Media Discussions Watch Check' : 'Media Discussions',
+    client_name: clubAuthority ? 'Neuromancer TV Club' : watchCheck ? 'Media Discussions Watch Check' : 'Media Discussions',
     client_uri: `${origin}${prefix}`,
     redirect_uris: [`${origin}${prefix}/oauth/callback`],
     grant_types: ['authorization_code', 'refresh_token'],
@@ -45,11 +50,11 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport, wa
     clientMetadata,
     keyset: new Keyset([key]),
     requestLock: requestLocalLock,
-    stateStore: sdkStore(store, watchCheck ? 'watch-check-oauth-state' : 'oauth-state', 10 * 60 * 1000),
-    sessionStore: sdkStore(store, watchCheck ? 'watch-check-oauth-session' : 'oauth-session'),
+    stateStore: sdkStore(store, clubAuthority ? 'club-oauth-state' : watchCheck ? 'watch-check-oauth-state' : 'oauth-state', 10 * 60 * 1000),
+    sessionStore: sdkStore(store, clubAuthority ? 'club-oauth-session' : watchCheck ? 'watch-check-oauth-session' : 'oauth-session'),
   });
   const jwks = { keys: [{ kty, crv, x, y, kid, alg: 'ES256', use: 'sig' }] };
-  return { client, clientMetadata, jwks, scope, watchSupport };
+  return { client, clientMetadata, jwks, scope, watchSupport, memberScope, hostScope };
 }
 
 export async function xrpc(session, method, body) {
