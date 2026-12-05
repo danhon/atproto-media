@@ -5,6 +5,11 @@ import { clubPath } from './club.mjs';
 const { films } = JSON.parse(readFileSync(new URL('../data/star-trek/films.json', import.meta.url), 'utf8'));
 const { series: audioSeries } = JSON.parse(readFileSync(new URL('../data/star-trek/audio.json', import.meta.url), 'utf8'));
 const { franchises: aliasFranchises, episodes: routeBindings } = JSON.parse(readFileSync(new URL('../data/episode-routes.json', import.meta.url), 'utf8'));
+const sharePaths = new Map(Object.entries(JSON.parse(readFileSync(new URL('../data/episode-share-paths.json', import.meta.url), 'utf8'))));
+const shareKeys = new Map([...sharePaths].map(([key, path]) => [path, key]));
+if (shareKeys.size !== sharePaths.size || [...shareKeys.keys()].some(path => !/^\/shows\/[a-z0-9-]+\/episodes\/[a-z0-9-]+$/.test(path))) {
+  throw new Error('Duplicate or invalid canonical episode share path');
+}
 const pinnedPaths = new Map(Object.entries(routeBindings).flatMap(([key, paths]) => paths.map(path => [path, key])));
 const franchises = new Map([
   ['whoniverse', 'Whoniverse'],
@@ -29,14 +34,15 @@ function franchiseFor(key) {
 }
 
 function franchisePath(key) {
-  return `/catalog/franchise/${key}`;
+  return `/franchises/${key}`;
 }
 
 function seriesPath(show) {
-  return `/catalog/show/${show.slug}`;
+  return `/shows/${show.slug}`;
 }
 
 function legacySeriesPath(pathname) {
+  if (pathname.startsWith('/shows/')) return pathname.replace('/shows/', '/series/');
   if (!/^\/catalog\/(?:franchise\/[a-z0-9-]+\/)?show\//.test(pathname)) return pathname;
   return pathname
     .replace(/^\/catalog\/(?:franchise\/([a-z0-9-]+)\/)?show\//, (_, franchise) =>
@@ -57,8 +63,8 @@ function page(title, parents, sections) {
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="shell site-bar">
-      <a class="site-name" href="/">Media Discussions</a>
-      <nav aria-label="Site"><a href="/catalog/franchises">Franchises</a><a href="/events">Calendar</a><a href="/docs">Docs</a></nav>
+      <a class="site-name" href="/">TV Discussions</a>
+      <nav aria-label="Site"><a href="/shows">Shows</a><a href="/franchises">Franchises</a><a href="/events">Calendar</a><a href="/docs">Docs</a></nav>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -109,8 +115,12 @@ function compareEpisodes(left, right) {
     || (left.airDate ?? '').localeCompare(right.airDate ?? '') || left.id.localeCompare(right.id);
 }
 
+export function episodeSharePath(episode) {
+  return sharePaths.get(episode.key) ?? episode.path;
+}
+
 function episodeSection(label, episodes) {
-  return section(label, episodes.map(episode => ({ label: episode.title, url: episode.path, date: episode.airDate })));
+  return section(label, episodes.map(episode => ({ label: episode.title, url: episodeSharePath(episode), date: episode.airDate })));
 }
 
 function getSingle(items, predicate) {
@@ -121,10 +131,10 @@ function getSingle(items, predicate) {
 function seasonPath(show, group) {
   const numbered = Number.isSafeInteger(group.number) && group.number >= 0
     && getSingle([...show.seasons.values()], season => season.number === group.number);
-  return `${seriesPath(show)}/season/${numbered ? group.number : `key/${group.key}`}`;
+  return `${seriesPath(show)}/seasons/${numbered ? group.number : `key/${group.key}`}`;
 }
 
-export function createFranchiseNavigation(allMedia, { showCatalog = false, catalogDid = null } = {}) {
+export function createFranchiseNavigation(allMedia, { showCatalog = false, catalogDid = null, clubUrl = clubPath } = {}) {
   const shows = new Map();
   const episodeContext = new Map();
   const episodesByKey = new Map();
@@ -191,10 +201,12 @@ export function createFranchiseNavigation(allMedia, { showCatalog = false, catal
   }
 
   function firstPartyPath(pathname) {
+    pathname = pathname.replace(/\/$/, '');
+    const shared = shareKeys.get(pathname);
+    if (shared) return episodesByKey.get(shared);
     if (pathname.startsWith('/episodes/')) {
-      const path = pathname.replace(/\/$/, '');
-      const pinned = pinnedPaths.get(path);
-      return pinned ? episodesByKey.get(pinned) : episodesByPath.get(path);
+      const pinned = pinnedPaths.get(pathname);
+      return pinned ? episodesByKey.get(pinned) : episodesByPath.get(pathname);
     }
     const route = seriesRoute.exec(legacySeriesPath(pathname))?.groups;
     if (!route || (!route.installment && !route.special)) return null;
@@ -205,32 +217,31 @@ export function createFranchiseNavigation(allMedia, { showCatalog = false, catal
     return episodesByKey.get(pinnedPaths.get(`/series/${slug}/${suffix}`));
   }
 
-  const franchisesLink = { label: 'Franchises', url: '/catalog/franchises' };
+  const franchisesLink = { label: 'Franchises', url: '/franchises' };
   function franchiseLink(franchise) {
     return { label: franchises.get(franchise), url: franchisePath(franchise) };
   }
 
   function get(pathname) {
     const owned = firstPartyPath(pathname);
-    if (owned && !pathname.startsWith('/episodes/')) return { episodePath: owned.path };
-    if (pathname.startsWith('/episodes/')) {
-      const path = pathname.replace(/\/$/, '');
-      if (pinnedPaths.has(path) && !owned) return { retiredEpisode: true };
-      if (owned && owned.path !== path) return { episodePath: owned.path };
-    }
+    if (owned) return episodeSharePath(owned) === pathname ? null : { episodePath: episodeSharePath(owned) };
+    const path = pathname.replace(/\/$/, '');
+    if (pinnedPaths.has(path) || shareKeys.has(path)) return { retiredEpisode: true };
     if (pathname === '/') {
       const recent = orderedShows.filter(show => show.latestRelease).sort((left, right) =>
         right.latestRelease.localeCompare(left.latestRelease)).slice(0, 4);
-      const pilot = episodeContext.has('73-yards') ? [{ label: 'Doctor Who · 73 Yards', url: '/episodes/73-yards' }] : [];
-      const explore = [...franchises.keys()].map(franchiseLink);
-      if (showCatalog) explore.push({ label: 'Published catalog', url: '/catalog' });
-      return { html: page('Episode discussions', [], [
-        section('Recently released shows', recent.map(show => ({ label: show.label, url: seriesPath(show), date: show.latestRelease }))),
-        section('TV clubs', [{ label: 'Neuromancer TV Club', url: clubPath }]),
-        section('Explore the catalog', explore),
+      const sample = episodesByPath.get('/episodes/73-yards');
+      const pilot = sample ? [{ label: 'Doctor Who · 73 Yards', url: episodeSharePath(sample) }] : [];
+      return { html: page('TV discussions', [], [
         section('Featured discussion', pilot),
+        section('TV clubs', [{ label: 'Neuromancer TV Club', url: clubUrl }]),
+        section('Recently released shows', recent.map(show => ({ label: show.label, url: seriesPath(show), date: show.latestRelease }))),
+        section('Browse TV', [{ label: 'All shows', url: '/shows' }, ...[...franchises.keys()].map(franchiseLink)]),
       ]) };
     }
+    if (pathname === '/shows') return { html: page('TV shows', [], [
+      linkList(orderedShows.map(show => ({ label: show.label, url: seriesPath(show) }))),
+    ]) };
     if (pathname === '/franchises' || pathname === '/catalog/franchises') return { html: page('Franchises', [], [
       linkList([...franchises.keys()].map(franchiseLink)),
       section('Other shows', orderedShows.filter(show => !show.franchise).map(show =>
@@ -241,7 +252,7 @@ export function createFranchiseNavigation(allMedia, { showCatalog = false, catal
     if (franchises.has(franchise)) return { html: page(franchises.get(franchise), [franchisesLink], [
       section('Shows', orderedShows.filter(show => show.franchise === franchise).map(show =>
         ({ label: show.label, url: seriesPath(show) }))),
-      ...(franchise === 'star-trek' ? inventorySections() : []),
+      ...(franchise === 'star-trek' && pathname.startsWith('/catalog/') ? inventorySections() : []),
     ]) };
 
     const route = matchSeries(pathname);
@@ -302,7 +313,7 @@ export function createFranchiseNavigation(allMedia, { showCatalog = false, catal
     const legacy = (routeBindings[episode.key] ?? []).filter(path => path.startsWith('/series/'));
     const catalog = legacy.map(path => path.replace(/^\/series\//, '/catalog/show/')
       .replace('/seasons/', '/season/').replace('/episodes/', '/episode/').replace('/specials/', '/special/'));
-    return [episode.path, ...catalog, ...legacy];
+    return [episodeSharePath(episode), episode.path, ...catalog, ...legacy];
   }
 
   return { get, resolveFirstParty, episodeLinks, episodeSharePaths, catalogPaths };

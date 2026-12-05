@@ -1,6 +1,6 @@
-# AT Protocol media discussions roadmap
+# AT Protocol TV discussions roadmap
 
-Give fans a place to find discussions about a piece of media and make it easy to join or start one wherever they already post. Keep media references, watch history, and published curation usable by independent apps.
+Help fans find discussions about a TV show or episode and participate wherever they already post. Keep episode references, watch history, and published curation usable by independent apps. The active product scope is TV discussions and clubs.
 
 The next pilot exercise is to host an invited Neuromancer club and see whether people return for a second episode discussion. In parallel, finish the public discovery and private watch acceptance checks. [Pilot retrospective and priorities](docs/reviews/pilot-retro-2026-12-04.md)
 
@@ -31,9 +31,9 @@ Exercise the published catalog with an independent TypeScript client, and test d
 - **Cross-host participation.** Use the verified Bluesky pilot as a baseline for a Blacksky-hosted account. Check participation and private watch reads in a second authorized client, and verify that Blacksky-Only content never appears in public directory output. Test account migration separately. [Blacksky verification](https://github.com/danhon/atproto-media/issues/13) · [Account migration](https://atproto.com/guides/account-migration)
 - **Anonymous SDK.** Verify TypeScript catalog reads and link resolution against the published catalog and independent conformance fixtures. [SDK issue](https://github.com/danhon/atproto-media/issues/15)
 
-## 3. Media expansion and companion experiments
+## Parked media and companion experiments
 
-Test an additional media type before extending shared schemas. Keep the companion experience exploratory. [Milestone](https://github.com/danhon/atproto-media/milestone/3)
+Revisit these ideas after the TV discussion and club flows have been exercised. [Later milestone](https://github.com/danhon/atproto-media/milestone/3)
 
 - **Albums as a schema check.** Before settling the shared discussion, linking, and curation records, test them against one album and its deluxe edition. Use that exercise to check the model before expanding the product beyond TV. [MusicBrainz release groups](https://musicbrainz.org/doc/Release_Group)
 - **Mouse Party.** Revisit how it could work alongside the app after the episode pilot. [Mouse Party](https://ftrain.github.io/mouseparty/)

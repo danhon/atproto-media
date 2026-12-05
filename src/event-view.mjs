@@ -1,6 +1,7 @@
 import { isStringFormat } from '@atproto/lex';
 import { clubPath, eventCollection } from './episode-events.mjs';
 import { mediaCollections, parsePublicRecordUri } from './record-contract.mjs';
+import { episodeSharePath } from './franchise-navigation.mjs';
 
 const subjectUri = input => parsePublicRecordUri(input, mediaCollections.episode);
 const dateTime = value => isStringFormat(value, 'datetime') && Number.isFinite(Date.parse(value));
@@ -19,7 +20,7 @@ function httpsUrl(value) {
   return url?.protocol === 'https:' && !url.username && !url.password ? url : null;
 }
 
-export function projectEpisodeEvents(records, { catalog, catalogDid, bySubject, navigation, hints }) {
+export function projectEpisodeEvents(records, { catalog, catalogDid, bySubject, navigation, hints, clubOrigin }) {
   const catalogRecords = new Map(catalog?.did === catalogDid ? catalog.records.map(record => [record.uri, record]) : []);
   return records.flatMap(({ uri, pds, value }) => {
     const address = parsePublicRecordUri(uri, eventCollection);
@@ -44,12 +45,12 @@ export function projectEpisodeEvents(records, { catalog, catalogDid, bySubject, 
       const link = navigation.episodeLinks(media.episode.id).find(item => item.url === path);
       if (!link) return [];
       show = { path, key: path.split('/').at(-1), name: link.label };
-      episode = { path: media.episode.path, name: published.value.title };
+      episode = { path: episodeSharePath(media.episode), name: published.value.title };
     } else if (!episodeRefs.length && hasSource && !hint.episodeUri) {
       const path = new URL(hint.episodePage).pathname;
       if (!uris.includes(hint.episodePage) && !uris.some(link => httpsUrl(link)?.pathname === path)) return [];
-      show = club;
-      episode = { path, name: `Episode ${path.split('/').at(-1)}` };
+      show = clubOrigin ? { ...club, path: new URL(club.path, clubOrigin).href } : club;
+      episode = { path: clubOrigin ? new URL(path, clubOrigin).href : path, name: `Episode ${path.split('/').at(-1)}` };
     } else {
       return [];
     }
@@ -109,7 +110,7 @@ export function renderEventCalendar({ events, show, snapshot, catalogAvailable }
 <title>Episode release calendar · Media Discussions</title><link rel="stylesheet" href="/catalog.css"></head>
 <body><a class="skip" href="#content">Skip to content</a>
 <header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">Media Discussions</a>
-<nav aria-label="Site"><a href="/catalog/franchises">Franchises</a><a href="/events" aria-current="page">Calendar</a><a href="/docs/events">Docs</a></nav></div></header>
+<nav aria-label="Site"><a href="/shows">Shows</a><a href="/franchises">Franchises</a><a href="/events" aria-current="page">Calendar</a><a href="/docs/events">Docs</a></nav></div></header>
 <main id="content"><div class="intro"><div class="shell">
 <h1>Episode release calendar</h1><p>Broadcasts and streaming releases published on AT Protocol. Open any event in an independent calendar app or inspect its original record.</p>
 </div></div>

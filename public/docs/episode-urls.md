@@ -1,12 +1,12 @@
 # Episode and TV club URLs
 
-Proposed routes for browsing and sharing. The live pilot continues to use its [current episode links](/episodes/73-yards) and [catalog routes](/catalog).
+Find TV shows at [/shows](/shows), browse their seasons, and share a single durable episode link. The catalog browser continues to expose the published records. [Catalog](/catalog)
 
-## Recommendation
+## Browse and share
 
-Give an episode one readable share URL with a production and an episode slug. Put seasons and franchises in browse routes and breadcrumbs. A share URL can then make sense in Bluesky while an episode remains reachable from multiple seasons, franchise collections, and viewing orders. Allocate the production and share slugs once. Map each pair to a stable AT URI. Display labels and numbers can change independently of those slugs. [Portable episode identifiers](/docs/evolution)
+An episode’s share URL includes its production and an episode slug. Seasons and franchises provide browse routes and breadcrumbs. The same episode link can appear in multiple seasons, franchise collections, and viewing orders. A published share path stays bound to its episode’s AT URI. Display labels and numbers can change independently of those slugs. [Portable episode identifiers](/docs/evolution)
 
-| Purpose | Proposed path |
+| Purpose | Path |
 | --- | --- |
 | Browse a franchise | `/franchises/whoniverse` |
 | Browse the current Doctor Who production | `/shows/doctor-who-2023` |
@@ -18,7 +18,7 @@ Give an episode one readable share URL with a production and an episode slug. Pu
 
 Doctor Who can have multiple first seasons because the production scopes the number. A season without a unique display number can use a persisted season slug. Numbered browse shortcuts can resolve to a registered episode share URL. For serial parts, combined regional cuts, and editions, give each separately discussable subject a share URL only when it has its own catalog identity. A franchise or MCU phase can group those subjects through links to the same destinations. [Television fixtures and evolution](/docs/television-evolution)
 
-## Alternatives
+## Why these paths
 
 - Keep flat `/episodes/{slug}` permalinks and improve show and season navigation. This minimizes migration work and keeps links short. A flat link can still hide the show or expose an importer’s slug.
 - Make season and episode numbers part of the canonical path. This makes common listings easy to type. It requires more redirects for alternate or corrected numbering and a separate shape for specials and unnumbered episodes.
@@ -27,11 +27,11 @@ The show-qualified path gives a readable share link and carries enough context f
 
 ## Published links and previews
 
-Before promoting the proposed paths, test the existing flat and hierarchical links as browser GET and HEAD, resolver input, and Bluesky backlinks. Keep the old paths reserved for their original AT URIs. Use permanent redirects to the chosen share page once a path is promoted and keep existing JSON endpoints and AT URIs usable. Retain legacy URLs as inputs for review intake. Keep one canonical URL and one Open Graph URL on the destination. The initial HTML carries the title, spoiler-free summary, and a public 1200 × 630 image with alt text. [Prior routing options and fixture evidence](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/franchise-url-options.md)
+Existing flat and hierarchical episode links redirect permanently to the share page, preserving query strings. The resolver still accepts those links, and existing Bluesky discussions retain their episode attachment. Clients can share the `episode.canonicalUrl` returned by the same episode and resolver API endpoints. The initial HTML carries the canonical URL, title, spoiler-free summary, and a public 1200 × 630 image with alt text. [Prior routing options and fixture evidence](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/franchise-url-options.md)
 
 ## A TV club hostname
 
-Use `tvclub.verylittlegravitas.com` for a durable public TV Club identity once it has a stable home. `tvclub.experiments.verylittlegravitas.com` is useful for testing the club on a separate origin first. Both can keep paths such as `/clubs/neuromancer`. A club can link to shared episode discussion pages on the media host and have its own landing page or invitations. Changing the club's web hostname leaves its host account DID, Space AT URI, and episode records usable. For a move, verify old invitation redirects, sign-in and its new callback URLs, and the club’s share preview.
+The public Club address is `tvclub.verylittlegravitas.com`. Its experiment address redirects to it. The host account DID, Space AT URI, and schedule records stay linked to the same club. An invited member can follow an old invitation to the new host and sign in there. A legacy Club session can continue on the media host, while sign-in on the Club host uses that origin’s OAuth client. TV episode share pages stay on the media host.
 
 ## Bluesky review intake
 

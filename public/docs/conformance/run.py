@@ -346,11 +346,15 @@ class Suite:
     def homepage(self):
         _, body = self.get("/", mime="text/html")
         page = Page(body.decode("utf-8"), self.origin)
-        required = {self.origin + "/catalog/franchises", self.origin + "/episodes/73-yards"}
-        require(required <= page.links, "/: expected catalog navigation and a link to the pilot discussion")
+        franchise_links = {self.origin + "/catalog/franchises", self.origin + "/franchises"}
+        pilot_links = {self.origin + "/episodes/73-yards", self.origin + "/shows/doctor-who-2023/episodes/73-yards"}
+        require(franchise_links & page.links and pilot_links & page.links, "/: expected TV navigation and the pilot discussion")
 
-    def page(self, episode_id, watch_url=None):
-        path = f"/episodes/{episode_id}"
+    def page(self, episode_id, watch_url=None, canonical_path=None):
+        legacy_path = f"/episodes/{episode_id}"
+        path = canonical_path or legacy_path
+        if path != legacy_path:
+            self.redirect(legacy_path, path, 308)
         _, body = self.get(path, mime="text/html")
         page = Page(body.decode("utf-8"), self.origin)
         canonical = self.origin + path
@@ -469,19 +473,21 @@ class Suite:
                          "/api/resolve", "/oauth-client-metadata.json", "/.well-known/jwks.json"):
                 self.case(f"docs mode excludes {path}", lambda: self.get(path, status=404))
             return
-        self.case("episode canonical redirect", self.redirect, "/episodes/73-yards/?x=1", "/episodes/73-yards?x=1", 308)
         self.case("API canonical redirect", self.redirect, "/api/episodes/73-yards/", "/api/episodes/73-yards", 308)
         self.case("unknown episode returns 404", lambda: self.get(f"/api/episodes/{MISSING}", status=404))
         for fixture in EPISODES:
             episode_id, _, _, _, _, _, sources = fixture
             payload = self.case(f"episode API {episode_id}", self.episode, fixture, catalog)
             watch_url = sources[0][2] if sources[0][0] == "apple-tv" else None
-            self.case(f"public page {episode_id}", self.page, episode_id, watch_url)
+            canonical_path = (payload or {}).get("episode", {}).get("canonicalPath")
+            self.case(f"public page {episode_id}", self.page, episode_id, watch_url, canonical_path)
             self.case(f"resolve own page {episode_id}", self.resolve,
                       f"{self.origin}/episodes/{episode_id}?ref=conformance#discussion", payload, "episode-page", episode_id)
             for source, external_id, url in sources:
                 self.case(f"resolve {source} for {episode_id}", self.resolve, url, payload, source, external_id)
             if episode_id == "73-yards":
+                path = canonical_path or "/episodes/73-yards"
+                self.case("episode canonical redirect", self.redirect, "/episodes/73-yards/?x=1", path + "?x=1", 308)
                 self.case("BBC programme variant", self.resolve,
                           "https://www.bbc.co.uk/programmes/m001zpzs?ref=conformance", payload, "bbc", "m001zpzs")
                 self.case("IMDb query and fragment variant", self.resolve,

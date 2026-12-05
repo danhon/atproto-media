@@ -1,6 +1,6 @@
-# AT Protocol media discussions
+# AT Protocol TV discussions
 
-Find and join conversations about an episode across sites. The pilot pairs a public episode directory with portable media references and AT Protocol participation. It uses *Doctor Who: 73 Yards* for the discussion flow and *Widow’s Bay* for the staged season catalog.
+Find conversations about a TV episode, share a link to it, or join a club watching a show together. The pilot pairs public episode discussions with portable catalog records and AT Protocol participation.
 
 ## Run locally
 

@@ -65,8 +65,8 @@ export function renderClubAppearance({ appearance, csrf, error, draft }) {
 </main></body></html>`;
 }
 
-export function clubCalendar(origin, catalogDid) {
-  const host = new URL(origin).host;
+export function clubCalendar(origin, catalogDid, uidOrigin = origin) {
+  const host = new URL(uidOrigin).host;
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Media Discussions//Neuromancer TV Club//EN',
     'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Neuromancer TV Club'];
   const events = clubEpisodeEvents({ origin, catalogDid });
@@ -110,8 +110,8 @@ function accessPanel({ form, button, access, canSignIn, viewer, host, topic }) {
   return `<section class="results club-access" id="club-access"><h2>${heading}</h2><p>${message}</p>${controls}</section>`;
 }
 
-export function renderClub({ origin, topic, appearance, canSignIn, csrf, viewer, host, access, spaceUri, event, status = '', today = new Date().toISOString().slice(0, 10) }) {
-  const canonical = origin + (topic?.path ?? clubPath);
+export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, csrf, viewer, host, access, spaceUri, event, status = '', today = new Date().toISOString().slice(0, 10) }) {
+  const canonical = shareOrigin + (topic?.path ?? clubPath);
   const title = topic ? `${topic.label} · ${appearance.title}` : appearance.title;
   const inputs = `<input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="topic" value="${escape(topic?.key)}">`;
   const form = (action, contents) => `<form class="club-form" method="post" action="${clubPath}/${action}">${inputs}${contents}</form>`;
@@ -123,7 +123,7 @@ export function renderClub({ origin, topic, appearance, canSignIn, csrf, viewer,
     ${readyToInvite ? `<h3>Invite people</h3><p>Grant access first, then send them the club link.</p>
       ${form('member', `${renderActorPicker({ id: 'club-member', name: 'member', label: 'Member account', allowDid: true })}
         <button name="action" value="invite">Invite member</button><button name="action" value="revoke">Revoke access</button>`)}
-      <label class="club-share">Club link <input type="url" value="${escape(origin + clubPath)}" readonly></label>` : ''}
+      <label class="club-share">Club link <input type="url" value="${escape(shareOrigin + clubPath)}" readonly></label>` : ''}
     </section>` : '';
   const posts = access?.posts;
   const discussion = posts ? `<section class="results"><h2>Club discussion</h2>
@@ -164,7 +164,7 @@ export function renderClub({ origin, topic, appearance, canSignIn, csrf, viewer,
 ${(canSignIn && !viewer) || readyToInvite ? '<link rel="stylesheet" href="/actor-picker.css"><script src="/actor-picker.js" defer></script>' : ''}
 <meta property="og:type" content="website"><meta property="og:title" content="${escape(title)}"><meta property="og:url" content="${escape(canonical)}">
 <meta property="og:description" content="${escape(appearance.invitation)}">
-${shareCover ? `<meta property="og:image" content="${escape(origin + shareCover.src)}"><meta property="og:image:alt" content="${escape(shareCover.alt)}">
+${shareCover ? `<meta property="og:image" content="${escape(shareOrigin + shareCover.src)}"><meta property="og:image:alt" content="${escape(shareCover.alt)}">
 <meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1600"><meta property="og:image:height" content="900">` : ''}
 <meta name="twitter:card" content="${shareCover ? 'summary_large_image' : 'summary'}"></head><body${topic ? '' : ' class="club-landing"'}>
 <a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">Media Discussions</a></div></header>

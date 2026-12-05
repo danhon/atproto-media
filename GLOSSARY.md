@@ -1,6 +1,6 @@
 # Media discussions
 
-Fans use a shared media reference to find and join discussions across communities.
+Fans use a shared television reference to find and join discussions across communities.
 
 ## Media
 
@@ -32,6 +32,9 @@ A **Catalog** publisher’s assertion that an external identifier or URL refers 
 
 **Discussion**
 A conversation about one or more media subjects. It may be hosted in this app or in another community.
+
+**TV Club**
+A group that watches a show together and discusses its episodes over time.
 
 **Directory entry**
 A reference from a media page to a **Discussion** or to a specific contribution within it.

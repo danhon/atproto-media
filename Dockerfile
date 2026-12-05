@@ -9,6 +9,7 @@ COPY --chown=node:node scripts/build-docs.mjs ./scripts/
 RUN npm run docs:build
 COPY --chown=node:node lexicons/ ./lexicons/
 COPY --chown=node:node data/episode-routes.json ./data/episode-routes.json
+COPY --chown=node:node data/episode-share-paths.json ./data/episode-share-paths.json
 COPY --chown=node:node data/episode-events.json ./data/episode-events.json
 COPY --chown=node:node data/doctor-who/catalog.json ./data/doctor-who/catalog.json
 COPY --chown=node:node data/doctor-who/bbc-pids.json ./data/doctor-who/bbc-pids.json

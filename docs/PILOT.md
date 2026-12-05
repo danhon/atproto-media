@@ -24,7 +24,7 @@ Open the local demo at `http://127.0.0.1:3000/`. The app uses `.data/demo.sqlite
 
 ### Maintaining episode links
 
-`data/episode-routes.json` freezes the paths accepted by `0.1.0-alpha.10`. The route registry is scoped to the instance’s catalog DID and indexed by episode record key. Keep its existing paths and targets when changing numbering, season membership, or franchise navigation. Reserve paths to unavailable episodes. Append a new entry when publishing a new permanent alias and verify its redirect, `/api/resolve` result, and discussion attachment together. Use a concrete `/episodes/{slug}` link for an episode without a registered hierarchical alias.
+`data/episode-routes.json` freezes the legacy aliases, and `data/episode-share-paths.json` binds the show-qualified share paths. Both registries are scoped to the instance’s catalog and keyed by episode record key. Keep their published paths and targets when changing numbering, season membership, or franchise navigation. Reserve paths to unavailable episodes and extend the registry when publishing a new share path. Verify redirects, the `/api/resolve` result, and discussion attachment together.
 
 ## Live setup
 
@@ -37,6 +37,7 @@ Open the local demo at `http://127.0.0.1:3000/`. The app uses `.data/demo.sqlite
 | `DIRECTORY_MODERATOR_DIDS` | Optional comma-separated list of accounts allowed to moderate the directory. |
 | `PILOT_TEST_DID` and `PILOT_TEST_HANDLE` | Optional restriction to the designated test account for OAuth, reactions, and the second private watch client. The episode pages remain public. |
 | `TV_CLUB_AUTHORITY_DID` | Enables dedicated OAuth for the Neuromancer TV Club. Configure the DID of its invitation-only Space authority. The public watch schedule works without this setting. |
+| `TV_CLUB_PUBLIC_URL` and `TV_CLUB_PREVIEW_URL` | Optional dedicated club origin and redirect-only preview origin. Serve both through the proxy and verify both certificates before enabling the club move. The legacy club OAuth client remains available for existing sessions. |
 | `MAPPING_PUBLISHER_DIDS` | Up to four trusted publisher DIDs, comma separated. A full live instance defaults to the catalog DID. Its resolver accepts repository snapshots for up to 60 seconds, with up to 1,500 records per publisher. If a selected publisher cannot be checked, the resolver withholds its results and reports unavailable. |
 | `EVENT_PUBLISHER_DIDS` | Optional list of up to four comma-separated public event publisher DIDs. Defaults to `AT_CATALOG_DID` for the read-only AppView at `/events`. |
 | `MENTION_INDEX_URL` | Optional public HTTPS Constellation origin for automatic Bluesky review intake. Defaults to `https://constellation.microcosm.blue` in full live mode. Use `off` to disable automatic suggestions. |

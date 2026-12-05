@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.25
+
+- Focus the homepage and public navigation on TV discussions, shows, and clubs.
+- Share episodes at durable show-qualified URLs. Preserve legacy aliases, API routes, existing discussion links, and AT URIs.
+- Serve TV Club on a dedicated public origin with a preview redirect. Keep existing invitations, calendar UIDs, and active club sessions usable.
+
 ## 0.1.0-alpha.24
 
 - Discover public Bluesky links automatically when a moderator opens an episode. Keep curator approval and anonymous visibility checks.

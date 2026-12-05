@@ -46,7 +46,8 @@ function attributes(tag) {
 }
 
 async function checkCard(origin, agent, platform) {
-  const canonical = `${origin}${episodePath}`;
+  const { episode } = await json(`${origin}/api${episodePath}`);
+  const canonical = `${origin}${episode?.canonicalPath ?? episodePath}`;
   const html = await (await get(canonical, 'text/html', agent)).text();
   const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head\s*>/i)?.[1] ?? '';
   const tags = Array.from(head.matchAll(/<(?:link|meta)\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi), ([tag]) => attributes(tag));

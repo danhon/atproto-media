@@ -79,7 +79,7 @@ function publicGet(url, options) {
   assert.equal(new URL(url).protocol, 'https:');
   const headers = new Headers(options?.headers);
   assert.equal(headers.has('Authorization') || headers.has('Cookie'), false);
-  return fetch(url, { ...options, headers, redirect: 'error', method: 'GET', credentials: 'omit',
+  return fetch(url, { ...options, headers, redirect: options?.redirect ?? 'error', method: 'GET', credentials: 'omit',
     cache: 'no-store', signal: options?.signal ?? AbortSignal.timeout(15000) });
 }
 
@@ -122,11 +122,18 @@ async function readLive() {
 }
 
 async function checkWeb(get) {
+  const { episode } = await (await get('/api' + episodePath)).json();
+  const canonicalPath = episode.canonicalPath ?? episodePath;
+  if (canonicalPath !== episodePath) {
+    const alias = await get(episodePath, { redirect: 'manual' });
+    assert.equal(alias.status, 308);
+    assert.equal(alias.headers.get('location'), canonicalPath);
+  }
   const links = [[episodeUrl, 'episode-page'], [bbcUrl, 'bbc'], [playerUrl, 'bbc']];
   const requests = [
     ['/catalog/show/' + productionKey, showUri],
     ['/catalog/episode/' + specialKey, specialUri],
-    [episodePath, `<link rel="canonical" href="${episodeUrl}">`],
+    [canonicalPath, `<link rel="canonical" href="${publicOrigin}${canonicalPath}">`],
     ['/api' + episodePath, null],
     ...links.map(([url, source]) => [`/api/resolve?${new URLSearchParams({ url })}`, source]),
     ...[storyUrl, tvmazeUrl].map(url => [`/api/resolve?${new URLSearchParams({ url })}`, 'unresolved']),
@@ -276,7 +283,7 @@ async function checkLocal(path, live) {
     fetchImpl: fetchPost, staticInspector: async () => false });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  const get = route => fetch(`http://127.0.0.1:${server.address().port}${route}`);
+  const get = (route, options) => fetch(`http://127.0.0.1:${server.address().port}${route}`, options);
   try {
     const routes = await checkWeb(get);
     assert.ok((await (await get(episodePath)).text()).includes(`href="${url}"`), 'Existing post link remains attached');
@@ -305,7 +312,7 @@ async function checkConflicts(path, before, source, initial) {
 }
 
 const [liveBefore, publicRoutes] = await Promise.all([
-  readLive(), checkWeb(path => publicGet(publicOrigin + path)), verifyProviderLink(),
+  readLive(), checkWeb((path, options) => publicGet(publicOrigin + path, options)), verifyProviderLink(),
 ]);
 console.log(JSON.stringify({ phase: 'live-before', head: liveBefore.head,
   records: Object.values(liveBefore.records).map(({ uri, cid }) => ({ uri, cid })), routes: publicRoutes }));
@@ -341,7 +348,7 @@ try {
   await rm(temp, { recursive: true });
 }
 
-const [liveAfter, afterRoutes] = await Promise.all([readLive(), checkWeb(path => publicGet(publicOrigin + path))]);
+const [liveAfter, afterRoutes] = await Promise.all([readLive(), checkWeb((path, options) => publicGet(publicOrigin + path, options))]);
 assert.deepEqual(liveAfter.records, liveBefore.records);
 assert.deepEqual(afterRoutes, publicRoutes);
 console.log(JSON.stringify({ phase: 'live-after', head: liveAfter.head, targets: 'absent', legacyChanged: 0, routesChanged: 0 }));

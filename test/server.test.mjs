@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { once } from 'node:events';
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { openStore } from '../src/store.mjs';
 import { createEpisodeServer } from '../src/server.mjs';
@@ -25,7 +25,7 @@ async function pilot(t, options = {}) {
     await new Promise(resolve => server.close(resolve));
     store.close();
   });
-  return { origin };
+  return { origin, store };
 }
 
 function browser(origin) {
@@ -86,6 +86,58 @@ test('Neuromancer club has a public calendar and ten scheduled episode discussio
   const thread = await fetch(origin + path + '/episodes/2');
   assert.equal(thread.status, 200);
   assert.match(await thread.text(), /Sign in to open the club discussion/);
+});
+
+test('TV Club public and preview hosts preserve the old OAuth client and published invite links', async t => {
+  const clubOrigin = 'https://tvclub.example';
+  const clubPreviewOrigin = 'https://tvclub.preview.example';
+  const path = '/clubs/neuromancer';
+  const oldClient = { client_id: `https://media.example${path}/oauth-client-metadata.json` };
+  const newClient = { client_id: `${clubOrigin}${path}/oauth-client-metadata.json` };
+  const attempt = 'a'.repeat(64);
+  const authority = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const { origin, store } = await pilot(t, {
+    origin: 'https://media.example',
+    clubOrigin, clubPreviewOrigin,
+    clubSpace: { authority, read: async () => ({ state: 'ready' }), oauth: {
+      clientMetadata: oldClient,
+      matchesBrowserState: async (state, id) => state === 'old-state' && id === attempt,
+      client: { callback: async () => ({ state: attempt, session: { did: authority } }) },
+    } },
+    tvClubSpace: { oauth: { clientMetadata: newClient } },
+  });
+  const atHost = (hostname, route, method = 'GET', cookie = '') => new Promise((resolve, reject) => {
+    const req = request(origin + route, { method, headers: { Host: hostname, Cookie: cookie } }, response => {
+      response.setEncoding('utf8');
+      let body = '';
+      response.on('data', chunk => { body += chunk; });
+      response.on('end', () => resolve({ status: response.statusCode, location: response.headers.location,
+        cookie: response.headers['set-cookie']?.[0].split(';')[0], body }));
+      response.on('error', reject);
+    });
+    req.on('error', reject);
+    req.end();
+  });
+  const invite = path + '/episodes/1?invite=true';
+  assert.equal((await atHost('media.example', invite, 'HEAD')).location, clubOrigin + invite);
+  assert.deepEqual(JSON.parse((await atHost('media.example', path + '/oauth-client-metadata.json')).body), oldClient);
+  assert.deepEqual(JSON.parse((await atHost('tvclub.example', path + '/oauth-client-metadata.json')).body), newClient);
+  assert.equal((await atHost('tvclub.preview.example', invite)).location, clubOrigin + invite);
+  assert.equal((await atHost('tvclub.preview.example', path + '/oauth/callback?code=fixture')).status, 404);
+  assert.equal((await atHost('tvclub.preview.example', path + '/login', 'POST')).status, 404);
+  assert.equal((await atHost('tvclub.example', '/')).location, path);
+  const episode = await atHost('tvclub.example', invite);
+  assert.equal(episode.status, 200);
+  assert.ok(episode.body.includes(`rel="canonical" href="${clubOrigin}${path}/episodes/1"`));
+  assert.equal((await atHost('tvclub.example', '/shows')).location, 'https://media.example/shows');
+  assert.match((await atHost('tvclub.example', path + '/releases.ics')).body, /UID:neuromancer-release-1@media.example/);
+  store.set('club-browser', attempt, { id: attempt });
+  const callback = await atHost('media.example', path + '/oauth/callback?state=old-state', 'GET', `media_club=${attempt}`);
+  assert.equal(callback.status, 303);
+  assert.equal(callback.location, path);
+  const legacySession = await atHost('media.example', path, 'GET', callback.cookie);
+  assert.equal(legacySession.status, 200);
+  assert.ok(legacySession.body.includes(`rel="canonical" href="${clubOrigin}${path}"`));
 });
 
 test('calendar events describe individual episodes and preserve the precision of the release evidence', async t => {
@@ -402,7 +454,8 @@ test('guests get a canonical share card, source links and ten Widow’s Bay page
     const id = `widows-bay-s01e${String(number).padStart(2, '0')}`;
     const episode = await guest.page(`/episodes/${id}`);
     assert.equal(episode.response.status, 200);
-    assert.ok(episode.html.includes(`${origin}/episodes/${id}`));
+    assert.match(episode.response.url, /\/shows\/widows-bay\/episodes\//);
+    assert.ok(episode.html.includes(`rel="canonical" href="${episode.response.url}"`));
     const link = /href="(https:\/\/tv\.apple\.com\/us\/episode\/[^\"]+)"/.exec(episode.html)?.[1];
     assert.ok(link, `missing Apple watch link for ${id}`);
     watchLinks.add(link);
@@ -458,10 +511,10 @@ test('franchise episode aliases preserve stable shares and resolve only in the c
   const path = '/franchises/whoniverse/series/doctor-who-2023/seasons/1/episodes/73-yards';
   const response = await fetch(origin + path + '?from=franchise', { redirect: 'manual' });
   assert.equal(response.status, 308);
-  assert.equal(response.headers.get('location'), '/episodes/73-yards?from=franchise');
+  assert.equal(response.headers.get('location'), '/shows/doctor-who-2023/episodes/73-yards?from=franchise');
   const head = await fetch(origin + '/series/widows-bay/seasons/1/episodes/2', { method: 'HEAD', redirect: 'manual' });
   assert.equal(head.status, 308);
-  assert.equal(head.headers.get('location'), '/episodes/widows-bay-s01e02');
+  assert.equal(head.headers.get('location'), '/shows/widows-bay/episodes/lodging');
   assert.equal((await fetch(origin + path.replace('/seasons/1/', '/seasons/2/'))).status, 404);
   assert.equal((await fetch(origin + path.replace('/whoniverse/', '/star-trek/'))).status, 404);
   const resolve = url => fetch(origin + '/api/resolve?' + new URLSearchParams({ url }));
@@ -469,13 +522,15 @@ test('franchise episode aliases preserve stable shares and resolve only in the c
   assert.equal(resolved.episode.uri, `at://${catalogDid}/${mediaCollections.episode}/doctor-who-2024-73-yards`);
   assert.equal((await resolve('https://other.example' + path)).status, 404);
   const canonical = await (await fetch(origin + '/episodes/73-yards')).text();
-  assert.ok(canonical.includes(`rel="canonical" href="${origin}/episodes/73-yards"`));
-  assert.match(canonical, /href="\/catalog\/franchise\/whoniverse"/);
+  assert.ok(canonical.includes(`rel="canonical" href="${origin}/shows/doctor-who-2023/episodes/73-yards"`));
+  assert.match(canonical, /href="\/franchises\/whoniverse"/);
   const starTrek = await (await fetch(origin + '/franchises/star-trek')).text();
   assert.match(starTrek, /Star Trek: Short Treks/);
   assert.match(starTrek, /Star Trek: very Short Treks/);
-  assert.match(starTrek, /Section 31/);
-  assert.match(starTrek, /Star Trek: Khan/);
+  assert.doesNotMatch(starTrek, /Section 31|Star Trek: Khan/);
+  const archive = await (await fetch(origin + '/catalog/franchise/star-trek')).text();
+  assert.match(archive, /Section 31/);
+  assert.match(archive, /Star Trek: Khan/);
 });
 
 test('owned episode URLs outrank external claims in the resolver and the discussion queue', async t => {
@@ -514,10 +569,10 @@ test('the full app homepage stays at root and links to all eight Blade Runner ep
   const { origin } = await pilot(t, { catalogDid });
   const home = await fetch(origin, { redirect: 'manual' });
   assert.equal(home.status, 200);
-  assert.match(await home.text(), /href="\/catalog\/show\/blade-runner-2099"/);
+  assert.match(await home.text(), /href="\/shows\/blade-runner-2099"/);
   const season = await fetch(`${origin}/catalog/show/blade-runner-2099/season/1`);
   assert.equal(season.status, 200);
-  const paths = Array.from((await season.text()).matchAll(/href="(\/episodes\/blade-runner-2099-[^"]+)"/g), match => match[1]);
+  const paths = Array.from((await season.text()).matchAll(/href="(\/shows\/blade-runner-2099\/episodes\/[^"]+)"/g), match => match[1]);
   assert.equal(new Set(paths).size, 8);
   for (const path of paths) {
     const episode = await fetch(origin + path);
@@ -537,12 +592,12 @@ test('television fixtures are browsable and keep original, remake and crossover 
 
   const battlestar = await (await get('/catalog/franchise/battlestar-galactica')).text();
   for (const key of ['battlestar-galactica-1978', 'battlestar-galactica-2003-miniseries', 'battlestar-galactica-2004']) {
-    assert.ok(battlestar.includes(`/catalog/show/${key}`));
+    assert.ok(battlestar.includes(`/shows/${key}`));
     assert.equal(byKey.get(key).$type, mediaCollections.series);
   }
   const power = await (await get('/catalog/franchise/power-rangers')).text();
-  assert.match(power, /href="\/catalog\/show\/power-rangers-dino-fury"/);
-  assert.doesNotMatch(power, /href="\/catalog\/show\/kishiryu-sentai-ryusoulger"/);
+  assert.match(power, /href="\/shows\/power-rangers-dino-fury"/);
+  assert.doesNotMatch(power, /href="\/shows\/kishiryu-sentai-ryusoulger"/);
   assert.equal(byKey.get('power-rangers-dino-fury-season-1').number, 1);
   assert.equal(byKey.get('mighty-morphin-power-rangers-once-and-always').seasonUri, undefined);
 
@@ -554,10 +609,11 @@ test('television fixtures are browsable and keep original, remake and crossover 
   const path = '/catalog/show/the-simpsons/season/36/episode/5';
   const alias = await fetch(origin + path, { redirect: 'manual' });
   assert.equal(alias.status, 308);
-  const canonical = '/episodes/the-simpsons-tvmaze-3034363';
+  const canonical = '/shows/the-simpsons/episodes/treehouse-of-horror-xxxv';
   assert.equal(alias.headers.get('location'), canonical);
   const resolved = await (await get('/api/resolve?' + new URLSearchParams({ url: origin + path }))).json();
-  assert.equal(resolved.episode.path, canonical);
+  assert.equal(resolved.episode.canonicalPath, canonical);
+  assert.equal(resolved.episode.path, '/episodes/the-simpsons-tvmaze-3034363');
   assert.equal(resolved.episode.episodeNumber, 5);
   const crossover = byKey.get('the-simpsons-disney-plus-3ffb8049-a23a-4251-b0f6-8a70386919e2');
   assert.ok(crossover.seriesUri.endsWith('/the-simpsons'));

@@ -15,7 +15,7 @@ function sdkStore(store, namespace, ttl = null) {
   };
 }
 
-export async function buildAtproto({ origin, privateJwk, store, watchSupport, watchCheck = false, clubAuthority }) {
+export async function buildAtproto({ origin, privateJwk, store, watchSupport, watchCheck = false, clubAuthority, separateClubOrigin = false }) {
   const prefix = clubAuthority ? clubPath : watchCheck ? '/watch-check' : '';
   const clubPermission = `space:${clubSpaceType}?skey=${clubSpaceKey}&collection=${clubPostCollection}&action=read&action=create`;
   const memberScope = clubAuthority ? `atproto ${clubPermission}&authority=${encodeURIComponent(clubAuthority)}` : null;
@@ -46,13 +46,15 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport, wa
     throw new Error('AT_OAUTH_PRIVATE_JWK must be a private ES256 JWK with a key ID');
   }
   const key = await JoseKey.fromJWK(jwk);
-  const stateStore = sdkStore(store, clubAuthority ? 'club-oauth-state' : watchCheck ? 'watch-check-oauth-state' : 'oauth-state', 10 * 60 * 1000);
+  const namespace = clubAuthority ? (separateClubOrigin ? 'tvclub-oauth' : 'club-oauth')
+    : watchCheck ? 'watch-check-oauth' : 'oauth';
+  const stateStore = sdkStore(store, `${namespace}-state`, 10 * 60 * 1000);
   const client = new NodeOAuthClient({
     clientMetadata,
     keyset: new Keyset([key]),
     requestLock: requestLocalLock,
     stateStore,
-    sessionStore: sdkStore(store, clubAuthority ? 'club-oauth-session' : watchCheck ? 'watch-check-oauth-session' : 'oauth-session'),
+    sessionStore: sdkStore(store, `${namespace}-session`),
   });
   const jwks = { keys: [{ kty, crv, x, y, kid, alg: 'ES256', use: 'sig' }] };
   return {

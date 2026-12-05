@@ -105,28 +105,29 @@ function replyList(replies, canModerate, fields) {
 
 function relatedEpisodeList(episodes, episode, slug) {
   const siblings = episodes.filter((item) => item.slug && item.slug !== slug &&
-    (!item.seriesTitle || item.seriesTitle === episode.seriesTitle));
+    (item.seriesKey && episode.seriesKey ? item.seriesKey === episode.seriesKey
+      : !item.seriesTitle || item.seriesTitle === episode.seriesTitle));
   if (!siblings.length) return '';
   const nearby = siblings.length <= 24 ? siblings : siblings
     .filter(item => item.seasonNumber === episode.seasonNumber).slice(0, 24);
 
   return `<section class="utility" aria-labelledby="other-episodes">
     <h2 id="other-episodes">More ${escapeHtml(episode.seriesTitle)}</h2>
-    <ul class="episode-list">${nearby.map((item) => `<li><a href="${episodePath(item.slug)}">${escapeHtml(item.title)}</a></li>`).join('')}</ul>
+    <ul class="episode-list">${nearby.map((item) => `<li><a href="${escapeHtml(item.canonicalPath ?? episodePath(item.slug))}">${escapeHtml(item.title)}</a></li>`).join('')}</ul>
     ${siblings.length > nearby.length ? '<a href="/catalog">Browse the full catalog</a>' : ''}
   </section>`;
 }
 
 function showNavigation(episodes, currentShow) {
   const firstEpisodes = new Map();
-  for (const { slug, seriesTitle } of episodes) {
-    if (slug && seriesTitle && !firstEpisodes.has(seriesTitle)) firstEpisodes.set(seriesTitle, slug);
+  for (const { slug, seriesTitle, canonicalPath } of episodes) {
+    if (slug && seriesTitle && !firstEpisodes.has(seriesTitle)) firstEpisodes.set(seriesTitle, canonicalPath ?? episodePath(slug));
   }
   if (firstEpisodes.size < 2) return '';
-  if (firstEpisodes.size > 8) return '<nav class="show-nav" aria-label="Shows"><a href="/catalog">Browse all shows</a></nav>';
+  if (firstEpisodes.size > 8) return '<nav class="show-nav" aria-label="Shows"><a href="/shows">Browse all shows</a></nav>';
 
-  const links = Array.from(firstEpisodes, ([title, slug]) =>
-    `<a href="${episodePath(slug)}"${title === currentShow ? ' aria-current="true"' : ''}>${escapeHtml(title)}</a>`).join('');
+  const links = Array.from(firstEpisodes, ([title, path]) =>
+    `<a href="${escapeHtml(path)}"${title === currentShow ? ' aria-current="true"' : ''}>${escapeHtml(title)}</a>`).join('');
   return `<nav class="show-nav" aria-label="Shows">${links}</nav>`;
 }
 
@@ -151,7 +152,7 @@ export function renderEpisodePage({
   reviewQueue = [], moderationEntries = [], canModerate = false, browseLinks = [], automaticReview = false,
 } = {}) {
   const slug = episode.slug || episode.id || '73-yards';
-  const canonical = new URL(episodePath(slug), origin).href;
+  const canonical = new URL(episode.canonicalPath ?? episodePath(slug), origin).href;
   const fields = contextInputs(slug, csrfToken);
   const title = `${episode.title} · ${episode.seriesTitle}`;
   const metadataDescription = `Find and join discussions about ${episode.title} from ${episode.seriesTitle}.`;
