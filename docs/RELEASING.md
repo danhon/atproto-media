@@ -10,6 +10,8 @@ Once a Lexicon has been published, preserve backwards compatibility as specified
 
 For each schema change, archive the prior and target schema profiles, test both reader generations, and record supported exports and any lossy or unsupported cases. Use a reviewed migration plan for crosswalks and new writes. Keep the existing namespace records available through the transition. [Evolution, migration, and export specification](../public/docs/evolution.md)
 
+Use the existing catalog publisher for create-only plans. It refuses to replace a different value at an existing key. A correction or migration that updates records needs an explicit plan for the owning repository, guarded writes, and a reread of the affected addresses. Rehearse the smallest representative batch and rerun its dry run after verification. [Choosing a migration for a change](../public/docs/evolution.md#choosing-a-migration-for-a-change)
+
 ## First catalog publication
 
 The catalog account is `media.verylittlegravitas.com` (`did:plc:3hadxdhrffrhzzbgki2tqty5`). Its current PDS is `https://cordyceps.us-west.host.bsky.network`. The account can change handles or PDS without changing its DID-based record addresses. The Lexicon authority is `_lexicon.media.verylittlegravitas.com`, with TXT value `did=did:plc:3hadxdhrffrhzzbgki2tqty5`. The publisher checks the current DID document, handle, DNS authority, expected PDS, and active repository before use.
