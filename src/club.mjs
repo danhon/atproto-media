@@ -121,8 +121,8 @@ export function renderClubMessageField() {
 }
 
 export function renderClubRelease(date, releases) {
-  return `<li class="club-release"><time datetime="${escape(date)}">${dateText(date)}</time><div>${releases.map(({ path, label }) =>
-    `<span><a href="${escape(path)}">${escape(label)}</a> <a class="club-event-link" href="${escape(path)}/event.json" aria-label="ATProto event for ${escape(label)}">Event</a></span>`).join('')}</div></li>`;
+  return `<li class="club-release"><time datetime="${escape(date)}">${dateText(date)}</time><div>${releases.map(({ path, label, eventPath = `${path}/event.json` }) =>
+    `<span><a href="${escape(path)}">${escape(label)}</a> <a class="club-event-link" href="${escape(eventPath)}" aria-label="ATProto event for ${escape(label)}">Event</a></span>`).join('')}</div></li>`;
 }
 
 export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, csrf, viewer, host, access, spaceUri, event, status = '', today = new Date().toISOString().slice(0, 10) }) {

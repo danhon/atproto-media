@@ -63,11 +63,23 @@ test('pattern reference uses shared app styles and a local account picker fixtur
   assert.match(html, /data-actor-source="\/docs\/patterns\/accounts"/);
   assert.match(html, /<dialog\b/);
   assert.doesNotMatch(html, /action="\/clubs\//);
+  assert.doesNotMatch(html, /href="\/clubs\//);
+  assert.ok(html.includes('<a href="#discussion-example">Episode 1</a>'));
+  assert.ok(html.includes('<a href="#episode-two-discussion">Episode 2</a>'));
+  assert.match(html, /id="episode-two-discussion"><h3>Episode 2 discussion<\/h3>/);
+  for (const [, id] of html.matchAll(/href="#([\w-]+)"/g)) assert.ok(html.includes(`id="${id}"`), id);
   for (const asset of ['/catalog.css', '/club.css', '/patterns.css', '/actor-picker.css', '/actor-picker.js', '/pattern-library.css', '/pattern-library.js']) {
     assert.equal((await fetch(origin + asset)).status, 200, asset);
   }
   const matches = await fetch(origin + '/docs/patterns/accounts?q=morgan');
-  assert.deepEqual((await matches.json()).actors.map(actor => actor.handle), ['morgan.example', 'morgan-fan.example']);
+  const { actors } = await matches.json();
+  assert.deepEqual(actors.map(actor => actor.handle), ['morgan.example', 'morgan-fan.example']);
+  const photo = await fetch(origin + actors[0].avatar);
+  assert.equal(photo.status, 200);
+  assert.equal(photo.headers.get('content-type'), 'image/jpeg');
+  assert.equal((await fetch(origin + actors[1].avatar)).status, 404);
+  const handleOnly = await fetch(origin + '/docs/patterns/accounts?q=night');
+  assert.equal((await handleOnly.json()).actors[0].avatar, undefined);
   assert.deepEqual(await (await fetch(origin + '/docs/patterns/accounts?q=missing')).json(), { actors: [] });
   assert.equal((await fetch(origin + '/docs/patterns/accounts?q=offline')).status, 503);
 });

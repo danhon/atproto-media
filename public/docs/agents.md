@@ -4,7 +4,7 @@ Version {{VERSION}}. [Human interoperability docs]({{ORIGIN}}/docs) · [Lexicon 
 
 Use the extensionless guide URLs for browser reading and the `.md` URLs for Markdown. The discovery index at `/llms.txt` links directly to the machine-readable resources. [Agent discovery index]({{ORIGIN}}/llms.txt)
 
-When a person needs to find a Bluesky account, offer typeahead suggestions and an exact identifier field. Verify identity when the person signs in or changes access.
+When a person needs to find a Bluesky account, offer typeahead suggestions and an exact identifier field. Show the full handle and an optional avatar from the allowed Bluesky image service. Keep the handle usable when the name or image is missing. Verify identity when the person signs in or changes access.
 
 Use the club’s stable discussion keys for Space posts. Public topic pages can show the opening prompt. Check Space access before reading or writing messages and report when a bounded read may have omitted history. [TV club and Space guide]({{ORIGIN}}/docs/club.md)
 

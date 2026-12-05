@@ -2,8 +2,8 @@ import { renderActorPicker } from './actor-picker.mjs';
 import { renderClubHero, renderClubMessageField, renderClubMessages, renderClubRelease } from './club.mjs';
 
 const previewAccounts = [
-  { handle: 'morgan.example', displayName: 'Morgan Lee' },
-  { handle: 'morgan-fan.example', displayName: 'Morgan Lee' },
+  { handle: 'morgan.example', displayName: 'Morgan Lee', avatar: '/docs/patterns/earth.jpg' },
+  { handle: 'morgan-fan.example', displayName: 'Morgan Lee', avatar: '/docs/patterns/unavailable.jpg' },
   { handle: 'avery.example', displayName: 'Avery Chen' },
   { handle: 'night-watch.example', displayName: '' },
 ];
@@ -58,8 +58,9 @@ export function renderPatternLibrary() {
       <div class="ui-field"><label for="example-link">Club link</label><input class="ui-input" id="example-link" type="url" value="tv-club.example" aria-invalid="true" aria-describedby="link-error"><p class="ui-error" id="link-error">Enter a complete URL starting with https://.</p></div>
     </div>
     <div class="ui-card pattern-stack"><h3>Account autocomplete</h3>
-      <p>Try <strong>Morgan</strong> for matching display names or <strong>night</strong> for a handle-only account. These fixture accounts use the initials shown when a profile photo is missing. Try <strong>missing</strong> for no matches or <strong>offline</strong> for an unavailable search.</p>
+      <p>Try <strong>Morgan</strong> for matching display names with a loaded photo and a failed photo. Try <strong>night</strong> for a handle-only account, <strong>missing</strong> for no matches, or <strong>offline</strong> for an unavailable search.</p>
       ${renderActorPicker({ id: 'pattern-account', name: 'member', label: 'Member account', allowDid: true, fixture: true })}
+      <p class="ui-help">Example avatar photo by the Apollo 17 crew. <a href="https://images.nasa.gov/details/as17-148-22727">NASA image archive</a></p>
     </div>
     <div class="ui-card pattern-stack"><h3>Cards, lists, badges, and avatars</h3><ul class="pattern-members">
       <li><span class="ui-avatar" aria-hidden="true">ML</span><span><strong>Morgan Lee</strong><br><span class="ui-help">@morgan.example</span></span><span class="ui-badge">Member</span></li>
@@ -73,7 +74,7 @@ export function renderPatternLibrary() {
     <div class="ui-card pattern-stack"><h3>Notices</h3><p class="ui-notice">Keep spoilers to this episode and earlier episodes.</p><p class="ui-notice ui-notice--success">Member access granted.</p><p class="ui-notice ui-notice--error">The change couldn’t be confirmed. Check member access before retrying.</p></div>
     <div class="ui-card pattern-stack"><h3>Loading and empty states</h3><p class="ui-notice">Checking Space access…</p>${renderClubMessages([])}</div>
     <div class="ui-card pattern-stack"><h3>Destructive confirmation</h3><p>Name the affected account, explain the consequence, and keep cancel easy to reach.</p>
-      <div><button class="ui-button ui-button--danger" type="button" data-pattern-dialog="revoke-demo">Review removal</button></div><p role="status" id="removal-result"></p>
+      <div><button class="ui-button ui-button--danger" type="button" data-pattern-dialog="revoke-demo" data-pattern-result="removal-result">Review removal</button></div><p role="status" id="removal-result"></p>
       <dialog class="ui-dialog" id="revoke-demo" aria-labelledby="revoke-title" aria-describedby="revoke-details">
         <h3 id="revoke-title">Revoke Morgan’s access?</h3><p id="revoke-details">@morgan.example will lose access to the club discussion and can no longer post.</p>
         <form class="ui-actions" method="dialog"><button class="ui-button ui-button--quiet" value="cancel" autofocus>Cancel</button><button class="ui-button ui-button--danger" value="revoke">Revoke access</button></form>
@@ -85,14 +86,21 @@ export function renderPatternLibrary() {
   ${exampleHero}
   <div class="pattern-grid">
     <div class="ui-card pattern-stack" id="release-example"><h3>Release row</h3><ol class="record-list">${renderClubRelease('2027-01-22', [
-      { path: '/clubs/neuromancer/episodes/1', label: 'Episode 1' },
-      { path: '/clubs/neuromancer/episodes/2', label: 'Episode 2' },
-    ])}</ol></div>
+      { path: '#discussion-example', eventPath: '#event-example', label: 'Episode 1' },
+      { path: '#episode-two-discussion', eventPath: '#episode-two-event', label: 'Episode 2' },
+    ])}</ol><ul>
+      <li id="event-example">Episode 1 availability begins January 22, 2027.</li>
+      <li id="episode-two-event">Episode 2 availability begins January 22, 2027.</li>
+    </ul></div>
     <div class="ui-card pattern-stack" id="access-example"><h3>Club access</h3><p><span class="ui-badge">Invitation required</span> Ask the host to invite the account you used to sign in.</p><p><span class="ui-badge">Club access confirmed</span> Choose a discussion to read and post.</p><p><span class="ui-badge">Space ready</span> Invite people by account.</p></div>
     <div class="ui-card pattern-stack"><h3>Membership controls</h3><p>Grant access before sharing the club link.</p><div class="ui-actions">
-      <a class="ui-button" href="#pattern-account">Find a member</a><button class="ui-button ui-button--quiet" type="button" data-pattern-dialog="revoke-demo">Review removal</button></div></div>
-    <div class="ui-card pattern-stack"><h3>Discussion</h3><p class="ui-notice">Keep episode and book spoilers out of Introductions.</p>
-      ${renderClubMessages([{ author: 'morgan.example', createdAt: '2026-12-05T12:00:00Z', text: 'I’m here for the first watch. Hello, everyone!' }])}
+      <a class="ui-button" href="#pattern-account">Find a member</a><button class="ui-button ui-button--quiet" type="button" data-pattern-dialog="revoke-demo" data-pattern-result="member-removal-result">Review removal</button></div><p role="status" id="member-removal-result"></p></div>
+    <div class="ui-card pattern-stack" id="discussion-example"><h3>Episode 1 discussion</h3><p class="ui-notice">Keep spoilers to Episode 1.</p>
+      ${renderClubMessages([{ author: 'morgan.example', createdAt: '2027-01-22T12:00:00Z', text: 'What did everyone think of the opening?' }])}
+      ${renderClubMessageField()}<div><button class="ui-button" type="button" disabled>Post to the Space</button></div>
+    </div>
+    <div class="ui-card pattern-stack" id="episode-two-discussion"><h3>Episode 2 discussion</h3><p class="ui-notice">Keep spoilers to Episode 2 and earlier episodes.</p>
+      ${renderClubMessages([])}
       ${renderClubMessageField()}<div><button class="ui-button" type="button" disabled>Post to the Space</button></div>
     </div>
   </div>

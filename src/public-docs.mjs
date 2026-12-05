@@ -21,6 +21,7 @@ const staticDocs = new Map([
   ['/docs/examples/feed.png', ['docs/examples/feed.png', 'image/png']],
   ['/docs/examples/mock.css', ['docs/examples/mock.css', 'text/css; charset=utf-8']],
   ['/docs/examples/mock.html', ['docs/examples/mock.html', 'text/html; charset=utf-8']],
+  ['/docs/patterns/earth.jpg', ['docs/patterns/earth.jpg', 'image/jpeg']],
   ['/docs/tools/openapi.json', ['docs/tools/openapi.json', 'application/json; charset=utf-8']],
   ['/llms.txt', ['llms.txt', 'text/plain; charset=utf-8', true]],
 ]);
