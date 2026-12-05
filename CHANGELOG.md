@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.19
+
+- Give the club a full-width landing page and a host editor for its title, invitation, and optional uploaded cover. Use a solid background by default and include uploaded artwork in share previews.
+
 ## 0.1.0-alpha.18
 
 - Guide club hosts through Space setup, member invitations, and link sharing. Tell signed-in viewers when an invitation or renewed authorization is required.

@@ -1,6 +1,6 @@
 {
   "name": "atproto-media",
-  "version": "0.1.0-alpha.18",
+  "version": "0.1.0-alpha.19",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -23,6 +23,7 @@
     "@atproto/lex-document": "0.2.0",
     "@atproto/lex-space": "0.1.0",
     "@atproto/oauth-client-node": "0.5.23",
-    "markdown-it": "15.0.3"
+    "markdown-it": "15.0.3",
+    "sharp": "0.35.6"
   }
 }

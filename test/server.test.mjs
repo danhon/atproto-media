@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { openStore } from '../src/store.mjs';
 import { createEpisodeServer } from '../src/server.mjs';
 import { buildBackfillRecords, resolveEpisodeLink } from '../src/media.mjs';
@@ -37,9 +38,11 @@ function browser(origin) {
       return { response, html };
     },
     async post(path, form) {
+      const data = form instanceof FormData ? form : new URLSearchParams({ _csrf: csrf, episode: '73-yards', ...form });
+      if (form instanceof FormData) data.set('_csrf', csrf);
       const response = await fetch(`${origin}${path}`, {
         method: 'POST', redirect: 'manual', headers: { cookie, origin },
-        body: new URLSearchParams({ _csrf: csrf, episode: '73-yards', ...form }),
+        body: data,
       });
       if (response.headers.has('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0];
       return response;
@@ -54,6 +57,9 @@ test('Neuromancer club has a public calendar and ten scheduled episode discussio
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /Neuromancer TV Club/);
+  assert.match(html, /class="club-hero"/);
+  assert.match(html, /property="og:title" content="Neuromancer TV Club"/);
+  assert.doesNotMatch(html, /property="og:image"/);
   assert.match(html, /datetime="2027-01-22"/);
   assert.match(html, /datetime="2027-03-19"/);
   assert.match(html, /ym2z4w07kwsi1wywwxtyckr/);
@@ -193,6 +199,46 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.match(hostPage, /Space ready/);
   assert.match(hostPage, /<input[^>]+name="member"[^>]+data-actor-query/);
   assert.ok(hostPage.includes(`value="${origin}${path}"`));
+  const editorPath = path + '/appearance';
+  assert.equal((await fan.page(editorPath)).response.status, 403);
+  const editor = await otherBrowser.page(editorPath);
+  assert.equal(editor.response.status, 200);
+  assert.match(editor.html, /multipart\/form-data/);
+  const revision = html => /name="revision" value="([^"]*)"/.exec(html)[1];
+  const form = new FormData();
+  form.set('revision', revision(editor.html));
+  form.set('title', 'A <Neuromancer> Watch Club');
+  form.set('invitation', 'Watch an episode when you can. Then come talk about it.');
+  form.set('coverMode', 'keep');
+  form.set('alt', 'Rail tracks over a rain-soaked city');
+  form.set('image', new Blob([await readFile(new URL('../public/docs/examples/compose.png', import.meta.url))], { type: 'image/png' }), 'arbitrary.png');
+  assert.equal((await fan.post(editorPath, form)).status, 403);
+  assert.equal((await otherBrowser.post(editorPath, form)).status, 303);
+  assert.equal((await otherBrowser.post(editorPath, form)).status, 409);
+  const guest = browser(origin);
+  const customized = (await guest.page(path)).html;
+  assert.match(customized, /A &lt;Neuromancer&gt; Watch Club/);
+  assert.match(customized, /Watch an episode when you can/);
+  assert.match(customized, /alt="Rail tracks over a rain-soaked city"/);
+  const cover = /property="og:image" content="([^"]+)"/.exec(customized)[1];
+  const image = await fetch(cover);
+  assert.match(image.headers.get('content-type'), /^image\/jpeg/);
+  assert.equal(Buffer.from(await image.arrayBuffer()).subarray(0, 2).toString('hex'), 'ffd8');
+  assert.doesNotMatch(customized, /Edit club page|arbitrary\.png/);
+  const next = await otherBrowser.page(editorPath);
+  form.set('revision', revision(next.html));
+  form.set('image', new Blob(['<svg/>'], { type: 'image/png' }), 'fake.png');
+  const rejected = await otherBrowser.post(editorPath, form);
+  assert.equal(rejected.status, 400);
+  assert.match(await rejected.text(), /Choose a readable JPEG, PNG, or WebP/);
+  assert.match((await guest.page(path)).html, /A &lt;Neuromancer&gt; Watch Club/);
+  const fallback = new FormData();
+  for (const [key, value] of Object.entries({
+    title: 'Neuromancer TV Club', invitation: 'Come discuss the show.', revision: revision(next.html), coverMode: 'none',
+  })) fallback.set(key, value);
+  assert.equal((await otherBrowser.post(editorPath, fallback)).status, 303);
+  assert.doesNotMatch((await guest.page(path)).html, /property="og:image"/);
+  await otherBrowser.page(path);
   assert.equal((await otherBrowser.post(path + '/member', { member: 'member.example', action: 'invite' })).headers.get('location'), path + '?notice=invited');
   assert.match((await fan.page(path + '/kickoff')).html, /Post to the Space/);
   assert.equal((await fan.post(path + '/post', { topic: 'episode-11', text: 'wrong topic' })).status, 400);

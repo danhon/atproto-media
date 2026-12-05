@@ -20,8 +20,9 @@ import { bbcProgrammeLinks } from './bbc-programmes.mjs';
 import { checkPilotWatch, renderWatchCheck } from './watch-check.mjs';
 import { resolvePublisher } from './publisher-repo.mjs';
 import { documentation, version } from './public-docs.mjs';
-import { clubCalendar, clubPath, renderClub } from './club.mjs';
+import { clubCalendar, clubPath, renderClub, renderClubAppearance } from './club.mjs';
 import { clubTopic, clubTopicAt } from './club-topics.mjs';
+import { readClubAppearance, readClubAppearanceForm, saveClubAppearance } from './club-appearance.mjs';
 import { createClubSpace, isClubText } from './club-space.mjs';
 import { catalogEpisodeEvents, clubEpisodeEvents } from './episode-events.mjs';
 
@@ -37,6 +38,8 @@ const assets = new Map([
   ['/episode.js', 'text/javascript; charset=utf-8'],
   ['/actor-picker.js', 'text/javascript; charset=utf-8'],
   ['/actor-picker.css', 'text/css; charset=utf-8'],
+  ['/club.css', 'text/css; charset=utf-8'],
+  ['/club-appearance.js', 'text/javascript; charset=utf-8'],
   ['/og/73-yards.png', 'image/png'],
   ['/og/episode.png', 'image/png'],
 ]);
@@ -45,6 +48,7 @@ const clubActions = new Set(['login', 'logout', 'create', 'member', 'post']);
 const clubNotices = new Map([
   ['created', 'The invitation-only Space is ready.'], ['invited', 'Member access granted. Share the club link so they can sign in.'],
   ['revoked', 'Member access revoked.'], ['posted', 'Posted in the club Space.'],
+  ['appearance-saved', 'The public club page was updated.'],
   ['create-failed', 'Space setup could not be confirmed. Sign out and use Host sign-in to renew your permissions before trying again.'],
   ['member-failed', 'The membership change could not be confirmed. Check the account handle and Space status, then try again.'],
   ['post-failed', 'The Space could not confirm your post. Check the thread before trying again.'],
@@ -63,9 +67,10 @@ const messages = {
   'action-failed': 'Your request could not be completed. Please try again.',
 };
 
-function headers(res, live) {
+function headers(res, live, localImagePreview = false) {
   const loginDestinations = live ? "'self' https:" : "'self'";
-  res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action ${loginDestinations}; base-uri 'none'; frame-ancestors 'none'`);
+  const imageSources = localImagePreview ? "'self' blob:" : "'self'";
+  res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'self'; script-src 'self'; img-src ${imageSources}; connect-src 'self'; form-action ${loginDestinations}; base-uri 'none'; frame-ancestors 'none'`);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Cache-Control', 'private, no-store');
@@ -241,7 +246,32 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     const browser = readBrowser(req, store, clubBrowser);
     const viewer = browser?.viewer?.did;
     const host = Boolean(viewer && viewer === clubSpace?.authority);
+    if (action === 'appearance' && pathname === `${clubPath}/appearance`) {
+      if (!host) return send(res, 403, 'Only the club host can edit the page.', undefined, head);
+      const edit = (code, error = '', draft) => {
+        headers(res, live, true);
+        const appearance = readClubAppearance(store);
+        return send(res, code, renderClubAppearance({ appearance, csrf: browser.csrf, error, draft }), 'text/html; charset=utf-8', head);
+      };
+      if (req.method === 'GET' || head) return edit(200);
+      if (req.method !== 'POST') return send(res, 405, 'Use GET or POST.');
+      if (req.headers.origin !== origin) return send(res, 403, 'Club form expired.');
+      const form = await readClubAppearanceForm(req);
+      if (!form) return edit(400, 'Choose a cover up to 4 MB and submit the form again.');
+      if (!validCsrf(form.get('_csrf'), browser)) return send(res, 403, 'Club form expired.');
+      const result = await saveClubAppearance(store, form);
+      if (result.error) return edit(result.code, result.error, result.code === 400 ? form : undefined);
+      return redirect(res, `${clubPath}?notice=appearance-saved`);
+    }
     if (req.method === 'GET' || head) {
+      if (action === 'cover.jpg' && pathname === `${clubPath}/cover.jpg`) {
+        const appearance = readClubAppearance(store);
+        if (appearance.coverKind !== 'upload' || path.searchParams.get('v') !== appearance.cover.version) {
+          return send(res, 404, 'Cover not found.', undefined, head);
+        }
+        res.setHeader('Cache-Control', 'public, max-age=300');
+        return send(res, 200, head ? '' : Buffer.from(appearance.cover.bytes, 'base64'), 'image/jpeg', head);
+      }
       if (action === 'releases.ics') {
         res.setHeader('Content-Disposition', 'attachment; filename="neuromancer-tv-club.ics"');
         return send(res, 200, clubCalendar(origin, catalogDid), 'text/calendar; charset=utf-8', head);
@@ -275,8 +305,10 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         try { access = await clubSpace.read(viewer, topic?.key); }
         catch { access = { state: 'unavailable' }; }
       }
-      const status = viewer ? clubNotices.get(path.searchParams.get('notice')) : '';
-      return send(res, 200, renderClub({ origin, topic, canSignIn: Boolean(oauth), csrf: state?.csrf, viewer, host, access,
+      const notice = path.searchParams.get('notice');
+      const status = viewer && (notice !== 'appearance-saved' || host) ? clubNotices.get(notice) : '';
+      const appearance = readClubAppearance(store);
+      return send(res, 200, renderClub({ origin, topic, appearance, canSignIn: Boolean(oauth), csrf: state?.csrf, viewer, host, access,
         spaceUri: access?.posts && clubSpace.uri, event: clubEventsByPath.get(pathname), status }), 'text/html; charset=utf-8');
     }
     if (!oauth || req.method !== 'POST' || !clubActions.has(action)) return send(res, 404, 'Not found');

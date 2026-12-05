@@ -22,6 +22,12 @@ The sign-in and member controls search public Bluesky accounts as you type a nam
 
 Check with two accounts on Spaces-capable PDSes. Confirm that the guest and a signed-in uninvited account have no club messages. Invite the second account, have it post a throwaway message in the kickoff discussion, and verify that the host can read it from the other account’s Space repo. Revoke access and retest from a new request. Keep the original public schedule readable throughout. [Moderating Spaces](https://atproto.com/guides/moderating-spaces)
 
+## Edit the club page
+
+After host sign-in, select **Edit club page** to set the title and invitation. For a cover, upload a wide JPEG, PNG, or WebP up to 4 MB and describe it in the artwork field. Keep the artwork and text spoiler-free. Preview the changes before choosing **Publish changes**. Select **Use a solid background** to remove the cover.
+
+The title and invitation appear in share metadata. A host-uploaded cover and its description also appear there. With a solid background the club uses text-only share metadata. The instance stores this public presentation in its database alongside the app’s other local settings. [Neuromancer TV Club](/clubs/neuromancer)
+
 ## Candidate contracts
 
 The public club route and calendar are separate from member data. The Space uses the `neuromancer` key in the `com.verylittlegravitas.media.clubspace` type. The configured host’s DID determines the Space address. For `danhon.com` that is `at:space/did:plc:okcllivvkleedwsmroggepzd/com.verylittlegravitas.media.clubspace/neuromancer`. The authority creates it with a `memberspace` policy and disables public reads, public writes, and publishing the member list. Each author writes `com.verylittlegravitas.media.clubpost` to their own repo in that Space. [Space schema](/docs/club/clubspace.json) · [Post schema](/docs/club/clubpost.json)
