@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.15
+
+- Publish the Markdown guides as static HTML with shared navigation, section links, and access to the original Markdown.
+- Document hosting the Neuromancer club Space from the operator’s personal ATProto account.
+
 ## 0.1.0-alpha.14
 
 - Add individual episode broadcast and streaming release events using the community calendar Lexicon. Expose every Neuromancer episode’s event on the club page and retain Apple’s release-day precision in iCalendar.

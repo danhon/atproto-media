@@ -469,7 +469,7 @@ test('guests can discover the versioned public specification and download each c
     ['/docs/tools/openapi.json', 'application/json'],
   ];
   for (const [path, mime] of resources) {
-    assert.ok(html.includes(`href="${path}"`), path);
+    assert.ok(html.includes(`href="${path.replace(/\.md$/, '')}"`), path);
     assert.ok(discovery.includes(`${origin}${path}`), path);
     const resource = await fetch(`${origin}${path}`);
     assert.equal(resource.status, 200, path);
@@ -486,6 +486,37 @@ test('guests can discover the versioned public specification and download each c
   assert.ok((await agents.text()).includes(health.version));
   const unknown = await fetch(`${origin}/docs/lexicons/com.verylittlegravitas.media.missing.json`);
   assert.equal(unknown.status, 404);
+});
+
+test('public Markdown guides have rendered pages, section links, and source downloads', async t => {
+  const { origin } = await pilot(t, { docsOnly: true, store: null, catalogDid: '' });
+  const guides = [
+    '/docs/agents', '/docs/evolution', '/docs/club', '/docs/events',
+    '/docs/conformance/agents', '/docs/conformance/research',
+    '/docs/sdk/spec-and-roadmap', '/docs/skills/atproto-media/SKILL',
+  ];
+  for (const path of guides) {
+    const response = await fetch(origin + path);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get('content-type'), /^text\/html/);
+    const html = await response.text();
+    assert.ok(html.includes(`href="${origin}${path}"`), path);
+    assert.ok(html.includes(`href="${path}" aria-current="page"`), path);
+    assert.ok(html.includes(`href="${path}.md"`), path);
+    assert.match(html, /<h1[ >]/);
+    assert.doesNotMatch(html, /\{\{(?:ORIGIN|VERSION)\}\}/);
+  }
+  const guide = await fetch(`${origin}/docs/conformance/agents`).then(result => result.text());
+  assert.match(guide, /href="#1-load-the-contract-and-seed-the-pilot"/);
+  assert.match(guide, /<h2 id="1-load-the-contract-and-seed-the-pilot">/);
+  assert.match(guide, /<table>/);
+  assert.match(guide, /href="\/docs\/evolution"/);
+  assert.match(guide, /href="\/docs\/conformance\/run\.py"/);
+  const skill = await fetch(`${origin}/docs/skills/atproto-media/SKILL`).then(result => result.text());
+  assert.doesNotMatch(skill, /name: atproto-media/);
+  const raw = await fetch(`${origin}/docs/conformance/agents.md`);
+  assert.match(raw.headers.get('content-type'), /^text\/markdown/);
+  assert.match(await raw.text(), /^# Build an independent/);
 });
 
 test('documentation-only mode serves public docs without creating a demo browser session', async t => {

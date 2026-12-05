@@ -5,6 +5,8 @@ COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY --chown=node:node src/ ./src/
 COPY --chown=node:node public/ ./public/
+COPY --chown=node:node scripts/build-docs.mjs ./scripts/
+RUN npm run docs:build
 COPY --chown=node:node lexicons/ ./lexicons/
 COPY --chown=node:node data/episode-routes.json ./data/episode-routes.json
 COPY --chown=node:node data/episode-events.json ./data/episode-events.json

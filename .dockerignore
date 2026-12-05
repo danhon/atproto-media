@@ -6,4 +6,5 @@
 .env
 .env.*
 node_modules
+public/docs/.generated/
 *.sqlite*
