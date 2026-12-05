@@ -72,13 +72,18 @@ test('club Space requires current access before displaying topic records or writ
   let denial;
   let hostDenial = false;
   let exists = false;
+  let onRoster = true;
   let cursor;
   let writes = 0;
   const candidate = { valid: true, collection: clubPostCollection, rkey: '3jzfcijpj2z2a',
     value: { topic: 'episode-1', text: 'In the first episode only', createdAt: '2027-01-22T18:00:00Z' } };
   const club = createClubSpace({ authority: TEST_DID, oauth: { client: {
-    restore: async did => ({ did, async fetchHandler() {
+    restore: async did => ({ did, async fetchHandler(path) {
       if (hostDenial) return Response.json({ error: 'NotAuthorized' }, { status: 403 });
+      if (String(path).includes('/com.atproto.memberspace.listMembers')) {
+        assert.equal(did, TEST_DID);
+        return Response.json({ members: onRoster ? [memberspace.defs.member.$build({ did: author, read: true, write: true })] : [] });
+      }
       return exists ? Response.json({ space: club.uri, policy: memberspace.policy.$build({
         publicRead: false, publicWrite: false, publishMembers: false,
       }) }) : Response.json({ error: 'SpaceNotFound' }, { status: 404 });
@@ -108,6 +113,11 @@ test('club Space requires current access before displaying topic records or writ
   assert.deepEqual(await club.read(TEST_DID), { state: 'setup' });
   exists = true;
   assert.deepEqual(await club.read(TEST_DID), { state: 'ready' });
+  assert.equal(await club.canReadClubProfiles(TEST_DID), true);
+  assert.equal(await club.canReadClubProfiles(author), true);
+  onRoster = false;
+  assert.deepEqual(await club.read(author), { state: 'ready' });
+  assert.equal(await club.canReadClubProfiles(author), false);
   hostDenial = true;
   assert.deepEqual(await club.read(TEST_DID), { state: 'reauthorize' });
   hostDenial = false;

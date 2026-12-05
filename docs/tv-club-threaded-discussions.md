@@ -1,6 +1,6 @@
 # Hosted episode discussions for a small TV Club
 
-Working sketch for a club of 8–20 people who already know one another. Members watch on their own schedules. Give each episode one topic, including episodes that release together. Members start conversations inside that topic. Keep the pre-premiere discussions and their spoiler guidance. The examples use fictional members and episode details. [Club guide](../public/docs/club.md) · [Small-club governance research](research/small-tv-club-governance.md)
+Working sketch for a club of 8–20 people who already know one another. Members watch on their own schedules. Give each episode one topic, including episodes that release together. Members start conversations inside that topic. Keep the pre-premiere discussions and their spoiler guidance. The examples use fictional members and episode details. [Club guide](../public/docs/club.md) · [Small-club governance research](research/small-tv-club-governance.md) · [Forum prior art](research/tv-club-forum-prior-art.md)
 
 ## Episode, thread, and replies
 

@@ -60,6 +60,11 @@
 .club-thread-post time { color: var(--muted); font-size: .9rem; }
 .club-thread-text { white-space: pre-wrap; }
 .club-thread-post summary { cursor: pointer; color: var(--green); }
+.club-person { display: inline-flex; align-items: center; gap: var(--space-2); width: fit-content; max-width: 100%; color: var(--ink); overflow-wrap: anywhere; }
+.club-avatar { position: relative; flex: none; overflow: hidden; }
+.club-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.club-profile { max-width: 39rem; }
+.club-profile-form { display: grid; gap: var(--space-3); }
 #watch-schedule, #before-premiere { scroll-margin-top: 1rem; }
 .club-editor {
   display: grid;

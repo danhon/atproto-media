@@ -169,6 +169,20 @@ export function createClubSpace({ authority, oauth, openSpace = SpaceClient.open
       if (invite) await members.putMembers([memberspace.defs.member.$build({ did, read: true, write: true })], { signal: host.signal });
       else await members.removeMembers([did], { signal: host.signal });
     },
+    async canReadClubProfiles(viewer) {
+      if (!isActorDid(viewer)) return false;
+      const host = await manager(authority);
+      if (viewer === authority) {
+        await verifyPolicy(host.manager, host.signal);
+        return true;
+      }
+      const roster = await host.manager.managePolicy({ policies: [MemberspacePolicyManager], signal: host.signal });
+      const { items } = await readPages(async cursor => {
+        const page = await roster.listMembers({ limit: 200, cursor, signal: host.signal });
+        return { items: page.members, cursor: page.cursor };
+      }, 5, host.signal);
+      return items.some(member => member.did === viewer && member.read === true);
+    },
     async read(viewer, topic, { thread, sort, rootHint } = {}) {
       let access;
       try {

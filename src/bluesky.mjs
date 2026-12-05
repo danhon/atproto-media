@@ -50,6 +50,18 @@ function publicAvatar(source, did) {
   return source;
 }
 
+export async function readBlueskyProfile(did, { fetchImpl = fetch, signal = AbortSignal.timeout(2500) } = {}) {
+  if (!isActorDid(did)) return null;
+  const profile = await readAppView('app.bsky.actor.getProfile', { actor: did }, fetchImpl, signal);
+  if (!isPublicProfile(profile, did)) return null;
+  return {
+    handle: profile.handle,
+    displayName: typeof profile.displayName === 'string' ? profile.displayName.trim().slice(0, 96) : '',
+    description: typeof profile.description === 'string' ? profile.description.trim().slice(0, 384) : '',
+    avatar: publicAvatar(profile.avatar, did),
+  };
+}
+
 export async function searchBlueskyActors(input, { fetchImpl = fetch, signal = AbortSignal.timeout(3500) } = {}) {
   const q = (input ?? '').trim().replace(/^@/, '').trim();
   if (q.length < 2 || q.length > 253 || /^did:/i.test(q) || /[\p{Cc}]/u.test(q)) return [];

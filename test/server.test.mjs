@@ -324,10 +324,27 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   let sdkNonce;
   let created = false;
   let invited = false;
-  const uri = (did, index) => `at:space/${authority}/com.verylittlegravitas.media.clubspace/neuromancer/${did}/com.verylittlegravitas.media.clubpost/${String(index).padStart(13, '2')}`;
+  let publicReads = false;
+  let publicMemberAvatar = true;
+  let pauseRoster;
+  let pauseProfileLookup;
+  const spaceUri = `at:space/${authority}/com.verylittlegravitas.media.clubspace/neuromancer`;
+  const uri = (did, index) => `${spaceUri}/${did}/com.verylittlegravitas.media.clubpost/${String(index).padStart(13, '2')}`;
+  const avatar = did => `https://cdn.bsky.app/img/avatar/plain/${did}/bafkreiegqvxwt5fpn4l5m274bdfx5c4q6bozeoly43523n7shg25xaczly@jpeg`;
   data.push({ uri: uri(authority, 2), author: authority, topic: 'episode-1', text: 'Our original episode message.', createdAt: '2026-12-03T12:00:00Z' });
-  const { origin } = await pilot(t, { clubSpace: {
-    authority,
+  const { origin } = await pilot(t, { async fetchImpl(url) {
+    assert.equal(url.pathname, '/xrpc/app.bsky.actor.getProfile');
+    const did = url.searchParams.get('actor');
+    const host = did === authority;
+    if (!host && pauseProfileLookup) {
+      pauseProfileLookup.waiting.resolve();
+      await pauseProfileLookup.resume.promise;
+    }
+    return Response.json({ did, handle: host ? 'host.example' : 'member.example', labels: [],
+      avatar: host || publicMemberAvatar ? avatar(did) : undefined,
+      displayName: host ? 'Public Host Name' : 'Public Member Name', description: 'Bluesky bio' });
+  }, clubSpace: {
+    authority, uri: spaceUri,
     oauth: { hostScope: 'host scope', memberScope: 'member scope',
       async matchesBrowserState(state, id) { return state === sdkNonce && appState === id; },
       client: {
@@ -347,9 +364,16 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
         },
       },
     },
+    async canReadClubProfiles(did) {
+      if (did === member && pauseRoster && --pauseRoster.remaining === 0) {
+        pauseRoster.waiting.resolve();
+        await pauseRoster.resume.promise;
+      }
+      return did === authority ? created : did === member && invited;
+    },
     async read(did, topic) {
       if (did === authority && !created) return { state: 'setup' };
-      if (did === member && !invited) return { state: 'invitation' };
+      if (did === member && !invited && !(publicReads && topic === 'episode-1')) return { state: 'invitation' };
       return { state: 'ready', partial: topic === 'teaser',
         posts: topic ? data.filter(post => post.topic === topic) : undefined };
     },
@@ -452,12 +476,52 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   const threadPage = await otherBrowser.page(thread);
   assert.match(threadPage.html, /Opening scene/);
   assert.match(threadPage.html, /What I noticed in the opening/);
+  assert.match(threadPage.html, /Public Member Name/);
+  assert.ok(threadPage.html.includes(avatar(member)));
+  const profilePath = path + '/profile';
+  const profilePreview = await fan.page(profilePath + '?import=bluesky');
+  assert.match(profilePreview.html, /value="Public Member Name"/);
+  assert.match(profilePreview.html, /Bluesky bio/);
+  assert.ok(profilePreview.html.includes(`https://bsky.app/profile/${encodeURIComponent(member)}`));
+  const profile = new FormData();
+  for (const [key, value] of Object.entries({ revision: '', displayName: 'Club Member Name', description: 'Club-only bio', avatarMode: 'bluesky' })) {
+    profile.set(key, value);
+  }
+  assert.equal((await fan.post(profilePath, profile)).status, 303);
+  const renamed = await otherBrowser.page(thread);
+  assert.match(renamed.html, /Club Member Name/);
+  assert.ok(renamed.html.includes(avatar(member)));
+  const peoplePath = `${path}/people/${encodeURIComponent(member)}`;
+  assert.match((await otherBrowser.page(peoplePath)).html, /Club-only bio/);
+  assert.equal((await guest.page(peoplePath)).response.status, 404);
+  assert.doesNotMatch((await guest.page(thread)).html, /Club Member Name|Public Member Name|cdn\.bsky\.app\/img\/avatar\/plain\/did/);
+  profile.set('revision', revision((await fan.page(profilePath)).html));
+  profile.set('avatarMode', 'upload');
+  profile.set('image', new Blob(['<svg/>'], { type: 'image/png' }), 'avatar.png');
+  const invalidPhoto = await fan.post(profilePath, profile);
+  assert.equal(invalidPhoto.status, 400);
+  assert.match(await invalidPhoto.text(), /<option value="upload" selected>/);
+  profile.set('image', new Blob([await readFile(new URL('../public/docs/examples/compose.png', import.meta.url))], { type: 'image/png' }), 'avatar.png');
+  assert.equal((await fan.post(profilePath, profile)).status, 303);
+  const withPhoto = await otherBrowser.page(thread);
+  const avatarData = /src="(data:image\/jpeg;base64,[^"]+)"/.exec(withPhoto.html)[1];
+  assert.equal(Buffer.from(avatarData.split(',')[1], 'base64').subarray(0, 3).toString('hex'), 'ffd8ff');
+  assert.match(withPhoto.response.headers.get('content-security-policy'), /img-src [^;]+ data:/);
+  assert.match(withPhoto.response.headers.get('cache-control'), /no-store/);
+  assert.doesNotMatch((await guest.page(thread)).html, /data:image\/jpeg/);
+  publicMemberAvatar = false;
+  const importWithoutPhoto = await fan.page(profilePath + '?import=bluesky');
+  assert.match(importWithoutPhoto.html, /<option value="keep" selected>/);
+  assert.ok(importWithoutPhoto.html.includes(avatarData));
+  publicMemberAvatar = true;
   const root = /name="root" value="([^"]+)"/.exec(threadPage.html)[1];
   const reply = await otherBrowser.post(path + '/post', { topic: 'episode-1', root, parent: root, text: 'An invited reply.' });
   assert.equal(reply.status, 303);
   assert.match(reply.headers.get('location'), /#message-[a-f0-9]{32}$/);
   const replied = (await fan.page(reply.headers.get('location'))).html;
   assert.match(replied, /An invited reply/);
+  assert.match(replied, /Public Host Name/);
+  assert.ok(replied.includes(avatar(authority)));
   assert.equal((replied.match(/Link to this message/g) ?? []).length, 2);
   const unconfirmed = await fan.post(path + '/post', { topic: 'episode-1', root, parent: root, text: 'Unconfirmed reply' });
   assert.match(unconfirmed.headers.get('location'), /\/episodes\/1\?thread=[a-f0-9]{32}&notice=post-failed$/);
@@ -478,10 +542,36 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.equal((await fan.post(path + '/post', { topic: 'teaser', text: 'Teaser details' })).status, 303);
   assert.doesNotMatch((await fan.page(path + '/expectations')).html, /Teaser details/);
   await otherBrowser.page(path);
+  pauseProfileLookup = { waiting: Promise.withResolvers(), resume: Promise.withResolvers() };
+  const delayedProfile = fan.page(profilePath + '?import=bluesky');
+  await pauseProfileLookup.waiting.promise;
   assert.equal((await otherBrowser.post(path + '/member', { member: 'member.example', action: 'revoke' })).headers.get('location'), path + '?notice=revoked');
+  pauseProfileLookup.resume.resolve();
+  pauseProfileLookup = undefined;
+  const deniedProfile = await delayedProfile;
+  assert.equal(deniedProfile.response.status, 403);
+  assert.doesNotMatch(deniedProfile.html, /Club-only bio|data:image\/jpeg/);
   const revoked = await fan.page(path + '/kickoff');
   assert.match(revoked.html, /Invitation required/);
   assert.doesNotMatch(revoked.html, /Still just text/);
+  assert.equal((await fan.page(profilePath)).response.status, 403);
+  publicReads = true;
+  const signedInOutsider = await fan.page(thread);
+  assert.match(signedInOutsider.html, /Opening scene/);
+  assert.match(signedInOutsider.html, /Public Member Name/);
+  assert.doesNotMatch(signedInOutsider.html, /Club Member Name|Club-only bio|Edit club profile|data:image\/jpeg/);
+  assert.equal((await fan.page(peoplePath)).response.status, 404);
+  await otherBrowser.post(path + '/member', { member: 'member.example', action: 'invite' });
+  profile.set('revision', revision((await fan.page(profilePath)).html));
+  profile.set('displayName', 'Late write after sign-out');
+  profile.set('avatarMode', 'keep');
+  pauseRoster = { remaining: 2, waiting: Promise.withResolvers(), resume: Promise.withResolvers() };
+  const saving = fan.post(profilePath, profile);
+  await pauseRoster.waiting.promise;
+  await fan.post(path + '/logout', {});
+  pauseRoster.resume.resolve();
+  assert.equal((await saving).status, 403);
+  assert.doesNotMatch((await otherBrowser.page(thread)).html, /Late write after sign-out/);
 });
 
 test('account fields suggest public Bluesky actors with only permitted avatar URLs', async t => {
@@ -994,6 +1084,7 @@ test('guests can discover the versioned public specification and download each c
     ['/docs/agents.md', 'text/markdown'],
     ['/docs/evolution.md', 'text/markdown'],
     ['/docs/conformance/agents.md', 'text/markdown'],
+    ['/docs/conformance/periodic-review.md', 'text/markdown'],
     ['/docs/conformance/run.py', 'text/x-python'],
     ['/docs/examples', 'text/html'],
     ['/docs/sdk/spec-and-roadmap.md', 'text/markdown'],
@@ -1024,7 +1115,7 @@ test('public Markdown guides have rendered pages, section links, and source down
   const { origin } = await pilot(t, { docsOnly: true, store: null, catalogDid: '' });
   const guides = [
     '/docs/agents', '/docs/evolution', '/docs/club', '/docs/events',
-    '/docs/conformance/agents', '/docs/conformance/research',
+    '/docs/conformance/agents', '/docs/conformance/research', '/docs/conformance/periodic-review',
     '/docs/sdk/spec-and-roadmap', '/docs/skills/atproto-media/SKILL',
   ];
   for (const path of guides) {

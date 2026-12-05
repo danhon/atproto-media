@@ -10,6 +10,8 @@ Use the club’s stable discussion keys for Space posts. Episode thread starters
 
 When changing a shared interface pattern, update the source component and its example together. The examples use the app’s shared CSS and club renderers with fixture data. [TV Club pattern library]({{ORIGIN}}/docs/patterns)
 
+The pilot stores club profile overrides in its own database, scoped to the Space and account. Check explicit read membership using the Space authority's current member list before returning a club profile or byline. For the authority's own access, verify the club's invitation-only policy. Embed club-only photos in authorized pages with `Cache-Control: private, no-store`. If the roster lookup fails, visible posts can still show public identity details. Public Bluesky lookups use the public AppView without a club credential. [Club profile guide]({{ORIGIN}}/docs/club#your-club-profile)
+
 The pilot’s host can edit the public club page title, invitation, and cover independently of the ATProto discussion records. Use spoiler-free public share metadata and the uploaded cover’s description when one is present.
 
 1. **Load schemas.** Fetch `/docs/lexicons`. Follow the entries’ `href` values and verify each returned Lexicon ID matches its entry. The index’s `version` is the software version. The integer `lexicon: 1` is the schema language version.

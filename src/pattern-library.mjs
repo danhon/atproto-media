@@ -96,7 +96,8 @@ export function renderPatternLibrary() {
     <div class="ui-card pattern-stack"><h3>Membership controls</h3><p>Grant access before sharing the club link.</p><div class="ui-actions">
       <a class="ui-button" href="#pattern-account">Find a member</a><button class="ui-button ui-button--quiet" type="button" data-pattern-dialog="revoke-demo" data-pattern-result="member-removal-result">Review removal</button></div><p role="status" id="member-removal-result"></p></div>
     <div class="ui-card pattern-stack" id="discussion-example"><h3>Episode 1 discussion</h3><p class="ui-notice">Keep spoilers to Episode 1.</p>
-      ${renderClubMessages([{ author: 'morgan.example', createdAt: '2027-01-22T12:00:00Z', text: 'What did everyone think of the opening?' }])}
+      ${renderClubMessages([{ author: 'morgan.example', createdAt: '2027-01-22T12:00:00Z', text: 'What did everyone think of the opening?' }], false,
+        new Map([['morgan.example', { displayName: 'Morgan Lee', avatar: '/docs/patterns/earth.jpg' }]]))}
       ${renderClubMessageField()}<div><button class="ui-button" type="button" disabled>Post to the Space</button></div>
     </div>
     <div class="ui-card pattern-stack" id="episode-two-discussion"><h3>Episode 2 discussion</h3><p class="ui-notice">Keep spoilers to Episode 2 and earlier episodes.</p>

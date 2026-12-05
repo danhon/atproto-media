@@ -21,11 +21,12 @@ import { bbcProgrammeLinks } from './bbc-programmes.mjs';
 import { checkPilotWatch, renderWatchCheck } from './watch-check.mjs';
 import { resolvePublisher } from './publisher-repo.mjs';
 import { documentation, version } from './public-docs.mjs';
-import { clubCalendar, clubPath, renderClub, renderClubAppearance } from './club.mjs';
+import { clubCalendar, clubPath, renderClub, renderClubAppearance, renderClubProfile } from './club.mjs';
 import { clubTopic, clubTopicAt } from './club-topics.mjs';
-import { clubPostKey, clubThreadKey, clubThreadLink } from './club-threads.mjs';
+import { clubPostKey, clubThreadKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
 import { readClubAppearance, readClubAppearanceForm, saveClubAppearance } from './club-appearance.mjs';
 import { createClubSpace, isClubSubject, isClubText } from './club-space.mjs';
+import { clubAvatarLimit, createClubProfiles } from './club-profile.mjs';
 import { catalogEpisodeEvents, clubEpisodeEvents } from './episode-events.mjs';
 import { createEventDirectory } from './event-directory.mjs';
 import { projectEpisodeEvents, renderEventCalendar } from './event-view.mjs';
@@ -52,6 +53,7 @@ const assets = new Map([
   ['/style.css', 'text/css; charset=utf-8'],
   ['/episode.js', 'text/javascript; charset=utf-8'],
   ['/club-appearance.js', 'text/javascript; charset=utf-8'],
+  ['/club-avatar.js', 'text/javascript; charset=utf-8'],
   ['/og/73-yards.png', 'image/png'],
   ['/og/episode.png', 'image/png'],
 ]);
@@ -80,9 +82,9 @@ const messages = {
   'action-failed': 'Your request could not be completed. Please try again.',
 };
 
-function headers(res, live, { localImagePreview = false, blueskyAvatars = false } = {}) {
+function headers(res, live, { localImagePreview = false, blueskyAvatars = false, clubAvatars = false } = {}) {
   const loginDestinations = live ? "'self' https:" : "'self'";
-  const imageSources = "'self'" + (localImagePreview ? ' blob:' : '') + (blueskyAvatars ? ` ${blueskyAvatarSource}` : '');
+  const imageSources = "'self'" + (localImagePreview ? ' blob:' : '') + (blueskyAvatars ? ` ${blueskyAvatarSource}` : '') + (clubAvatars ? ' data:' : '');
   res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'self'; script-src 'self'; img-src ${imageSources}; connect-src 'self'; form-action ${loginDestinations}; base-uri 'none'; frame-ancestors 'none'`);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -188,6 +190,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
   inspector = inspectBlueskyPost, staticInspector = inspectStaticDiscussion, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
   pilotKem = resolvePublisher, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, episodeCatalog, eventDirectory, mentionDiscovery }) {
   const live = Boolean(at);
+  const clubProfiles = createClubProfiles(store, fetchImpl);
   const allMedia = docsOnly ? [] : listEpisodes({ catalogDid, publicOrigin: origin });
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
   const bySubject = new Map(allMedia.map(view => [view.episode.uri ?? view.episode.id, view]));
@@ -317,6 +320,54 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     const viewer = browser?.viewer?.did;
     const host = Boolean(viewer && viewer === space?.authority);
     const threadAddressKey = (topic, key) => `${space?.uri ?? ''}/${topic}/${key}`;
+    const profileScope = space?.uri;
+    const browserIsCurrent = () => {
+      const current = readBrowser(req, store, browserScope);
+      return current?.id === browser?.id && current?.viewer?.did === viewer;
+    };
+    const canUseClubProfiles = async () => {
+      if (!viewer || !profileScope || !space.canReadClubProfiles) return false;
+      try { return await space.canReadClubProfiles(viewer) && browserIsCurrent(); }
+      catch { return false; }
+    };
+    if (action === 'profile' || action.startsWith('people/')) {
+      const edit = action === 'profile';
+      const denied = () => send(res, edit ? 403 : 404, edit ? 'Club membership is required to edit your profile.' : 'Not found', undefined, head);
+      if (!viewer) return denied();
+      if (!edit && req.method !== 'GET' && !head) return send(res, 405, 'Use GET.');
+      let member;
+      try { member = edit ? viewer : decodeURIComponent(action.slice('people/'.length)); } catch { /* Invalid profile route. */ }
+      if (!isActorDid(member)) return send(res, 404, 'Profile not found', undefined, head);
+      async function profilePage(code, error = '', draft) {
+        const imported = edit && req.method === 'GET' && path.searchParams.get('import') === 'bluesky';
+        const source = head ? null : await clubProfiles.bluesky(member, imported, AbortSignal.timeout(2000));
+        if (!await canUseClubProfiles()) return denied();
+        headers(res, live, { blueskyAvatars: true, clubAvatars: true });
+        if (head) return send(res, code, '', 'text/html; charset=utf-8', true);
+        const profile = clubProfiles.clubView(profileScope, member, source);
+        const current = imported && source ? { ...profile, ...source, avatar: source.avatar ?? profile.avatar } : { ...profile, ...draft };
+        const status = imported && source ? 'Bluesky details loaded. Review them and save when you’re ready.'
+          : edit && path.searchParams.get('saved') === '1' ? 'Club profile saved.' : '';
+        return send(res, code, renderClubProfile({ viewer, member, profile: current, appearance: readClubAppearance(store),
+          csrf: browser.csrf, edit, importedAvatar: Boolean(imported && source?.avatar), status,
+          error: error || (imported && !source ? 'No public Bluesky profile was available to import.' : ''),
+        }), 'text/html; charset=utf-8');
+      }
+      if (req.method === 'GET' || head) return profilePage(200);
+      if (req.method !== 'POST') return send(res, 405, 'Use GET or POST.');
+      if (!await canUseClubProfiles()) return denied();
+      if (req.headers.origin !== appOrigin) return send(res, 403, 'Club form expired.');
+      const form = await readClubAppearanceForm(req, clubAvatarLimit);
+      if (!form) return profilePage(400, 'Choose an avatar image up to 1 MB and submit again.');
+      if (!validCsrf(form.get('_csrf'), browser)) return send(res, 403, 'Club form expired.');
+      const result = await clubProfiles.save(profileScope, viewer, form, canUseClubProfiles);
+      if (result.code === 403) return send(res, 403, result.error);
+      if (result.error) return profilePage(result.code, result.error, result.code === 400 ? {
+        displayName: String(form.get('displayName') ?? '').slice(0, 96), description: String(form.get('description') ?? '').slice(0, 384),
+        avatarMode: form.get('avatarMode'),
+      } : undefined);
+      return redirect(res, `${clubPath}/profile?saved=1`);
+    }
     if (action === 'appearance' && pathname === `${clubPath}/appearance`) {
       if (!host) return send(res, 403, 'Only the club host can edit the page.', undefined, head);
       const edit = (code, error = '', draft) => {
@@ -386,10 +437,26 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       const notice = path.searchParams.get('notice');
       const status = viewer && (notice !== 'appearance-saved' || host) ? clubNotices.get(notice) : '';
       const appearance = readClubAppearance(store);
-      if ((oauth && !viewer) || (host && !topic && access?.state === 'ready')) headers(res, live, { blueskyAvatars: true });
+      const posts = access?.state === 'ready' ? access.posts : undefined;
+      const threadView = posts && topic?.date ? clubThreadView(posts, threadQuery) : undefined;
+      const shown = !threadView ? posts : threadQuery.thread
+        ? [threadView.selected?.root, ...threadView.current.items] : threadView.current.items.map(thread => thread.root);
+      const authors = new Set((shown ?? []).filter(Boolean).map(post => post.author));
+      if (threadView?.selected) {
+        const parents = new Map(threadView.selected.posts.map(post => [post.uri, post.author]));
+        for (const post of threadView.current.items) if (parents.has(post.parent)) authors.add(parents.get(post.parent));
+      }
+      const profiles = await clubProfiles.publicViews(authors);
+      const canEditProfile = access?.state === 'ready' && await canUseClubProfiles();
+      if (canEditProfile) {
+        for (const [did, profile] of profiles) profiles.set(did, clubProfiles.clubView(profileScope, did, profile));
+      }
+      if ((oauth && !viewer) || (host && !topic && access?.state === 'ready') || posts) {
+        headers(res, live, { blueskyAvatars: true, clubAvatars: canEditProfile });
+      }
       return send(res, 200, renderClub({ origin: appOrigin, shareOrigin: clubOrigin ?? appOrigin, topic, appearance,
-        canSignIn: Boolean(oauth), csrf: state?.csrf, viewer, host, access,
-        spaceUri: access?.posts && space.uri, event: clubEventsByPath.get(pathname), status, threadQuery }), 'text/html; charset=utf-8');
+        canSignIn: Boolean(oauth), canEditProfile, csrf: state?.csrf, viewer, host, access,
+        spaceUri: posts && space.uri, event: clubEventsByPath.get(pathname), status, threadQuery, threadView, profiles }), 'text/html; charset=utf-8');
     }
     if (!oauth || req.method !== 'POST' || !clubActions.has(action)) return send(res, 404, 'Not found');
     const form = await readForm(req, action === 'post' ? 64_000 : undefined);

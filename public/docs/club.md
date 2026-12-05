@@ -12,6 +12,12 @@ Before the premiere, start with [Introductions](/clubs/neuromancer/kickoff), [Te
 
 The club works asynchronously. The main page highlights the current scheduled release and keeps earlier discussions reachable from the calendar. A member can use another compatible client after authorizing it to read the same Space. Spoiler boundaries are an app convention within the membership boundary. Any invited reader with the right scope can access the club's Space records. [Spaces model](https://atproto.com/guides/spaces)
 
+## Your club profile
+
+Threads and replies show your club name and avatar. Before you choose a club profile, the app can display your public Bluesky name and picture. Open **Edit club profile** and choose **Import from Bluesky** to review your name, bio, and avatar. Then save the details you want this club to see. You can keep the imported picture, upload a club-only photo, or use initials. To change your account-wide profile, use **Edit profile on Bluesky**. You can import the updated details later when you want them in a club.
+
+The pilot stores club profile overrides and uploaded photos in the hosted app, keyed by your account and Space. The app checks the Space's current member list before it shows club-only details. If the app can't check membership, a visible post can still show the author's public Bluesky details or their account identifier. The host can use **Host sign-in** to renew the app's access to the member list. Space posts use your AT Protocol identity and remain in your Space repository.
+
 ## Host setup
 
 The operator configures `TV_CLUB_AUTHORITY_DID` with the DID of the host account. The public pilot uses Dan’s personal account, `danhon.com`. On the club page, choose **Host sign-in**, authorize the club with the configured account, then choose **Create or verify Space**. Once the page reports **Space ready**, find the guest’s account, choose **Invite member**, and send them the club link shown below the form. Guests sign in with the account you invited. Use **Revoke access** on the same form to remove access. [Neuromancer TV Club](/clubs/neuromancer)

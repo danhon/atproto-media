@@ -22,14 +22,14 @@ export function clubCover(appearance) {
   return null;
 }
 
-export async function readClubAppearanceForm(req) {
+export async function readClubAppearanceForm(req, fileLimit = coverLimit) {
   const type = req.headers['content-type'];
   if (!type?.toLowerCase().startsWith('multipart/form-data;')) return null;
   const chunks = [];
   let size = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > coverLimit + 16_384) {
+    if (size > fileLimit + 16_384) {
       req.resume();
       return null;
     }
@@ -48,7 +48,7 @@ function textInput(form, field, limit) {
   return input.trim().slice(0, limit + 1);
 }
 
-async function normalizeCover(file) {
+export async function normalizeClubImage(file, width, height) {
   const source = Buffer.from(await file.arrayBuffer());
   const jpeg = source[0] === 0xff && source[1] === 0xd8 && source[2] === 0xff;
   const png = source.subarray(0, 8).toString('hex') === '89504e470d0a1a0a';
@@ -59,7 +59,7 @@ async function normalizeCover(file) {
   if (!['jpeg', 'png', 'webp'].includes(metadata.format) || (metadata.pages ?? 1) !== 1) {
     throw new Error('Expected single-frame artwork');
   }
-  return image.rotate().resize(1600, 900, { fit: 'cover' }).flatten({ background: '#111d31' })
+  return image.rotate().resize(width, height, { fit: 'cover' }).flatten({ background: '#111d31' })
     .jpeg({ quality: 84 }).toBuffer();
 }
 
@@ -83,7 +83,7 @@ export async function saveClubAppearance(store, form) {
     if (file.size > coverLimit) return { code: 400, error: 'Choose a cover image up to 4 MB.' };
     if (!alt || alt.length > 160) return { code: 400, error: 'Describe the cover in up to 160 characters.' };
     try {
-      const bytes = await normalizeCover(file);
+      const bytes = await normalizeClubImage(file, 1600, 900);
       cover = { bytes: bytes.toString('base64'), version: randomUUID(), alt };
       coverKind = 'upload';
     } catch {

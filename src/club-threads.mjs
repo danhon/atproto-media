@@ -47,3 +47,11 @@ export function clubThreadPage(items, page, { size = 15, messageIndex = -1 } = {
   const current = messageIndex >= 0 ? Math.floor(messageIndex / size) + 1 : Math.min(last, requested);
   return { items: items.slice((current - 1) * size, current * size), current, last };
 }
+
+export function clubThreadView(posts, { thread, sort, message, page }) {
+  const threads = clubThreads(posts, sort);
+  if (!thread) return { current: clubThreadPage(threads, page) };
+  const selected = threads.find(candidate => candidate.key === thread);
+  const replies = selected?.posts.filter(post => post.root) ?? [];
+  return { selected, current: clubThreadPage(replies, page, { messageIndex: replies.findIndex(post => clubPostKey(post.uri) === message) }) };
+}

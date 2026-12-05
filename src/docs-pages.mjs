@@ -15,6 +15,7 @@ const navigation = [
   ['Implementation', [
     ['/docs/conformance/agents', 'Independent implementation'],
     ['/docs/conformance/research', 'Conformance coverage'],
+    ['/docs/conformance/periodic-review', 'Periodic conformance review'],
     ['/docs/sdk/spec-and-roadmap', 'SDK specification and roadmap'],
     ['/docs/agents', 'Agent implementation guide'],
     ['/docs/skills/atproto-media/SKILL', 'Agent skill'],

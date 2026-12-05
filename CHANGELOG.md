@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.29
+
+- Show names and avatars on TV Club threads and posts.
+- Import a public Bluesky profile into a club profile, or set a club-specific name, bio, and avatar. Link to Bluesky for account-wide profile edits.
+- Publish the recurring Lexicon and AT Protocol conformance review.
+
 ## 0.1.0-alpha.28
 
 - Let invited TV Club members start threads and reply to individual messages within an episode. Keep earlier episode messages reachable as thread starters.
