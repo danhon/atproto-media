@@ -164,13 +164,11 @@ export function renderClub({ origin, shareOrigin = origin, topic, appearance, ca
   });
   const shareCover = clubCover(appearance);
   const kickoff = `<section class="results" id="before-premiere"><h2>Before the premiere</h2>
-    <p>Meet the club and talk about the teaser. Keep episode and book spoilers out.</p>
-    <ul class="club-topics">${prePremiereTopics.map(({ path, label, prompt }) => `<li><a href="${path}"><strong>${escape(label)}</strong><span>${escape(prompt)}</span></a></li>`).join('')}</ul>
+    <p>Keep episode and book spoilers out of these discussions.</p>
+    <ul class="club-topics">${prePremiereTopics.map(({ path, label }) => `<li><a href="${path}"><strong>${escape(label)}</strong></a></li>`).join('')}</ul>
     </section>`;
   const startingPoint = current ? `<section class="results"><h2>${today > releaseDays.at(-1) ? 'Final scheduled release' : 'This week'}</h2><div class="club-links">${currentEpisodes.map(episode => `<a href="${episode.path}">Open ${episode.label}</a>`).join('')}</div></section>` : kickoff;
-  const prompt = topic ? `<section class="results"><h2>Discussion prompt</h2><p>${escape(topic.prompt)}</p>
-    <p>${topic.date ? 'Keep spoilers to this episode and earlier episodes.' : 'Keep episode and book spoilers out of this discussion.'}</p>
-    ${topic.date ? '' : `<a href="${clubPath}#before-premiere">All pre-premiere discussions</a>`}</section>` : '';
+  const spoilers = topic ? `<p class="ui-notice">${topic.date ? 'Keep spoilers to this episode and earlier episodes.' : 'Keep episode and book spoilers out of this discussion.'}</p>` : '';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)}</title><link rel="canonical" href="${escape(canonical)}"><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
@@ -186,10 +184,10 @@ ${topic ? `<div class="intro"><div class="shell">
   <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="${clubPath}">${escape(appearance.title)}</a></nav>
   <h1>${escape(topic.label)}</h1>
   ${topic.date ? `<p>Apple TV release <time datetime="${topic.date}">${dateText(topic.date)}</time></p>` : ''}
-  <div class="club-links"><a href="${neuromancerWatch}">Open on Apple TV</a>${topic.date ? `<a href="${topic.path}/event.json">ATProto event</a>${event?.smokeSignalUrl ? `<a href="${escape(event.smokeSignalUrl)}">Open in Smoke Signal</a>` : ''}${event?.atmoRsvpUrl ? `<a href="${escape(event.atmoRsvpUrl)}">Open in atmo.rsvp</a>` : ''}` : ''}</div>
+  <div class="club-links"><a href="${neuromancerWatch}">Open on Apple TV</a>${topic.date ? `<a href="${topic.path}/event.json">ATProto event</a>${event?.smokeSignalUrl ? `<a href="${escape(event.smokeSignalUrl)}">Open in Smoke Signal</a>` : ''}${event?.atmoRsvpUrl ? `<a href="${escape(event.atmoRsvpUrl)}">Open in atmo.rsvp</a>` : ''}` : `<a href="${clubPath}#before-premiere">All pre-premiere discussions</a>`}</div>
 </div></div>` : hero}
 <div class="shell catalog-body">
 ${status ? `<p class="ui-notice" role="status">${escape(status)}</p>` : ''}
 ${!topic ? `<nav class="club-links club-page-links" aria-label="Club resources"><a href="${neuromancerWatch}">Open on Apple TV</a><a href="/events?show=neuromancer">Release calendar</a><a href="${clubPath}/releases.ics">Download calendar</a><a href="${clubPath}/events.json">ATProto events</a>${host ? `<a href="${clubPath}/appearance">Edit club page</a>` : ''}</nav>` : ''}
-${topic ? `${prompt}${discussion}${account}` : `${startingPoint}${account}${hostTools}${schedule}${current ? kickoff : ''}`}</div></main></body></html>`;
+${topic ? `${spoilers}${discussion}${account}` : `${startingPoint}${account}${hostTools}${schedule}${current ? kickoff : ''}`}</div></main></body></html>`;
 }

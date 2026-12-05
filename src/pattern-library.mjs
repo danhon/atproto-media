@@ -66,7 +66,7 @@ export function renderPatternLibrary() {
       <li><span class="ui-avatar" aria-hidden="true">ML</span><span><strong>Morgan Lee</strong><br><span class="ui-help">@morgan.example</span></span><span class="ui-badge">Member</span></li>
       <li><span class="ui-avatar" aria-hidden="true">AC</span><span><strong>Avery Chen</strong><br><span class="ui-help">@avery.example</span></span><span class="ui-badge">Host</span></li>
     </ul></div>
-    <div class="ui-card pattern-stack"><h3>Tables</h3><table class="ui-table"><caption>Example permissions</caption><thead><tr><th scope="col">Role</th><th scope="col">Read</th><th scope="col">Post</th></tr></thead><tbody><tr><th scope="row">Guest</th><td>Prompts</td><td>No</td></tr><tr><th scope="row">Member</th><td>Discussion</td><td>Yes</td></tr></tbody></table></div>
+    <div class="ui-card pattern-stack"><h3>Tables</h3><table class="ui-table"><caption>Example permissions</caption><thead><tr><th scope="col">Role</th><th scope="col">Read</th><th scope="col">Post</th></tr></thead><tbody><tr><th scope="row">Guest</th><td>Titles and spoiler guidance</td><td>No</td></tr><tr><th scope="row">Member</th><td>Discussion</td><td>Yes</td></tr></tbody></table></div>
   </div>
 </section>
 <section class="pattern-section" id="feedback"><h2>Feedback</h2>

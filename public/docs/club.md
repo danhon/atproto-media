@@ -4,11 +4,11 @@ The club follows Apple’s announced release calendar. Two episodes are schedule
 
 ## Joining and catching up
 
-1. Open the shared club link. The schedule, spoiler-free discussion prompts, and Apple TV link are visible immediately. Download the calendar to follow the release dates.
+1. Open the shared club link. The schedule, discussion titles, and Apple TV link are visible immediately. Download the calendar to follow the release dates.
 2. Give the host your ATProto handle so they can grant access. Sign in through ATProto on the club page using an account and host that support Spaces. A club invitation grants access to the club Space. Apple TV access is separate.
 3. Pick the discussion for the episode you’ve watched. Episodes 1 and 2 have separate conversations even though they arrive together. Each discussion can contain spoilers for that episode and earlier ones. Keep book spoilers out. Open only the topics you want to read.
 
-Before the premiere, start with [Introductions](/clubs/neuromancer/kickoff), [Teaser impressions](/clubs/neuromancer/teaser), and [Expectations](/clubs/neuromancer/expectations). Keep spoilers for the novel and episodes out of all three. Guests can read the prompts. Space members can read and write messages.
+Before the premiere, start with [Introductions](/clubs/neuromancer/kickoff), [Teaser impressions](/clubs/neuromancer/teaser), and [Expectations](/clubs/neuromancer/expectations). Keep spoilers for the novel and episodes out of all three. Guests can see the topics and their spoiler guidance. Space members can read and write messages.
 
 The club works asynchronously. The main page highlights the current scheduled release and keeps earlier discussions reachable from the calendar. A member can use another compatible client after authorizing it to read the same Space. Spoiler boundaries are an app convention within the membership boundary. Any invited reader with the right scope can access the club's Space records. [Spaces model](https://atproto.com/guides/spaces)
 

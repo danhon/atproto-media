@@ -62,6 +62,7 @@ test('pattern reference uses shared app styles and a local account picker fixtur
   assert.match(html, /TV Club pattern library/);
   assert.match(html, /data-actor-source="\/docs\/patterns\/accounts"/);
   assert.match(html, /<dialog\b/);
+  assert.match(html, /Guest<\/th><td>Titles and spoiler guidance<\/td>/);
   assert.doesNotMatch(html, /action="\/clubs\//);
   assert.doesNotMatch(html, /href="\/clubs\//);
   assert.ok(html.includes('<a href="#discussion-example">Episode 1</a>'));
@@ -99,6 +100,9 @@ test('Neuromancer club has a public calendar and ten scheduled episode discussio
   assert.match(html, /datetime="2027-01-22"/);
   assert.match(html, /datetime="2027-03-19"/);
   assert.match(html, /ym2z4w07kwsi1wywwxtyckr/);
+  assert.match(html, /Keep episode and book spoilers out of these discussions/);
+  const cannedQuestions = /What brought you to the club|Which image, sound, or detail|What do you hope the series captures|Whose choices are you most curious/;
+  assert.doesNotMatch(html, cannedQuestions);
   for (const [slug, label] of [['kickoff', 'Introductions'], ['teaser', 'Teaser impressions'], ['expectations', 'Expectations']]) {
     assert.ok(html.includes(`href="${path}/${slug}"`));
     const page = await fetch(`${origin}${path}/${slug}`);
@@ -106,7 +110,8 @@ test('Neuromancer club has a public calendar and ten scheduled episode discussio
     const topic = await page.text();
     assert.match(topic, new RegExp(label));
     assert.match(topic, /book spoilers/i);
-    assert.doesNotMatch(topic, /Post to the Space/);
+    assert.doesNotMatch(topic, cannedQuestions);
+    assert.doesNotMatch(topic, /Discussion prompt|Post to the Space/);
   }
   for (let number = 1; number <= 10; number++) assert.ok(html.includes(`${path}/episodes/${number}"`));
   const calendar = await fetch(origin + path + '/releases.ics');
@@ -119,7 +124,11 @@ test('Neuromancer club has a public calendar and ten scheduled episode discussio
   assert.equal((await fetch(origin + path + '/episodes/11')).status, 404);
   const thread = await fetch(origin + path + '/episodes/2');
   assert.equal(thread.status, 200);
-  assert.match(await thread.text(), /Sign in to open the club discussion/);
+  const topic = await thread.text();
+  assert.match(topic, /Sign in to open the club discussion/);
+  assert.match(topic, /Keep spoilers to this episode and earlier episodes/);
+  assert.doesNotMatch(topic, cannedQuestions);
+  assert.doesNotMatch(topic, /Discussion prompt|Post to the Space/);
 });
 
 test('TV Club public and preview hosts preserve the old OAuth client and published invite links', async t => {

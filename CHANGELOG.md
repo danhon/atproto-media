@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.27
+
+- Remove scripted questions from TV Club discussions. Keep the topic titles, spoiler guidance, and episode links.
+
 ## 0.1.0-alpha.26
 
 - Publish the TV Club style guide and interactive pattern library at `/docs/patterns`.

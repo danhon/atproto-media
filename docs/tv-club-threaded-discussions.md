@@ -1,0 +1,97 @@
+# Hosted episode discussions for a small TV Club
+
+Working sketch for a club of 8–20 people who already know one another. Members watch on their own schedules. Give each episode one topic, including episodes that release together. Members start conversations inside that topic. Keep the pre-premiere discussions and their spoiler guidance. The examples use fictional members and episode details. [Club guide](../public/docs/club.md) · [Small-club governance research](research/small-tv-club-governance.md)
+
+## Episode, thread, and replies
+
+The public schedule leads into the existing episode URLs. Invited members see the thread list after sign-in. Default to **Recent replies**, using the latest visible post in each thread, and offer **Oldest threads** for catching up in order. Inside a thread, replies read oldest first, with a link to the specific message each reply answers. Replies can address any message, with a flat reading order on small screens. A member can start with a short subject or just a message. The empty topic asks members to start a thread and carries the spoiler boundary. It has no staff-written starter question.
+
+```text
+Episode 2                                      Back to schedule
+Episode 2 and earlier spoilers. Keep book spoilers out.
+
+[Start a thread]                      [Recent replies ▾]
+
+That last call                           Noor · Friday
+  4 replies · Last reply from Jules on Sunday   [Open thread]
+The station announcement                 Jules · Saturday
+  1 reply · Last reply from Noor on Saturday    [Open thread]
+```
+
+```text
+That last call                                  Back to Episode 2
+Noor · Friday                             [Copy link] [Report…]
+  I took the pause before the call as hesitation.
+  Helpful to several members
+  Voting closed · Your vote was Less helpful [Delete vote] [Reply]
+
+Jules · Saturday                           [Copy link] [Report…]
+  In reply to Noor ↗
+  I read the pause as waiting for a signal.
+  [↑ Helpful] [↓ Less helpful] [Reply]     Voting closes Saturday
+
+Reply to Jules  [Your reply                         ] [Post reply]
+```
+
+Show the badge in the thread detail after the tally described below. Every invited reader, including the author and a host browsing as a member, sees the same badge. Only the signed-in viewer sees their own selection. The thread list works by activity and dates. Guest pages, share previews, and calendar entries carry no thread names, replies, authors, counts, or moderation messages. [Club guide](../public/docs/club.md) · [Discussion visibility decision](adr/0002-directory-entries-preserve-source-visibility.md)
+
+## Voting
+
+Use one vote per member per post or reply. **Helpful** and **Less helpful** describe the contribution to the conversation. The author cannot vote on their own message. Members can change direction or press the selected button again to withdraw. The app saves the current choice, shows it privately after reload, and replaces it on change. Use an explicit vote value or a clear request so a retry cannot flip a vote. Neither direction sends a notification, changes order or visibility, or opens a moderation case.
+
+Try a single delayed tally per post. Members have seven days from posting to vote. After that window, publish the result at the next weekly club-wide tally. Show **Helpful to several members** only when at least eight members other than the author cast a vote and at least three quarters vote up. A downvote counts against that threshold. For example, six up and two down qualify, while five up and three down yield no badge. These figures are proposed prototype settings. Show the voting deadline and let members delete their saved ballot after closing. The published badge reflects a snapshot and does not change in response to later ballot deletions. A reviewer can remove the badge if it is being used to target someone.
+
+Members, authors, hosts, and reviewers have no totals or voter lists in their views. The hosted service stores an account identifier and choice per post, accessible to authorized infrastructure operators. Keep ballots out of reports, logs, and notifications, and set an expiry before opening voting. Even a delayed badge can reveal something when friends compare votes or know who was there. Prototype the badge and a version showing only the viewer's ballot before exposing a shared signal in the real club.
+
+## Report and moderator review
+
+Every post and reply has **Report**. Keep a club contact near the discussion for concerns without a post, including patterns of behavior. Let the reporter see who will receive the report before sending, choose the named alternate directly, and route a report about a reviewer away from them without a notification. Use a signed-in private receipt and publish an alternate contact that invited people can reach outside the Space, including after leaving or losing access. Recognize that the post, timing, or details can identify a reporter in a close group even when a reviewer keeps their name private. [Small-club governance research](research/small-tv-club-governance.md)
+
+```text
+Report this reply privately
+What happened? [Spoiler outside this topic ▾]
+Anything the reviewer should know? [                           ]
+Send to [Mira · on duty ▾]             [Choose alternate Sam]
+Your selected reviewer can see your account and this report.
+People may work out who reported it from the situation.
+[Send report] [Cancel]
+
+Report received · C-014
+Mira will respond by the next staffed day.
+[My report] [Contact the alternate]
+```
+
+```text
+Case C-014 · Assigned to Mira · New
+Episode 2 → That last call → Jules’s reply    [Open in context]
+Reason · Spoiler outside this topic         Reporter · Noor
+Reporter’s note and minimal evidence, visible to assigned reviewers
+
+[Acknowledge] [Hand off] [Ask author to remedy] [Hide in this app]
+[Request access action] [Close with no action]
+
+Reporter update · We reviewed your report and acted on the spoiler.
+Author notice · This reply was hidden here under the episode spoiler
+rule. You can ask Sam, who was outside this decision, to review it.
+Thread notice · A reply was hidden under the club’s spoiler rule.
+```
+
+An assigned reviewer sees the author and reporter, the post in context, the reason, and any supplied detail. Ordinary posts show their author. The host sees case details only when assigned and free of conflict. An authority asked to apply an access change gets the target and minimum rationale needed. Give the author the rule, decision, duration where relevant, and an appeal contact. Give the reporter a brief outcome. A hidden post leaves a plain placeholder for replies.
+
+Name a reviewer, backup, staffed hours, and an appeal contact who took no part in the original decision. Recuse reviewers for their own conduct, close relationships, or prior decisions. If everyone has a conflict, send the minimum case details to an agreed outside person. Restrict case access to assigned reviewers. Retain the post reference and version, reporter and reviewer identifiers, reason, action, and a deletion date. Copy a short excerpt only when needed as evidence. [Small-club governance research](research/small-tv-club-governance.md)
+
+## Space records and hosted policy
+
+Keep the current invitation-only `memberspace`, authority DID, Space key, and topic keys. Existing `clubpost` records with `topic`, `text`, and `createdAt` become thread roots in place. A candidate additive `clubpost` shape allows an optional short subject on roots and a pair of root and parent references on replies. Both references are full Space record URIs. Use the URI for a stable post or thread link and, where a report needs a specific version, retain the CID separately. Validate that parents and roots resolve within the same Space, topic, and thread. Reject new cross-topic references and cycles. A reader encountering a missing root or parent can keep accessible replies under a placeholder with a link when the target becomes available. Preserve existing public topic links and gate thread and reply links through Space membership. [Post Lexicon](../lexicons/clubpost.json) · [Spaces Data](https://atproto.com/guides/spaces-data#addressing-space-records)
+
+Authors write to their own Space repos. Compatible authorized clients can read posts and use the thread fields once they know the contract. Older clients may display those records flat. A Space controls its audience and does not encrypt records or impose per-topic spoiler barriers. Another authorized client can see any topic within it, and readers can keep their own copies. Keep ballots, report cases, and case evidence in the hosted database with distinct access controls. Writing them into the member Space would make them available to other authorized readers. Gate private reads and mutations on the current applicable membership or case role, including retries. After Space access ends, use the alternate contact for an appeal or report follow-up. [Spaces guide](https://atproto.com/guides/spaces) · [Club reader and membership code](../src/club-space.mjs)
+
+The first hosted moderation action hides a specific post in this app. The author's record remains in their repo. An authority can revoke membership in the existing pilot, and the official moderation guide describes authority-issued `!takedown` labels that compatible clients and sync services are expected to honor. Test the label, its reversal, and warm versus fresh credentials in two clients before relying on cross-client removals. The pilot's authority is one DID, so backup review and app-level hiding do not convey authority over Space access. Rehearse how an urgent access change gets applied during a recusal or absence. Keep app hiding available to the alternate and make the limits of a hosted decision clear in the notice. Private votes and reports can stay outside any future shared thread contract. [Moderating Spaces](https://atproto.com/guides/moderating-spaces) · [Club reader and membership code](../src/club-space.mjs)
+
+## Prototype and growth checks
+
+The pilot reads up to 25 writer entries and 50 records per writer before filtering by topic, then displays up to 50 matching posts. Page both sources with bounded concurrency, and page the merged thread list and replies with time plus full post URI as the sort key. Fetch a missing parent directly when permitted and label partial history when a repo or page is unavailable. Test more than 25 writers, more than 50 records on one writer, late replies, and an unavailable repo. Consider a private Space sync index, with membership checked on reads, when direct reads can no longer keep up. [Club reader](../src/club-space.mjs) · [Space sync](https://atproto.com/guides/space-sync)
+
+Start with one club of 8–20 invitees and check it across two releases, including a double release or similarly busy window. Ask late readers to find an early thread and reply in context. Simulate a split vote and have participants explain what a badge, its absence, and a downvote reveal. Compare the badge view with a view that shows only the member's own vote. If readers treat a missing badge as disapproval or can infer a particular friend's vote, keep the shared badge off and test whether voting still earns its place. A quiet queue could mean few problems or a report path people distrust. Have members find the alternate, then rehearse a report about the host, a hidden post with replies, and an appeal after removal.
+
+Open one invitation wave at a time when members can find their place in the conversation, history stays reliable, reports receive acknowledgment by the next staffed day, and an independent reviewer and a working access handoff are available. Treat 150 invitees as a cap for the exercise. Repeat the checks at each wave and grow only as far as the club can sustain them. [Small-club governance research](research/small-tv-club-governance.md)
