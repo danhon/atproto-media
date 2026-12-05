@@ -173,7 +173,7 @@ ${topic ? `<div class="intro"><div class="shell">
   <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="${clubPath}">${escape(appearance.title)}</a></nav>
   <h1>${escape(topic.label)}</h1>
   ${topic.date ? `<p>Apple TV release <time datetime="${topic.date}">${dateText(topic.date)}</time></p>` : ''}
-  <div class="club-links"><a href="${neuromancerWatch}">Open on Apple TV</a>${topic.date ? `<a href="${topic.path}/event.json">ATProto event</a>${event?.smokeSignalUrl ? `<a href="${escape(event.smokeSignalUrl)}">Open in Smoke Signal</a>` : ''}` : ''}</div>
+  <div class="club-links"><a href="${neuromancerWatch}">Open on Apple TV</a>${topic.date ? `<a href="${topic.path}/event.json">ATProto event</a>${event?.smokeSignalUrl ? `<a href="${escape(event.smokeSignalUrl)}">Open in Smoke Signal</a>` : ''}${event?.atmoRsvpUrl ? `<a href="${escape(event.atmoRsvpUrl)}">Open in atmo.rsvp</a>` : ''}` : ''}</div>
 </div></div>` : hero}
 <div class="shell catalog-body">
 ${status ? `<p role="status">${escape(status)}</p>` : ''}

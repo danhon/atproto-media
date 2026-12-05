@@ -62,9 +62,12 @@
       "rkey": "3n3v4k34hvm6b",
       "episodeId": "73-yards",
       "kind": "availability",
+      "premiere": true,
       "provider": "Disney+",
       "region": "US",
       "date": "2024-05-24",
+      "startsAt": "2024-05-24T19:00:00-04:00",
+      "timeSourceUrl": "https://www.gamesradar.com/entertainment/sci-fi-shows/doctor-who-season-1-episode-4-73-yards-review-recap/",
       "sourceUrl": "https://press.disneyplus.com/news/next-on-disney-plus-may-2024"
     },
     {

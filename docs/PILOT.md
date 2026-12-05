@@ -20,7 +20,7 @@ Open the local demo at `http://127.0.0.1:3000/`. The app uses `.data/demo.sqlite
 4. Exercise local discussion and private watch history with two demo identities, such as `pilot-one.example` and `pilot-two.example`. Confirm switching identities changes whose private log is displayed.
 5. Resolve `https://www.imdb.com/title/tt28704625/` and the BBC iPlayer link through `/api/resolve?url=…`. Both resolve to `73-yards`. The AT URI is available when a catalog DID is configured.
 6. Check `/catalog/franchise/battlestar-galactica`, `/catalog/franchise/power-rangers`, `/catalog/show/detective-conan`, and `/catalog/show/the-simpsons`. Compare what each episode page preserves against the source notes. [Fixture scope and sources](research/television-edge-case-fixtures.md)
-7. With the public catalog DID configured, open `/events`. Filter to `doctor-who-2023` to see the timed BBC broadcast and separate Disney+ release of *73 Yards*, or to `neuromancer` for Apple’s date-only releases. Open **PDS record** and **Smoke Signal** and confirm the title and event key match. [Event AppView guide](../public/docs/events.md)
+7. With the public catalog DID configured, open `/events`. Filter to `doctor-who-2023` to see the BBC broadcast and the separate Disney+ release of *73 Yards*, or to `neuromancer` for Apple’s announced releases labeled with inferred starts. Open **PDS record**, **Smoke Signal**, and **atmo.rsvp** and confirm the title and event key match. [Event AppView guide](../public/docs/events.md)
 
 ### Maintaining episode links
 

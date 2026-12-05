@@ -8,33 +8,42 @@ const { createdAt, neuromancer, catalog } = JSON.parse(readFileSync(new URL('../
 export const neuromancerSource = neuromancer.sourceUrl;
 export const neuromancerWatch = neuromancer.watchUrl;
 export const neuromancerReleases = neuromancer.releases.map(({ number, ...release }) => ({
-  ...release, number, path: `${clubPath}/episodes/${number}`, kind: 'availability', name: `Neuromancer — Episode ${number}`,
+  ...release, number, path: `${clubPath}/episodes/${number}`, kind: 'availability', premiere: true, name: `Neuromancer — Episode ${number}`,
   provider: neuromancer.provider, sourceUrl: neuromancerSource, watchUrl: neuromancerWatch, region: 'global',
 }));
 
 // The fields this publisher emits from the community calendar.event schema.
 const link = l.object({ uri: l.string({ format: 'uri' }), name: l.string() });
 const timed = l.string({ format: 'datetime' });
+const easternOffset = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', timeZoneName: 'longOffset' });
 const calendarEvent = l.record('tid', eventCollection, l.object({
   createdAt: timed, name: l.string(), description: l.string(), startsAt: l.optional(timed), endsAt: l.optional(timed),
   status: l.string(), mode: l.optional(l.string()), uris: l.array(link), rsvpExpected: l.boolean(),
 }));
 
 function eventView(release, { origin, catalogDid, episode, series }) {
-  const { rkey, kind, date, startsAt, endsAt, provider, region, sourceUrl, watchUrl } = release;
+  const { rkey, kind, date, endsAt, provider, region, sourceUrl, watchUrl, timeSourceUrl } = release;
   const episodePage = new URL(episode?.path ?? release.path, origin).href;
   const episodeUri = parsePublicRecordUri(episode?.uri, mediaCollections.episode) ? episode.uri : null;
   const location = { GB: 'United Kingdom', US: 'United States', global: 'global release' }[region];
+  const inferred = kind === 'availability' && release.premiere === true && !release.startsAt;
+  if (inferred && !isCalendarDate(date)) throw new Error(`A streaming premiere needs a release day at ${rkey}`);
+  // In New York, 04:00 UTC is at or just before midnight, before the 02:00 clock change.
+  const offset = inferred ? easternOffset.formatToParts(new Date(`${date}T04:00:00Z`))
+    .find(part => part.type === 'timeZoneName').value.slice(3) : null;
+  const startsAt = release.startsAt ?? (inferred ? `${date}T00:00:00${offset}` : undefined);
   if (!isCalendarDate(date) || !isStringFormat(rkey, 'tid') || !location || !['availability', 'broadcast'].includes(kind)
     || (startsAt && !startsAt.startsWith(date)) || (startsAt && endsAt && Date.parse(endsAt) < Date.parse(startsAt))) {
     throw new Error(`Invalid calendar source at ${rkey}`);
   }
   const subjectName = release.name ?? `${series.title} — ${episode.title}`;
+  const timingNote = inferred ? ' Inferred start for calendar apps: midnight US Eastern time. The provider announced a date only.'
+    : startsAt ? '' : ' Release time unspecified.';
   const record = calendarEvent.build({
     createdAt,
     name: `${subjectName} · ${provider} ${kind === 'broadcast' ? 'broadcast' : 'release'}`,
     description: kind === 'broadcast' ? `Scheduled television broadcast on ${provider} in the ${location}.`
-      : `Announced ${provider} streaming release on ${date} (${location}).${startsAt ? '' : ' Release time unspecified.'}`,
+      : `Announced ${provider} streaming release on ${date} (${location}).${timingNote}`,
     ...(startsAt ? { startsAt } : {}),
     ...(endsAt ? { endsAt } : {}),
     ...(kind === 'availability' ? { mode: `${eventCollection}#virtual` } : {}),
@@ -44,6 +53,7 @@ function eventView(release, { origin, catalogDid, episode, series }) {
       { name: 'Episode page', uri: episodePage },
       ...(episodeUri ? [{ name: 'Catalog episode', uri: episodeUri }] : []),
       { name: 'Release source', uri: sourceUrl },
+      ...(timeSourceUrl ? [{ name: 'Start time source', uri: timeSourceUrl }] : []),
       ...(watchUrl ? [{ name: `${provider} show page`, uri: watchUrl }] : []),
     ],
   });
@@ -52,7 +62,9 @@ function eventView(release, { origin, catalogDid, episode, series }) {
     uri: catalogDid ? `at://${catalogDid}/${eventCollection}/${rkey}` : null,
     ...(catalogDid ? { smokeSignalUrl: `https://smokesignal.events/${catalogDid}/${rkey}` } : {}),
     ...(catalogDid && startsAt ? { atmoRsvpUrl: `https://atmo.rsvp/p/${catalogDid}/e/${rkey}` } : {}),
-    episodeUri, episodePage, kind, provider, region, date, sourceUrl, record,
+    episodeUri, episodePage, kind, provider, region, date, sourceUrl,
+    startTimeBasis: inferred ? 'inferred' : startsAt ? 'reported' : 'unknown',
+    record,
   };
 }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.22
+
+- Infer midnight US Eastern for a streaming episode premiere with an announced day and no reported start time. Label the inference in shared events and keep the announced day in the club calendar download.
+- Use the reported Disney+ start time for *73 Yards* and preserve the existing event addresses.
+
 ## 0.1.0-alpha.21
 
 - Add a signed-out episode release calendar that reads shared AT Protocol event records from configured publishers. Filter by show, distinguish scheduled broadcasts from release days, and open the same records in external event apps.

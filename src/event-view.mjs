@@ -31,7 +31,9 @@ export function projectEpisodeEvents(records, { catalog, catalogDid, bySubject, 
     const episodeRefs = [...new Set(uris.filter(subjectUri))];
     const hint = address.did === catalogDid ? hints.get(uri) : undefined;
     const hasSource = hint && uris.includes(hint.sourceUrl);
-    const hasDay = !value.startsAt && hasSource && value.description === hint.record.description;
+    const hasDay = !value.startsAt && hasSource && typeof value.description === 'string' && value.description.includes(hint.date);
+    const inferred = hasSource && hint.startTimeBasis === 'inferred' && value.startsAt === hint.record.startsAt
+      && value.description === hint.record.description;
     let show, episode;
     if (episodeRefs.length === 1) {
       const media = bySubject.get(episodeRefs[0]);
@@ -58,6 +60,7 @@ export function projectEpisodeEvents(records, { catalog, catalogDid, bySubject, 
       uri, did, show, episode, name: value.name,
       date: value.startsAt?.slice(0, 10) ?? (hasDay ? hint.date : null),
       startsAt: value.startsAt,
+      inferred,
       status: eventStatuses.get(value.status),
       source: hasSource ? httpsUrl(hint.sourceUrl)?.href : undefined,
       smoke: `https://smokesignal.events/${did}/${rkey}`,
@@ -71,13 +74,13 @@ export function projectEpisodeEvents(records, { catalog, catalogDid, bySubject, 
 }
 
 function renderEvent(event) {
-  const { uri, did, show, episode, name, date, startsAt, status, source, smoke, atmo, pds } = event;
+  const { uri, did, show, episode, name, date, startsAt, inferred, status, source, smoke, atmo, pds } = event;
   const time = startsAt?.match(/T(\d{2}:\d{2})(?::\d{2})?(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/i);
-  const clock = time ? `${time[1]} UTC${time[2].toUpperCase() === 'Z' ? '' : time[2]}` : startsAt;
+  const clock = inferred ? 'Midnight Eastern' : time ? `${time[1]} UTC${time[2].toUpperCase() === 'Z' ? '' : time[2]}` : startsAt;
   const day = date && dayFormat.format(new Date(`${date}T00:00:00Z`));
   return `<li class="event-row">
     <div class="event-date">${day ? `<time datetime="${escapeHtml(startsAt ?? date)}">${escapeHtml(day)}${clock ? `<br>${escapeHtml(clock)}` : ''}</time>` : ''}
-      <span>${status ? `${escapeHtml(status)} · ` : ''}${startsAt ? 'Scheduled time' : day ? 'Release day' : 'Date not provided'}</span></div>
+      <span>${status ? `${escapeHtml(status)} · ` : ''}${inferred ? 'Inferred start' : startsAt ? 'Scheduled time' : day ? 'Release day' : 'Date not provided'}</span></div>
     <article>
       <h2>${escapeHtml(name)}</h2>
       <p class="event-context"><a href="${escapeHtml(show.path)}">${escapeHtml(show.name)}</a> <span aria-hidden="true">/</span> <a href="${escapeHtml(episode.path)}">${escapeHtml(episode.name)}</a></p>

@@ -102,11 +102,15 @@ test('calendar events describe individual episodes and preserve the precision of
     assert.equal(event.episodeUri, null);
     assert.equal(event.record.$type, calendarType);
     assert.equal(event.record.rsvpExpected, false);
-    assert.equal(Object.hasOwn(event.record, 'startsAt'), false);
+    assert.equal(event.startTimeBasis, 'inferred');
+    assert.equal(event.record.startsAt, '2027-01-22T00:00:00-05:00');
+    assert.match(event.record.description, /Inferred start for calendar apps/);
     assert.equal(Object.hasOwn(event.record, 'endsAt'), false);
-    assert.equal(Object.hasOwn(event, 'atmoRsvpUrl'), false);
+    assert.match(event.atmoRsvpUrl, /^https:\/\/atmo\.rsvp\/p\//);
     assert.deepEqual(await fetch(`${event.episodePage}/event.json`).then(response => response.json()), event);
   }
+  assert.equal(club.events.at(-2).record.startsAt, '2027-03-12T00:00:00-05:00');
+  assert.equal(club.events.at(-1).record.startsAt, '2027-03-19T00:00:00-04:00');
   const detail = await fetch(`${origin}/api/episodes/73-yards`).then(response => response.json());
   const broadcast = detail.events.find(entry => entry.kind === 'broadcast');
   const streaming = detail.events.find(entry => entry.kind === 'availability');
@@ -116,6 +120,9 @@ test('calendar events describe individual episodes and preserve the precision of
   assert.match(broadcast.atmoRsvpUrl, /^https:\/\/atmo\.rsvp\/p\//);
   assert.equal(streaming.date, '2024-05-24');
   assert.equal(streaming.region, 'US');
+  assert.equal(streaming.startTimeBasis, 'reported');
+  assert.equal(streaming.record.startsAt, '2024-05-24T19:00:00-04:00');
+  assert.ok(streaming.record.uris.some(link => link.name === 'Start time source'));
   for (const event of [broadcast, streaming]) {
     assert.equal(event.episodeUri, detail.episode.uri);
     assert.ok(event.record.uris.some(link => link.uri === detail.episode.uri));
@@ -166,7 +173,7 @@ test('the event calendar combines verified publishers and keeps day precision an
   assert.match(html, /73 Yards/);
   assert.match(html, /A separately published repeat/);
   assert.match(html, /Neuromancer/);
-  assert.match(html, /Release day/);
+  assert.match(html, /Inferred start/);
   assert.match(html, /Scheduled time/);
   assert.doesNotMatch(html, /Another publisher claiming the local slot/);
   assert.ok(html.includes(broadcast.smokeSignalUrl));
