@@ -298,5 +298,12 @@ export function createFranchiseNavigation(allMedia, { showCatalog = false, catal
     return links;
   }
 
-  return { get, resolveFirstParty, episodeLinks, catalogPaths };
+  function episodeSharePaths(episode) {
+    const legacy = (routeBindings[episode.key] ?? []).filter(path => path.startsWith('/series/'));
+    const catalog = legacy.map(path => path.replace(/^\/series\//, '/catalog/show/')
+      .replace('/seasons/', '/season/').replace('/episodes/', '/episode/').replace('/specials/', '/special/'));
+    return [episode.path, ...catalog, ...legacy];
+  }
+
+  return { get, resolveFirstParty, episodeLinks, episodeSharePaths, catalogPaths };
 }

@@ -7,6 +7,7 @@ const navigation = [
   ['Media and discussion', [
     ['/docs/evolution', 'Evolution and migration'],
     ['/docs/television-evolution', 'Television evolution forecast'],
+    ['/docs/episode-urls', 'Episode and TV club URLs'],
     ['/docs/events', 'Episode release events'],
     ['/docs/club', 'TV club and Spaces'],
   ]],

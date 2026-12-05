@@ -12,6 +12,7 @@ import { personalWatch, WatchSpaceUnconfirmedError } from './watch.mjs';
 import { isPublicReaction, isPublicReactionText, readPublicReaction } from './public-reaction.mjs';
 import { createMappingDirectory } from './mapping-directory.mjs';
 import { createEpisodeDiscovery } from './episode-discovery.mjs';
+import { createBlueskyMentionDiscovery } from './mention-discovery.mjs';
 import { isStringFormat } from '@atproto/lex';
 import { catalogBrowserKinds, createCatalogBrowser } from './catalog-browser.mjs';
 import { renderCatalogPage, renderCatalogRecord, renderCatalogUnavailable } from './catalog-view.mjs';
@@ -150,6 +151,7 @@ function parseHandle(value) {
 }
 
 function mentionsFor(episodeId) { return `mentions:${episodeId}`; }
+const automaticReviewLifetime = 14 * 24 * 60 * 60 * 1000;
 function repliesFor(episodeId) { return `replies:${episodeId}`; }
 function watchedBy(viewer) { return `watch:${viewer.did}`; }
 
@@ -171,7 +173,7 @@ async function visibleSelections(entries, check) {
 
 export function createEpisodeServer({ origin, store, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
   inspector = inspectBlueskyPost, staticInspector = inspectStaticDiscussion, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
-  pilotKem = resolvePublisher, clubSpace, episodeCatalog, eventDirectory }) {
+  pilotKem = resolvePublisher, clubSpace, episodeCatalog, eventDirectory, mentionDiscovery }) {
   const live = Boolean(at);
   const allMedia = docsOnly ? [] : listEpisodes({ catalogDid, publicOrigin: origin });
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
@@ -201,6 +203,30 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     origin, catalogDid, bySubject, resolveFirstParty, mappingDirectory, mappingPublisherDids,
     episodeCatalog: publishedEpisodeCatalog,
   });
+  async function reviewQueueFor(media) {
+    if (!media.episodeAvailable) return [];
+    const bucket = mentionsFor(media.episode.id);
+    const pending = store.list(bucket, 30, 'pending');
+    const check = entry => inspector(entry.url, { media, fetchImpl });
+    const existing = visibleSelections(pending, async entry => {
+      const result = await check(entry);
+      return result.status === 'eligible' && result.post.uri === entry.key ? entry : null;
+    });
+    if (!mentionDiscovery || pending.length >= 30) return existing;
+    const targets = [
+      ...navigation.episodeSharePaths(media.episode).map(path => new URL(path, origin).href),
+      ...media.mappings.filter(({ url }) => media.resolveLink(url)).map(({ url }) => url),
+    ];
+    const candidates = await mentionDiscovery(targets).catch(() => []);
+    const fresh = await visibleSelections(candidates.filter(({ uri }) => !store.get(bucket, uri)).slice(0, 12), async candidate => {
+      const result = await check(candidate);
+      return result.status === 'eligible' && result.post.uri === candidate.uri
+        ? { key: candidate.uri, url: result.post.url, status: 'pending' } : null;
+    });
+    const slots = 30 - store.list(bucket, 30, 'pending').length;
+    const added = fresh.slice(0, slots).filter(entry => store.insert(bucket, entry.key, entry, Date.now() + automaticReviewLifetime));
+    return [...added, ...await existing].filter(entry => store.get(bucket, entry.key)?.status === 'pending');
+  }
   const episodeNavigation = allMedia.map(({ episode, series }) => ({
     slug: episode.id, title: episode.title, seriesTitle: series.title, seasonNumber: episode.seasonNumber,
   }));
@@ -554,7 +580,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         const viewer = browser.viewer;
         const moderator = viewer && (!live || modAccounts.has(viewer.did));
         const watchAvailable = !live || Boolean(viewer && at.watchSupport && await pilotCanWatch());
-        const [replies, mentions, watching] = await Promise.all([
+        const [replies, mentions, watching, reviewQueue] = await Promise.all([
           visibleSelections(store.list(repliesFor(episode.id), 25, 'listed'), entry => nativeReply(entry, episode, fetchImpl)),
           media.episodeAvailable ? visibleSelections(store.list(mentionsFor(episode.id), 30, 'listed'), async entry => {
             const result = await inspector(entry.url, { media, fetchImpl });
@@ -564,6 +590,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           viewer && (live && watchAvailable ? at.watchSupport.get(viewer, media, at.client)
             .catch(error => error instanceof WatchSpaceUnconfirmedError ? 'unconfirmed' : null)
             : !live && Boolean(store.get(watchedBy(viewer), episode.id)?.watched)),
+          moderator ? reviewQueueFor(media) : [],
         ]);
         const notice = path.searchParams.get('notice');
         return send(res, 200, renderEpisodePage({
@@ -578,7 +605,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           csrfToken: browser.csrf, notice: Object.hasOwn(messages, notice) ? messages[notice] : '', demoMode: !live,
           error: viewer && live && (!watchAvailable || watching === null || watching === 'unconfirmed') ? 'Private watch history is unavailable.' : '',
           canModerate: Boolean(moderator),
-          reviewQueue: moderator ? store.list(mentionsFor(episode.id), 30, 'pending') : [],
+          reviewQueue, automaticReview: Boolean(moderator && mentionDiscovery),
           moderationEntries: moderator ? store.list(mentionsFor(episode.id), 30, 'listed') : [],
         }), 'text/html; charset=utf-8');
       }
@@ -647,7 +674,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         if (result.status !== 'eligible') return back('invalid-mention');
         const key = result.post.uri;
         const bucket = mentionsFor(id);
-        if (!store.get(bucket, key)) store.set(bucket, key, { key, url: result.post.url, status: 'pending' });
+        if (!store.get(bucket, key)) store.insert(bucket, key, { key, url: result.post.url, status: 'pending' });
         return back('mention-added');
       }
       if (path.pathname === '/episode/moderate') {
@@ -713,9 +740,11 @@ export async function start(env = process.env) {
   const eventDids = docsOnly ? [] : (env.EVENT_PUBLISHER_DIDS || env.AT_CATALOG_DID || '')
     .split(',').map(did => did.trim()).filter(Boolean);
   const eventDirectory = eventDids.length ? createEventDirectory(eventDids) : undefined;
+  const mentionDiscovery = live && !docsOnly && env.MENTION_INDEX_URL !== 'off'
+    ? createBlueskyMentionDiscovery(env.MENTION_INDEX_URL || undefined) : undefined;
   const server = createEpisodeServer({ origin, store, at, docsOnly, catalogDid: env.AT_CATALOG_DID || undefined,
     moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()), mappingDirectory, mappingPublisherDids, catalogBrowser,
-    pilotTester, watchCheck, clubSpace, episodeCatalog, eventDirectory });
+    pilotTester, watchCheck, clubSpace, episodeCatalog, eventDirectory, mentionDiscovery });
   server.on('close', () => store?.close());
   const mode = docsOnly ? 'docs' : live ? 'live' : 'demo';
   server.listen(port, host, () => console.log(`Media Discussions ${version} ${mode} listening at ${origin}`));

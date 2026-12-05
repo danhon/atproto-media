@@ -20,6 +20,11 @@ test('embeds canonical share metadata and a public PNG in the initial response',
   assert.match(html, /property="og:image" content="https:\/\/episodes\.example\/og\/73-yards\.png"/);
   assert.match(html, /property="og:image:alt" content="[^\"]+"/);
   assert.match(html, /name="twitter:card" content="summary_large_image"/);
+  assert.match(html, /property="og:image:secure_url" content="https:\/\/episodes\.example\/og\/73-yards\.png"/);
+  assert.match(html, /property="og:site_name" content="Media Discussions"/);
+  assert.match(html, /name="twitter:image" content="https:\/\/episodes\.example\/og\/73-yards\.png"/);
+  const share = new URL(/href="(https:\/\/bsky\.app\/intent\/compose\?[^"]+)">Share on Bluesky/.exec(html)[1]);
+  assert.equal(share.searchParams.get('text'), '73 Yards · Doctor Who\n\nhttps://episodes.example/episodes/73-yards');
   const png = await readFile(new URL('../public/og/73-yards.png', import.meta.url));
   assert.equal(png.subarray(1, 4).toString(), 'PNG');
   assert.equal(png.readUInt32BE(16), 1200);
@@ -99,7 +104,8 @@ test('renders authorized review controls and keeps them out of the guest page', 
     moderationEntries: [{ key: 'listed', url: 'https://bsky.app/profile/user.example/post/second', status: 'listed' }],
   };
   assert.doesNotMatch(renderEpisodePage({ origin, episode, ...entries }), /Review directory|\/episode\/moderate/);
-  const html = renderEpisodePage({ origin, episode, ...entries, viewer: { handle: 'moderator.example' }, csrfToken: 'review-csrf' });
+  assert.doesNotMatch(renderEpisodePage({ origin, episode, ...entries, viewer: { handle: 'user.example' } }), /Review directory|\/episode\/moderate/);
+  const html = renderEpisodePage({ origin, episode, ...entries, viewer: { handle: 'moderator.example' }, canModerate: true, csrfToken: 'review-csrf' });
   assert.match(html, /Review directory/);
   assert.match(html, /action="\/episode\/moderate"[\s\S]*name="_csrf" value="review-csrf"/);
   assert.match(html, /name="key" value="pending"[\s\S]*value="list"[\s\S]*value="remove"/);

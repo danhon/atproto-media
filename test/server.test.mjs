@@ -8,6 +8,7 @@ import { createEpisodeServer } from '../src/server.mjs';
 import { buildBackfillRecords, resolveEpisodeLink } from '../src/media.mjs';
 import { catalogEpisodeEvents, clubEpisodeEvents, eventCollection } from '../src/episode-events.mjs';
 import { mediaCollections } from '../src/record-contract.mjs';
+import { createBlueskyMentionDiscovery } from '../src/mention-discovery.mjs';
 
 async function pilot(t, options = {}) {
   const store = openStore(':memory:');
@@ -629,6 +630,82 @@ test('an approved external post disappears as soon as its public eligibility is 
   assert.ok((await guest.page()).html.includes(url));
   eligible = false;
   assert.ok(!(await guest.page()).html.includes(url));
+});
+
+test('opening review automatically queues public episode backlinks without reversing moderation decisions', async t => {
+  const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const restrictedDid = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  const collection = 'app.bsky.feed.post';
+  const rkey = '3n3x4d5wkyc22';
+  const uri = `at://${did}/${collection}/${rkey}`;
+  const postUrl = `https://bsky.app/profile/${did}/post/${rkey}`;
+  const restrictedUrl = `https://bsky.app/profile/${restrictedDid}/post/${rkey}`;
+  const alias = '/catalog/show/doctor-who-2023/season/1/episode/73-yards';
+  const linkPath = 'facets[].features[app.bsky.richtext.facet#link].uri';
+  let requests = 0;
+  let hidden = false;
+  let linkedEpisode = alias;
+  const lookup = createBlueskyMentionDiscovery('https://backlinks.example', { async fetcher(input, options) {
+    requests++;
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.headers.Authorization, undefined);
+    const url = new URL(input);
+    assert.equal(url.origin, 'https://backlinks.example');
+    if (url.pathname === '/links/all') {
+      const active = new URL(url.searchParams.get('target')).pathname === alias;
+      return Response.json({ links: active ? { [collection]: { ['.' + linkPath]: { records: 2 } } } : {} });
+    }
+    assert.equal(url.searchParams.get('source'), collection + ':' + linkPath);
+    return Response.json({ records: [
+      { did, collection, rkey }, { did, collection, rkey }, { did: restrictedDid, collection, rkey },
+      { did, collection: 'app.bsky.feed.repost', rkey },
+    ] });
+  } });
+  const { origin } = await pilot(t, {
+    mentionDiscovery: lookup,
+    async fetchImpl(input, options) {
+      assert.equal(options.credentials, 'omit');
+      const url = new URL(input);
+      if (url.pathname.endsWith('getProfile')) {
+        const actor = url.searchParams.get('actor');
+        return Response.json({ did: actor, handle: 'author.example', labels: actor === restrictedDid || hidden
+          ? [{ val: '!no-unauthenticated' }] : [] });
+      }
+      assert.ok(url.pathname.endsWith('getPosts'));
+      return Response.json({ posts: [{ uri, author: { did }, record: {
+        $type: collection, text: 'A discussion', createdAt: '2026-12-05T20:00:00Z',
+        facets: [{ features: [{ $type: 'app.bsky.richtext.facet#link', uri: origin + linkedEpisode }] }],
+      } }] });
+    },
+  });
+  const moderator = browser(origin);
+  const guest = browser(origin);
+  assert.doesNotMatch((await guest.page()).html, /Pending link/);
+  assert.equal(requests, 0);
+  await moderator.page();
+  await moderator.post('/login', { handle: 'moderator.example' });
+  let { html } = await moderator.page();
+  assert.equal(html.match(/Pending link/g)?.length, 1);
+  assert.ok(html.includes(postUrl));
+  assert.ok(!html.includes(restrictedUrl));
+  assert.ok(!(await guest.page()).html.includes(postUrl));
+  const cachedRequests = requests;
+  await moderator.page();
+  assert.equal(requests, cachedRequests);
+
+  hidden = true;
+  assert.ok(!(await moderator.page()).html.includes(postUrl));
+  assert.match((await moderator.post('/episode/moderate', { key: uri, action: 'list' })).headers.get('location'), /invalid-mention/);
+  hidden = false;
+  assert.match((await moderator.post('/episode/moderate', { key: uri, action: 'list' })).headers.get('location'), /moderated/);
+  assert.ok((await guest.page()).html.includes(postUrl));
+  linkedEpisode = '/episodes/widows-bay-s01e01';
+  assert.ok(!(await guest.page()).html.includes(postUrl));
+  linkedEpisode = alias;
+  assert.match((await moderator.post('/episode/moderate', { key: uri, action: 'remove' })).headers.get('location'), /moderated/);
+  html = (await moderator.page()).html;
+  assert.ok(!html.includes(postUrl));
+  assert.ok(!(await guest.page()).html.includes(postUrl));
 });
 
 test('new mapping conflicts and edits withdraw a reviewed link without listing it under a different episode', async t => {

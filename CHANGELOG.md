@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.24
+
+- Discover public Bluesky links automatically when a moderator opens an episode. Keep curator approval and anonymous visibility checks.
+- Add Share on Bluesky and complete the episode preview metadata with the public thumbnail.
+- Document a proposal for episode share URLs, browse paths, and a separate TV Club hostname.
+
 ## 0.1.0-alpha.23
 
 - Link episode pages directly to their published events in Smoke Signal and atmo.rsvp. The calendar and episode pages read the same configured event publishers.

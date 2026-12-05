@@ -65,7 +65,7 @@ function contextInputs(slug, token) {
   return `<input type="hidden" name="episode" value="${escapeHtml(slug)}">${token ? `<input type="hidden" name="_csrf" value="${escapeHtml(token)}">` : ''}`;
 }
 
-function moderationPanel(queue, listed, fields) {
+function moderationPanel(queue, listed, fields, automaticReview) {
   function entry({ key, url }, pending) {
     const href = webUrl(url);
     return `<li class="review-item"><form method="post" action="/episode/moderate">${fields}
@@ -80,7 +80,8 @@ function moderationPanel(queue, listed, fields) {
     </form></li>`;
   }
 
-  if (!queue.length && !listed.length) return '';
+  if (!queue.length && !listed.length) return automaticReview
+    ? '<details class="disclosure"><summary>Review directory</summary><p>No public links waiting for review.</p></details>' : '';
 
   return `<details class="disclosure"><summary>Review directory</summary><ol class="review-list">${queue.map((item) => entry(item, true)).join('')}${listed.map((item) => entry(item, false)).join('')}</ol></details>`;
 }
@@ -147,16 +148,17 @@ export function renderEpisodePage({
   origin, episode, episodes = [], links = [], events = [], replies = [], mentions = [], viewer = null,
   notice = '', error = '', csrfToken = '', watching = false, enableWatch = false,
   enableSignIn = true, enableReplies = true, enableMentions = true, demoMode = false,
-  reviewQueue = [], moderationEntries = [], canModerate = false, browseLinks = [],
+  reviewQueue = [], moderationEntries = [], canModerate = false, browseLinks = [], automaticReview = false,
 } = {}) {
   const slug = episode.slug || episode.id || '73-yards';
   const canonical = new URL(episodePath(slug), origin).href;
   const fields = contextInputs(slug, csrfToken);
   const title = `${episode.title} · ${episode.seriesTitle}`;
-  const metadataDescription = `Find and join discussions about ${episode.title}, an episode of ${episode.seriesTitle}.`;
+  const metadataDescription = `Find and join discussions about ${episode.title} from ${episode.seriesTitle}.`;
   const imagePath = slug === '73-yards' ? '/og/73-yards.png' : '/og/episode.png';
   const imageUrl = new URL(imagePath, origin).href;
   const imageAlt = slug === '73-yards' ? '73 Yards in pale lettering over an abstract indigo landscape' : 'Episode threads over an abstract indigo landscape';
+  const blueskyShare = `https://bsky.app/intent/compose?${new URLSearchParams({ text: `${title}\n\n${canonical}` })}`;
   const episodeNumber = episode.episodeNumber == null ? '' : [
     episode.seasonNumber == null ? '' : `Season ${escapeHtml(episode.seasonNumber)}`,
     `Episode ${escapeHtml(episode.episodeNumber)}`,
@@ -183,10 +185,13 @@ export function renderEpisodePage({
   <meta name="description" content="${escapeHtml(metadataDescription)}">
   <link rel="canonical" href="${escapeHtml(canonical)}">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Media Discussions">
+  <meta property="og:locale" content="en_US">
   <meta property="og:url" content="${escapeHtml(canonical)}">
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(metadataDescription)}">
   <meta property="og:image" content="${escapeHtml(imageUrl)}">
+  ${imageUrl.startsWith('https://') ? `<meta property="og:image:secure_url" content="${escapeHtml(imageUrl)}">` : ''}
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -246,7 +251,7 @@ export function renderEpisodePage({
               <input id="mention-url" type="url" name="url" inputmode="url" placeholder="https://bsky.app/profile/…/post/…" required maxlength="2048">
               <button class="button" type="submit">Add link</button>
             </form></details>` : ''}
-          ${viewer ? moderationPanel(reviewQueue, moderationEntries, fields) : ''}
+          ${canModerate ? moderationPanel(reviewQueue, moderationEntries, fields, automaticReview) : ''}
         </section>
 
         <section aria-labelledby="discussion-heading" id="discussion" class="content-section">
@@ -266,6 +271,7 @@ export function renderEpisodePage({
           <h2 id="share-title">Share episode</h2>
           <a href="${escapeHtml(canonical)}" class="share-url" id="episode-url">${escapeHtml(canonical)}</a>
           <button type="button" class="copy-button" id="copy-episode" hidden>Copy link</button>
+          <a class="text-action" href="${escapeHtml(blueskyShare)}">Share on Bluesky</a>
           <p class="copy-status" id="copy-status" role="status"></p>
         </section>
         ${viewer ? `<section id="account" class="utility" aria-labelledby="account-title">

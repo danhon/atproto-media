@@ -15,10 +15,11 @@ export function openStore(path) {
   const read = db.prepare('SELECT value FROM kv WHERE namespace = ? AND key = ? AND (expires IS NULL OR expires > ?)');
   const write = db.prepare(`INSERT INTO kv VALUES (?, ?, ?, ?) ON CONFLICT(namespace, key)
     DO UPDATE SET value = excluded.value, expires = excluded.expires`);
+  const insert = db.prepare('INSERT INTO kv VALUES (?, ?, ?, ?) ON CONFLICT(namespace, key) DO NOTHING');
   const remove = db.prepare('DELETE FROM kv WHERE namespace = ? AND key = ?');
   const prune = db.prepare('DELETE FROM kv WHERE expires <= ?');
   const list = db.prepare(`SELECT value FROM kv WHERE namespace = ?
-    AND (? IS NULL OR json_extract(value, '$.status') = ?) ORDER BY rowid DESC LIMIT ?`);
+    AND (expires IS NULL OR expires > ?) AND (? IS NULL OR json_extract(value, '$.status') = ?) ORDER BY rowid DESC LIMIT ?`);
   return {
     get(namespace, key) {
       const row = read.get(namespace, key, Date.now());
@@ -28,8 +29,12 @@ export function openStore(path) {
       if (expires !== null) prune.run(Date.now());
       write.run(namespace, key, JSON.stringify(value), expires);
     },
+    insert(namespace, key, value, expires = null) {
+      if (expires !== null) prune.run(Date.now());
+      return insert.run(namespace, key, JSON.stringify(value), expires).changes === 1;
+    },
     delete(namespace, key) { remove.run(namespace, key); },
-    list(namespace, limit = 50, status = null) { return list.all(namespace, status, status, limit).map(row => JSON.parse(row.value)); },
+    list(namespace, limit = 50, status = null) { return list.all(namespace, Date.now(), status, status, limit).map(row => JSON.parse(row.value)); },
     close() { db.close(); },
   };
 }
