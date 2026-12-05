@@ -16,6 +16,21 @@ An evolution within one published NSID must accept valid older values and preser
 
 Use a new NSID for an incompatible change. Examples include changing required fields, a field’s type or meaning, a key rule, a size limit, or a closed union. Turning `mapping.episodeUri` into a reference to arbitrary media would change its meaning. Add a distinct subject mapping contract when there are independently addressable target kinds. Keep the older NSID resolvable and keep its record addresses usable. Give experimental contracts separate names or explicit candidate status so implementers can identify them before adoption. [Upstream compatibility rules](https://atproto.com/specs/lexicon#lexicon-evolution)
 
+## Choosing a migration for a change
+
+Expect frequent changes during the pilot. Put each change through the smallest rollout its scope requires.
+
+| Change | Example | Rollout |
+| --- | --- | --- |
+| Correct an existing value | Fix an episode’s title, air date, or sourced numbering | Update the existing record at its DID, collection, and key. Preserve the old share URL binding. On the publisher’s repo, verify the read and guard the update by its expected CID or repository commit. |
+| Add compatible metadata | Add an optional original title to an episode | Keep the NSID and addresses. Check that an old record passes the new validator and a new record passes the old validator. Readers that edit records should preserve fields they do not recognize. Backfill only where there is verified evidence for the new field. |
+| Add a subject or relationship | Publish a mapping from a provider’s show ID to a series | Add a contract with its own NSID and an explicit series target. Teach the resolver to read it alongside the existing episode claims. The same provider may publish distinct show and episode links. Use each at its recorded subject level. |
+| Change the meaning of a published contract | Require a different target type or key rule | Introduce a new NSID. Deploy readers for both forms before enabling new writes. For replacement records, use an attributed crosswalk only where the old and new addresses identify the same subject. |
+
+Rehearse a breaking migration on one show and a special first. The dry run should name the pinned source and target schemas, the source AT URI and expected CID, the proposed target address and operation, and any conflict or loss. Re-read the result, exercise the old episode URL and a post that links to it, and rerun the same plan. A second run should have zero remaining changes. A concurrent edit should surface a conflict for review. Expand to larger batches after those checks. [AT Protocol record writes](https://atproto.com/guides/writing-data) · [Publisher verification](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/RELEASING.md)
+
+Run compatibility checks for any contract change. A data rewrite is needed only for records whose stored value must change. Keep old references usable in the reader and resolver. Migrating a catalog record leaves discussions and private Space records in their owning accounts. A separately authorized private migration can use an exact crosswalk when the owner asks to change a stored reference. [Spaces data and permissions](https://atproto.com/guides/spaces-data)
+
 ## Media and export scope
 
 Primary television parentage and curated membership answer different questions. The published `series`, `season`, and `episode` records remain the source for their television relations. Numbering evidence belongs to the provider and its convention. Curated membership can point at a series, season, installment, work, edition, or another collection once those kinds have defined addresses. Independently authored collections carry their own provenance and ordering.
@@ -37,6 +52,8 @@ The standalone TitleGraph adapter reads the pinned 0.1.16 TV hierarchy. Its epis
 
 ## Forward migration procedure
 
+The Doctor Who rehearsal records the two proposed writes, expected CIDs, legacy paths, and the no-op second run. [Worked migration rehearsal](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/doctor-who-migration-rehearsal.md)
+
 1. **Inventory the contract.** Pin the current and target schemas, supported record types, key rules, and adapter revisions. Capture a representative export of existing public records and stable route bindings. Include valid older data and records already emitted by independent implementations.
 2. **Prepare both readers.** Validate by the full NSID and record address. Teach new readers to accept existing and new records concurrently. Verify that old readers continue to accept compatible values and ignore explicitly additional types. Report unsupported values without changing them. Preserve actual source availability and show current visibility on every public surface.
 3. **Plan public changes.** Produce a dry run with exact source and target keys, counts, expected field losses, and conflict findings. Record source CIDs or repository revisions as appropriate. When a new subject or collection requires a new address, publish an attributed crosswalk. Scope its relationship precisely and keep the original records and references. Separate changes by publisher and by storage boundary.
@@ -45,4 +62,4 @@ The standalone TitleGraph adapter reads the pinned 0.1.16 TV hierarchy. Its epis
 
 Every schema release should show which old and new readers and writers were checked, what exports were tested, and what was unavailable or lossy. Use independent fixtures for reused season numbers, seasonless specials, story and part separation, competing curators, same-key records from different publishers, alternate editions, and unknown optional fields. Exercise retries, deleted sources, stale repository revisions, aliases after a numbering correction, and changes in source visibility. Use the same cases for a target schema upgrade even when the Media Discussions schema itself has not changed. [Independent implementation guide](conformance/agents.md) · [SDK specification](sdk/spec-and-roadmap.md)
 
-Four additional television cases cover a reboot, a remade special, a cross-franchise adaptation, and a seasonal anthology with standalone crossover shorts. [Television fixtures and expected outcomes](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/television-edge-case-fixtures.md)
+Four additional television cases cover a reboot, a remade special, a cross-franchise adaptation, and a seasonal anthology with standalone crossover shorts. Use those cases to test what would justify changing a contract. [Television fixtures and expected outcomes](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/television-edge-case-fixtures.md) · [Where television may need new Lexicons](/docs/television-evolution)
