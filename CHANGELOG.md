@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.26
+
+- Publish the TV Club style guide and interactive pattern library at `/docs/patterns`.
+- Share typography, spacing, focus, buttons, form fields, and notices across the pattern examples and the club and episode pages.
+
 ## 0.1.0-alpha.25
 
 - Focus the homepage and public navigation on TV discussions, shows, and clubs.

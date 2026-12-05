@@ -28,6 +28,7 @@ import { createClubSpace, isClubText } from './club-space.mjs';
 import { catalogEpisodeEvents, clubEpisodeEvents } from './episode-events.mjs';
 import { createEventDirectory } from './event-directory.mjs';
 import { projectEpisodeEvents, renderEventCalendar } from './event-view.mjs';
+import { patternAccounts } from './pattern-library.mjs';
 
 const DEFAULT_EPISODE = '73-yards';
 const catalogIndexes = new Map([['/catalog/show', 'series'], ['/catalog/season', 'season'], ['/catalog/episode', 'episode']]);
@@ -37,12 +38,18 @@ const checkBrowser = { cookie: 'media_watch_check', path: '/watch-check', bucket
 const clubBrowser = { cookie: 'media_club', path: clubPath, bucket: 'club-browser' };
 const tvClubBrowser = { ...clubBrowser, bucket: 'tvclub-browser' };
 const BROWSER_TTL = 7 * 24 * 60 * 60 * 1000;
-const assets = new Map([
-  ['/style.css', 'text/css; charset=utf-8'],
-  ['/episode.js', 'text/javascript; charset=utf-8'],
+const patternAssets = new Map([
+  ['/patterns.css', 'text/css; charset=utf-8'],
+  ['/pattern-library.css', 'text/css; charset=utf-8'],
+  ['/pattern-library.js', 'text/javascript; charset=utf-8'],
   ['/actor-picker.js', 'text/javascript; charset=utf-8'],
   ['/actor-picker.css', 'text/css; charset=utf-8'],
   ['/club.css', 'text/css; charset=utf-8'],
+]);
+const assets = new Map([
+  ...patternAssets,
+  ['/style.css', 'text/css; charset=utf-8'],
+  ['/episode.js', 'text/javascript; charset=utf-8'],
   ['/club-appearance.js', 'text/javascript; charset=utf-8'],
   ['/og/73-yards.png', 'image/png'],
   ['/og/episode.png', 'image/png'],
@@ -470,6 +477,10 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           res.writeHead(308, { Location: '/docs' });
           return res.end();
         }
+        if (path.pathname === '/docs/patterns/accounts') {
+          const actors = patternAccounts(path.searchParams.get('q'));
+          return actors ? json(res, 200, { actors }, head) : json(res, 503, { status: 'unavailable' }, head);
+        }
         if (path.pathname === '/llms.txt' || path.pathname === '/docs' || path.pathname.startsWith('/docs/')) {
           const doc = await documentation(path.pathname, origin, { catalogBrowser: Boolean(catalogBrowser) });
           if (!doc) return send(res, 404, 'Documentation not found', undefined, head);
@@ -477,10 +488,16 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           res.setHeader('Access-Control-Allow-Origin', '*');
           return send(res, 200, doc.body, doc.type, head);
         }
-        if ((catalogBrowser || !docsOnly) && path.pathname === '/catalog.css') {
+        if (path.pathname === '/catalog.css') {
           const css = await readFile(new URL('../public/catalog.css', import.meta.url));
           res.setHeader('Cache-Control', 'public, max-age=300');
           return send(res, 200, css, 'text/css; charset=utf-8', head);
+        }
+        const assetType = (docsOnly ? patternAssets : assets).get(path.pathname);
+        if (assetType) {
+          res.setHeader('Cache-Control', 'public, max-age=300');
+          const asset = await readFile(new URL(`../public${path.pathname}`, import.meta.url));
+          return send(res, 200, asset, assetType, head);
         }
         if (!docsOnly && path.pathname === '/events/') {
           res.writeHead(308, { Location: '/events' + path.search });
@@ -579,11 +596,6 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           } catch {
             return send(res, 400, 'The PDS could not finish sign-in. Return to the episode and try again.');
           }
-        }
-        if (assets.has(path.pathname)) {
-          res.setHeader('Cache-Control', 'public, max-age=3600');
-          const asset = await readFile(new URL(`../public${path.pathname}`, import.meta.url));
-          return send(res, 200, asset, assets.get(path.pathname), head);
         }
         if (path.pathname === '/api/actors/typeahead' && (at || clubSpace?.oauth)) {
           if (head) return json(res, 200, {}, true);

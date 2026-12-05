@@ -2,6 +2,7 @@ for (const input of document.querySelectorAll('[data-actor-query]')) {
   const picker = input.closest('.actor-picker');
   const list = picker.querySelector('[role="listbox"]');
   const status = picker.querySelector('[role="status"]');
+  const source = input.dataset.actorSource ?? '/api/actors/typeahead';
   let timer;
   let pending;
   let selected = -1;
@@ -67,7 +68,7 @@ for (const input of document.querySelectorAll('[data-actor-query]')) {
       status.textContent = 'Searching Bluesky…';
       try {
         const params = new URLSearchParams({ q });
-        const response = await fetch('/api/actors/typeahead?' + params, { signal: request.signal });
+        const response = await fetch(source + '?' + params, { signal: request.signal });
         if (!response.ok) throw new Error('Lookup failed');
         const { actors } = await response.json();
         if (pending === request) showMatches(actors);

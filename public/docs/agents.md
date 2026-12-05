@@ -8,6 +8,8 @@ When a person needs to find a Bluesky account, offer typeahead suggestions and a
 
 Use the club’s stable discussion keys for Space posts. Public topic pages can show the opening prompt. Check Space access before reading or writing messages and report when a bounded read may have omitted history. [TV club and Space guide]({{ORIGIN}}/docs/club.md)
 
+When changing a shared interface pattern, update the source component and its example together. The examples use the app’s shared CSS and club renderers with fixture data. [TV Club pattern library]({{ORIGIN}}/docs/patterns)
+
 The pilot’s host can edit the public club page title, invitation, and cover independently of the ATProto discussion records. Use spoiler-free public share metadata and the uploaded cover’s description when one is present.
 
 1. **Load schemas.** Fetch `/docs/lexicons`. Follow the entries’ `href` values and verify each returned Lexicon ID matches its entry. The index’s `version` is the software version. The integer `lexicon: 1` is the schema language version.

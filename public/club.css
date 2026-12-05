@@ -25,7 +25,7 @@
 .club-hero-title {
   margin: 0;
   color: inherit;
-  font: 600 clamp(3rem, 8vw, 6.4rem)/.98 Georgia, serif;
+  font: 600 clamp(3rem, 8vw, 6.4rem)/.98 var(--font-heading);
   letter-spacing: -.052em;
   overflow-wrap: anywhere;
   text-wrap: balance;
@@ -64,18 +64,8 @@
 .club-editor > :is(h1, nav, .club-editor-error) { grid-column: 1 / -1; }
 .club-editor h1, .club-editor h2 { margin: 0; }
 .club-editor-form { display: grid; gap: .52rem; margin-block: .3rem; }
-.club-editor-form :is(input, select, textarea) {
-  min-width: 0;
-  width: 100%;
-  padding: .48rem .7rem;
-  border: 1px solid var(--line);
-  border-radius: .25rem;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-}
+.club-editor-form .ui-input { width: 100%; }
 .club-editor-form p { margin: -.2rem 0 .45rem; font-size: .9rem; color: var(--muted); }
-.club-editor-error { margin: 0; padding: .65rem; border: 1px solid #b88278; background: #fff2ec; }
 .club-editor-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .9rem; }
 .club-editor-preview { min-width: 0; }
 .club-editor-preview .club-hero { margin-top: .65rem; border-radius: .35rem; }

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { mediaCollections } from './record-contract.mjs';
 import { renderLexiconReference } from './lexicon-reference.mjs';
 import { docsNavigation, markdownPages } from './docs-pages.mjs';
+import { renderPatternLibrary } from './pattern-library.mjs';
 
 export const version = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
 
@@ -30,6 +31,7 @@ function escapeHtml(value) {
 }
 
 export async function documentation(path, origin, { catalogBrowser = false } = {}) {
+  if (path === '/docs/patterns') return { body: renderPatternLibrary(), type: 'text/html; charset=utf-8' };
   const staticDoc = staticDocs.get(path);
   if (staticDoc) {
     const [file, type, template] = staticDoc;

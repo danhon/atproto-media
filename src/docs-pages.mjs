@@ -10,6 +10,7 @@ const navigation = [
     ['/docs/episode-urls', 'Episode and TV club URLs'],
     ['/docs/events', 'Episode release events'],
     ['/docs/club', 'TV club and Spaces'],
+    ['/docs/patterns', 'TV Club pattern library'],
   ]],
   ['Implementation', [
     ['/docs/conformance/agents', 'Independent implementation'],
@@ -20,7 +21,7 @@ const navigation = [
   ]],
 ];
 
-const existingPages = new Set(['/docs', '/docs/reference', '/docs/examples']);
+const existingPages = new Set(['/docs', '/docs/reference', '/docs/examples', '/docs/patterns']);
 export const markdownPages = navigation.flatMap(([group, links]) => links
   .filter(([path]) => !existingPages.has(path))
   .map(([path, label]) => ({ path, raw: path + '.md', group, label })));

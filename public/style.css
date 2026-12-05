@@ -1,12 +1,17 @@
+@import url('/patterns.css');
+
 :root {
   --ink: #18162a;
   --muted: #57536a;
   --accent: #3a2b8e;
   --accent-dark: #271969;
+  --primary-action: var(--accent);
   --paper: #faf9f6;
+  --surface: #fff;
   --line: #e2dee8;
   --tint: #eeebf9;
-  font: 16px/1.55 system-ui, sans-serif;
+  --focus: #6955c2;
+  font: 16px/1.55 var(--font-body);
   color: var(--ink);
   background: var(--paper);
 }
@@ -16,7 +21,6 @@ body { margin: 0; }
 a { color: var(--accent); }
 button, input, textarea { font: inherit; }
 button { cursor: pointer; }
-:focus-visible { outline: 3px solid #6955c2; outline-offset: 4px; }
 [hidden] { display: none !important; }
 
 .skip-link {
@@ -133,20 +137,9 @@ button { cursor: pointer; }
 .hero-art span:nth-child(3) { inset: 7% 20% 5%; transform: rotate(-12deg); opacity: .6; }
 
 .button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   align-self: start;
-  min-height: 2.55rem;
   gap: .4rem;
-  padding: .55rem .96rem;
-  border: 1px solid transparent;
-  border-radius: .55rem;
-  background: var(--accent);
-  color: white;
   font-size: .88rem;
-  font-weight: 690;
-  text-decoration: none;
 }
 .button:hover { background: var(--accent-dark); }
 .button-light { background: #f0ebff; color: #251955; }

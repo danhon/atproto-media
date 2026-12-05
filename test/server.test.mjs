@@ -52,6 +52,25 @@ function browser(origin) {
   };
 }
 
+test('pattern reference uses shared app styles and a local account picker fixture', async t => {
+  const { origin } = await pilot(t, { docsOnly: true, fetchImpl: async () => assert.fail('fixture users stay local') });
+  const page = await fetch(origin + '/docs/patterns');
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get('set-cookie'), null);
+  const html = await page.text();
+  assert.match(html, /TV Club pattern library/);
+  assert.match(html, /data-actor-source="\/docs\/patterns\/accounts"/);
+  assert.match(html, /<dialog\b/);
+  assert.doesNotMatch(html, /action="\/clubs\//);
+  for (const asset of ['/catalog.css', '/club.css', '/patterns.css', '/actor-picker.css', '/actor-picker.js', '/pattern-library.css', '/pattern-library.js']) {
+    assert.equal((await fetch(origin + asset)).status, 200, asset);
+  }
+  const matches = await fetch(origin + '/docs/patterns/accounts?q=morgan');
+  assert.deepEqual((await matches.json()).actors.map(actor => actor.handle), ['morgan.example', 'morgan-fan.example']);
+  assert.deepEqual(await (await fetch(origin + '/docs/patterns/accounts?q=missing')).json(), { actors: [] });
+  assert.equal((await fetch(origin + '/docs/patterns/accounts?q=offline')).status, 503);
+});
+
 test('Neuromancer club has a public calendar and ten scheduled episode discussions without exposing Space posts', async t => {
   const { origin } = await pilot(t, { clubSpace: { oauth: {}, read: async () => assert.fail('guests cannot read the Space') } });
   const path = '/clubs/neuromancer';
@@ -60,6 +79,8 @@ test('Neuromancer club has a public calendar and ten scheduled episode discussio
   const html = await page.text();
   assert.match(html, /Neuromancer TV Club/);
   assert.match(html, /class="club-hero"/);
+  assert.match(html, /class="club-hero-primary ui-button/);
+  assert.match(html, /class="ui-input"[^>]+data-actor-query/);
   assert.match(html, /property="og:title" content="Neuromancer TV Club"/);
   assert.doesNotMatch(html, /property="og:image"/);
   assert.match(html, /datetime="2027-01-22"/);
