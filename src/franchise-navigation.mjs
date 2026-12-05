@@ -1,0 +1,302 @@
+import { readFileSync } from 'node:fs';
+import { mediaCollections, parsePublicRecordUri } from './record-contract.mjs';
+import { clubPath } from './club.mjs';
+
+const { films } = JSON.parse(readFileSync(new URL('../data/star-trek/films.json', import.meta.url), 'utf8'));
+const { series: audioSeries } = JSON.parse(readFileSync(new URL('../data/star-trek/audio.json', import.meta.url), 'utf8'));
+const { franchises: aliasFranchises, episodes: routeBindings } = JSON.parse(readFileSync(new URL('../data/episode-routes.json', import.meta.url), 'utf8'));
+const pinnedPaths = new Map(Object.entries(routeBindings).flatMap(([key, paths]) => paths.map(path => [path, key])));
+const franchises = new Map([
+  ['whoniverse', 'Whoniverse'],
+  ['star-trek', 'Star Trek'],
+  ['blade-runner', 'Blade Runner'],
+  ['battlestar-galactica', 'Battlestar Galactica'],
+  ['power-rangers', 'Power Rangers'],
+]);
+const whoSeries = new Set(['doctor-who-1963', 'doctor-who-2005', 'doctor-who-2024']);
+const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const seriesRoute = /^(?:\/franchises\/(?<franchise>[a-z0-9-]+))?\/series\/(?<slug>[a-z0-9-]+)(?:\/seasons\/(?<number>0|[1-9]\d*)(?:\/episodes\/(?<installment>[a-z0-9-]+))?|\/seasons\/key\/(?<seasonKey>[A-Za-z0-9._~:-]+)|\/specials\/(?<special>[a-z0-9-]+))?$/;
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character => entities[character]);
+}
+
+function franchiseFor(key) {
+  if (whoSeries.has(key)) return 'whoniverse';
+  if (key.startsWith('star-trek-')) return 'star-trek';
+  if (key === 'blade-runner-2099') return 'blade-runner';
+  return null;
+}
+
+function franchisePath(key) {
+  return `/catalog/franchise/${key}`;
+}
+
+function seriesPath(show) {
+  return `/catalog/show/${show.slug}`;
+}
+
+function legacySeriesPath(pathname) {
+  if (!/^\/catalog\/(?:franchise\/[a-z0-9-]+\/)?show\//.test(pathname)) return pathname;
+  return pathname
+    .replace(/^\/catalog\/(?:franchise\/([a-z0-9-]+)\/)?show\//, (_, franchise) =>
+      `${franchise ? `/franchises/${franchise}` : ''}/series/`)
+    .replace('/season/', '/seasons/').replace('/episode/', '/episodes/').replace('/special/', '/specials/');
+}
+
+function page(title, parents, sections) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(title)} | Media Discussions</title>
+  <link rel="stylesheet" href="/catalog.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="shell site-bar">
+      <a class="site-name" href="/">Media Discussions</a>
+      <nav aria-label="Site"><a href="/catalog/franchises">Franchises</a><a href="/docs">Docs</a></nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="intro"><div class="shell">
+      ${parents.length ? `<nav class="breadcrumbs" aria-label="Breadcrumb">${parents.map(({ label, url }) =>
+        `<a href="${escapeHtml(url)}">${escapeHtml(label)}</a>`).join('')}</nav>` : ''}
+      <h1>${escapeHtml(title)}</h1>
+    </div></div>
+    <div class="shell catalog-body">${sections.join('')}</div>
+  </main>
+</body>
+</html>`;
+}
+
+function linkList(entries) {
+  return `<ul class="record-list">${entries.map(entry => {
+    const { label: title, url, date } = entry;
+    return `<li><a class="record-link" href="${escapeHtml(url)}">${escapeHtml(title)}${date
+      ? ` <time datetime="${escapeHtml(date)}">${escapeHtml(date)}</time>` : ''}</a></li>`;
+  }).join('')}</ul>`;
+}
+
+function section(label, entries) {
+  if (!entries.length) return '';
+  return `<section class="results"><h2>${escapeHtml(label)}</h2>${linkList(entries)}</section>`;
+}
+
+function officialUrl(sources) {
+  return (sources.find(source => source.name === 'StarTrek.com') ?? sources[0]).url;
+}
+
+function inventorySections() {
+  return [
+    section('Films', films.map(film => ({ label: film.title, url: officialUrl(film.sources), date: film.released }))),
+    ...audioSeries.flatMap(audio => [
+      section('Scripted audio', [{ label: audio.title, url: officialUrl(audio.sources) }]),
+      section(`${audio.title} episodes`, audio.episodes.map(episode => ({
+        label: episode.title, url: episode.source, date: episode.released,
+      }))),
+    ]),
+  ];
+}
+
+function compareEpisodes(left, right) {
+  const leftNumber = left.episodeNumber ?? Infinity;
+  const rightNumber = right.episodeNumber ?? Infinity;
+  return leftNumber - rightNumber
+    || (left.airDate ?? '').localeCompare(right.airDate ?? '') || left.id.localeCompare(right.id);
+}
+
+function episodeSection(label, episodes) {
+  return section(label, episodes.map(episode => ({ label: episode.title, url: episode.path, date: episode.airDate })));
+}
+
+function getSingle(items, predicate) {
+  const matches = items.filter(predicate);
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function seasonPath(show, group) {
+  const numbered = Number.isSafeInteger(group.number) && group.number >= 0
+    && getSingle([...show.seasons.values()], season => season.number === group.number);
+  return `${seriesPath(show)}/season/${numbered ? group.number : `key/${group.key}`}`;
+}
+
+export function createFranchiseNavigation(allMedia, { showCatalog = false, catalogDid = null } = {}) {
+  const shows = new Map();
+  const episodeContext = new Map();
+  const episodesByKey = new Map();
+  const episodesByPath = new Map();
+  for (const { series, season, episode } of allMedia) {
+    const address = parsePublicRecordUri(episode.uri, mediaCollections.episode);
+    if (catalogDid ? address?.did !== catalogDid || address.rkey !== episode.key : episode.uri != null) continue;
+    const pinned = pinnedPaths.get(episode.path);
+    if (pinned && pinned !== episode.key) throw new Error(`Cannot reuse published episode path ${episode.path}`);
+    if (episodesByKey.has(episode.key) || episodesByPath.has(episode.path)) throw new Error('Duplicate local episode route');
+    episodesByKey.set(episode.key, episode);
+    episodesByPath.set(episode.path, episode);
+    const { key } = series;
+    const slug = key === 'doctor-who-2024' ? 'doctor-who-2023' : key;
+    if (!shows.has(slug)) shows.set(slug, {
+      slug, key, uri: series.uri,
+      label: key === 'doctor-who-2024' ? 'Doctor Who (2023–)' : series.title,
+      franchise: franchises.has(series.franchise) ? series.franchise : franchiseFor(key),
+      bbcProgrammes: series.bbcProgrammes ?? [],
+      programmeSources: series.referenceSources ?? [],
+      seasons: new Map(),
+      specials: [],
+    });
+    const show = shows.get(slug);
+    if (episode.airDate && (!show.latestRelease || episode.airDate > show.latestRelease)) show.latestRelease = episode.airDate;
+    const number = season?.number;
+    let group = null;
+    if (season) {
+      if (!show.seasons.has(season.key)) show.seasons.set(season.key, {
+        number, key: season.key, label: key === 'doctor-who-2005' && number != null ? `Series ${number}` : season.title,
+        uri: season.uri,
+        bbcProgrammes: season.bbcProgrammes ?? [],
+        episodes: [],
+      });
+      group = show.seasons.get(season.key);
+    }
+    (group?.episodes ?? show.specials).push(episode);
+    episodeContext.set(episode.id, { show, group });
+  }
+
+  const orderedShows = [...shows.values()].sort((left, right) => left.label.localeCompare(right.label, 'en'));
+  const catalogPaths = new Map();
+  for (const show of orderedShows) {
+    const path = seriesPath(show);
+    if (show.uri) catalogPaths.set(show.uri, path);
+    show.specials.sort(compareEpisodes);
+    const seasons = [...show.seasons.values()];
+    for (const season of seasons) {
+      season.episodes.sort(compareEpisodes);
+      if (season.uri) catalogPaths.set(season.uri, seasonPath(show, season));
+    }
+  }
+
+  function matchSeries(pathname) {
+    const route = seriesRoute.exec(legacySeriesPath(pathname))?.groups;
+    if (!route) return null;
+    const show = shows.get(route.slug === 'doctor-who-2024' ? 'doctor-who-2023' : route.slug);
+    if (!show || (route.franchise && show.franchise !== route.franchise)) return null;
+    const seasons = [...show.seasons.values()];
+    const season = route.seasonKey !== undefined ? show.seasons.get(route.seasonKey)
+      : route.number !== undefined ? getSingle(seasons, group => String(group.number) === route.number) : null;
+    if ((route.number !== undefined || route.seasonKey !== undefined) && !season) return null;
+    return { ...route, show, season, seasons };
+  }
+
+  function firstPartyPath(pathname) {
+    if (pathname.startsWith('/episodes/')) {
+      const path = pathname.replace(/\/$/, '');
+      const pinned = pinnedPaths.get(path);
+      return pinned ? episodesByKey.get(pinned) : episodesByPath.get(path);
+    }
+    const route = seriesRoute.exec(legacySeriesPath(pathname))?.groups;
+    if (!route || (!route.installment && !route.special)) return null;
+    const slug = route.slug === 'doctor-who-2024' ? 'doctor-who-2023' : route.slug;
+    if (route.franchise && (!Object.hasOwn(aliasFranchises, slug) || aliasFranchises[slug] !== route.franchise)) return null;
+    const suffix = route.installment
+      ? `seasons/${route.number}/episodes/${route.installment}` : `specials/${route.special}`;
+    return episodesByKey.get(pinnedPaths.get(`/series/${slug}/${suffix}`));
+  }
+
+  const franchisesLink = { label: 'Franchises', url: '/catalog/franchises' };
+  function franchiseLink(franchise) {
+    return { label: franchises.get(franchise), url: franchisePath(franchise) };
+  }
+
+  function get(pathname) {
+    const owned = firstPartyPath(pathname);
+    if (owned && !pathname.startsWith('/episodes/')) return { episodePath: owned.path };
+    if (pathname.startsWith('/episodes/')) {
+      const path = pathname.replace(/\/$/, '');
+      if (pinnedPaths.has(path) && !owned) return { retiredEpisode: true };
+      if (owned && owned.path !== path) return { episodePath: owned.path };
+    }
+    if (pathname === '/') {
+      const recent = orderedShows.filter(show => show.latestRelease).sort((left, right) =>
+        right.latestRelease.localeCompare(left.latestRelease)).slice(0, 4);
+      const pilot = episodeContext.has('73-yards') ? [{ label: 'Doctor Who · 73 Yards', url: '/episodes/73-yards' }] : [];
+      const explore = [...franchises.keys()].map(franchiseLink);
+      if (showCatalog) explore.push({ label: 'Published catalog', url: '/catalog' });
+      return { html: page('Episode discussions', [], [
+        section('Recently released shows', recent.map(show => ({ label: show.label, url: seriesPath(show), date: show.latestRelease }))),
+        section('TV clubs', [{ label: 'Neuromancer TV Club', url: clubPath }]),
+        section('Explore the catalog', explore),
+        section('Featured discussion', pilot),
+      ]) };
+    }
+    if (pathname === '/franchises' || pathname === '/catalog/franchises') return { html: page('Franchises', [], [
+      linkList([...franchises.keys()].map(franchiseLink)),
+      section('Other shows', orderedShows.filter(show => !show.franchise).map(show =>
+        ({ label: show.label, url: seriesPath(show) }))),
+    ]) };
+
+    const franchise = /^\/(?:franchises|catalog\/franchise)\/([a-z0-9-]+)$/.exec(pathname)?.[1];
+    if (franchises.has(franchise)) return { html: page(franchises.get(franchise), [franchisesLink], [
+      section('Shows', orderedShows.filter(show => show.franchise === franchise).map(show =>
+        ({ label: show.label, url: seriesPath(show) }))),
+      ...(franchise === 'star-trek' ? inventorySections() : []),
+    ]) };
+
+    const route = matchSeries(pathname);
+    if (!route) return null;
+    if (route.installment || route.special) return null;
+
+    const { show, season, seasons } = route;
+    const parents = [franchisesLink];
+    if (show.franchise) parents.push(franchiseLink(show.franchise));
+    const url = seriesPath(show);
+    if (season) return {
+      recordUri: season.uri,
+      html: page(`${show.label} · ${season.label}`, [...parents, { label: show.label, url }], [
+        showCatalog ? linkList([{ label: 'Published season record', url: `/catalog/season/${encodeURIComponent(season.key)}` }]) : '',
+        section('BBC programme links', season.bbcProgrammes),
+        episodeSection('Episodes', season.episodes),
+      ]),
+    };
+
+    const seasonLinks = seasons
+      .sort((left, right) => (left.number ?? Infinity) - (right.number ?? Infinity) || left.key.localeCompare(right.key))
+      .map(group => ({
+        label: seasons.filter(season => season.label === group.label).length > 1 ? `${group.label} · ${group.key}` : group.label,
+        url: seasonPath(show, group),
+      }));
+    return {
+      recordUri: show.uri,
+      html: page(show.label, parents, [
+        showCatalog ? linkList([{ label: 'Published show record', url: `/catalog/series/${encodeURIComponent(show.key)}` }]) : '',
+        section('BBC programme links', show.bbcProgrammes),
+        section('Programme sources', show.programmeSources),
+        section('Seasons', seasonLinks),
+        episodeSection(seasons.length ? 'Specials and other releases' : 'Installments', show.specials),
+      ]),
+    };
+  }
+
+  function resolveFirstParty(input, origin) {
+    if (typeof input !== 'string' || input.length > 2048) return null;
+    const url = URL.parse(input);
+    const rawPath = /^https?:\/\/[^\\/?#\s]+(\/[^?#]*)/i.exec(input)?.[1];
+    if (!url || url.origin !== origin || url.username || url.password || rawPath !== url.pathname) return null;
+    return firstPartyPath(url.pathname) ?? null;
+  }
+
+  function episodeLinks(id) {
+    const context = episodeContext.get(id);
+    if (!context) return [];
+    const { show, group } = context;
+    const url = seriesPath(show);
+    const links = show.franchise ? [franchiseLink(show.franchise)] : [];
+    links.push({ label: show.label, url });
+    if (group) links.push({ label: group.label, url: seasonPath(show, group) });
+    return links;
+  }
+
+  return { get, resolveFirstParty, episodeLinks, catalogPaths };
+}

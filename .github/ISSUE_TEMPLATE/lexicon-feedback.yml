@@ -1,0 +1,41 @@
+name: Lexicon feedback
+description: Review a schema, propose a change, or share results from another implementation.
+labels:
+  - needs-triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Browse the [tagged Lexicon JSON](https://github.com/danhon/atproto-media/tree/v0.1.0-alpha.3/lexicons) and check the [existing issues](https://github.com/danhon/atproto-media/issues) for related feedback. Use public or synthetic examples. Keep credentials, OAuth material, and private watch or session data out of this issue.
+  - type: input
+    id: schema
+    attributes:
+      label: Lexicon and revision
+      description: Include the NSID, field or rule, and a tag, commit, or pull request. Include the public schema AT URI and CID if the issue concerns network resolution and those are known.
+      placeholder: com.verylittlegravitas.media.episode, v0.1.0-alpha.3, seriesUri
+    validations:
+      required: true
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case and expected behavior
+      description: What are you building or reviewing, and what should it be able to do?
+    validations:
+      required: true
+  - type: textarea
+    id: feedback
+    attributes:
+      label: Feedback or observed behavior
+      description: Explain the ambiguity, problem, or observed result. Include a minimal example or reproduction when it helps.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Alternatives and compatibility
+      description: For a proposed change, describe alternatives, related schemas, and effects on existing records, references, and readers or writers.
+  - type: textarea
+    id: implementation
+    attributes:
+      label: Implementation evidence
+      description: If tested, name the client or SDK and revision, the roles exercised, and whether it used fixtures or live data. Link to tests or public results if available.

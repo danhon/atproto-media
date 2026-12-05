@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Implement episode references, discussion discovery, and portable watch history with the Media Discussions prototype.">
+  <link rel="canonical" href="{{ORIGIN}}/docs">
+  <link rel="describedby" href="/llms.txt">
+  <link rel="stylesheet" href="/docs/style.css">
+  <title>Interoperability docs | Media Discussions</title>
+</head>
+<body class="docs-site">
+  <a class="docs-skip" href="#main">Skip to content</a>
+  <header class="docs-top">
+    <div><a class="docs-wordmark" href="/docs">Media Discussions</a><span class="docs-version">{{VERSION}}</span>
+      <a class="docs-source" href="https://github.com/danhon/atproto-media">GitHub</a></div>
+  </header>
+  <div class="docs-layout">
+    {{DOCS_NAV}}
+    <nav class="docs-outline" aria-label="On this page">
+      <p>On this page</p>
+      <ul>
+        <li><a href="#try-it">Try it</a></li>
+        <li><a href="#identity">Identity</a></li>
+        <li><a href="#discussions">Discussions</a></li>
+        <li><a href="#watch">Private watch history</a></li>
+        <li><a href="#schemas">Lexicons</a></li>
+        <li><a href="#resources">Implementation resources</a></li>
+      </ul>
+    </nav>
+    <main class="docs-content docs-overview" id="main">
+    <header class="intro">
+      <h1>Interoperability docs</h1>
+      <p>Give each episode a stable AT URI so people can talk about it wherever they already post. An independent client can publish a catalog, resolve an episode link, or build its own directory.</p>
+      <p>This alpha documents the current prototype. The first network catalog covers series, seasons, episodes, and mapping claims. The reaction and private watch schemas are candidates for further interoperability testing.</p>
+      <div class="docs-actions"><a href="/docs/conformance/agents">Build a client</a><a href="/docs/reference">Explore the Lexicons</a>{{CATALOG_NAV}}</div>
+    </header>
+      <section id="try-it">
+        <h2>Resolve a real episode</h2>
+        <p>These are the prototype’s public read endpoints. The same commands can target any instance running the app. A documentation-only instance serves this reference and the Lexicons. The catalog and resolver are available on a full instance. <a href="https://github.com/danhon/atproto-media">Source repository</a></p>
+        <pre><code>BASE='{{ORIGIN}}'
+curl -f "$BASE/api/episodes/73-yards"
+curl -f -G "$BASE/api/resolve" \
+  --data-urlencode 'url=https://www.imdb.com/title/tt28704625/'
+curl -f "$BASE/api/catalog"</code></pre>
+        <dl>
+          <dt><code>GET /api/episodes/{slug}</code></dt><dd>Returns <code>episode</code>, <code>series</code>, <code>season</code>, <code>mappings</code>, <code>events</code>, and curated <code>discussions</code> that currently pass source visibility checks. The event and discussion arrays can be empty. The episode has a stable web path and includes a record URI when a catalog DID is configured. <a href="/docs/events">Episode release events</a></dd>
+          <dt><code>GET /api/resolve?url={external-url}</code></dt><dd>Returns <code>{mapping, episode}</code> on a trusted match, <code>404</code> when unresolved, <code>409</code> for competing subjects, or <code>503</code> when current evidence or its selected target cannot be verified. Each client should surface ambiguity for human confirmation and retain the original link.</dd>
+          <dt><code>GET /api/catalog</code></dt><dd>Returns <code>{records: [{collection, rkey, record}]}</code>, the original pilot manifest. Pass <code>?scope=doctor-who</code>, <code>?scope=star-trek</code>, <code>?scope=blade-runner-2099</code>, or <code>?scope=television-fixtures</code> for a television backfill. Use <code>?scope=bbc</code> for additive BBC episode PID mappings or <code>?scope=episode-events</code> for shared calendar event records. <code>503</code> means the publishing identity is unconfigured. Read the publisher’s PDS to verify publication. <a href="https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/television-edge-case-fixtures.md">Fixture scope and sources</a></dd>
+          <dt>Franchises, shows, and seasons</dt><dd>The full app homepage stays at <code>/</code>. Browse <code>/catalog/franchises</code>, <code>/catalog/franchise/{franchise}</code>, <code>/catalog/show/{show}</code>, and <code>/catalog/show/{show}/season/{number}</code>. Use <code>/catalog/show/{show}/season/key/{rkey}</code> for a season by record key, including seasons with absent or repeated numbers. The <code>/catalog/season</code> and <code>/catalog/episode</code> indexes group by show. A registered alias such as <code>/catalog/show/widows-bay/season/1/episode/2</code> redirects to its original episode even if numbering changes. Earlier franchise and series alias paths retain their bindings. Follow the catalog’s links and treat unregistered episode paths as unresolved. <a href="/docs/evolution">Compatibility and migration policy</a></dd>
+        </dl>
+      </section>
+      <section id="identity">
+        <h2>Identify and publish media</h2>
+        <ol>
+          <li>Publish a series, an optional season, and each episode as separate records. Check that a referenced season points to the same series as the episode and that each parent has the type and address the reference declares. Store the publisher’s date as a real <code>YYYY-MM-DD</code> calendar date. Corrections to metadata preserve the record key and its case.</li>
+          <li>Use <code>at://&lt;publisher-did&gt;/com.verylittlegravitas.media.episode/&lt;rkey&gt;</code> as the episode reference. Require a complete public record URI with a DID, the episode collection, and a stable record key. Treat the key as opaque and read parents and numbering from validated record fields.</li>
+          <li>For a BBC production, use a verified BBC PID as its preferred external ID at the subject level it describes. Optional <code>bbcProgrammes</code> in the HTTP episode, series, and season views supplies typed BBC links and source evidence. Only exact episode PIDs are eligible for published episode mappings.</li>
+          <li>Publish external matches as <code>mapping</code> records. Check the submitted HTTPS URL against its provider ID, such as BBC PID <code>m001zpzs</code> or IMDb title ID <code>tt28704625</code>. Include the origin in the identity of an episode-page URL. Derive publisher attribution from the repository DID. Apply edits and deletions by claim record URI. If a correction moves a reviewed post to another episode, withdraw the old linkage and ask a curator to verify a new one.</li>
+          <li>Resolve same-origin episode aliases from the instance’s permanent bindings. The instance returns its canonical URL as an <code>episode-page</code> mapping. External claims cannot transfer ownership of those URLs. If the bound published record cannot be verified, return <code>503</code>.</li>
+          <li>When the schemas are ready for network registration, the namespace owner publishes <code>com.atproto.lexicon.schema</code> records keyed by their NSIDs and sets <code>_lexicon.media.verylittlegravitas.com</code> to a DNS TXT value of <code>did=&lt;publishing-did&gt;</code>. The publisher handle may change while the DID stays the same. <a href="https://atproto.com/guides/publishing-lexicons">AT Protocol Lexicon publishing guide</a></li>
+        </ol>
+      </section>
+      <section id="discussions">
+        <h2>Connect discussions</h2>
+        <p>For a native public reaction, write a <code>com.verylittlegravitas.media.reply</code> under the author’s DID, with <code>episode</code> set to the episode AT URI and <code>text</code> and <code>createdAt</code> populated. Use the author’s PDS and AT Protocol OAuth for end-user authorization. <a href="https://atproto.com/specs/oauth">AT Protocol OAuth</a></p>
+        <p>The pilot suggests public Bluesky accounts by name or handle in its account fields. Exact handles remain available for sign-in. Suggestions help people find an account, and AT Protocol identity checks still determine the account used.</p>
+        <p>For a Bluesky link, use a real external link facet or embed in an ordinary post. Resolve its destination URL. A link in the root post can identify the discussion; a reply link identifies that reply and its original thread context. Keep links to the source and apply its current audience restrictions before listing them. The prototype accepts explicit submissions into a moderation queue. Independent directories can use the same records with their own curation.</p>
+        <p>To discuss an episode on Bluesky, open the episode page, copy its link, and include it in your post. Keep the link clickable when you publish. Copy the finished post’s URL and submit it with <strong>Add a Bluesky mention</strong> on the episode page. After review, readers can follow the directory entry back to Bluesky.</p>
+        <p>The resolver and Bluesky review both check that the episode is still published by the instance’s episode catalog. If the record is missing or unavailable, the bundled episode page remains readable. Its mappings and reviewed Bluesky links are withheld until the record can be verified. Selecting a different catalog for browsing does not change the episode publisher.</p>
+        <p>Recheck curated third-party threads before serving a public HTML or JSON listing. When the source cannot confirm anonymous access, omit the URL, title, and associated listing metadata for that response. The pilot checks FanFare anonymously and requires approved API access before it can verify Reddit threads.</p>
+        <p>Keep gated material within its original audience. Recheck each contribution on display, including signed-out preferences and deletions. Show a Bluesky reply’s original root context only after checking that context separately. The pilot lists native reactions submitted here and moderator-approved links. Keep share images and snippets spoiler-safe. <a href="https://bsky.network/docs/about-bluesky-content/visibility-preferences/">Bluesky visibility preferences</a></p>
+      </section>
+      <section id="watch">
+        <h2>Read and write a private watch record</h2>
+        <p>Use the account’s <code>com.verylittlegravitas.media.watchspace</code> with key <code>self</code>. Verify the signed-in account owns the addressed Space and that its policy is <code>com.atproto.personalspace.policy</code>. Store <code>episode</code> and <code>watchedAt</code> at the lowercase hexadecimal SHA-256 of the canonical episode AT URI encoded in UTF-8. Preserve the timestamp on a repeated mark. An authenticated missing row in a confirmed Personal Space means unwatched. Unverified Space access, mismatched rows, or an uncertain clear report unavailable.</p>
+        <p>To verify portability, authorize a second client and read and update the same record there. Test a PDS migration independently of the client switch. <a href="https://atproto.com/guides/spaces-data">Spaces data guide</a></p>
+      </section>
+      <section id="schemas">
+        <h2>Lexicons and versioning</h2>
+        <p><a href="/docs/reference">Read the Lexicon reference</a> for field definitions, record keys, and working examples. <a href="/docs/lexicons">JSON schema index</a> · <a href="/docs/evolution">Evolution, migration, and export</a> · <a href="/llms.txt">Agent discovery index</a> · <a href="/docs/agents">Agent implementation guide</a></p>
+        <ul class="schemas">
+          <li><a href="/docs/reference/series">Series</a></li>
+          <li><a href="/docs/reference/season">Season</a></li>
+          <li><a href="/docs/reference/episode">Episode</a></li>
+          <li><a href="/docs/reference/mapping">External mapping</a></li>
+          <li><a href="/docs/reference/reply">Public reaction</a></li>
+          <li><a href="/docs/reference/watch">Private watch record</a></li>
+          <li><a href="/docs/reference/watchspace">Personal watch Space</a></li>
+        </ul>
+        <p>The prototype uses <a href="https://semver.org/">Semantic Versioning</a> and this instance serves {{VERSION}}. Pre-release builds may change HTTP behavior. Once a Lexicon is published, preserve its compatible meaning and give incompatible schemas new NSIDs. The Lexicon JSON field <code>lexicon: 1</code> identifies the AT Protocol schema format.</p>
+      </section>
+      <section id="resources">
+        <h2>Implementation resources</h2>
+        <ul>
+          <li><a href="/docs/examples">Client design examples</a> show episode links in a composer and a feed.</li>
+          <li><a href="/docs/club">TV club and Space guide</a> covers host setup, invitations, the club page editor, pre-premiere discussions, and candidate Space records.</li>
+          <li><a href="/docs/events">Episode events</a> covers broadcasts, streaming releases, calendar feeds, and ATProto event apps.</li>
+          <li><a href="/docs/conformance/agents">Independent implementation guide</a> · <a href="/docs/conformance/run.py" download>Download the conformance runner</a> · <a href="/docs/conformance/research">Conformance coverage</a></li>
+          <li><a href="/docs/agents">Agent implementation reference</a> · <a href="/docs/agents.md">Markdown</a> · <a href="/docs/skills/atproto-media/SKILL">Agent skill</a> · <a href="/docs/tools/openapi.json">OpenAPI tool definitions</a></li>
+          <li><a href="/docs/sdk/spec-and-roadmap">Draft SDK specification and roadmap</a></li>
+          <li><a href="https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/prior-art.md">AT Protocol prior-art research</a> · <a href="https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/titlegraph-compatibility.md">TitleGraph compatibility</a> · <a href="https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/reviews/lexicon-adversarial.md">Adversarial Lexicon review</a></li>
+        </ul>
+      </section>
+    <footer><a href="https://github.com/danhon/atproto-media/issues">Track interoperability work</a></footer>
+    </main>
+  </div>
+</body>
+</html>

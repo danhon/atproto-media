@@ -1,0 +1,787 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { openStore } from '../src/store.mjs';
+import { createEpisodeServer } from '../src/server.mjs';
+import { buildBackfillRecords, resolveEpisodeLink } from '../src/media.mjs';
+import { mediaCollections } from '../src/record-contract.mjs';
+
+async function pilot(t, options = {}) {
+  const store = openStore(':memory:');
+  const address = createServer();
+  address.listen(0, '127.0.0.1');
+  await once(address, 'listening');
+  const port = address.address().port;
+  await new Promise(resolve => address.close(resolve));
+  const origin = `http://127.0.0.1:${port}`;
+  const server = createEpisodeServer({ store, origin, staticInspector: async () => false, ...options });
+  server.listen(port, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    store.close();
+  });
+  return { origin };
+}
+
+function browser(origin) {
+  let cookie = '';
+  let csrf;
+  return {
+    async page(path = '/episodes/73-yards', redirect = 'follow') {
+      const response = await fetch(`${origin}${path}`, { headers: { cookie }, redirect });
+      if (response.headers.has('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0];
+      const html = await response.text();
+      csrf = /name="_csrf" value="([^"]+)"/.exec(html)?.[1] ?? csrf;
+      return { response, html };
+    },
+    async post(path, form) {
+      const data = form instanceof FormData ? form : new URLSearchParams({ _csrf: csrf, episode: '73-yards', ...form });
+      if (form instanceof FormData) data.set('_csrf', csrf);
+      const response = await fetch(`${origin}${path}`, {
+        method: 'POST', redirect: 'manual', headers: { cookie, origin },
+        body: data,
+      });
+      if (response.headers.has('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0];
+      return response;
+    },
+  };
+}
+
+test('Neuromancer club has a public calendar and ten scheduled episode discussions without exposing Space posts', async t => {
+  const { origin } = await pilot(t, { clubSpace: { oauth: {}, read: async () => assert.fail('guests cannot read the Space') } });
+  const path = '/clubs/neuromancer';
+  const page = await fetch(origin + path);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /Neuromancer TV Club/);
+  assert.match(html, /class="club-hero"/);
+  assert.match(html, /property="og:title" content="Neuromancer TV Club"/);
+  assert.doesNotMatch(html, /property="og:image"/);
+  assert.match(html, /datetime="2027-01-22"/);
+  assert.match(html, /datetime="2027-03-19"/);
+  assert.match(html, /ym2z4w07kwsi1wywwxtyckr/);
+  for (const [slug, label] of [['kickoff', 'Introductions'], ['teaser', 'Teaser impressions'], ['expectations', 'Expectations']]) {
+    assert.ok(html.includes(`href="${path}/${slug}"`));
+    const page = await fetch(`${origin}${path}/${slug}`);
+    assert.equal(page.status, 200);
+    const topic = await page.text();
+    assert.match(topic, new RegExp(label));
+    assert.match(topic, /book spoilers/i);
+    assert.doesNotMatch(topic, /Post to the Space/);
+  }
+  for (let number = 1; number <= 10; number++) assert.ok(html.includes(`${path}/episodes/${number}"`));
+  const calendar = await fetch(origin + path + '/releases.ics');
+  assert.match(calendar.headers.get('content-type'), /^text\/calendar/);
+  const ics = await calendar.text();
+  assert.equal(ics.match(/BEGIN:VEVENT/g)?.length, 10);
+  assert.equal(ics.match(/DTSTART;VALUE=DATE:20270122/g)?.length, 2);
+  assert.match(ics, /DTSTART;VALUE=DATE:20270122\r\n/);
+  assert.match(ics, /DTSTART;VALUE=DATE:20270319\r\n/);
+  assert.equal((await fetch(origin + path + '/episodes/11')).status, 404);
+  const thread = await fetch(origin + path + '/episodes/2');
+  assert.equal(thread.status, 200);
+  assert.match(await thread.text(), /Sign in to open the club discussion/);
+});
+
+test('calendar events describe individual episodes and preserve the precision of the release evidence', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const { origin } = await pilot(t, { catalogDid });
+  const calendarType = 'community.lexicon.calendar.event';
+  const club = await fetch(`${origin}/clubs/neuromancer/events.json`).then(response => response.json());
+  assert.equal(club.events.length, 10);
+  const premiere = club.events.filter(entry => entry.date === '2027-01-22');
+  assert.equal(premiere.length, 2);
+  assert.equal(new Set(premiere.map(entry => entry.uri)).size, 2);
+  for (const [index, event] of premiere.entries()) {
+    assert.equal(event.kind, 'availability');
+    assert.equal(event.episodePage, `${origin}/clubs/neuromancer/episodes/${index + 1}`);
+    assert.equal(event.episodeUri, null);
+    assert.equal(event.record.$type, calendarType);
+    assert.equal(event.record.rsvpExpected, false);
+    assert.equal(Object.hasOwn(event.record, 'startsAt'), false);
+    assert.equal(Object.hasOwn(event.record, 'endsAt'), false);
+    assert.equal(Object.hasOwn(event, 'atmoRsvpUrl'), false);
+    assert.deepEqual(await fetch(`${event.episodePage}/event.json`).then(response => response.json()), event);
+  }
+  const detail = await fetch(`${origin}/api/episodes/73-yards`).then(response => response.json());
+  const broadcast = detail.events.find(entry => entry.kind === 'broadcast');
+  const streaming = detail.events.find(entry => entry.kind === 'availability');
+  assert.equal(broadcast.record.startsAt, '2024-05-25T18:50:00+01:00');
+  assert.match(broadcast.atmoRsvpUrl, /^https:\/\/atmo\.rsvp\/p\//);
+  assert.equal(streaming.date, '2024-05-24');
+  assert.equal(streaming.region, 'US');
+  for (const event of [broadcast, streaming]) {
+    assert.equal(event.episodeUri, detail.episode.uri);
+    assert.ok(event.record.uris.some(link => link.uri === detail.episode.uri));
+  }
+  const { records } = await fetch(`${origin}/api/catalog?scope=episode-events`).then(response => response.json());
+  assert.equal(records.length, 12);
+  assert.ok(records.every(entry => entry.collection === calendarType));
+});
+
+test('Neuromancer club binds posts to the member session and topic and reserves management for the host', async t => {
+  const authority = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const member = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  const path = '/clubs/neuromancer';
+  const data = [];
+  let scope;
+  let appState;
+  let signedInDid;
+  let sdkNonce;
+  let created = false;
+  let invited = false;
+  const { origin } = await pilot(t, { clubSpace: {
+    authority,
+    oauth: { hostScope: 'host scope', memberScope: 'member scope',
+      async matchesBrowserState(state, id) { return state === sdkNonce && appState === id; },
+      client: {
+        async authorize(account, options) {
+          assert.ok(['member.example', authority].includes(account));
+          signedInDid = account === authority ? authority : member;
+          sdkNonce = account === authority ? 'sdk-host-nonce' : 'sdk-member-nonce';
+          scope = options.scope;
+          appState = options.state;
+          return new URL(`https://issuer.example/authorize?state=${sdkNonce}`);
+        },
+        async callback(params) {
+          assert.equal(params.get('state'), sdkNonce);
+          const state = appState;
+          appState = undefined;
+          return { state, session: { did: signedInDid } };
+        },
+      },
+    },
+    async read(did, topic) {
+      if (did === authority && !created) return { state: 'setup' };
+      if (did === member && !invited) return { state: 'invitation' };
+      return { state: 'ready', partial: topic === 'teaser',
+        posts: topic ? data.filter(post => post.topic === topic) : undefined };
+    },
+    async post(did, topic, text) { data.push({ author: did, topic, text, createdAt: '2026-12-04T12:00:00Z' }); },
+    async create(did) { assert.equal(did, authority); created = true; },
+    async member(did, target, invite) { assert.equal(did, authority); assert.equal(target, 'member.example'); invited = invite; },
+  } });
+  const fan = browser(origin);
+  await fan.page(path + '/kickoff');
+  assert.equal((await fan.post(path + '/post', { topic: 'kickoff', text: 'guest message' })).status, 401);
+  const signIn = await fan.post(path + '/login', { handle: 'member.example', topic: 'kickoff' });
+  assert.equal(signIn.status, 303);
+  assert.equal(scope, 'member scope');
+  const params = new URL(signIn.headers.get('location')).search;
+  const otherBrowser = browser(origin);
+  await otherBrowser.page(path);
+  const wrongBrowser = await otherBrowser.page(path + '/oauth/callback' + params, 'manual');
+  assert.equal(wrongBrowser.response.status, 400);
+  assert.equal(wrongBrowser.html, 'Club sign-in expired.');
+  const signedIn = await fan.page(path + '/oauth/callback' + params, 'manual');
+  assert.equal(signedIn.response.status, 303, signedIn.html);
+  assert.equal(signedIn.response.headers.get('location'), path + '/kickoff');
+  assert.equal((await fan.page(path + '/oauth/callback' + params, 'manual')).response.status, 400);
+  const uninvited = await fan.page(path + '/kickoff');
+  assert.match(uninvited.html, /Invitation required/);
+  assert.doesNotMatch(uninvited.html, /Post to the Space/);
+  assert.equal((await fan.post(path + '/create', {})).status, 403);
+  const hostLogin = await otherBrowser.post(path + '/login', { as: 'host' });
+  assert.equal(hostLogin.status, 303);
+  assert.equal(scope, 'host scope');
+  const hostParams = new URL(hostLogin.headers.get('location')).search;
+  const hostSignedIn = await otherBrowser.page(path + '/oauth/callback' + hostParams, 'manual');
+  assert.equal(hostSignedIn.response.status, 303, hostSignedIn.html);
+  const setup = await otherBrowser.page(path);
+  assert.match(setup.html, /Set up the club Space/);
+  assert.match(setup.html, /Create or verify Space/);
+  assert.doesNotMatch(setup.html, /Invite member/);
+  assert.equal((await otherBrowser.post(path + '/create', {})).headers.get('location'), path + '?notice=created');
+  const hostPage = (await otherBrowser.page(path)).html;
+  assert.match(hostPage, /Space ready/);
+  assert.match(hostPage, /<input[^>]+name="member"[^>]+data-actor-query/);
+  assert.ok(hostPage.includes(`value="${origin}${path}"`));
+  const editorPath = path + '/appearance';
+  assert.equal((await fan.page(editorPath)).response.status, 403);
+  const editor = await otherBrowser.page(editorPath);
+  assert.equal(editor.response.status, 200);
+  assert.match(editor.html, /multipart\/form-data/);
+  const revision = html => /name="revision" value="([^"]*)"/.exec(html)[1];
+  const form = new FormData();
+  form.set('revision', revision(editor.html));
+  form.set('title', 'A <Neuromancer> Watch Club');
+  form.set('invitation', 'Watch an episode when you can. Then come talk about it.');
+  form.set('coverMode', 'keep');
+  form.set('alt', 'Rail tracks over a rain-soaked city');
+  form.set('image', new Blob([await readFile(new URL('../public/docs/examples/compose.png', import.meta.url))], { type: 'image/png' }), 'arbitrary.png');
+  assert.equal((await fan.post(editorPath, form)).status, 403);
+  assert.equal((await otherBrowser.post(editorPath, form)).status, 303);
+  assert.equal((await otherBrowser.post(editorPath, form)).status, 409);
+  const guest = browser(origin);
+  const customized = (await guest.page(path)).html;
+  assert.match(customized, /A &lt;Neuromancer&gt; Watch Club/);
+  assert.match(customized, /Watch an episode when you can/);
+  assert.match(customized, /alt="Rail tracks over a rain-soaked city"/);
+  const cover = /property="og:image" content="([^"]+)"/.exec(customized)[1];
+  const image = await fetch(cover);
+  assert.match(image.headers.get('content-type'), /^image\/jpeg/);
+  assert.equal(Buffer.from(await image.arrayBuffer()).subarray(0, 2).toString('hex'), 'ffd8');
+  assert.doesNotMatch(customized, /Edit club page|arbitrary\.png/);
+  const next = await otherBrowser.page(editorPath);
+  form.set('revision', revision(next.html));
+  form.set('image', new Blob(['<svg/>'], { type: 'image/png' }), 'fake.png');
+  const rejected = await otherBrowser.post(editorPath, form);
+  assert.equal(rejected.status, 400);
+  assert.match(await rejected.text(), /Choose a readable JPEG, PNG, or WebP/);
+  assert.match((await guest.page(path)).html, /A &lt;Neuromancer&gt; Watch Club/);
+  const fallback = new FormData();
+  for (const [key, value] of Object.entries({
+    title: 'Neuromancer TV Club', invitation: 'Come discuss the show.', revision: revision(next.html), coverMode: 'none',
+  })) fallback.set(key, value);
+  assert.equal((await otherBrowser.post(editorPath, fallback)).status, 303);
+  assert.doesNotMatch((await guest.page(path)).html, /property="og:image"/);
+  await otherBrowser.page(path);
+  assert.equal((await otherBrowser.post(path + '/member', { member: 'member.example', action: 'invite' })).headers.get('location'), path + '?notice=invited');
+  assert.match((await fan.page(path + '/kickoff')).html, /Post to the Space/);
+  assert.equal((await fan.post(path + '/post', { topic: 'episode-11', text: 'wrong topic' })).status, 400);
+  assert.equal((await fan.post(path + '/post', { topic: 'kickoff', text: '<b>Still just text</b>' })).status, 303);
+  assert.equal(data.length, 1);
+  const personal = await fan.page(path + '/kickoff');
+  assert.match(personal.response.headers.get('cache-control'), /no-store/);
+  assert.match(personal.html, /&lt;b&gt;Still just text&lt;\/b&gt;/);
+  assert.doesNotMatch((await fan.page(path + '/episodes/1')).html, /Still just text/);
+  assert.doesNotMatch((await browser(origin).page(path + '/kickoff')).html, /Still just text/);
+  assert.match((await otherBrowser.page(path + '/kickoff')).html, /Still just text/);
+  assert.match((await fan.page(path + '/teaser')).html, /Some club history may be missing/);
+  assert.equal((await fan.post(path + '/post', { topic: 'teaser', text: 'Teaser details' })).status, 303);
+  assert.doesNotMatch((await fan.page(path + '/expectations')).html, /Teaser details/);
+  await otherBrowser.page(path);
+  assert.equal((await otherBrowser.post(path + '/member', { member: 'member.example', action: 'revoke' })).headers.get('location'), path + '?notice=revoked');
+  const revoked = await fan.page(path + '/kickoff');
+  assert.match(revoked.html, /Invitation required/);
+  assert.doesNotMatch(revoked.html, /Still just text/);
+});
+
+test('account fields suggest public Bluesky actors by name or handle', async t => {
+  const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const calls = [];
+  const { origin } = await pilot(t, { at: {}, clubSpace: { oauth: {} }, fetchImpl: async (url, options) => {
+    calls.push({ url: new URL(url), options });
+    return Response.json({ actors: [
+      { did, handle: 'dan.example.com', displayName: 'Dan Example', labels: [], avatar: 'https://cdn.example/private' },
+      { did, handle: 'hidden.example.com', displayName: 'Hidden', labels: [{ val: '!no-unauthenticated' }] },
+      { did, handle: 'handle.invalid', displayName: 'Invalid', labels: [] },
+    ] });
+  } });
+  for (const path of ['/episodes/73-yards', '/clubs/neuromancer']) {
+    const page = await fetch(origin + path);
+    assert.match(page.headers.get('content-security-policy'), /connect-src 'self'/);
+    const html = await page.text();
+    assert.match(html, /<input[^>]+name="handle"[^>]+data-actor-query/);
+    assert.match(html, /src="\/actor-picker\.js"/);
+  }
+  assert.equal((await fetch(origin + '/actor-picker.js')).status, 200);
+  assert.equal((await fetch(origin + '/actor-picker.css')).status, 200);
+  const endpoint = origin + '/api/actors/typeahead';
+  const empty = await fetch(endpoint + '?q=' + encodeURIComponent('did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'));
+  assert.deepEqual(await empty.json(), { actors: [] });
+  assert.equal(calls.length, 0);
+  const matches = await fetch(endpoint + '?q=' + encodeURIComponent('@Dan Example'));
+  assert.equal(matches.status, 200);
+  assert.equal(matches.headers.get('set-cookie'), null);
+  assert.deepEqual(await matches.json(), { actors: [{ handle: 'dan.example.com', displayName: 'Dan Example' }] });
+  const [{ url, options }] = calls;
+  assert.equal(url.origin + url.pathname, 'https://public.api.bsky.app/xrpc/app.bsky.actor.searchActorsTypeahead');
+  assert.equal(url.searchParams.get('q'), 'Dan Example');
+  assert.equal(options.credentials, 'omit');
+});
+
+test('guests get a canonical share card, source links and ten Widow’s Bay pages with Apple watch links', async t => {
+  const { origin } = await pilot(t, { staticInspector: async () => true });
+  const guest = browser(origin);
+  const { html } = await guest.page();
+  assert.match(html, /property="og:title"/);
+  assert.match(html, /name="twitter:card"/);
+  assert.match(html, /fanfare\.metafilter\.com\/24173/);
+  const watchLinks = new Set();
+  for (let number = 1; number <= 10; number++) {
+    const id = `widows-bay-s01e${String(number).padStart(2, '0')}`;
+    const episode = await guest.page(`/episodes/${id}`);
+    assert.equal(episode.response.status, 200);
+    assert.ok(episode.html.includes(`${origin}/episodes/${id}`));
+    const link = /href="(https:\/\/tv\.apple\.com\/us\/episode\/[^\"]+)"/.exec(episode.html)?.[1];
+    assert.ok(link, `missing Apple watch link for ${id}`);
+    watchLinks.add(link);
+  }
+  assert.equal(watchLinks.size, 10);
+});
+
+test('episode HTML and JSON hide source metadata when fresh visibility checks fail', async t => {
+  let visible = true;
+  const { origin } = await pilot(t, { staticInspector: async ({ source }) => {
+    if (source === 'Reddit') throw new Error('Source unavailable');
+    return visible;
+  } });
+  const guest = browser(origin);
+  const api = () => fetch(`${origin}/api/episodes/73-yards`);
+  assert.match((await guest.page()).html, /FanFare episode discussion/);
+  const listed = await api();
+  assert.match(listed.headers.get('cache-control'), /no-store/);
+  assert.deepEqual((await listed.json()).discussions.map(({ source }) => source), ['FanFare']);
+  visible = false;
+  const { html, response } = await guest.page();
+  assert.match(response.headers.get('cache-control'), /no-store/);
+  assert.doesNotMatch(html, /FanFare episode discussion|metafilter\.com\/24173|Post-episode discussion/);
+  assert.deepEqual((await (await api()).json()).discussions, []);
+});
+
+test('guests can read and resolve a seasonless Doctor Who special without linking a serial to the wrong part', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const { origin } = await pilot(t, { catalogDid, mappingPublisherDids: [catalogDid] });
+  const id = 'doctor-who-1963-tvmaze-324313';
+  const path = `/episodes/${id}`;
+  const page = await browser(origin).page(path);
+  assert.equal(page.response.status, 200);
+  assert.match(page.html, /The Five Doctors/);
+  assert.match(page.html, /Special<\/p>/);
+  assert.match(page.html, /CC BY-SA 4.0/);
+  const response = await fetch(`${origin}/api${path}`).then(res => res.json());
+  assert.equal(response.season, null);
+  assert.equal(response.episode.seasonUri, undefined);
+  assert.equal(response.episode.kind, 'special');
+  const resolve = url => fetch(`${origin}/api/resolve?${new URLSearchParams({ url })}`);
+  const matched = await resolve(origin + path).then(res => res.json());
+  assert.equal(matched.episode.uri, response.episode.uri);
+  assert.equal((await resolve('https://www.doctorwho.tv/stories/an-unearthly-child')).status, 404);
+  const backfill = await fetch(`${origin}/api/catalog?scope=doctor-who`).then(res => res.json());
+  assert.equal(backfill.records.length, 1087);
+  assert.equal(backfill.records.find(row => row.rkey === id).record.seasonUri, undefined);
+});
+
+test('franchise episode aliases preserve stable shares and resolve only in the correct catalog context', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const { origin } = await pilot(t, { catalogDid });
+  const path = '/franchises/whoniverse/series/doctor-who-2023/seasons/1/episodes/73-yards';
+  const response = await fetch(origin + path + '?from=franchise', { redirect: 'manual' });
+  assert.equal(response.status, 308);
+  assert.equal(response.headers.get('location'), '/episodes/73-yards?from=franchise');
+  const head = await fetch(origin + '/series/widows-bay/seasons/1/episodes/2', { method: 'HEAD', redirect: 'manual' });
+  assert.equal(head.status, 308);
+  assert.equal(head.headers.get('location'), '/episodes/widows-bay-s01e02');
+  assert.equal((await fetch(origin + path.replace('/seasons/1/', '/seasons/2/'))).status, 404);
+  assert.equal((await fetch(origin + path.replace('/whoniverse/', '/star-trek/'))).status, 404);
+  const resolve = url => fetch(origin + '/api/resolve?' + new URLSearchParams({ url }));
+  const resolved = await (await resolve(origin + path)).json();
+  assert.equal(resolved.episode.uri, `at://${catalogDid}/${mediaCollections.episode}/doctor-who-2024-73-yards`);
+  assert.equal((await resolve('https://other.example' + path)).status, 404);
+  const canonical = await (await fetch(origin + '/episodes/73-yards')).text();
+  assert.ok(canonical.includes(`rel="canonical" href="${origin}/episodes/73-yards"`));
+  assert.match(canonical, /href="\/catalog\/franchise\/whoniverse"/);
+  const starTrek = await (await fetch(origin + '/franchises/star-trek')).text();
+  assert.match(starTrek, /Star Trek: Short Treks/);
+  assert.match(starTrek, /Star Trek: very Short Treks/);
+  assert.match(starTrek, /Section 31/);
+  assert.match(starTrek, /Star Trek: Khan/);
+});
+
+test('owned episode URLs outrank external claims in the resolver and the discussion queue', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const reviewerDid = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  const original = `at://${catalogDid}/${mediaCollections.episode}/doctor-who-2024-73-yards`;
+  const wrong = `at://${catalogDid}/${mediaCollections.episode}/widows-bay-s01e01`;
+  const post = { uri: `at://${reviewerDid}/app.bsky.feed.post/3abc`, url: 'https://bsky.app/profile/curator.example/post/3abc' };
+  const alias = '/catalog/franchise/whoniverse/show/doctor-who-2023/season/1/episode/4';
+  let snapshot;
+  const { origin } = await pilot(t, {
+    catalogDid, mappingPublisherDids: [reviewerDid], mappingDirectory: { current: async () => snapshot },
+    inspector: async (url, { media }) => resolveEpisodeLink(origin + alias, media) ? { status: 'eligible', post } : { status: 'unavailable' },
+  });
+  const claim = { source: 'episode-page', externalId: '73-yards', url: `${origin}/episodes/73-yards`, publisherDid: reviewerDid, episodeUri: wrong };
+  snapshot = { available: true, claims: [claim, { ...claim, externalId: 'unknown', url: `${origin}/episodes/unknown` }] };
+  const resolve = path => fetch(`${origin}/api/resolve?${new URLSearchParams({ url: origin + path })}`);
+  for (const path of [alias, '/episodes/73-yards']) assert.equal((await (await resolve(path)).json()).episode.uri, original);
+  assert.equal((await resolve('/episodes/unknown')).status, 404);
+  const moderator = browser(origin);
+  await moderator.page();
+  await moderator.post('/login', { handle: 'moderator.example' });
+  await moderator.page();
+  await moderator.post('/episode/mention', { url: post.url });
+  assert.equal((await moderator.post('/episode/moderate', { key: post.uri, action: 'list' })).status, 303);
+  const guest = browser(origin);
+  assert.ok((await guest.page()).html.includes(post.url));
+  assert.ok(!(await guest.page('/episodes/widows-bay-s01e01')).html.includes(post.url));
+  snapshot = { available: false, claims: [] };
+  assert.equal((await (await resolve(alias)).json()).episode.uri, original);
+  assert.ok((await guest.page()).html.includes(post.url));
+});
+
+test('the full app homepage stays at root and links to all eight Blade Runner episodes through the catalog', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const { origin } = await pilot(t, { catalogDid });
+  const home = await fetch(origin, { redirect: 'manual' });
+  assert.equal(home.status, 200);
+  assert.match(await home.text(), /href="\/catalog\/show\/blade-runner-2099"/);
+  const season = await fetch(`${origin}/catalog/show/blade-runner-2099/season/1`);
+  assert.equal(season.status, 200);
+  const paths = Array.from((await season.text()).matchAll(/href="(\/episodes\/blade-runner-2099-[^"]+)"/g), match => match[1]);
+  assert.equal(new Set(paths).size, 8);
+  for (const path of paths) {
+    const episode = await fetch(origin + path);
+    assert.equal(episode.status, 200);
+    assert.match(await episode.text(), /href="https:\/\/www\.primevideo\.com\/detail\/[A-Z0-9]+"/);
+  }
+  const manifest = await fetch(`${origin}/api/catalog?scope=blade-runner-2099`).then(res => res.json());
+  assert.equal(manifest.records.length, 10);
+});
+
+test('television fixtures are browsable and keep original, remake and crossover episode identities separate', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const { origin } = await pilot(t, { catalogDid });
+  const get = path => fetch(origin + path);
+  const { records } = await (await get('/api/catalog?scope=television-fixtures')).json();
+  const byKey = new Map(records.map(row => [row.rkey, row.record]));
+
+  const battlestar = await (await get('/catalog/franchise/battlestar-galactica')).text();
+  for (const key of ['battlestar-galactica-1978', 'battlestar-galactica-2003-miniseries', 'battlestar-galactica-2004']) {
+    assert.ok(battlestar.includes(`/catalog/show/${key}`));
+    assert.equal(byKey.get(key).$type, mediaCollections.series);
+  }
+  const power = await (await get('/catalog/franchise/power-rangers')).text();
+  assert.match(power, /href="\/catalog\/show\/power-rangers-dino-fury"/);
+  assert.doesNotMatch(power, /href="\/catalog\/show\/kishiryu-sentai-ryusoulger"/);
+  assert.equal(byKey.get('power-rangers-dino-fury-season-1').number, 1);
+  assert.equal(byKey.get('mighty-morphin-power-rangers-once-and-always').seasonUri, undefined);
+
+  const conan = ['detective-conan-ytv-k19960408', 'detective-conan-ytv-k20210306', 'detective-conan-ytv-k20210313'];
+  assert.deepEqual(conan.map(key => byKey.get(key).episodeNumber), [11, 1000, 1001]);
+  assert.ok(conan.every(key => byKey.get(key).seasonUri === undefined));
+  const original = await (await get(`/episodes/${conan[0]}`)).text();
+  assert.match(original, /Episode 11/);
+  const path = '/catalog/show/the-simpsons/season/36/episode/5';
+  const alias = await fetch(origin + path, { redirect: 'manual' });
+  assert.equal(alias.status, 308);
+  const canonical = '/episodes/the-simpsons-tvmaze-3034363';
+  assert.equal(alias.headers.get('location'), canonical);
+  const resolved = await (await get('/api/resolve?' + new URLSearchParams({ url: origin + path }))).json();
+  assert.equal(resolved.episode.path, canonical);
+  assert.equal(resolved.episode.episodeNumber, 5);
+  const crossover = byKey.get('the-simpsons-disney-plus-3ffb8049-a23a-4251-b0f6-8a70386919e2');
+  assert.ok(crossover.seriesUri.endsWith('/the-simpsons'));
+  assert.equal(crossover.seasonUri, undefined);
+});
+
+test('BBC links preserve subject scope and only exact episode PIDs enter the additive manifest', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const claims = buildBackfillRecords('bbc', { catalogDid, publicOrigin: 'https://media.example.com' })
+    .map(({ record }) => ({ ...record, publisherDid: catalogDid }));
+  const { origin } = await pilot(t, {
+    catalogDid, mappingDirectory: { current: async () => ({ available: true, claims }) },
+  });
+  const key = 'doctor-who-1963-tvmaze-67360';
+  const detail = await fetch(`${origin}/api/episodes/${key}`).then(res => res.json());
+  const original = detail.episode.bbcProgrammes.find(({ pid }) => pid === 'b03jprm9');
+  assert.equal(original.kind, 'episode');
+  assert.equal(original.url, 'https://www.bbc.co.uk/programmes/b03jprm9');
+  assert.ok(detail.series.bbcProgrammes.some(({ pid, kind }) => pid === 'p0ggwr8l' && kind === 'brand'));
+  const { records } = await fetch(`${origin}/api/catalog?scope=bbc`).then(res => res.json());
+  assert.ok(records.length >= 850);
+  assert.ok(records.every(row => row.collection === mediaCollections.mapping && row.record.source === 'bbc'));
+  assert.equal(records.find(row => row.record.externalId === original.pid).record.episodeUri, detail.episode.uri);
+  assert.ok(!records.some(row => ['m001zpzs', 'p0ggwr8l', 'b00049w3'].includes(row.record.externalId)));
+  const resolve = url => fetch(`${origin}/api/resolve?${new URLSearchParams({ url })}`);
+  for (const url of [original.url, 'https://www.bbc.co.uk/iplayer/episode/b03jprm9']) {
+    const lookup = await resolve(url);
+    assert.equal(lookup.status, 200);
+    assert.equal((await lookup.json()).episode.uri, detail.episode.uri);
+  }
+  assert.equal((await resolve('https://www.bbc.co.uk/programmes/b00049w3')).status, 404);
+  const show = await fetch(`${origin}/series/doctor-who-1963`).then(res => res.text());
+  assert.match(show, /https:\/\/www\.bbc\.co\.uk\/programmes\/p0ggwr8l/);
+});
+
+test('the demo can post a reply but protects a private watch state between viewers', async t => {
+  const { origin } = await pilot(t);
+  const alice = browser(origin);
+  const bob = browser(origin);
+  await alice.page();
+  assert.equal((await alice.post('/login', { handle: 'alice.example.test' })).status, 303);
+  await alice.page();
+  assert.equal((await alice.post('/episode/reply', { text: 'An episode worth discussing.' })).status, 303);
+  assert.equal((await alice.post('/episode/watch', { watched: 'true' })).status, 303);
+  const alicePage = await alice.page();
+  assert.match(alicePage.html, /An episode worth discussing\./);
+  assert.match(alicePage.html, /name="watched" value="false"/);
+  await bob.page();
+  assert.equal((await bob.post('/login', { handle: 'bob.example.test' })).status, 303);
+  const bobPage = await bob.page();
+  assert.match(bobPage.html, /An episode worth discussing\./);
+  assert.match(bobPage.html, /name="watched" value="true"/);
+});
+
+test('an approved external post disappears as soon as its public eligibility is lost', async t => {
+  let eligible = true;
+  const url = 'https://bsky.app/profile/demo.example.test/post/3abc';
+  const key = 'at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/app.bsky.feed.post/3abc';
+  const { origin } = await pilot(t, {
+    inspector: async () => eligible ? { status: 'eligible', post: { uri: key, url, author: '@demo.example.test' } } : { status: 'unavailable' },
+  });
+  const moderator = browser(origin);
+  const guest = browser(origin);
+  await moderator.page();
+  assert.equal((await moderator.post('/login', { handle: 'admin.example.test' })).status, 303);
+  await moderator.page();
+  assert.equal((await moderator.post('/episode/mention', { url })).status, 303);
+  assert.ok(!(await guest.page()).html.includes(url));
+  assert.equal((await moderator.post('/episode/moderate', { key, action: 'list' })).status, 303);
+  assert.ok((await guest.page()).html.includes(url));
+  eligible = false;
+  assert.ok(!(await guest.page()).html.includes(url));
+});
+
+test('new mapping conflicts and edits withdraw a reviewed link without listing it under a different episode', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const reviewerDid = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  const first = `at://${catalogDid}/${mediaCollections.episode}/doctor-who-2024-73-yards`;
+  const second = `at://${catalogDid}/${mediaCollections.episode}/widows-bay-s01e01`;
+  const source = 'https://www.imdb.com/title/tt28704625/';
+  const post = { uri: `at://${reviewerDid}/app.bsky.feed.post/3abc`, url: 'https://bsky.app/profile/curator.example/post/3abc' };
+  const claim = { source: 'imdb', externalId: 'tt28704625', url: source, publisherDid: catalogDid, episodeUri: first };
+  let snapshot = { available: true, claims: [claim] };
+  const { origin } = await pilot(t, {
+    catalogDid, mappingPublisherDids: [catalogDid, reviewerDid], mappingDirectory: { current: async () => snapshot },
+    inspector: async (url, { media }) => resolveEpisodeLink(source, media) ? { status: 'eligible', post } : { status: 'unavailable' },
+  });
+  const resolve = async () => fetch(`${origin}/api/resolve?${new URLSearchParams({ url: source })}`);
+  const originalEpisode = await (await fetch(`${origin}/api/episodes/73-yards`)).json();
+  assert.deepEqual(originalEpisode.mappings.filter(({ source }) => source === 'imdb'), [{ ...claim, episodeId: '73-yards' }]);
+  assert.deepEqual((await (await resolve()).json()).mapping, originalEpisode.mappings[0]);
+  const moderator = browser(origin);
+  const guest = browser(origin);
+  await moderator.page();
+  await moderator.post('/login', { handle: 'moderator.example' });
+  await moderator.page();
+  await moderator.post('/episode/mention', { url: post.url });
+  assert.equal((await moderator.post('/episode/moderate', { key: post.uri, action: 'list' })).status, 303);
+  assert.ok((await guest.page()).html.includes(post.url));
+
+  snapshot = { available: true, claims: [claim, { ...claim, publisherDid: reviewerDid, episodeUri: second }] };
+  assert.equal((await resolve()).status, 409);
+  assert.ok(!(await guest.page()).html.includes(post.url));
+  snapshot = { available: true, claims: [{ ...claim, episodeUri: second }] };
+  assert.equal((await (await resolve()).json()).episode.uri, second);
+  assert.ok(!(await guest.page()).html.includes(post.url));
+  assert.ok(!(await guest.page('/episodes/widows-bay-s01e01')).html.includes(post.url));
+  snapshot = { available: false, claims: [] };
+  assert.equal((await resolve()).status, 503);
+  snapshot = { available: true, claims: [] };
+  assert.equal((await resolve()).status, 404);
+});
+
+test('withdrawing an episode removes its mappings and reviewed posts even with a separate browser catalog', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const browserDid = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  const episodeUri = `at://${catalogDid}/${mediaCollections.episode}/doctor-who-2024-73-yards`;
+  const source = 'https://www.imdb.com/title/tt28704625/';
+  const postUri = `at://${browserDid}/app.bsky.feed.post/3abc`;
+  const postUrl = `https://bsky.app/profile/${browserDid}/post/3abc`;
+  let published = { did: catalogDid, records: [{ kind: 'episode', uri: episodeUri }] };
+  let labels = [];
+  let profileLookups = 0;
+  const { origin } = await pilot(t, {
+    catalogDid,
+    catalogBrowser: { did: browserDid, current: async () => assert.fail('The browse catalog cannot verify this episode') },
+    episodeCatalog: { did: catalogDid, current: async () => published },
+    fetchImpl: async input => {
+      const { pathname } = new URL(input);
+      if (pathname.endsWith('getProfile')) {
+        profileLookups++;
+        return Response.json({ did: browserDid, handle: 'curator.example', labels });
+      }
+      assert.ok(pathname.endsWith('getPosts'));
+      return Response.json({ posts: [{ uri: postUri, author: { did: browserDid }, record: {
+        $type: 'app.bsky.feed.post', text: 'A discussion', createdAt: '2026-12-04T20:00:00Z',
+        facets: [{ features: [{ $type: 'app.bsky.richtext.facet#link', uri: source }] }],
+      } }] });
+    },
+  });
+  const resolve = url => fetch(`${origin}/api/resolve?${new URLSearchParams({ url })}`);
+  const moderator = browser(origin);
+  const guest = browser(origin);
+  await moderator.page();
+  await moderator.post('/login', { handle: 'moderator.example' });
+  await moderator.page();
+  const submit = () => moderator.post('/episode/mention', { url: postUrl });
+  const list = () => moderator.post('/episode/moderate', { key: postUri, action: 'list' });
+  assert.match((await submit()).headers.get('location'), /notice=mention-added/);
+  assert.match((await list()).headers.get('location'), /notice=moderated/);
+  assert.ok((await guest.page()).html.includes(postUrl));
+  assert.equal((await resolve(source)).status, 200);
+
+  labels = [{ val: '!no-unauthenticated' }];
+  assert.ok(!(await guest.page()).html.includes(postUrl));
+  labels = [];
+  const lastLookup = profileLookups;
+  published = { did: catalogDid, records: [] };
+  for (const url of [source, origin + '/episodes/73-yards']) {
+    const response = await resolve(url);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { status: 'mapping-target-unavailable' });
+  }
+  const page = await guest.page();
+  assert.equal(page.response.status, 200);
+  assert.match(page.html, /73 Yards/);
+  assert.ok(!page.html.includes(postUrl));
+  const json = await fetch(origin + '/api/episodes/73-yards').then(response => response.json());
+  assert.equal(json.episode.uri, episodeUri);
+  assert.deepEqual(json.mappings, []);
+  assert.match((await submit()).headers.get('location'), /notice=episode-unavailable/);
+  assert.match((await list()).headers.get('location'), /notice=episode-unavailable/);
+  assert.equal(profileLookups, lastLookup);
+
+  published = null;
+  assert.equal((await resolve(source)).status, 503);
+  published = { did: catalogDid, records: [{ kind: 'episode', uri: episodeUri }] };
+  assert.ok((await guest.page()).html.includes(postUrl));
+});
+
+test('mutations require the form token and an authenticated browser', async t => {
+  const { origin } = await pilot(t);
+  const guest = browser(origin);
+  await guest.page();
+  assert.equal((await guest.post('/episode/reply', { text: 'Hello' })).status, 401);
+  assert.equal((await guest.post('/login', { _csrf: 'wrong', handle: 'guest.example.test' })).status, 403);
+});
+
+test('guests can discover the versioned public specification and download each checked-in schema', async t => {
+  const { origin } = await pilot(t);
+  const response = await fetch(`${origin}/docs`, { headers: { Origin: 'https://independent-client.example' } });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('set-cookie'), null);
+  assert.equal(response.headers.get('access-control-allow-origin'), '*');
+  const html = await response.text();
+  assert.match(html, /Interoperability docs/);
+  assert.match(html, /href="\/llms.txt"/);
+  const health = await fetch(`${origin}/api/healthz`).then(result => result.json());
+  assert.match(health.version, /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/);
+  assert.ok(html.includes(health.version));
+  const index = await fetch(`${origin}/docs/lexicons`).then(result => result.json());
+  assert.equal(index.version, health.version);
+  assert.equal(index.lexicons.length, 7);
+  for (const { id, href } of index.lexicons) {
+    const schema = await fetch(`${origin}${href}`);
+    assert.equal(schema.status, 200);
+    assert.equal((await schema.json()).id, id);
+  }
+  const discovery = await fetch(`${origin}/llms.txt`).then(result => result.text());
+  const resources = [
+    ['/docs/agents.md', 'text/markdown'],
+    ['/docs/evolution.md', 'text/markdown'],
+    ['/docs/conformance/agents.md', 'text/markdown'],
+    ['/docs/conformance/run.py', 'text/x-python'],
+    ['/docs/examples', 'text/html'],
+    ['/docs/sdk/spec-and-roadmap.md', 'text/markdown'],
+    ['/docs/skills/atproto-media/SKILL.md', 'text/markdown'],
+    ['/docs/tools/openapi.json', 'application/json'],
+  ];
+  for (const [path, mime] of resources) {
+    assert.ok(html.includes(`href="${path.replace(/\.md$/, '')}"`), path);
+    assert.ok(discovery.includes(`${origin}${path}`), path);
+    const resource = await fetch(`${origin}${path}`);
+    assert.equal(resource.status, 200, path);
+    assert.equal(resource.headers.get('content-type')?.split(';')[0], mime, path);
+    assert.doesNotMatch(await resource.text(), /\{\{(?:ORIGIN|VERSION)\}\}/, path);
+  }
+  for (const filename of ['compose.png', 'feed.png']) {
+    const image = await fetch(`${origin}/docs/examples/${filename}`);
+    assert.equal(image.status, 200);
+    assert.equal(image.headers.get('content-type'), 'image/png');
+    assert.equal(Buffer.from(await image.arrayBuffer()).subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  }
+  const agents = await fetch(`${origin}/docs/agents.md`);
+  assert.ok((await agents.text()).includes(health.version));
+  const unknown = await fetch(`${origin}/docs/lexicons/com.verylittlegravitas.media.missing.json`);
+  assert.equal(unknown.status, 404);
+});
+
+test('public Markdown guides have rendered pages, section links, and source downloads', async t => {
+  const { origin } = await pilot(t, { docsOnly: true, store: null, catalogDid: '' });
+  const guides = [
+    '/docs/agents', '/docs/evolution', '/docs/club', '/docs/events',
+    '/docs/conformance/agents', '/docs/conformance/research',
+    '/docs/sdk/spec-and-roadmap', '/docs/skills/atproto-media/SKILL',
+  ];
+  for (const path of guides) {
+    const response = await fetch(origin + path);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get('content-type'), /^text\/html/);
+    const html = await response.text();
+    assert.ok(html.includes(`href="${origin}${path}"`), path);
+    assert.ok(html.includes(`href="${path}" aria-current="page"`), path);
+    assert.ok(html.includes(`href="${path}.md"`), path);
+    assert.match(html, /<h1[ >]/);
+    assert.doesNotMatch(html, /\{\{(?:ORIGIN|VERSION)\}\}/);
+  }
+  const guide = await fetch(`${origin}/docs/conformance/agents`).then(result => result.text());
+  assert.match(guide, /href="#1-load-the-contract-and-seed-the-pilot"/);
+  assert.match(guide, /<h2 id="1-load-the-contract-and-seed-the-pilot">/);
+  assert.match(guide, /<table>/);
+  assert.match(guide, /href="\/docs\/evolution"/);
+  assert.match(guide, /href="\/docs\/conformance\/run\.py"/);
+  const skill = await fetch(`${origin}/docs/skills/atproto-media/SKILL`).then(result => result.text());
+  assert.doesNotMatch(skill, /name: atproto-media/);
+  const raw = await fetch(`${origin}/docs/conformance/agents.md`);
+  assert.match(raw.headers.get('content-type'), /^text\/markdown/);
+  assert.match(await raw.text(), /^# Build an independent/);
+});
+
+test('documentation-only mode serves public docs without creating a demo browser session', async t => {
+  const { origin } = await pilot(t, { docsOnly: true, store: null, catalogDid: '' });
+  const redirect = await fetch(`${origin}/`, { redirect: 'manual' });
+  assert.equal(redirect.headers.get('location'), '/docs');
+  const docs = await fetch(`${origin}/docs`);
+  assert.equal(docs.status, 200);
+  assert.equal(docs.headers.get('set-cookie'), null);
+  assert.equal((await fetch(`${origin}/episodes/73-yards`)).status, 404);
+  assert.equal((await fetch(`${origin}/login`, { method: 'POST' })).status, 404);
+});
+
+test('the second watch client has a separate browser session and rejects an anonymous clear', async t => {
+  const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  let appState;
+  const sdkNonce = 'sdk-watch-nonce';
+  const watchCheck = {
+    clientMetadata: { scope: 'watch-test' }, scope: 'watch-test',
+    async matchesBrowserState(state, id) { return state === sdkNonce && appState === id; },
+    client: {
+      async authorize(handle, options) {
+        assert.equal(handle, 'tester.example');
+        appState = options.state;
+        return new URL(`https://issuer.example/authorize?state=${sdkNonce}`);
+      },
+      async callback(params) {
+        assert.equal(params.get('state'), sdkNonce);
+        return { state: appState, session: { did } };
+      },
+    },
+  };
+  const { origin } = await pilot(t, { catalogDid: did, pilotTester: { did, handle: 'tester.example' }, watchCheck, pilotKem: async () => ({ hasKem: true }) });
+  const response = await fetch(`${origin}/watch-check`);
+  const html = await response.text();
+  const cookie = response.headers.get('set-cookie');
+  assert.match(cookie, /^media_watch_check=/);
+  assert.match(cookie, /Path=\/watch-check;/);
+  assert.match(html, /Sign in as the pilot test account/);
+  const csrf = /name="_csrf" value="([a-f0-9]+)"/.exec(html)[1];
+  const clear = await fetch(`${origin}/watch-check/clear`, {
+    method: 'POST', headers: { origin, cookie: cookie.split(';')[0] }, body: new URLSearchParams({ _csrf: csrf }),
+  });
+  assert.equal(clear.status, 403);
+  const metadata = await fetch(`${origin}/watch-check/oauth-client-metadata.json`);
+  assert.deepEqual(await metadata.json(), watchCheck.clientMetadata);
+  const tester = browser(origin);
+  await tester.page('/watch-check');
+  const signIn = await tester.post('/watch-check/login', {});
+  assert.equal(signIn.status, 303);
+  const params = new URL(signIn.headers.get('location')).search;
+  const signedIn = await tester.page('/watch-check/oauth/callback' + params, 'manual');
+  assert.equal(signedIn.response.status, 303, signedIn.html);
+  assert.equal(signedIn.response.headers.get('location'), '/watch-check');
+});

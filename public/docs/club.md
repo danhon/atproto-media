@@ -1,0 +1,37 @@
+# Neuromancer TV Club
+
+The club follows Apple’s announced release calendar. Two episodes are scheduled for January 22, 2027, followed by one each Friday through March 19. Fans watch when it suits them. Each episode has its own availability event and calendar entry. The calendar records release days without prescribing a meeting time. Apple’s show page is the viewing destination. [Club schedule](/clubs/neuromancer) · [Episode event and app guide](/docs/events.md) · [Apple’s release announcement](https://www.apple.com/tv-pr/news/2026/07/apple-tvs-highly-anticipated-cyberpunk-series-neuromancer-hacks-into-san-diego-comic-con-with-first-ever-teaser/)
+
+## Joining and catching up
+
+1. Open the shared club link. The schedule, spoiler-free discussion prompts, and Apple TV link are visible immediately. Download the calendar to follow the release dates.
+2. Give the host your ATProto handle so they can grant access. Sign in through ATProto on the club page using an account and host that support Spaces. A club invitation grants access to the club Space. Apple TV access is separate.
+3. Pick the discussion for the episode you’ve watched. Episodes 1 and 2 have separate conversations even though they arrive together. Each discussion can contain spoilers for that episode and earlier ones. Keep book spoilers out. Open only the topics you want to read.
+
+Before the premiere, start with [Introductions](/clubs/neuromancer/kickoff), [Teaser impressions](/clubs/neuromancer/teaser), and [Expectations](/clubs/neuromancer/expectations). Keep spoilers for the novel and episodes out of all three. Guests can read the prompts. Space members can read and write messages.
+
+The club works asynchronously. The main page highlights the current scheduled release and keeps earlier discussions reachable from the calendar. A member can use another compatible client after authorizing it to read the same Space. Spoiler boundaries are an app convention within the membership boundary. Any invited reader with the right scope can access the club's Space records. [Spaces model](https://atproto.com/guides/spaces)
+
+## Host setup
+
+The operator configures `TV_CLUB_AUTHORITY_DID` with the DID of the host account. The public pilot uses Dan’s personal account, `danhon.com`. On the club page, choose **Host sign-in**, authorize the club with the configured account, then choose **Create or verify Space**. Once the page reports **Space ready**, find the guest’s account, choose **Invite member**, and send them the club link shown below the form. Guests sign in with the account you invited. Use **Revoke access** on the same form to remove access. [Neuromancer TV Club](/clubs/neuromancer)
+
+If a sign-in expires, return to the club page and start a fresh sign-in. Complete authorization in the browser that started it.
+
+The sign-in and member controls search public Bluesky accounts as you type a name or handle. Exact ATProto handles and DIDs also work. The club verifies a handle before using it to grant or revoke access.
+
+Check with two accounts on Spaces-capable PDSes. Confirm that the guest and a signed-in uninvited account have no club messages. Invite the second account, have it post a throwaway message in the kickoff discussion, and verify that the host can read it from the other account’s Space repo. Revoke access and retest from a new request. Keep the original public schedule readable throughout. [Moderating Spaces](https://atproto.com/guides/moderating-spaces)
+
+## Edit the club page
+
+After host sign-in, select **Edit club page** to set the title and invitation. For a cover, upload a wide JPEG, PNG, or WebP up to 4 MB and describe it in the artwork field. Keep the artwork and text spoiler-free. Preview the changes before choosing **Publish changes**. Select **Use a solid background** to remove the cover.
+
+The title and invitation appear in share metadata. A host-uploaded cover and its description also appear there. With a solid background the club uses text-only share metadata. The instance stores this public presentation in its database alongside the app’s other local settings. [Neuromancer TV Club](/clubs/neuromancer)
+
+## Candidate contracts
+
+The public club route and calendar are separate from member data. The Space uses the `neuromancer` key in the `com.verylittlegravitas.media.clubspace` type. The configured host’s DID determines the Space address. For `danhon.com` that is `at:space/did:plc:okcllivvkleedwsmroggepzd/com.verylittlegravitas.media.clubspace/neuromancer`. The authority creates it with a `memberspace` policy and disables public reads, public writes, and publishing the member list. Each author writes `com.verylittlegravitas.media.clubpost` to their own repo in that Space. [Space schema](/docs/club/clubspace.json) · [Post schema](/docs/club/clubpost.json)
+
+The discussion keys are `kickoff`, `teaser`, `expectations`, and `episode-1` through `episode-10`. Introductions keeps the `kickoff` key and its original URL. Add exact catalog references to the schedule once episode metadata can be verified. The pilot fetches a bounded set of current writers and their records per discussion. It reports that history may be incomplete when a read hits those bounds or a writer’s repository is missing or inactive. Guest responses for a club page or calendar carry no membership data, message text, or private watch progress.
+
+The club uses a dedicated OAuth client for `neuromancer` and its post collection. Other club clients should likewise ask members for read and create permission scoped to this authority and Space key. Only the configured authority receives the create and update management permissions requested through the host sign-in. [Spaces read/write API](https://atproto.com/guides/spaces-data) · [OAuth Space permissions](https://atproto.com/guides/permission-requests#space-permissions)

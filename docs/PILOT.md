@@ -1,0 +1,59 @@
+# Episode pilot review guide
+
+The pilot uses *Doctor Who: 73 Yards* to test whether a visitor can find conversations from several communities on one episode page. *Widow’s Bay* adds a full staged season with an official Apple TV watch link for each episode. [FanFare discussion](https://fanfare.metafilter.com/24173/Doctor-Who-73-Yards) · [Reddit discussion](https://www.reddit.com/r/doctorwho/comments/1czz9u3/doctor_who_1x04_73_yards_postepisode_discussion/) · [Apple TV catalog](https://tv.apple.com/us/show/widows-bay/umc.cmc.1zzly0vah46bnvnwf0qkrjhh2)
+
+## Local review
+
+```sh
+npm ci
+npm test
+npm start
+```
+
+Open the local demo at `http://127.0.0.1:3000/`. The app uses `.data/demo.sqlite` unless `DB_PATH` is set. Demo sessions and watch actions are local. Use the live environment to verify account hosting, PDS writes, and portability.
+
+`npm start` builds the rendered guides from their Markdown sources. While editing the guides, run `npm run docs:build` to refresh the HTML without restarting the server. Open `/docs` to browse the guides.
+
+1. Open *73 Yards* while signed out. When the source verifies anonymous visibility, check that its attribution, spoiler guidance, and original link appear. A source that denies or cannot verify access must be absent from the page and `/api/episodes/73-yards`. FanFare may present a challenge. Reddit verification requires approved API access and is currently unavailable on the pilot.
+2. Open `/episodes/widows-bay-s01e01`. Use the season links to check that all ten released episodes have their own pages and each watch link opens the corresponding Apple TV episode page.
+3. Check the page source for its canonical URL and Open Graph metadata. Confirm the preview copy and artwork omit spoilers and restricted discussion material.
+4. Exercise local discussion and private watch history with two demo identities, such as `pilot-one.example` and `pilot-two.example`. Confirm switching identities changes whose private log is displayed.
+5. Resolve `https://www.imdb.com/title/tt28704625/` and the BBC iPlayer link through `/api/resolve?url=…`. Both resolve to `73-yards`. The AT URI is available when a catalog DID is configured.
+6. Check `/catalog/franchise/battlestar-galactica`, `/catalog/franchise/power-rangers`, `/catalog/show/detective-conan`, and `/catalog/show/the-simpsons`. Compare what each episode page preserves against the source notes. [Fixture scope and sources](research/television-edge-case-fixtures.md)
+
+### Maintaining episode links
+
+`data/episode-routes.json` freezes the paths accepted by `0.1.0-alpha.10`. The route registry is scoped to the instance’s catalog DID and indexed by episode record key. Keep its existing paths and targets when changing numbering, season membership, or franchise navigation. Reserve paths to unavailable episodes. Append a new entry when publishing a new permanent alias and verify its redirect, `/api/resolve` result, and discussion attachment together. Use a concrete `/episodes/{slug}` link for an episode without a registered hierarchical alias.
+
+## Live setup
+
+| Setting | Purpose |
+| --- | --- |
+| `PUBLIC_URL` | `https://media.experiments.verylittlegravitas.com` for the public pilot. |
+| `AT_CATALOG_DID` | DID of the account publishing the pilot’s catalog records. |
+| `PUBLIC_CATALOG_DID` | Optional publisher DID for the signed-out `/catalog` browser. It fetches published records from the publisher’s PDS and works in documentation-only mode. Episode resolution and Bluesky attachment use the publisher set by `AT_CATALOG_DID`. |
+| `AT_OAUTH_PRIVATE_JWK` | Private ES256 signing key for the OAuth client. Keep the key in deployment secrets. |
+| `DIRECTORY_MODERATOR_DIDS` | Optional comma-separated list of accounts allowed to moderate the directory. |
+| `PILOT_TEST_DID` and `PILOT_TEST_HANDLE` | Optional restriction to the designated test account for OAuth, reactions, and the second private watch client. The episode pages remain public. |
+| `TV_CLUB_AUTHORITY_DID` | Enables dedicated OAuth for the Neuromancer TV Club. Configure the DID of its invitation-only Space authority. The public watch schedule works without this setting. |
+| `MAPPING_PUBLISHER_DIDS` | Up to four trusted publisher DIDs, comma separated. A full live instance defaults to the catalog DID. Its resolver accepts repository snapshots for up to 60 seconds, with up to 1,500 records per publisher. If a selected publisher cannot be checked, the resolver withholds its results and reports unavailable. |
+| `DB_PATH` | Path to the SQLite database used by the app. |
+| `PORT` and `BIND_HOST` | Listener settings. Demo mode accepts only a loopback bind. |
+| `DOCS_ONLY=1` | Public reference mode. Serves `/docs`, the schema index, `/llms.txt`, and health without OAuth credentials. It also serves `/catalog` when `PUBLIC_CATALOG_DID` is configured. |
+
+Verify the browser can retrieve `/oauth-client-metadata.json` and `/.well-known/jwks.json` at `PUBLIC_URL`. Publish the show, season, episode, and mapping records using the account named by `AT_CATALOG_DID` before recording live interoperability results. [First catalog publication](RELEASING.md#first-catalog-publication)
+
+Run `npm run oauth:key --silent` in a trusted environment to generate the OAuth key. Capture its output in a secure deployment secret and keep it out of logs and Git. `npm run catalog:manifest --silent` prints the catalog’s record keys and values for the configured `AT_CATALOG_DID` and `PUBLIC_URL`. The running app exposes the same manifest at `/api/catalog`. The publisher can use those record keys to publish or update the records on their PDS.
+
+The Docker image runs the live app as a non-root user. Provide the live settings and persist `/data` between runs. Publish the Lexicons through a domain and repo under the namespace authority before treating private Spaces and third-party schema resolution as verified. [Lexicon resolution](https://atproto.com/specs/lexicon)
+
+## Live acceptance checks
+
+Use the [live acceptance checklist](LIVE-ACCEPTANCE.md) for the public checker, exact test steps, and what evidence to record. The watch check waits for the test account’s `#atproto_kem` key. If the account signed in before its PDS added that key, sign out and back in to grant Space access once ready.
+
+- In a controlled public Bluesky post, share either the BBC or IMDb episode link. Submit that post’s Bluesky URL on the episode page and list it through the directory review queue. Test a root post and a reply. Change the author’s logged-out visibility and verify that the post disappears for guests after the change is recognized. [Bluesky visibility preferences](https://bsky.network/docs/about-bluesky-content/visibility-preferences/)
+- Verify browser OAuth, a public reaction write, and a PDS read with the designated Bluesky-hosted test account. Blacksky-hosted account verification is deferred. Keep restricted content out of all public results. [Blacksky-Only Posts](https://docs.blacksky.community/using-blacksky/posts-and-feed/blacksky-only-posts)
+- Verify private watch portability when Personal Space writes are enabled. Use a second authorized client, then migrate a dedicated test account to another PDS and repeat the read and update. Confirm the same episode still resolves. Keep this acceptance check open until the live test runs. [AT Protocol Spaces](https://atproto.com/guides/spaces) · [Account migration](https://atproto.com/guides/account-migration)
+- Review the public episode URL in Facebook Sharing Debugger and an X share preview. Confirm the title, caption, and image are spoiler-safe. [Facebook sharing guidance](https://developers.facebook.com/docs/sharing/webmasters/)
+
+Record evidence in the [pilot tracking issue](https://github.com/danhon/atproto-media/issues/2). Public deployment approval is tracked in [issue #1](https://github.com/danhon/atproto-media/issues/1), and DNS setup is tracked in [issue #11](https://github.com/danhon/atproto-media/issues/11). [Episode pilot milestone](https://github.com/danhon/atproto-media/milestone/2) · [Follow-on milestone](https://github.com/danhon/atproto-media/milestone/1)

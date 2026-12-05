@@ -1,0 +1,27 @@
+services:
+  media:
+    build:
+      context: .
+      args:
+        GIT_SHA: ${GIT_SHA:-dev}
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      DOCS_ONLY: ${DOCS_ONLY:-1}
+      AT_CATALOG_DID: ${AT_CATALOG_DID:-}
+      PUBLIC_CATALOG_DID: ${PUBLIC_CATALOG_DID:-}
+      AT_OAUTH_PRIVATE_JWK: ${AT_OAUTH_PRIVATE_JWK:-}
+      DIRECTORY_MODERATOR_DIDS: ${DIRECTORY_MODERATOR_DIDS:-}
+      PILOT_TEST_DID: ${PILOT_TEST_DID:-}
+      PILOT_TEST_HANDLE: ${PILOT_TEST_HANDLE:-}
+      TV_CLUB_AUTHORITY_DID: ${TV_CLUB_AUTHORITY_DID:-}
+    volumes:
+      - media-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/healthz"]
+      start_interval: 1s
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+volumes:
+  media-data:

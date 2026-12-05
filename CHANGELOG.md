@@ -1,0 +1,97 @@
+# Changelog
+
+## 0.1.0-alpha.20
+
+- Verify the published episode consistently across URL resolution, episode mappings, and Bluesky submission, approval, and display, even when the app browses a different catalog.
+
+## 0.1.0-alpha.19
+
+- Give the club a full-width landing page and a host editor for its title, invitation, and optional uploaded cover. Use a solid background by default and include uploaded artwork in share previews.
+
+## 0.1.0-alpha.18
+
+- Guide club hosts through Space setup, member invitations, and link sharing. Tell signed-in viewers when an invitation or renewed authorization is required.
+- Add separate pre-premiere discussions for introductions, teaser impressions, and expectations. Flag discussion history that may be incomplete.
+
+## 0.1.0-alpha.17
+
+- Add public Bluesky account typeahead to episode sign-in, club sign-in, and club membership controls. Accept exact identifiers alongside suggestions.
+
+## 0.1.0-alpha.16
+
+- Fix club and second-client watch sign-in by validating the SDK’s callback nonce against its stored browser binding before exchanging the authorization code.
+
+## 0.1.0-alpha.15
+
+- Publish the Markdown guides as static HTML with shared navigation, section links, and access to the original Markdown.
+- Document hosting the Neuromancer club Space from the operator’s personal ATProto account.
+
+## 0.1.0-alpha.14
+
+- Add individual episode broadcast and streaming release events using the community calendar Lexicon. Expose every Neuromancer episode’s event on the club page and retain Apple’s release-day precision in iCalendar.
+
+## 0.1.0-alpha.13
+
+- Add the Neuromancer TV Club with Apple’s release calendar, separate episode discussions, and invitation-only ATProto Space support.
+
+## 0.1.0-alpha.12
+
+- Backfill the television compatibility fixtures for Battlestar Galactica, Detective Conan, Power Rangers and The Simpsons. Browse productions independently and preserve absolute episode numbers, specials, and web installments in the episode catalog.
+
+## 0.1.0-alpha.11
+
+- Keep published episode paths and ordinal aliases bound to their original records through numbering and season changes. Use season record keys for browse paths when display numbers are absent or repeated.
+- Recheck static discussion sources before listing them in HTML or JSON. Omit the source link and its metadata when anonymous visibility cannot be verified.
+
+## 0.1.0-alpha.10
+
+- Keep published catalog browse pages and URL resolution tied to a verified repository snapshot when the catalog is available. Report missing or temporarily unavailable records without falling back to stale published claims.
+
+## 0.1.0-alpha.9
+
+- Link verified BBC Programme Identifiers from the catalogue and programme guides. Publish exact episode PID claims through an additive manifest and preserve the existing record addresses.
+- Keep the full app homepage at `/` and group catalog season and episode browsing by show. Add catalog routes for franchises and show seasons.
+- Add all eight *Blade Runner 2099* episodes with their official Prime Video episode links.
+
+## 0.1.0-alpha.8
+
+- Include the documented local episode identifier in HTTP mapping results backed by a public PDS.
+- Define additional compatibility fixtures for reboots, remakes, adaptations, standalone specials, and alternate cuts.
+
+## 0.1.0-alpha.7
+
+- Document Lexicon evolution, forward migration, and export compatibility. Link the policy from the public reference, SDK and conformance guides, and agent discovery.
+- Record the franchise schema review and the follow-up work on stable alias bindings.
+
+## 0.1.0-alpha.6
+
+- Add franchise, series, and season browsing for the Whoniverse, Star Trek, and Widow’s Bay. Recognized episode aliases resolve to existing episode addresses and share pages.
+- Backfill Star Trek television and web installments, including both Short Treks series, and add separately sourced film and audio inventories.
+
+## 0.1.0-alpha.5
+
+- Backfill 1,046 Doctor Who releases, including the complete main television run through 2025 and 154 supplemental releases. Add browseable season groups, paginated record results, episode discussions, and source attribution.
+- Add a scoped, create-only backfill manifest and publisher. The original pilot manifest and all published identifiers are preserved.
+
+## 0.1.0-alpha.4
+
+- Enable the public episode pilot with a designated test account, a separate OAuth client for private watch verification, and a public health and share-preview checker.
+
+## 0.1.0-alpha.3
+
+- Add a searchable, signed-out browser for the published catalog, with hierarchy, mapping details, and links to the publisher’s records.
+- Add readable Lexicon pages with field requirements, examples, and publication status alongside the raw JSON.
+
+## 0.1.0-alpha.2
+
+- Move the unpublished candidate Lexicons to `com.verylittlegravitas.media` and prepare a create-only, verified publication of four television catalog schemas and 38 records.
+- Validate DID record references, hierarchy and calendar dates. Reconcile bounded mapping snapshots from configured publishers and stop showing links when current claims are unavailable or conflict.
+- Validate native public reactions on read and write, recheck eligible Bluesky reply context, and verify the owner and policy of private watch Spaces before use.
+- Add a strict read-only TitleGraph adapter and record the incompatibilities found in two publicly readable episode hierarchies.
+
+## 0.1.0-alpha.1
+
+- Start the episode pilot with *Doctor Who: 73 Yards* and all ten *Widow’s Bay* episodes, each with an official Apple TV link.
+- Document the public HTTP endpoints, DID-based references, mapping trust, discussion visibility, and personal watch Space at `/docs`.
+- Expose a versioned index of Lexicon JSON files and an implementation guide discoverable through `/llms.txt`.
+- Publish a Python conformance runner, an independent implementation guide, an agent skill, read-only OpenAPI definitions, client screenshots, and a draft SDK roadmap.

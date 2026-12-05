@@ -1,0 +1,37 @@
+.actor-picker {
+  position: relative;
+  display: grid;
+  flex: 1 1 16rem;
+  gap: .25rem;
+  min-width: 0;
+}
+.actor-picker input { width: 100%; }
+.actor-picker [hidden], .actor-search-status:empty { display: none; }
+.actor-picker [role="listbox"] {
+  position: absolute;
+  z-index: 3;
+  inset: 100% 0 auto;
+  max-height: 16rem;
+  overflow: auto;
+  margin: .23rem 0 0;
+  padding: .25rem;
+  list-style-type: none;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  background: var(--surface, white);
+  box-shadow: 0 .4rem 1.4rem #17292726;
+}
+.actor-picker [role="option"] {
+  display: grid;
+  gap: .08rem;
+  padding: .38rem .6rem;
+  border-radius: .23rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.actor-picker [role="option"]:hover,
+.actor-picker [aria-selected="true"] { background: var(--tint); }
+.actor-picker [role="option"] span,
+.actor-search-status { color: var(--muted); font-size: .86rem; }
+.actor-search-status { margin: 0; }

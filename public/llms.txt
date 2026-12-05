@@ -1,0 +1,17 @@
+# Media Discussions
+
+> Open AT Protocol interoperability prototype, version {{VERSION}}.
+
+## Implementation resources
+
+- [Implementation guide for agents]({{ORIGIN}}/docs/agents.md): Ordered implementation steps, expected results, and visibility rules.
+- [Human-readable specification]({{ORIGIN}}/docs): Identity, records, discussion linking, private watch history, and API behavior.
+- [Lexicon JSON index]({{ORIGIN}}/docs/lexicons): The seven machine-readable schemas served by this version.
+- [Lexicon field reference]({{ORIGIN}}/docs/reference): Record keys, field requirements, examples, and publication status.
+- [Lexicon evolution and catalog export]({{ORIGIN}}/docs/evolution.md): Compatibility, schema-version migration, and export rules.
+- [Independent implementation guide]({{ORIGIN}}/docs/conformance/agents.md): Build and verify a compatible server in one pass.
+- [Conformance runner]({{ORIGIN}}/docs/conformance/run.py): Standard-library Python checks for the documented profiles.
+- [Agent skill]({{ORIGIN}}/docs/skills/atproto-media/SKILL.md): Resolve episode links and check discussion visibility.
+- [OpenAPI tool definitions]({{ORIGIN}}/docs/tools/openapi.json): Public read operations for discovery, resolution, and catalog access.
+- [Client design examples]({{ORIGIN}}/docs/examples): Episode links in a composer and a feed.
+- [Draft SDK specification and roadmap]({{ORIGIN}}/docs/sdk/spec-and-roadmap.md): Proposed TypeScript interface and release gates.
