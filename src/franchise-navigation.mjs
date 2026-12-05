@@ -9,6 +9,8 @@ const franchises = new Map([
   ['whoniverse', 'Whoniverse'],
   ['star-trek', 'Star Trek'],
   ['blade-runner', 'Blade Runner'],
+  ['battlestar-galactica', 'Battlestar Galactica'],
+  ['power-rangers', 'Power Rangers'],
 ]);
 const whoSeries = new Set(['doctor-who-1963', 'doctor-who-2005', 'doctor-who-2024']);
 const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -139,7 +141,7 @@ export function createFranchiseNavigation(allMedia, { showCatalog = false, catal
     if (!shows.has(slug)) shows.set(slug, {
       slug, key, uri: series.uri,
       label: key === 'doctor-who-2024' ? 'Doctor Who (2023–)' : series.title,
-      franchise: franchiseFor(key),
+      franchise: franchises.has(series.franchise) ? series.franchise : franchiseFor(key),
       bbcProgrammes: series.bbcProgrammes ?? [],
       programmeSources: series.referenceSources ?? [],
       seasons: new Map(),

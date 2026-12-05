@@ -154,10 +154,11 @@ export function renderEpisodePage({
   const imagePath = slug === '73-yards' ? '/og/73-yards.png' : '/og/episode.png';
   const imageUrl = new URL(imagePath, origin).href;
   const imageAlt = slug === '73-yards' ? '73 Yards in pale lettering over an abstract indigo landscape' : 'Episode threads over an abstract indigo landscape';
-  const episodeNumber = episode.seasonNumber != null && episode.episodeNumber != null
-    ? `Season ${escapeHtml(episode.seasonNumber)} <span aria-hidden="true">·</span> Episode ${escapeHtml(episode.episodeNumber)}`
-    : '';
-  const kindLabel = { special: 'Special', movie: 'Television film', short: 'Short' }[episode.kind];
+  const episodeNumber = episode.episodeNumber == null ? '' : [
+    episode.seasonNumber == null ? '' : `Season ${escapeHtml(episode.seasonNumber)}`,
+    `Episode ${escapeHtml(episode.episodeNumber)}`,
+  ].filter(Boolean).join(' <span aria-hidden="true">·</span> ');
+  const kindLabel = { special: 'Special', movie: 'Television film', short: 'Short', webisode: 'Web installment' }[episode.kind];
   const catalogSources = [...(episode.bbcProgrammes ?? []), ...(episode.referenceSources ?? [])].filter(source => webUrl(source.url));
   const seriesReferences = (episode.seriesReferences ?? []).filter(source =>
     webUrl(source.url) && !catalogSources.some(({ url }) => url === source.url));

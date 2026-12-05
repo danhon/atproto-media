@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.12
+
+- Backfill the television compatibility fixtures for Battlestar Galactica, Detective Conan, Power Rangers and The Simpsons. Browse productions independently and preserve absolute episode numbers, specials, and web installments in the episode catalog.
+
 ## 0.1.0-alpha.11
 
 - Keep published episode paths and ordinal aliases bound to their original records through numbering and season changes. Use season record keys for browse paths when display numbers are absent or repeated.

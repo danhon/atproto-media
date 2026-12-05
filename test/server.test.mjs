@@ -185,6 +185,42 @@ test('the full app homepage stays at root and links to all eight Blade Runner ep
   assert.equal(manifest.records.length, 10);
 });
 
+test('television fixtures are browsable and keep original, remake and crossover episode identities separate', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const { origin } = await pilot(t, { catalogDid });
+  const get = path => fetch(origin + path);
+  const { records } = await (await get('/api/catalog?scope=television-fixtures')).json();
+  const byKey = new Map(records.map(row => [row.rkey, row.record]));
+
+  const battlestar = await (await get('/catalog/franchise/battlestar-galactica')).text();
+  for (const key of ['battlestar-galactica-1978', 'battlestar-galactica-2003-miniseries', 'battlestar-galactica-2004']) {
+    assert.ok(battlestar.includes(`/catalog/show/${key}`));
+    assert.equal(byKey.get(key).$type, mediaCollections.series);
+  }
+  const power = await (await get('/catalog/franchise/power-rangers')).text();
+  assert.match(power, /href="\/catalog\/show\/power-rangers-dino-fury"/);
+  assert.doesNotMatch(power, /href="\/catalog\/show\/kishiryu-sentai-ryusoulger"/);
+  assert.equal(byKey.get('power-rangers-dino-fury-season-1').number, 1);
+  assert.equal(byKey.get('mighty-morphin-power-rangers-once-and-always').seasonUri, undefined);
+
+  const conan = ['detective-conan-ytv-k19960408', 'detective-conan-ytv-k20210306', 'detective-conan-ytv-k20210313'];
+  assert.deepEqual(conan.map(key => byKey.get(key).episodeNumber), [11, 1000, 1001]);
+  assert.ok(conan.every(key => byKey.get(key).seasonUri === undefined));
+  const original = await (await get(`/episodes/${conan[0]}`)).text();
+  assert.match(original, /Episode 11/);
+  const path = '/catalog/show/the-simpsons/season/36/episode/5';
+  const alias = await fetch(origin + path, { redirect: 'manual' });
+  assert.equal(alias.status, 308);
+  const canonical = '/episodes/the-simpsons-tvmaze-3034363';
+  assert.equal(alias.headers.get('location'), canonical);
+  const resolved = await (await get('/api/resolve?' + new URLSearchParams({ url: origin + path }))).json();
+  assert.equal(resolved.episode.path, canonical);
+  assert.equal(resolved.episode.episodeNumber, 5);
+  const crossover = byKey.get('the-simpsons-disney-plus-3ffb8049-a23a-4251-b0f6-8a70386919e2');
+  assert.ok(crossover.seriesUri.endsWith('/the-simpsons'));
+  assert.equal(crossover.seasonUri, undefined);
+});
+
 test('BBC links preserve subject scope and only exact episode PIDs enter the additive manifest', async t => {
   const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
   const claims = buildBackfillRecords('bbc', { catalogDid, publicOrigin: 'https://media.example.com' })

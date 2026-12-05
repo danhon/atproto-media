@@ -53,3 +53,7 @@ Use the same publisher settings and check the PDS write budget before applying. 
 ## BBC episode PID claims
 
 Use `npm run catalog:publish -- --bbc` to verify the additive manifest. Deploy the corresponding catalog and resolver, then apply with `--bbc --apply` and confirm a new dry run reports zero missing. The manifest includes exact episode claims. The show, season, and serial links remain typed catalogue provenance. Existing episode addresses and pilot mapping records remain available. [BBC PID coverage](research/bbc-pid-coverage.md)
+
+## Television compatibility fixtures
+
+Use the existing catalog publisher settings. `npm run catalog:publish -- --television-fixtures` verifies the additive episode, season, and series manifest. Apply with `--television-fixtures --apply`, then confirm the dry run reports zero missing records. Verify that the public catalog can open the franchise and show pages and that the episode aliases and resolver agree. [Fixture scope and sources](research/television-edge-case-fixtures.md)

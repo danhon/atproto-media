@@ -4,6 +4,7 @@ import { Resolver } from 'node:dns/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { publishCatalog } from '../src/catalog-publication.mjs';
+import { catalogBackfillScopes } from '../src/media.mjs';
 import { mediaNamespace } from '../src/record-contract.mjs';
 
 async function passwordFromFile(path, envFile = false) {
@@ -48,13 +49,14 @@ async function lexiconAuthority() {
 
 try {
   const args = process.argv.slice(2);
-  const scopeFlags = args.filter(arg => ['--doctor-who', '--star-trek', '--blade-runner-2099', '--bbc'].includes(arg));
+  const availableScopes = catalogBackfillScopes.map(scope => `--${scope}`);
+  const scopeFlags = args.filter(arg => availableScopes.includes(arg));
   const maxima = args.filter(arg => /^--max-creates=[1-9]\d*$/.test(arg));
   const apply = args.includes('--apply');
   if (new Set(args).size !== args.length || scopeFlags.length > 1 || maxima.length > 1
     || args.length !== scopeFlags.length + maxima.length + Number(apply)
     || (maxima.length && (!apply || !scopeFlags.length))) {
-    throw new Error('Usage: npm run catalog:publish -- [--doctor-who | --star-trek | --blade-runner-2099 | --bbc] [--apply [--max-creates=N]]');
+    throw new Error(`Usage: npm run catalog:publish -- [${availableScopes.join(' | ')}] [--apply [--max-creates=N]]`);
   }
   const scope = scopeFlags[0]?.slice(2);
   const maxCreates = maxima.length ? Number(maxima[0].split('=')[1]) : undefined;

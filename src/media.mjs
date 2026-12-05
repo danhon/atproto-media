@@ -96,13 +96,22 @@ const pilotEpisodes = [{
 }, ...widowsBayEpisodes];
 
 const backfillFiles = {
-  'doctor-who': '../data/doctor-who/catalog.json',
-  'star-trek': '../data/star-trek/television.json',
-  'blade-runner-2099': '../data/blade-runner-2099/catalog.json',
+  'doctor-who': ['../data/doctor-who/catalog.json'],
+  'star-trek': ['../data/star-trek/television.json'],
+  'blade-runner-2099': ['../data/blade-runner-2099/catalog.json'],
+  'television-fixtures': [
+    '../data/television-fixtures/battlestar-galactica.json',
+    '../data/television-fixtures/detective-conan.json',
+    '../data/television-fixtures/power-rangers.json',
+    '../data/television-fixtures/the-simpsons.json',
+  ],
 };
 export const catalogBackfillScopes = Object.freeze([...Object.keys(backfillFiles), 'bbc']);
-const backfills = new Map(Object.entries(backfillFiles).map(([scope, file]) =>
-  [scope, JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))]));
+const backfills = new Map(Object.entries(backfillFiles).map(([scope, files]) => {
+  const catalogs = files.map(file => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8')));
+  return [scope, Object.fromEntries(['series', 'seasons', 'episodes'].map(kind =>
+    [kind, catalogs.flatMap(catalog => catalog[kind])]))];
+}));
 const existingEpisodeKeys = new Set(pilotEpisodes.map(({ key }) => key));
 const referenceLabels = new Map([
   ['www.tvmaze.com', 'TVmaze'],
@@ -120,8 +129,8 @@ function references(...urls) {
 }
 
 function catalogEpisodes({ series, seasons, episodes }) {
-  const parentSeries = new Map(series.map(({ key, title, officialUrl, memoryAlphaUrl }) =>
-    [key, { id: key, key, title, referenceSources: references(officialUrl, memoryAlphaUrl) }]));
+  const parentSeries = new Map(series.map(({ key, title, officialUrl, memoryAlphaUrl, franchise }) =>
+    [key, { id: key, key, title, referenceSources: references(officialUrl, memoryAlphaUrl), ...(franchise ? { franchise } : {}) }]));
   if (parentSeries.has(doctorWho.key)) parentSeries.set(doctorWho.key, doctorWho);
   const parentSeasons = new Map(seasons.map(season => [season.key, season]));
   return episodes.filter(({ key }) => !existingEpisodeKeys.has(key)).map(row => {
