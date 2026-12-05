@@ -171,7 +171,11 @@
                     "episode": { "$ref": "#/components/schemas/Episode" },
                     "series": { "$ref": "#/components/schemas/Series" },
                     "season": { "anyOf": [{ "$ref": "#/components/schemas/Season" }, { "type": "null" }] },
-                    "mappings": { "type": "array", "items": { "$ref": "#/components/schemas/Mapping" } },
+                    "mappings": {
+                      "type": "array",
+                      "description": "Current claims for the episode. Empty when the published episode cannot be verified.",
+                      "items": { "$ref": "#/components/schemas/Mapping" }
+                    },
                     "discussions": { "type": "array", "items": { "$ref": "#/components/schemas/Discussion" } },
                     "events": { "type": "array", "items": { "$ref": "#/components/schemas/EpisodeEvent" } }
                   }

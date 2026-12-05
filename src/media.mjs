@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { bbcEpisodeKeys, bbcProgrammeLinks } from './bbc-programmes.mjs';
 import { validateCatalogGraph } from './catalog-contract.mjs';
 import { buildEpisodeEventRecords } from './episode-events.mjs';
-import { firstPartyMapping, mappingTargets, matchMappingClaims, normalizeEpisodeLink, normalizeMappingClaim } from './mappings.mjs';
+import { mappingTargets, matchMappingClaims, normalizeEpisodeLink, normalizeMappingClaim } from './mappings.mjs';
 import { isActorDid, mediaCollections } from './record-contract.mjs';
 
 export { isActorDid } from './record-contract.mjs';
@@ -338,17 +338,10 @@ function buildBbcMappings({ catalogDid, publicOrigin }) {
 }
 
 export function resolveEpisodeLink(input, media) {
+  if (media.resolveLink) return media.resolveLink(input);
   const subject = media.episode.uri ?? media.episode.id;
-  if (media.resolveFirstParty) {
-    const episode = media.resolveFirstParty(input);
-    if (episode) {
-      if (!media.firstPartyAvailable || (episode.uri ?? episode.id) !== subject) return null;
-      return { mapping: firstPartyMapping(episode, media.publicOrigin), episode: media.episode };
-    }
-    if (URL.parse(input)?.origin === media.publicOrigin) return null;
-  }
   const claims = matchMappingClaims(input, {
-    claims: media.resolverMappings ?? media.mappings, trustedPublishers: media.trustedPublishers, loopbackOrigin: media.publicOrigin,
+    claims: media.mappings, trustedPublishers: media.trustedPublishers, loopbackOrigin: media.publicOrigin,
   });
   const targets = mappingTargets(claims);
   if (targets.size !== 1 || !targets.has(subject)) return null;

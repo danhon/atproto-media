@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.20
+
+- Verify the published episode consistently across URL resolution, episode mappings, and Bluesky submission, approval, and display, even when the app browses a different catalog.
+
 ## 0.1.0-alpha.19
 
 - Give the club a full-width landing page and a host editor for its title, invitation, and optional uploaded cover. Use a solid background by default and include uploaded artwork in share previews.

@@ -11,7 +11,7 @@ import { openStore } from './store.mjs';
 import { personalWatch, WatchSpaceUnconfirmedError } from './watch.mjs';
 import { isPublicReaction, isPublicReactionText, readPublicReaction } from './public-reaction.mjs';
 import { createMappingDirectory } from './mapping-directory.mjs';
-import { firstPartyMapping, mappingTargets, matchMappingClaims, normalizeEpisodeLink } from './mappings.mjs';
+import { createEpisodeDiscovery } from './episode-discovery.mjs';
 import { isStringFormat } from '@atproto/lex';
 import { catalogBrowserKinds, createCatalogBrowser } from './catalog-browser.mjs';
 import { renderCatalogPage, renderCatalogRecord, renderCatalogUnavailable } from './catalog-view.mjs';
@@ -64,6 +64,7 @@ const messages = {
   'invalid-handle': 'Enter an AT Protocol handle such as example.bsky.social.',
   'invalid-reply': 'Write a reaction of up to 1,000 characters.',
   'invalid-mention': 'Use a publicly visible Bluesky post with a link to this episode.',
+  'episode-unavailable': 'The published episode could not be verified. Try again before attaching a Bluesky discussion.',
   'action-failed': 'Your request could not be completed. Please try again.',
 };
 
@@ -168,7 +169,7 @@ async function visibleSelections(entries, check) {
 
 export function createEpisodeServer({ origin, store, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
   inspector = inspectBlueskyPost, staticInspector = inspectStaticDiscussion, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
-  pilotKem = resolvePublisher, clubSpace }) {
+  pilotKem = resolvePublisher, clubSpace, episodeCatalog }) {
   const live = Boolean(at);
   const allMedia = docsOnly ? [] : listEpisodes({ catalogDid, publicOrigin: origin });
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
@@ -182,14 +183,15 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     ...allMedia.filter(({ episode }) => episode.uri).map(({ episode }) => [episode.uri, episode.path]),
   ]);
   const resolveFirstParty = input => navigation.resolveFirstParty(input, origin);
+  const discovery = createEpisodeDiscovery({
+    origin, catalogDid, bySubject, resolveFirstParty, mappingDirectory, mappingPublisherDids,
+    episodeCatalog: episodeCatalog ?? (usesPublishedCatalog ? catalogBrowser : undefined),
+  });
   const episodeNavigation = allMedia.map(({ episode, series }) => ({
     slug: episode.id, title: episode.title, seriesTitle: series.title, seasonNumber: episode.seasonNumber,
   }));
   const modAccounts = new Set(moderators);
   const mediaOptions = { catalogDid, publicOrigin: origin };
-  const fixtureClaims = allMedia.flatMap(({ episode, mappings }) =>
-    !mappingPublisherDids.includes(catalogDid) || episode.kind ? mappings : []);
-  const trustedPublishers = [catalogDid ?? null, ...mappingPublisherDids];
   let kem;
   async function pilotCanWatch() {
     if (!pilotTester) return true;
@@ -355,34 +357,6 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     }
   }
 
-  async function mappingSnapshot() {
-    const upstream = mappingDirectory ? await mappingDirectory.current() : { available: true, claims: [] };
-    const claims = upstream.available ? upstream.claims.map(claim => {
-      const target = bySubject.get(claim.episodeUri);
-      return target ? { ...claim, episodeId: target.episode.id } : claim;
-    }) : [];
-    return {
-      available: upstream.available,
-      claims: upstream.available ? [...fixtureClaims, ...claims].filter(claim => URL.parse(claim.url)?.origin !== origin) : [],
-      trustedPublishers,
-      loopbackOrigin: origin,
-    };
-  }
-
-  async function hasPublishedEpisode(episode) {
-    if (!usesPublishedCatalog) return true;
-    const published = await catalogBrowser.current();
-    return Boolean(published?.records.some(record => record.kind === 'episode' && record.uri === episode.uri));
-  }
-
-  async function currentMedia(base) {
-    const [snapshot, firstPartyAvailable] = await Promise.all([mappingSnapshot(), hasPublishedEpisode(base.episode)]);
-    const subject = base.episode.uri ?? base.episode.id;
-    const mappings = snapshot.claims.filter(claim => (claim.episodeUri ?? claim.episodeId) === subject);
-    if (firstPartyAvailable) mappings.push(firstPartyMapping(base.episode, origin));
-    return { ...base, mappings, resolverMappings: snapshot.claims, resolveFirstParty, firstPartyAvailable, trustedPublishers };
-  }
-
   function catalogRecordPage(snapshot, record, paths) {
     const episode = bySubject.get(record.uri)?.episode;
     const programmeLinks = snapshot.did === catalogDid
@@ -514,25 +488,10 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         if (path.pathname === '/api/resolve') {
           const supplied = path.searchParams.get('url');
           const input = supplied && supplied.length <= 2000 ? supplied : null;
-          const owned = resolveFirstParty(input);
-          if (owned) {
-            if (!await hasPublishedEpisode(owned)) return publicJson(res, 503, { status: 'mapping-target-unavailable' }, head);
-            return publicJson(res, 200, { mapping: firstPartyMapping(owned, origin), episode: owned }, head);
-          }
-          if (!input || URL.parse(input)?.origin === origin || !normalizeEpisodeLink(input, origin)) {
-            return publicJson(res, 404, { status: 'unresolved' }, head);
-          }
-          const snapshot = await mappingSnapshot();
-          if (!snapshot.available) return publicJson(res, 503, { status: 'mapping-evidence-unavailable' }, head);
-          const claims = matchMappingClaims(input, snapshot);
-          const targets = mappingTargets(claims);
-          if (targets.size > 1) return publicJson(res, 409, { status: 'ambiguous' }, head);
-          if (!claims.length) return publicJson(res, 404, { status: 'unresolved' }, head);
-          const media = bySubject.get(claims[0].episodeUri ?? claims[0].episodeId);
-          if (!media || !await hasPublishedEpisode(media.episode)) {
-            return publicJson(res, 503, { status: 'mapping-target-unavailable' }, head);
-          }
-          return publicJson(res, 200, { mapping: claims[0], episode: media.episode }, head);
+          const { status, mapping, episode } = await discovery.resolve(input);
+          if (status === 'matched') return publicJson(res, 200, { mapping, episode }, head);
+          const code = status === 'unresolved' ? 404 : status === 'ambiguous' ? 409 : 503;
+          return publicJson(res, code, { status }, head);
         }
         if (path.pathname === '/api/catalog') {
           const scope = path.searchParams.get('scope');
@@ -553,7 +512,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         if (head) return send(res, 200, '', 'text/html; charset=utf-8', true);
         const base = byId.get(episodePage.id);
         const [media, discussions] = await Promise.all([
-          currentMedia(base),
+          discovery.forEpisode(base),
           visibleSelections(base.discussions, async entry => (await staticInspector(entry)) === true ? entry : null),
         ]);
         const { episode, series } = media;
@@ -565,11 +524,11 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         const watchAvailable = !live || Boolean(viewer && at.watchSupport && await pilotCanWatch());
         const [replies, mentions, watching] = await Promise.all([
           visibleSelections(store.list(repliesFor(episode.id), 25, 'listed'), entry => nativeReply(entry, episode, fetchImpl)),
-          visibleSelections(store.list(mentionsFor(episode.id), 30, 'listed'), async entry => {
+          media.episodeAvailable ? visibleSelections(store.list(mentionsFor(episode.id), 30, 'listed'), async entry => {
             const result = await inspector(entry.url, { media, fetchImpl });
-            if (result.status !== 'eligible') return null;
+            if (result.status !== 'eligible' || result.post.uri !== entry.key) return null;
             return { title: result.post.isReply ? 'Bluesky reply' : 'Bluesky discussion', url: result.post.url, author: result.post.author, createdAt: result.post.createdAt };
-          }),
+          }) : [],
           viewer && (live && watchAvailable ? at.watchSupport.get(viewer, media, at.client)
             .catch(error => error instanceof WatchSpaceUnconfirmedError ? 'unconfirmed' : null)
             : !live && Boolean(store.get(watchedBy(viewer), episode.id)?.watched)),
@@ -650,7 +609,9 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       if (path.pathname === '/episode/mention') {
         const link = form.get('url');
         if (!link || link.length > 2048) return back('invalid-mention');
-        const result = await inspector(link, { media: await currentMedia(media), fetchImpl });
+        const current = await discovery.forEpisode(media);
+        if (!current.episodeAvailable) return back('episode-unavailable');
+        const result = await inspector(link, { media: current, fetchImpl });
         if (result.status !== 'eligible') return back('invalid-mention');
         const key = result.post.uri;
         const bucket = mentionsFor(id);
@@ -666,7 +627,9 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         const entry = key && store.get(bucket, key);
         if (!entry || !(native ? action === 'remove' : ['list', 'remove'].includes(action))) return send(res, 400, 'Unknown directory entry or decision.');
         if (action === 'list') {
-          const result = await inspector(entry.url, { media: await currentMedia(media), fetchImpl });
+          const current = await discovery.forEpisode(media);
+          if (!current.episodeAvailable) return back('episode-unavailable');
+          const result = await inspector(entry.url, { media: current, fetchImpl });
           if (result.status !== 'eligible' || result.post.uri !== entry.key) return back('invalid-mention');
         }
         store.set(bucket, key, { ...entry, status: action === 'list' ? 'listed' : 'removed' });
@@ -713,9 +676,11 @@ export async function start(env = process.env) {
   const mappingDirectory = mappingPublisherDids.length ? createMappingDirectory(mappingPublisherDids) : undefined;
   const publicCatalogDid = env.PUBLIC_CATALOG_DID || (!docsOnly ? env.AT_CATALOG_DID : undefined);
   const catalogBrowser = publicCatalogDid ? createCatalogBrowser(publicCatalogDid) : undefined;
+  const episodeCatalog = live && !docsOnly && publicCatalogDid !== env.AT_CATALOG_DID
+    ? createCatalogBrowser(env.AT_CATALOG_DID) : undefined;
   const server = createEpisodeServer({ origin, store, at, docsOnly, catalogDid: env.AT_CATALOG_DID || undefined,
     moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()), mappingDirectory, mappingPublisherDids, catalogBrowser,
-    pilotTester, watchCheck, clubSpace });
+    pilotTester, watchCheck, clubSpace, episodeCatalog });
   server.on('close', () => store?.close());
   const mode = docsOnly ? 'docs' : live ? 'live' : 'demo';
   server.listen(port, host, () => console.log(`Media Discussions ${version} ${mode} listening at ${origin}`));

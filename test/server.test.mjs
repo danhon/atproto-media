@@ -575,6 +575,73 @@ test('new mapping conflicts and edits withdraw a reviewed link without listing i
   assert.equal((await resolve()).status, 404);
 });
 
+test('withdrawing an episode removes its mappings and reviewed posts even with a separate browser catalog', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const browserDid = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  const episodeUri = `at://${catalogDid}/${mediaCollections.episode}/doctor-who-2024-73-yards`;
+  const source = 'https://www.imdb.com/title/tt28704625/';
+  const postUri = `at://${browserDid}/app.bsky.feed.post/3abc`;
+  const postUrl = `https://bsky.app/profile/${browserDid}/post/3abc`;
+  let published = { did: catalogDid, records: [{ kind: 'episode', uri: episodeUri }] };
+  let labels = [];
+  let profileLookups = 0;
+  const { origin } = await pilot(t, {
+    catalogDid,
+    catalogBrowser: { did: browserDid, current: async () => assert.fail('The browse catalog cannot verify this episode') },
+    episodeCatalog: { did: catalogDid, current: async () => published },
+    fetchImpl: async input => {
+      const { pathname } = new URL(input);
+      if (pathname.endsWith('getProfile')) {
+        profileLookups++;
+        return Response.json({ did: browserDid, handle: 'curator.example', labels });
+      }
+      assert.ok(pathname.endsWith('getPosts'));
+      return Response.json({ posts: [{ uri: postUri, author: { did: browserDid }, record: {
+        $type: 'app.bsky.feed.post', text: 'A discussion', createdAt: '2026-12-04T20:00:00Z',
+        facets: [{ features: [{ $type: 'app.bsky.richtext.facet#link', uri: source }] }],
+      } }] });
+    },
+  });
+  const resolve = url => fetch(`${origin}/api/resolve?${new URLSearchParams({ url })}`);
+  const moderator = browser(origin);
+  const guest = browser(origin);
+  await moderator.page();
+  await moderator.post('/login', { handle: 'moderator.example' });
+  await moderator.page();
+  const submit = () => moderator.post('/episode/mention', { url: postUrl });
+  const list = () => moderator.post('/episode/moderate', { key: postUri, action: 'list' });
+  assert.match((await submit()).headers.get('location'), /notice=mention-added/);
+  assert.match((await list()).headers.get('location'), /notice=moderated/);
+  assert.ok((await guest.page()).html.includes(postUrl));
+  assert.equal((await resolve(source)).status, 200);
+
+  labels = [{ val: '!no-unauthenticated' }];
+  assert.ok(!(await guest.page()).html.includes(postUrl));
+  labels = [];
+  const lastLookup = profileLookups;
+  published = { did: catalogDid, records: [] };
+  for (const url of [source, origin + '/episodes/73-yards']) {
+    const response = await resolve(url);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { status: 'mapping-target-unavailable' });
+  }
+  const page = await guest.page();
+  assert.equal(page.response.status, 200);
+  assert.match(page.html, /73 Yards/);
+  assert.ok(!page.html.includes(postUrl));
+  const json = await fetch(origin + '/api/episodes/73-yards').then(response => response.json());
+  assert.equal(json.episode.uri, episodeUri);
+  assert.deepEqual(json.mappings, []);
+  assert.match((await submit()).headers.get('location'), /notice=episode-unavailable/);
+  assert.match((await list()).headers.get('location'), /notice=episode-unavailable/);
+  assert.equal(profileLookups, lastLookup);
+
+  published = null;
+  assert.equal((await resolve(source)).status, 503);
+  published = { did: catalogDid, records: [{ kind: 'episode', uri: episodeUri }] };
+  assert.ok((await guest.page()).html.includes(postUrl));
+});
+
 test('mutations require the form token and an authenticated browser', async t => {
   const { origin } = await pilot(t);
   const guest = browser(origin);
