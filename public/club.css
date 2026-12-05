@@ -53,6 +53,13 @@
 .club-hero-actions .club-hero-primary:hover { background: white; text-decoration: underline; }
 .club-hero-actions a:focus-visible { outline-color: #e7edff; }
 .club-page-links { margin-top: 0; padding-block: .5rem; }
+.club-thread-list li { display: grid; gap: var(--space-1); }
+.club-thread-list a { font-weight: 700; }
+.club-thread-post { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); scroll-margin-top: var(--space-4); }
+.club-thread-post--target { border-color: var(--focus); }
+.club-thread-post time { color: var(--muted); font-size: .9rem; }
+.club-thread-text { white-space: pre-wrap; }
+.club-thread-post summary { cursor: pointer; color: var(--green); }
 #watch-schedule, #before-premiere { scroll-margin-top: 1rem; }
 .club-editor {
   display: grid;

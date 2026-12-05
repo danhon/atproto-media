@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.28
+
+- Let invited TV Club members start threads and reply to individual messages within an episode. Keep earlier episode messages reachable as thread starters.
+- Browse threads by recent replies or oldest first, with paged history and links to individual replies.
+- Add a Spaces overview and a design for private reporting and co-hosting.
+
 ## 0.1.0-alpha.27
 
 - Remove scripted questions from TV Club discussions. Keep the topic titles, spoiler guidance, and episode links.

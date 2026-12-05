@@ -111,7 +111,7 @@ test('club Space requires current access before displaying topic records or writ
   hostDenial = true;
   assert.deepEqual(await club.read(TEST_DID), { state: 'reauthorize' });
   hostDenial = false;
-  const posts = [{ ...candidate.value, author }];
+  const posts = [{ ...candidate.value, author, uri: `${club.uri}/${author}/${clubPostCollection}/${candidate.rkey}` }];
   assert.deepEqual(await club.read(author, 'episode-1'), { state: 'ready', posts, partial: false });
   cursor = 'more';
   assert.deepEqual(await club.read(author, 'episode-1'), { state: 'ready', posts, partial: true });

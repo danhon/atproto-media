@@ -2,6 +2,7 @@ import { clubEpisodeEvents, clubPath, neuromancerSource, neuromancerWatch } from
 import { renderActorPicker } from './actor-picker.mjs';
 import { clubEpisodeTopics as episodes, prePremiereTopics } from './club-topics.mjs';
 import { clubCover } from './club-appearance.mjs';
+import { clubPostKey, clubThreadLink, clubThreadPage, clubThreads } from './club-threads.mjs';
 
 export { clubPath };
 const releaseDays = [...new Set(episodes.map(release => release.date))];
@@ -120,16 +121,83 @@ export function renderClubMessageField() {
   return '<label class="ui-field">Your message <textarea class="ui-input" name="text" rows="4" maxlength="4000" required></textarea></label>';
 }
 
+function threadTitle(thread) {
+  if (!thread.root) return 'Earlier message unavailable';
+  const { subject, text } = thread.root;
+  const line = text.trim().split('\n', 1)[0];
+  return subject || (line.length > 90 ? `${line.slice(0, 89)}…` : line);
+}
+
+function discussionPages(page, link) {
+  if (page.last === 1) return '';
+  return `<nav class="ui-actions" aria-label="Discussion pages">
+    ${page.current > 1 ? `<a href="${escape(link(page.current - 1))}">Previous page</a>` : ''}
+    <span>Page ${page.current} of ${page.last}</span>
+    ${page.current < page.last ? `<a href="${escape(link(page.current + 1))}">Next page</a>` : ''}
+  </nav>`;
+}
+
+function episodeDiscussion({ topic, posts, partial, form, button, query }) {
+  const { sort, thread: key, message, page } = query;
+  const link = options => escape(clubThreadLink(topic.path, options));
+  const threads = clubThreads(posts, sort);
+  const history = partial ? '<p class="ui-notice" role="status">Some club history may be missing.</p>' : '';
+  if (!key) {
+    const current = clubThreadPage(threads, page);
+    const start = form('post', `<label>Thread title (optional) <input class="ui-input" name="subject"></label>${renderClubMessageField()}${button('Post thread')}`);
+    return `<section class="results"><h2>Threads</h2>${history}
+      <details><summary>Start a thread</summary>${start}</details>
+      <nav class="ui-actions" aria-label="Thread order">
+        <a href="${link({})}"${sort !== 'oldest' ? ' aria-current="true"' : ''}>Recent replies</a>
+        <a href="${link({ sort: 'oldest' })}"${sort === 'oldest' ? ' aria-current="true"' : ''}>Oldest threads</a>
+      </nav>
+      ${current.items.length ? `<ul class="record-list club-thread-list">${current.items.map(thread => {
+        const replies = thread.posts.length - Number(Boolean(thread.root));
+        const latest = thread.posts.at(-1).createdAt;
+        return `<li><a href="${link({ thread: thread.key, sort })}">${escape(threadTitle(thread))}</a>
+          <p class="ui-help">${replies} ${replies === 1 ? 'reply' : 'replies'} · <time datetime="${escape(latest)}">${escape(latest.slice(0, 10))}</time></p></li>`;
+      }).join('')}</ul>` : partial ? '' : '<p>No threads yet.</p>'}
+      ${discussionPages(current, next => clubThreadLink(topic.path, { sort, page: next }))}
+    </section>`;
+  }
+  const thread = threads.find(candidate => candidate.key === key);
+  const back = `<a href="${link({ sort })}">All episode threads</a>`;
+  if (!thread) return `<section class="results"><h2>Thread unavailable</h2>${history}${back}</section>`;
+  const replies = thread.posts.filter(post => post.root);
+  const current = clubThreadPage(replies, page, { messageIndex: replies.findIndex(post => clubPostKey(post.uri) === message) });
+  const parents = new Map(thread.posts.map(post => [post.uri, post]));
+  const showPost = post => {
+    const id = clubPostKey(post.uri);
+    const parent = parents.get(post.parent);
+    const parentKey = parent && clubPostKey(parent.uri);
+    const reply = thread.root && form('post', `<input type="hidden" name="root" value="${escape(thread.root.uri)}"><input type="hidden" name="parent" value="${escape(post.uri)}">${renderClubMessageField()}${button('Post reply')}`);
+    return `<article id="message-${id}" class="club-thread-post${message === id ? ' club-thread-post--target' : ''}">
+      <p><strong>${escape(post.author)}</strong> <time datetime="${escape(post.createdAt)}">${escape(post.createdAt.slice(0, 10))}</time></p>
+      ${parent ? `<p class="ui-help">In reply to <a href="${link({ thread: key, message: parentKey, sort })}">${escape(parent.author)}</a></p>`
+      : post.parent ? '<p class="ui-help">Earlier message unavailable.</p>' : ''}
+      <p class="club-thread-text">${escape(post.text)}</p>
+      <p><a href="${link({ thread: key, message: id, sort })}">Link to this message</a></p>
+      ${reply ? `<details><summary>Reply</summary>${reply}</details>` : ''}
+    </article>`;
+  };
+  return `<section class="results">${back}<h2>${escape(threadTitle(thread))}</h2>${history}
+    ${thread.root ? showPost(thread.root) : '<p>The opening message is unavailable.</p>'}
+    ${current.items.map(showPost).join('')}
+    ${discussionPages(current, next => clubThreadLink(topic.path, { thread: key, sort, page: next }))}
+  </section>`;
+}
+
 export function renderClubRelease(date, releases) {
   return `<li class="club-release"><time datetime="${escape(date)}">${dateText(date)}</time><div>${releases.map(({ path, label, eventPath = `${path}/event.json` }) =>
     `<span><a href="${escape(path)}">${escape(label)}</a> <a class="club-event-link" href="${escape(eventPath)}" aria-label="ATProto event for ${escape(label)}">Event</a></span>`).join('')}</div></li>`;
 }
 
-export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, csrf, viewer, host, access, spaceUri, event, status = '', today = new Date().toISOString().slice(0, 10) }) {
+export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, today = new Date().toISOString().slice(0, 10) }) {
   const canonical = shareOrigin + (topic?.path ?? clubPath);
   const title = topic ? `${topic.label} · ${appearance.title}` : appearance.title;
   const inputs = `<input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="topic" value="${escape(topic?.key)}">`;
-  const form = (action, contents) => `<form class="club-form" method="post" action="${clubPath}/${action}">${inputs}${contents}</form>`;
+  const threadInputs = threadQuery.thread ? `<input type="hidden" name="thread" value="${escape(threadQuery.thread)}"><input type="hidden" name="message" value="${escape(threadQuery.message)}">` : '';
+  const form = (action, contents) => `<form class="club-form" method="post" action="${clubPath}/${action}">${inputs}${action === 'login' ? threadInputs : ''}${contents}</form>`;
   const button = label => `<button class="ui-button" type="submit">${label}</button>`;
   const account = accessPanel({ form, button, access, canSignIn, viewer, host, topic });
   const readyToInvite = host && !topic && access?.state === 'ready';
@@ -141,10 +209,12 @@ export function renderClub({ origin, shareOrigin = origin, topic, appearance, ca
       <label class="club-share">Club link <input class="ui-input" type="url" value="${escape(shareOrigin + clubPath)}" readonly></label>` : ''}
     </section>` : '';
   const posts = access?.posts;
-  const discussion = posts ? `<section class="results"><h2>Club discussion</h2>
+  const spaceAddress = spaceUri ? `<details><summary>ATProto Space address</summary><code>${escape(spaceUri)}</code></details>` : '';
+  const discussion = posts && topic?.date ? episodeDiscussion({ topic, posts, partial: access.partial, form, button, query: threadQuery }) + spaceAddress
+    : posts ? `<section class="results"><h2>Club discussion</h2>
     ${renderClubMessages(posts, access.partial)}
     ${form('post', renderClubMessageField() + button('Post to the Space'))}
-    ${spaceUri ? `<details><summary>ATProto Space address</summary><code>${escape(spaceUri)}</code></details>` : ''}
+    ${spaceAddress}
     </section>` : '';
   const schedule = `<section class="results" id="watch-schedule"><h2>Watch schedule</h2><ol class="record-list">${releaseDays.map(date =>
     renderClubRelease(date, episodes.filter(episode => episode.date === date))).join('')}</ol><p><a href="${neuromancerSource}">Apple’s release announcement</a></p></section>`;

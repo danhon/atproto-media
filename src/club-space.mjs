@@ -3,6 +3,7 @@ import { MemberspacePolicyManager, memberspace, SpaceClient, SpaceManager } from
 import postLexicon from '../lexicons/clubpost.json' with { type: 'json' };
 import spaceLexicon from '../lexicons/clubspace.json' with { type: 'json' };
 import { clubTopic } from './club-topics.mjs';
+import { clubPostKey } from './club-threads.mjs';
 import { isActorDid } from './record-contract.mjs';
 import { publicRepoFetch, repoRequest, resolvePublisher } from './publisher-repo.mjs';
 
@@ -12,14 +13,95 @@ export const clubPostCollection = postLexicon.id;
 const postDef = postLexicon.defs.main;
 const fields = postDef.record.properties;
 const textSchema = l.string(fields.text);
+const subjectSchema = l.string(fields.subject);
 const record = l.record(postDef.key, clubPostCollection, l.object({
   topic: l.string(fields.topic), text: textSchema, createdAt: l.string(fields.createdAt),
+  subject: l.optional(subjectSchema), root: l.optional(l.string(fields.root)), parent: l.optional(l.string(fields.parent)),
 }));
 const schema = l.space(spaceLexicon.defs.main.key, clubSpaceType, [record]);
 const unavailableRepositories = new Set(['RepoNotFound', 'RepoDeactivated', 'RepoSuspended', 'RepoTakendown']);
+const maxTopicPosts = 2000;
+const writerRecord = 'com.atproto.space.defs#repoWrite';
 
 export function isClubText(text) {
   return textSchema.matches(text) && text.trim() !== '';
+}
+
+export function isClubSubject(subject) {
+  return subjectSchema.matches(subject) && subject.trim() !== '';
+}
+
+function postAddress(space, uri) {
+  if (typeof uri !== 'string' || !uri.startsWith(`${space}/`)) return null;
+  const [repo, collection, rkey, extra] = uri.slice(space.length + 1).split('/');
+  if (extra !== undefined || !isActorDid(repo) || collection !== clubPostCollection || !isStringFormat(rkey, 'tid')) return null;
+  return { repo, rkey };
+}
+
+function topicPost(space, author, rkey, topic, value) {
+  const { root, parent, subject, text, createdAt } = value;
+  if (value.topic !== topic || !isClubText(text) || !isStringFormat(rkey, 'tid') || !isStringFormat(createdAt, 'datetime')) return null;
+  const uri = `${space}/${author}/${clubPostCollection}/${rkey}`;
+  if ((root !== undefined || parent !== undefined) && (!postAddress(space, root) || !postAddress(space, parent)
+    || uri === root || uri === parent || subject !== undefined)) return null;
+  return { uri, author, topic, text, createdAt,
+    ...(subject === undefined ? {} : { subject }), ...(root === undefined ? {} : { root, parent }),
+  };
+}
+
+function readTimedOut(error, signal) {
+  return !(error instanceof XrpcResponseError) && (signal.aborted || error?.name === 'TimeoutError');
+}
+
+function repoReadUnavailable(error, signal) {
+  return readTimedOut(error, signal) || (error instanceof XrpcResponseError
+    && (unavailableRepositories.has(error.error) || error.status === 429 || error.status >= 500));
+}
+
+async function readPages(fetchPage, maxPages, signal) {
+  const items = [];
+  const seen = new Set();
+  let cursor;
+  for (let index = 0; index < maxPages; index++) {
+    let page;
+    try { page = await fetchPage(cursor); }
+    catch (error) {
+      if (cursor && (readTimedOut(error, signal) || (error instanceof XrpcResponseError && error.status >= 500))) return { items, partial: true };
+      throw error;
+    }
+    items.push(...page.items);
+    cursor = page.cursor;
+    if (!cursor) return { items, partial: false };
+    if (seen.has(cursor)) break;
+    seen.add(cursor);
+  }
+  return { items, partial: true };
+}
+
+async function resolveThreadReferences(space, signal, writers, posts, topic, thread, rootHint) {
+  const roots = new Set();
+  const parents = new Set();
+  if (rootHint && clubPostKey(rootHint) === thread && !posts.has(rootHint)) roots.add(rootHint);
+  for (const post of posts.values()) {
+    if (!post.root || clubPostKey(post.root) !== thread) continue;
+    if (!posts.has(post.root)) roots.add(post.root);
+    if (!posts.has(post.parent)) parents.add(post.parent);
+  }
+  for (const uri of [...new Set([...roots, ...parents])].slice(0, 8)) {
+    if (signal.aborted) return true;
+    const address = postAddress(space.uri, uri);
+    if (!address || writers.get(address.repo) !== writerRecord) continue;
+    try {
+      const result = await space.get(clubPostCollection, { ...address, signal });
+      if (result.uri && result.uri !== uri) throw new Error('Unexpected reply reference');
+      const post = topicPost(space.uri, address.repo, address.rkey, topic, result.value);
+      if (post && clubPostKey(post.root ?? post.uri) === thread) posts.set(uri, post);
+    } catch (error) {
+      if (repoReadUnavailable(error, signal) || (error instanceof XrpcResponseError && error.error === 'RecordNotFound')) continue;
+      throw error;
+    }
+  }
+  return [...roots, ...parents].some(uri => !posts.has(uri));
 }
 
 async function memberDid(identifier, signal) {
@@ -42,7 +124,7 @@ export function createClubSpace({ authority, oauth, openSpace = SpaceClient.open
     if (session.did !== viewer) throw new Error('Club session owner changed');
     const agent = { did: viewer, fetchHandler: (path, init) => session.fetchHandler(path, { ...init, redirect: 'error' }) };
     const space = openSpace(schema, ref, { agent, fetch: publicRepoFetch });
-    return { agent, space, signal: AbortSignal.timeout(6000) };
+    return { agent, space, signal: AbortSignal.timeout(12000) };
   }
 
   async function manager(viewer) {
@@ -87,7 +169,7 @@ export function createClubSpace({ authority, oauth, openSpace = SpaceClient.open
       if (invite) await members.putMembers([memberspace.defs.member.$build({ did, read: true, write: true })], { signal: host.signal });
       else await members.removeMembers([did], { signal: host.signal });
     },
-    async read(viewer, topic) {
+    async read(viewer, topic, { thread, sort, rootHint } = {}) {
       let access;
       try {
         if (viewer === authority && !topic) {
@@ -95,10 +177,14 @@ export function createClubSpace({ authority, oauth, openSpace = SpaceClient.open
           await verifyPolicy(host.manager, host.signal);
           return { state: 'ready' };
         }
-        const { space, signal } = await open(viewer);
+        const { space } = await open(viewer);
+        const signal = AbortSignal.timeout(5000);
         // Each request uses a fresh Space client so the authority rechecks membership.
-        const { body } = await space.listWriters({ limit: topic ? 25 : 1, signal });
-        access = { space, signal, body };
+        const writers = await readPages(async cursor => {
+          const { body } = await space.listWriters({ limit: topic ? 25 : 1, cursor, signal });
+          return { items: body.repos, cursor: body.cursor };
+        }, topic ? 6 : 1, signal);
+        access = { space, writers };
       } catch (error) {
         if (error instanceof XrpcResponseError && error.error === 'SpaceNotFound') {
           return { state: viewer === authority ? 'setup' : 'invitation' };
@@ -110,31 +196,74 @@ export function createClubSpace({ authority, oauth, openSpace = SpaceClient.open
         return { state: 'unavailable' };
       }
       if (!topic) return { state: 'ready' };
-      const { space, signal, body } = access;
-      const authors = new Set(body.repos.filter(entry => entry.$type === 'com.atproto.space.defs#repoWrite'
-        && isActorDid(entry.repo)).map(entry => entry.repo));
-      const batches = await Promise.all([...authors].map(async author => {
-        try {
-          const { records, cursor } = await space.list(clubPostCollection, { repo: author, limit: 50, signal });
-          const posts = records.filter(row => row.valid && row.collection === clubPostCollection && isStringFormat(row.rkey, 'tid')
-            && row.value.topic === topic && isClubText(row.value.text)).map(row => ({ ...row.value, author }));
-          return { posts, partial: Boolean(cursor) };
-        } catch (error) {
-          if (!(error instanceof XrpcResponseError) || !unavailableRepositories.has(error.error)) throw error;
-          return { posts: [], partial: true };
+      const { space, writers } = access;
+      const signal = AbortSignal.timeout(8000);
+      const currentWriters = new Map(writers.items.filter(entry => isActorDid(entry.repo)).map(entry => [entry.repo, entry.$type]));
+      const authors = [...currentWriters.keys()].filter(author => currentWriters.get(author) === writerRecord);
+      let partial = writers.partial;
+      let posts = new Map();
+      if (thread && rootHint) partial = await resolveThreadReferences(space, signal, currentWriters, posts, topic, thread, rootHint) || partial;
+      const oldest = sort === 'oldest' && !thread;
+      const byAge = (left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt) || left.uri.localeCompare(right.uri);
+      for (let index = 0; index < authors.length; index += 6) {
+        if (signal.aborted) { partial = true; break; }
+        const batch = await Promise.all(authors.slice(index, index + 6).map(async author => {
+          try {
+            const page = await readPages(async cursor => {
+              const result = await space.list(clubPostCollection, { repo: author, limit: 50, cursor, signal });
+              return { items: result.records, cursor: result.cursor };
+            }, 4, signal);
+            return { ...page, author };
+          } catch (error) {
+            if (!repoReadUnavailable(error, signal)) throw error;
+            return { items: [], partial: true, author };
+          }
+        }));
+        for (const page of batch) {
+          partial ||= page.partial;
+          for (const row of page.items) {
+            if (!row.valid || row.collection !== clubPostCollection) continue;
+            const post = topicPost(space.uri, page.author, row.rkey, topic, row.value);
+            if (!post || (thread && clubPostKey(post.root ?? post.uri) !== thread)) continue;
+            posts.set(post.uri, post);
+          }
         }
-      }));
-      const posts = batches.flatMap(batch => batch.posts);
-      const partial = Boolean(body.cursor) || posts.length > 50 || batches.some(batch => batch.partial);
-      return { state: 'ready', posts: posts.sort((left, right) => left.createdAt.localeCompare(right.createdAt)).slice(-50), partial };
+        if (posts.size > maxTopicPosts) {
+          partial = true;
+          const ordered = [...posts.values()].sort(byAge);
+          const kept = oldest ? ordered.slice(0, maxTopicPosts) : ordered.slice(-maxTopicPosts);
+          posts = new Map(kept.map(post => [post.uri, post]));
+        }
+      }
+      if (thread) partial = await resolveThreadReferences(space, signal, currentWriters, posts, topic, thread, rootHint) || partial;
+      const history = [...posts.values()].sort(byAge);
+      if (!clubTopic(topic)?.date) return { state: 'ready', posts: history.slice(-50), partial: partial || history.length > 50 };
+      return { state: 'ready', posts: history, partial };
     },
-    async post(viewer, topic, text) {
-      if (!clubTopic(topic) || !isClubText(text)) throw new Error('Invalid club post');
+    async post(viewer, topic, text, { root, parent, subject } = {}) {
+      const discussion = clubTopic(topic);
+      if (!discussion || !isClubText(text)) throw new Error('Invalid club post');
+      if ((subject !== undefined || root !== undefined || parent !== undefined) && !discussion.date) throw new Error('Only episodes support threads');
+      if (subject !== undefined && !isClubSubject(subject)) throw new Error('Invalid thread subject');
       const { space, signal } = await open(viewer);
       await space.listWriters({ limit: 1, signal });
-      const created = await space.create(record.build({ topic, text: text.trim(), createdAt: new Date().toISOString() }), { signal });
-      const prefix = `${space.uri}/${viewer}/${clubPostCollection}/`;
-      if (!created.uri.startsWith(prefix)) throw new Error('Club post returned an unexpected address');
+      if (root !== undefined || parent !== undefined) {
+        const rootAddress = postAddress(space.uri, root);
+        const parentAddress = postAddress(space.uri, parent);
+        if (!rootAddress || !parentAddress || subject !== undefined) throw new Error('Invalid reply target');
+        const read = address => space.get(clubPostCollection, { ...address, signal });
+        const rootRecord = await read(rootAddress);
+        if (rootRecord.value.topic !== topic || rootRecord.value.root || rootRecord.value.parent) throw new Error('Reply root does not belong to this thread');
+        if (parent !== root) {
+          const target = await read(parentAddress);
+          if (target.value.topic !== topic || target.value.root !== root || !postAddress(space.uri, target.value.parent)) throw new Error('Reply target does not belong to this thread');
+        }
+      }
+      const created = await space.create(record.build({ topic, text: text.trim(), createdAt: new Date().toISOString(),
+        ...(subject === undefined ? {} : { subject: subject.trim() }), ...(root === undefined ? {} : { root, parent }),
+      }), { signal });
+      if (postAddress(space.uri, created.uri)?.repo !== viewer) throw new Error('Club post returned an unexpected address');
+      return created.uri;
     },
   };
 }

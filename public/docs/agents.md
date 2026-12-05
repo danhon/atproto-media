@@ -6,7 +6,7 @@ Use the extensionless guide URLs for browser reading and the `.md` URLs for Mark
 
 When a person needs to find a Bluesky account, offer typeahead suggestions and an exact identifier field. Show the full handle and an optional avatar from the allowed Bluesky image service. Keep the handle usable when the name or image is missing. Verify identity when the person signs in or changes access.
 
-Use the club’s stable discussion keys for Space posts. Public topic pages can show the title and spoiler guidance. Check Space access before reading or writing messages and report when a bounded read may have omitted history. [TV club and Space guide]({{ORIGIN}}/docs/club.md)
+Use the club’s stable discussion keys for Space posts. Episode thread starters omit `root` and `parent`. Episode replies set both fields to Space record URIs in the same topic and use `root` for the thread starter. Public topic pages can show the title and spoiler guidance. Check Space access before reading or writing messages and report when a bounded read may have omitted history. [TV club and Space guide]({{ORIGIN}}/docs/club.md)
 
 When changing a shared interface pattern, update the source component and its example together. The examples use the app’s shared CSS and club renderers with fixture data. [TV Club pattern library]({{ORIGIN}}/docs/patterns)
 

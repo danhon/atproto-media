@@ -324,6 +324,8 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   let sdkNonce;
   let created = false;
   let invited = false;
+  const uri = (did, index) => `at:space/${authority}/com.verylittlegravitas.media.clubspace/neuromancer/${did}/com.verylittlegravitas.media.clubpost/${String(index).padStart(13, '2')}`;
+  data.push({ uri: uri(authority, 2), author: authority, topic: 'episode-1', text: 'Our original episode message.', createdAt: '2026-12-03T12:00:00Z' });
   const { origin } = await pilot(t, { clubSpace: {
     authority,
     oauth: { hostScope: 'host scope', memberScope: 'member scope',
@@ -351,7 +353,12 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
       return { state: 'ready', partial: topic === 'teaser',
         posts: topic ? data.filter(post => post.topic === topic) : undefined };
     },
-    async post(did, topic, text) { data.push({ author: did, topic, text, createdAt: '2026-12-04T12:00:00Z' }); },
+    async post(did, topic, text, fields) {
+      if (text === 'Unconfirmed reply') throw new Error('Fixture unavailable');
+      const address = uri(did, data.length + 3);
+      data.push({ uri: address, author: did, topic, text, createdAt: '2026-12-04T12:00:00Z', ...fields });
+      return address;
+    },
     async create(did) { assert.equal(did, authority); created = true; },
     async member(did, target, invite) { assert.equal(did, authority); assert.equal(target, 'member.example'); invited = invite; },
   } });
@@ -434,10 +441,33 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.doesNotMatch((await guest.page(path)).html, /property="og:image"/);
   await otherBrowser.page(path);
   assert.equal((await otherBrowser.post(path + '/member', { member: 'member.example', action: 'invite' })).headers.get('location'), path + '?notice=invited');
+  const episode = path + '/episodes/1';
+  const topic = await fan.page(episode);
+  assert.match(topic.html, /Start a thread/);
+  assert.match(topic.html, /Oldest threads/);
+  assert.match(topic.html, /Our original episode message/);
+  const started = await fan.post(path + '/post', { topic: 'episode-1', subject: 'Opening scene', text: 'What I noticed in the opening.' });
+  const thread = started.headers.get('location');
+  assert.match(thread, /\/episodes\/1\?thread=/);
+  const threadPage = await otherBrowser.page(thread);
+  assert.match(threadPage.html, /Opening scene/);
+  assert.match(threadPage.html, /What I noticed in the opening/);
+  const root = /name="root" value="([^"]+)"/.exec(threadPage.html)[1];
+  const reply = await otherBrowser.post(path + '/post', { topic: 'episode-1', root, parent: root, text: 'An invited reply.' });
+  assert.equal(reply.status, 303);
+  assert.match(reply.headers.get('location'), /#message-[a-f0-9]{32}$/);
+  const replied = (await fan.page(reply.headers.get('location'))).html;
+  assert.match(replied, /An invited reply/);
+  assert.equal((replied.match(/Link to this message/g) ?? []).length, 2);
+  const unconfirmed = await fan.post(path + '/post', { topic: 'episode-1', root, parent: root, text: 'Unconfirmed reply' });
+  assert.match(unconfirmed.headers.get('location'), /\/episodes\/1\?thread=[a-f0-9]{32}&notice=post-failed$/);
+  const guestThread = await browser(origin).page(thread);
+  assert.doesNotMatch(guestThread.html, /Opening scene|An invited reply/);
+  assert.match(guestThread.response.headers.get('cache-control'), /no-store/);
   assert.match((await fan.page(path + '/kickoff')).html, /Post to the Space/);
   assert.equal((await fan.post(path + '/post', { topic: 'episode-11', text: 'wrong topic' })).status, 400);
   assert.equal((await fan.post(path + '/post', { topic: 'kickoff', text: '<b>Still just text</b>' })).status, 303);
-  assert.equal(data.length, 1);
+  assert.equal(data.filter(post => post.topic === 'kickoff').length, 1);
   const personal = await fan.page(path + '/kickoff');
   assert.match(personal.response.headers.get('cache-control'), /no-store/);
   assert.match(personal.html, /&lt;b&gt;Still just text&lt;\/b&gt;/);

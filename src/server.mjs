@@ -23,8 +23,9 @@ import { resolvePublisher } from './publisher-repo.mjs';
 import { documentation, version } from './public-docs.mjs';
 import { clubCalendar, clubPath, renderClub, renderClubAppearance } from './club.mjs';
 import { clubTopic, clubTopicAt } from './club-topics.mjs';
+import { clubPostKey, clubThreadKey, clubThreadLink } from './club-threads.mjs';
 import { readClubAppearance, readClubAppearanceForm, saveClubAppearance } from './club-appearance.mjs';
-import { createClubSpace, isClubText } from './club-space.mjs';
+import { createClubSpace, isClubSubject, isClubText } from './club-space.mjs';
 import { catalogEpisodeEvents, clubEpisodeEvents } from './episode-events.mjs';
 import { createEventDirectory } from './event-directory.mjs';
 import { projectEpisodeEvents, renderEventCalendar } from './event-view.mjs';
@@ -136,13 +137,13 @@ function validCsrf(value, browser) {
   return Boolean(browser && /^[a-f0-9]{64}$/.test(value ?? '') && timingSafeEqual(Buffer.from(value), Buffer.from(browser.csrf)));
 }
 
-async function readForm(req) {
+async function readForm(req, maxBytes = 12_000) {
   if (req.headers['content-type']?.split(';', 1)[0] !== 'application/x-www-form-urlencoded') return null;
   const parts = [];
   let bytes = 0;
   for await (const chunk of req) {
     bytes += chunk.length;
-    if (bytes > 12_000) return null;
+    if (bytes > maxBytes) return null;
     parts.push(chunk);
   }
   return new URLSearchParams(Buffer.concat(parts).toString('utf8'));
@@ -315,6 +316,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     const browser = readBrowser(req, store, browserScope);
     const viewer = browser?.viewer?.did;
     const host = Boolean(viewer && viewer === space?.authority);
+    const threadAddressKey = (topic, key) => `${space?.uri ?? ''}/${topic}/${key}`;
     if (action === 'appearance' && pathname === `${clubPath}/appearance`) {
       if (!host) return send(res, 403, 'Only the club host can edit the page.', undefined, head);
       const edit = (code, error = '', draft) => {
@@ -360,7 +362,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           if (result.state !== browser.id || !isActorDid(result.session.did)) return send(res, 400, 'Club sign-in could not be verified.');
           store.delete(browserScope.bucket, browser.id);
           newBrowser(store, res, live, { did: result.session.did }, browserScope);
-          return redirect(res, clubTopic(browser.topic)?.path ?? clubPath);
+          return redirect(res, clubThreadLink(clubTopic(browser.topic)?.path ?? clubPath, browser));
         } catch {
           return send(res, 400, 'The PDS could not finish club sign-in.');
         }
@@ -369,10 +371,17 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       if (!topic && pathname !== clubPath) return send(res, 404, 'Club page not found', undefined, head);
       if (head) return send(res, 200, '', 'text/html; charset=utf-8', true);
       const state = browser ?? (oauth && newBrowser(store, res, live, null, browserScope));
+      const threadQuery = topic?.date ? {
+        thread: clubThreadKey(path.searchParams.get('thread')), message: clubThreadKey(path.searchParams.get('message')),
+        sort: path.searchParams.get('sort'), page: path.searchParams.get('page'),
+      } : {};
       let access;
       if (viewer) {
-        try { access = await space.read(viewer, topic?.key); }
+        const rootHint = threadQuery.thread && store.get('club-thread-link', threadAddressKey(topic.key, threadQuery.thread))?.uri;
+        try { access = await space.read(viewer, topic?.key, { ...threadQuery, rootHint }); }
         catch { access = { state: 'unavailable' }; }
+        const readRoot = threadQuery.thread && access?.posts?.find(post => post.uri && !post.root && clubPostKey(post.uri) === threadQuery.thread);
+        if (readRoot) store.insert('club-thread-link', threadAddressKey(topic.key, threadQuery.thread), { uri: readRoot.uri });
       }
       const notice = path.searchParams.get('notice');
       const status = viewer && (notice !== 'appearance-saved' || host) ? clubNotices.get(notice) : '';
@@ -380,10 +389,10 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       if ((oauth && !viewer) || (host && !topic && access?.state === 'ready')) headers(res, live, { blueskyAvatars: true });
       return send(res, 200, renderClub({ origin: appOrigin, shareOrigin: clubOrigin ?? appOrigin, topic, appearance,
         canSignIn: Boolean(oauth), csrf: state?.csrf, viewer, host, access,
-        spaceUri: access?.posts && space.uri, event: clubEventsByPath.get(pathname), status }), 'text/html; charset=utf-8');
+        spaceUri: access?.posts && space.uri, event: clubEventsByPath.get(pathname), status, threadQuery }), 'text/html; charset=utf-8');
     }
     if (!oauth || req.method !== 'POST' || !clubActions.has(action)) return send(res, 404, 'Not found');
-    const form = await readForm(req);
+    const form = await readForm(req, action === 'post' ? 64_000 : undefined);
     if (req.headers.origin !== appOrigin || !validCsrf(form?.get('_csrf'), browser)) return send(res, 403, 'Club form expired.');
     const topic = clubTopic(form.get('topic'));
     const back = notice => redirect(res, `${topic?.path ?? clubPath}${notice ? `?notice=${notice}` : ''}`);
@@ -394,7 +403,9 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       const hostLogin = account === space.authority;
       store.delete(browserScope.bucket, browser.id);
       const attempt = newBrowser(store, res, live, null, browserScope);
-      store.set(browserScope.bucket, attempt.id, { ...attempt, topic: topic?.key }, Date.now() + BROWSER_TTL);
+      store.set(browserScope.bucket, attempt.id, { ...attempt, topic: topic?.key,
+        ...(topic?.date ? { thread: clubThreadKey(form.get('thread')), message: clubThreadKey(form.get('message')) } : {}),
+      }, Date.now() + BROWSER_TTL);
       const url = await oauth.client.authorize(account, { state: attempt.id, scope: hostLogin ? oauth.hostScope : oauth.memberScope });
       return redirect(res, url.href);
     }
@@ -406,11 +417,25 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       return back();
     }
     if (action !== 'post' && !host) return send(res, 403, 'Only the club host manages the Space.');
+    let replyThread;
     try {
       if (action === 'post') {
         const text = form.get('text');
         if (!topic || !isClubText(text)) return send(res, 400, 'Enter a message of up to 1,000 characters.');
-        await space.post(viewer, topic.key, text);
+        const subject = form.get('subject')?.trim() || undefined;
+        const root = form.get('root') ?? undefined;
+        const parent = form.get('parent') ?? undefined;
+        if (subject && !isClubSubject(subject)) return send(res, 400, 'Use a shorter thread title.');
+        if ((root !== undefined && root.length > 2048) || (parent !== undefined && parent.length > 2048)) {
+          return send(res, 400, 'Check the reply target.');
+        }
+        if (topic.date && root && parent) replyThread = clubPostKey(root);
+        const uri = await space.post(viewer, topic.key, text, { subject, root, parent });
+        if (topic.date && uri) {
+          const thread = replyThread ?? clubPostKey(uri);
+          if (!root) store.insert('club-thread-link', threadAddressKey(topic.key, thread), { uri });
+          return redirect(res, clubThreadLink(topic.path, { thread, message: root ? clubPostKey(uri) : undefined, notice: 'posted' }));
+        }
         return back('posted');
       }
       if (action === 'create') {
@@ -422,6 +447,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       await space.member(viewer, form.get('member')?.trim().replace(/^@/, '').toLowerCase(), change === 'invite');
       return back(change === 'invite' ? 'invited' : 'revoked');
     } catch {
+      if (replyThread) return redirect(res, clubThreadLink(topic.path, { thread: replyThread, notice: 'post-failed' }));
       return back(`${action}-failed`);
     }
   }
