@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.17
+
+- Add public Bluesky account typeahead to episode sign-in, club sign-in, and club membership controls. Accept exact identifiers alongside suggestions.
+
 ## 0.1.0-alpha.16
 
 - Fix club and second-client watch sign-in by validating the SDK’s callback nonce against its stored browser binding before exchanging the authorization code.

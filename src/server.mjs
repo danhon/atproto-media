@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { buildBackfillRecords, buildCatalogRecords, catalogBackfillScopes, listEpisodes, isActorDid } from './media.mjs';
-import { inspectBlueskyPost } from './bluesky.mjs';
+import { inspectBlueskyPost, searchBlueskyActors } from './bluesky.mjs';
 import { inspectStaticDiscussion } from './discussion-visibility.mjs';
 import { renderEpisodePage } from './view.mjs';
 import { buildAtproto, REPLY_COLLECTION, xrpc } from './atproto.mjs';
@@ -34,6 +34,8 @@ const BROWSER_TTL = 7 * 24 * 60 * 60 * 1000;
 const assets = new Map([
   ['/style.css', 'text/css; charset=utf-8'],
   ['/episode.js', 'text/javascript; charset=utf-8'],
+  ['/actor-picker.js', 'text/javascript; charset=utf-8'],
+  ['/actor-picker.css', 'text/css; charset=utf-8'],
   ['/og/73-yards.png', 'image/png'],
   ['/og/episode.png', 'image/png'],
 ]);
@@ -60,7 +62,7 @@ const messages = {
 
 function headers(res, live) {
   const loginDestinations = live ? "'self' https:" : "'self'";
-  res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action ${loginDestinations}; base-uri 'none'; frame-ancestors 'none'`);
+  res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action ${loginDestinations}; base-uri 'none'; frame-ancestors 'none'`);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Cache-Control', 'private, no-store');
@@ -131,7 +133,7 @@ function normalizeOrigin(value, requireHttps) {
 }
 
 function parseHandle(value) {
-  const handle = (value ?? '').trim().toLowerCase();
+  const handle = (value ?? '').trim().replace(/^@/, '').toLowerCase();
   if (handle.length > 253 || !/^(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+[a-z][a-z\d-]*$/i.test(handle)) return null;
   return handle;
 }
@@ -311,7 +313,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       }
       const change = form.get('action');
       if (!['invite', 'revoke'].includes(change)) return send(res, 400, 'Choose an access change.');
-      await clubSpace.member(viewer, form.get('member')?.trim().toLowerCase(), change === 'invite');
+      await clubSpace.member(viewer, form.get('member')?.trim().replace(/^@/, '').toLowerCase(), change === 'invite');
       return back(change === 'invite' ? 'invited' : 'revoked');
     } catch {
       return back('failed');
@@ -464,6 +466,15 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           res.setHeader('Cache-Control', 'public, max-age=3600');
           const asset = await readFile(new URL(`../public${path.pathname}`, import.meta.url));
           return send(res, 200, asset, assets.get(path.pathname), head);
+        }
+        if (path.pathname === '/api/actors/typeahead' && (at || clubSpace?.oauth)) {
+          if (head) return json(res, 200, {}, true);
+          try {
+            const actors = await searchBlueskyActors(path.searchParams.get('q'), { fetchImpl });
+            return json(res, 200, { actors });
+          } catch {
+            return json(res, 503, { status: 'unavailable' });
+          }
         }
         if (path.pathname === '/api/resolve') {
           const supplied = path.searchParams.get('url');

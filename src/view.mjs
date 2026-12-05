@@ -1,3 +1,5 @@
+import { renderActorPicker } from './actor-picker.mjs';
+
 const specialCharacters = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
 function escapeHtml(value) {
@@ -133,8 +135,9 @@ function signInForm({ enabled, demo, fields }) {
   return `<section class="utility" aria-labelledby="sign-in-title" id="sign-in"><h2 id="sign-in-title">${demo ? 'Sign in to the demo' : 'Join the discussion'}</h2>
     ${demo ? '<p>Use a local demo identity to try the forms.</p>' : '<p>Sign in with your AT Protocol account.</p>'}
     <form method="post" action="/login" class="compact-form">${fields}
-      <label for="handle">${demo ? 'Demo handle' : 'Handle'}</label>
-      <input id="handle" name="handle" autocomplete="username" placeholder="you.example" required maxlength="253" spellcheck="false" autocapitalize="none">
+      ${demo ? `<label for="handle">Demo handle</label>
+      <input id="handle" name="handle" autocomplete="username" placeholder="you.example" required maxlength="253" spellcheck="false" autocapitalize="none">`
+    : renderActorPicker({ id: 'handle', name: 'handle', label: 'ATProto account' })}
       <button class="button" type="submit">${demo ? 'Enter demo' : 'Sign in'}</button>
     </form>
   </section>`;
@@ -195,6 +198,7 @@ export function renderEpisodePage({
   <meta name="twitter:image:alt" content="${escapeHtml(imageAlt)}">
   <link rel="stylesheet" href="/style.css">
   <script src="/episode.js" defer></script>
+  ${!viewer && enableSignIn && !demoMode ? '<link rel="stylesheet" href="/actor-picker.css"><script src="/actor-picker.js" defer></script>' : ''}
 </head>
 <body>
   <a href="#main" class="skip-link">Skip to content</a>

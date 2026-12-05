@@ -1,4 +1,5 @@
 import { clubEpisodeEvents, clubPath, neuromancerReleases, neuromancerSource, neuromancerWatch } from './episode-events.mjs';
+import { renderActorPicker } from './actor-picker.mjs';
 
 export { clubPath };
 const releaseDays = [...new Set(neuromancerReleases.map(release => release.date))];
@@ -51,12 +52,13 @@ export function renderClub({ origin, topic, canSignIn, csrf, viewer, host, posts
   let account = '<p>Member discussion setup is pending.</p>';
   if (viewer) account = form('logout', button('Sign out'));
   else if (canSignIn) {
-    account = form('login', `<label>ATProto handle <input name="handle" autocomplete="username" required></label>${button('Sign in to open the club discussion')}`);
+    account = form('login', renderActorPicker({ id: 'club-account', name: 'handle', label: 'ATProto account', allowDid: true })
+      + button('Sign in to open the club discussion'));
     if (!topic) account += form('login', '<button name="as" value="host">Host sign-in</button>');
   }
   const hostTools = host ? `<section class="results"><h2>Manage the Space</h2>
     ${form('create', button('Create or verify Space'))}
-    ${form('member', `<label>Member handle or DID <input name="member" required></label>
+    ${form('member', `${renderActorPicker({ id: 'club-member', name: 'member', label: 'Member account', allowDid: true })}
       <button name="action" value="invite">Invite member</button><button name="action" value="revoke">Revoke access</button>`)}
     </section>` : '';
   const discussion = posts ? `<section class="results"><h2>Club discussion</h2>
@@ -77,6 +79,7 @@ export function renderClub({ origin, topic, canSignIn, csrf, viewer, host, posts
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)}</title><link rel="canonical" href="${escape(canonical)}"><link rel="stylesheet" href="/catalog.css">
+${(canSignIn && !viewer) || host ? '<link rel="stylesheet" href="/actor-picker.css"><script src="/actor-picker.js" defer></script>' : ''}
 <meta property="og:type" content="website"><meta property="og:title" content="${escape(title)}"><meta property="og:url" content="${escape(canonical)}">
 <meta property="og:description" content="The Neuromancer TV Club watch schedule and episode discussions."><meta property="og:image" content="${escape(origin)}/og/episode.png"><meta property="og:image:alt" content="Episode threads over an abstract indigo landscape">
 <meta name="twitter:card" content="summary_large_image"></head><body>

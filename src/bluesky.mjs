@@ -42,6 +42,22 @@ function isPublicProfile(profile, actor) {
     && hasPublicLabels(profile.labels);
 }
 
+export async function searchBlueskyActors(input, { fetchImpl = fetch, signal = AbortSignal.timeout(3500) } = {}) {
+  const q = (input ?? '').trim().replace(/^@/, '').trim();
+  if (q.length < 2 || q.length > 253 || /^did:/i.test(q) || /[\p{Cc}]/u.test(q)) return [];
+  const result = await readAppView('app.bsky.actor.searchActorsTypeahead', { q, limit: '8' }, fetchImpl, signal);
+  if (!Array.isArray(result?.actors)) throw new Error('Bluesky account search is unavailable');
+  const matches = new Map();
+  for (const profile of result.actors.slice(0, 8)) {
+    if (!isPublicProfile(profile, profile?.handle)) continue;
+    const handle = profile.handle.toLowerCase();
+    if (handle === 'handle.invalid' || matches.has(handle)) continue;
+    const displayName = typeof profile.displayName === 'string' ? profile.displayName.trim().slice(0, 128) : '';
+    matches.set(handle, { handle, displayName });
+  }
+  return [...matches.values()];
+}
+
 async function readPublicPost(uri, did, fetchImpl, signal) {
   const response = await readAppView('app.bsky.feed.getPosts', { uris: uri }, fetchImpl, signal);
   const post = Array.isArray(response?.posts) ? response.posts.find(entry => entry?.uri === uri) : null;

@@ -173,8 +173,44 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   const hostParams = new URL(hostLogin.headers.get('location')).search;
   const hostSignedIn = await otherBrowser.page(path + '/oauth/callback' + hostParams, 'manual');
   assert.equal(hostSignedIn.response.status, 303, hostSignedIn.html);
-  assert.match((await otherBrowser.page(path)).html, /Create or verify Space/);
+  const hostPage = (await otherBrowser.page(path)).html;
+  assert.match(hostPage, /Create or verify Space/);
+  assert.match(hostPage, /<input[^>]+name="member"[^>]+data-actor-query/);
   assert.equal((await otherBrowser.post(path + '/create', {})).headers.get('location'), path + '?notice=created');
+});
+
+test('account fields suggest public Bluesky actors by name or handle', async t => {
+  const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const calls = [];
+  const { origin } = await pilot(t, { at: {}, clubSpace: { oauth: {} }, fetchImpl: async (url, options) => {
+    calls.push({ url: new URL(url), options });
+    return Response.json({ actors: [
+      { did, handle: 'dan.example.com', displayName: 'Dan Example', labels: [], avatar: 'https://cdn.example/private' },
+      { did, handle: 'hidden.example.com', displayName: 'Hidden', labels: [{ val: '!no-unauthenticated' }] },
+      { did, handle: 'handle.invalid', displayName: 'Invalid', labels: [] },
+    ] });
+  } });
+  for (const path of ['/episodes/73-yards', '/clubs/neuromancer']) {
+    const page = await fetch(origin + path);
+    assert.match(page.headers.get('content-security-policy'), /connect-src 'self'/);
+    const html = await page.text();
+    assert.match(html, /<input[^>]+name="handle"[^>]+data-actor-query/);
+    assert.match(html, /src="\/actor-picker\.js"/);
+  }
+  assert.equal((await fetch(origin + '/actor-picker.js')).status, 200);
+  assert.equal((await fetch(origin + '/actor-picker.css')).status, 200);
+  const endpoint = origin + '/api/actors/typeahead';
+  const empty = await fetch(endpoint + '?q=' + encodeURIComponent('did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'));
+  assert.deepEqual(await empty.json(), { actors: [] });
+  assert.equal(calls.length, 0);
+  const matches = await fetch(endpoint + '?q=' + encodeURIComponent('@Dan Example'));
+  assert.equal(matches.status, 200);
+  assert.equal(matches.headers.get('set-cookie'), null);
+  assert.deepEqual(await matches.json(), { actors: [{ handle: 'dan.example.com', displayName: 'Dan Example' }] });
+  const [{ url, options }] = calls;
+  assert.equal(url.origin + url.pathname, 'https://public.api.bsky.app/xrpc/app.bsky.actor.searchActorsTypeahead');
+  assert.equal(url.searchParams.get('q'), 'Dan Example');
+  assert.equal(options.credentials, 'omit');
 });
 
 test('guests get a canonical share card, source links and ten Widow’s Bay pages with Apple watch links', async t => {

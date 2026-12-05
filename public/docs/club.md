@@ -16,6 +16,8 @@ The operator configures `TV_CLUB_AUTHORITY_DID` with the DID of the host account
 
 If a sign-in expires, return to the club page and start a fresh sign-in. Complete authorization in the browser that started it.
 
+The sign-in and member controls search public Bluesky accounts as you type a name or handle. Exact ATProto handles and DIDs also work. The club verifies a handle before using it to grant or revoke access.
+
 Check with two accounts on Spaces-capable PDSes. Confirm that the guest and a signed-in uninvited account have no club messages. Invite the second account, have it post a throwaway message in the kickoff discussion, and verify that the host can read it from the other account’s Space repo. Revoke access and retest from a new request. Keep the original public schedule readable throughout. [Moderating Spaces](https://atproto.com/guides/moderating-spaces)
 
 ## Candidate contracts
