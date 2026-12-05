@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.16
+
+- Fix club and second-client watch sign-in by validating the SDK’s callback nonce against its stored browser binding before exchanging the authorization code.
+
 ## 0.1.0-alpha.15
 
 - Publish the Markdown guides as static HTML with shared navigation, section links, and access to the original Markdown.

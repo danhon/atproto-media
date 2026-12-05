@@ -42,7 +42,7 @@ test('the club OAuth client scopes member and host access to the one Space', asy
   const store = openStore(':memory:');
   t.after(() => store.close());
   const key = await JoseKey.generate(['ES256'], 'test-key');
-  const { clientMetadata, memberScope, hostScope } = await buildAtproto({
+  const { clientMetadata, memberScope, hostScope, matchesBrowserState } = await buildAtproto({
     origin: 'https://pilot.example.com', privateJwk: JSON.stringify(key.privateJwk), store, clubAuthority: TEST_DID,
   });
   assert.equal(clientMetadata.client_id, 'https://pilot.example.com/clubs/neuromancer/oauth-client-metadata.json');
@@ -56,6 +56,13 @@ test('the club OAuth client scopes member and host access to the one Space', asy
     assert.deepEqual(permission.getAll('action'), ['read', 'create']);
     assert.deepEqual(permission.getAll('manage'), manage);
   }
+  store.set('club-oauth-state', 'sdk-nonce', { appState: 'browser-id' });
+  store.set('club-oauth-state', 'expired-sdk-nonce', { appState: 'browser-id' }, Date.now() - 1000);
+  store.set('watch-check-oauth-state', 'other-client-nonce', { appState: 'browser-id' });
+  assert.equal(await matchesBrowserState('sdk-nonce', 'browser-id'), true);
+  assert.equal(await matchesBrowserState('sdk-nonce', 'other-browser'), false);
+  assert.equal(await matchesBrowserState('expired-sdk-nonce', 'browser-id'), false);
+  assert.equal(await matchesBrowserState('other-client-nonce', 'browser-id'), false);
 });
 
 test('club Space requires current access before displaying topic records or writing', async () => {

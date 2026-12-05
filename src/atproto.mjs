@@ -46,15 +46,22 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport, wa
     throw new Error('AT_OAUTH_PRIVATE_JWK must be a private ES256 JWK with a key ID');
   }
   const key = await JoseKey.fromJWK(jwk);
+  const stateStore = sdkStore(store, clubAuthority ? 'club-oauth-state' : watchCheck ? 'watch-check-oauth-state' : 'oauth-state', 10 * 60 * 1000);
   const client = new NodeOAuthClient({
     clientMetadata,
     keyset: new Keyset([key]),
     requestLock: requestLocalLock,
-    stateStore: sdkStore(store, clubAuthority ? 'club-oauth-state' : watchCheck ? 'watch-check-oauth-state' : 'oauth-state', 10 * 60 * 1000),
+    stateStore,
     sessionStore: sdkStore(store, clubAuthority ? 'club-oauth-session' : watchCheck ? 'watch-check-oauth-session' : 'oauth-session'),
   });
   const jwks = { keys: [{ kty, crv, x, y, kid, alg: 'ES256', use: 'sig' }] };
-  return { client, clientMetadata, jwks, scope, watchSupport, memberScope, hostScope };
+  return {
+    client, clientMetadata, jwks, scope, watchSupport, memberScope, hostScope,
+    async matchesBrowserState(state, browserId) {
+      // The SDK stores its callback nonce separately from our browser binding.
+      return Boolean(state && (await stateStore.get(state))?.appState === browserId);
+    },
+  };
 }
 
 export async function xrpc(session, method, body) {

@@ -197,7 +197,9 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     if (req.method === 'GET' || head) {
       if (pathname === '/watch-check/oauth-client-metadata.json') return json(res, 200, watchCheck.clientMetadata, head);
       if (!head && pathname === '/watch-check/oauth/callback') {
-        if (!browser || path.searchParams.get('state') !== browser.id) return send(res, 400, 'Watch check sign-in expired.');
+        if (!browser || !await watchCheck.matchesBrowserState(path.searchParams.get('state'), browser.id)) {
+          return send(res, 400, 'Watch check sign-in expired.');
+        }
         const result = await watchCheck.client.callback(path.searchParams);
         if (result.state !== browser.id || result.session.did !== pilotTester.did) return send(res, 403, 'The pilot test account is required.');
         store.delete(checkBrowser.bucket, browser.id);
@@ -246,7 +248,9 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       }
       if (oauth && action === 'oauth-client-metadata.json') return json(res, 200, oauth.clientMetadata, head);
       if (oauth && action === 'oauth/callback' && !head) {
-        if (!browser || path.searchParams.get('state') !== browser.id) return send(res, 400, 'Club sign-in expired.');
+        if (!browser || !await oauth.matchesBrowserState(path.searchParams.get('state'), browser.id)) {
+          return send(res, 400, 'Club sign-in expired.');
+        }
         try {
           const result = await oauth.client.callback(path.searchParams);
           if (result.state !== browser.id || !isActorDid(result.session.did)) return send(res, 400, 'Club sign-in could not be verified.');

@@ -113,19 +113,33 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   const path = '/clubs/neuromancer';
   const data = [];
   let scope;
+  let appState;
+  let signedInDid;
+  let sdkNonce;
   const { origin } = await pilot(t, { clubSpace: {
     authority,
-    oauth: { hostScope: 'host scope', memberScope: 'member scope', client: {
-      async authorize(handle, options) {
-        assert.equal(handle, 'member.example');
-        scope = options.scope;
-        return new URL(`https://issuer.example/authorize?state=${options.state}`);
+    oauth: { hostScope: 'host scope', memberScope: 'member scope',
+      async matchesBrowserState(state, id) { return state === sdkNonce && appState === id; },
+      client: {
+        async authorize(account, options) {
+          assert.ok(['member.example', authority].includes(account));
+          signedInDid = account === authority ? authority : member;
+          sdkNonce = account === authority ? 'sdk-host-nonce' : 'sdk-member-nonce';
+          scope = options.scope;
+          appState = options.state;
+          return new URL(`https://issuer.example/authorize?state=${sdkNonce}`);
+        },
+        async callback(params) {
+          assert.equal(params.get('state'), sdkNonce);
+          const state = appState;
+          appState = undefined;
+          return { state, session: { did: signedInDid } };
+        },
       },
-      async callback(params) { return { state: params.get('state'), session: { did: member } }; },
-    } },
+    },
     list: async (did, topic) => data.filter(post => post.author === did && post.topic === topic),
     async post(did, topic, text) { data.push({ author: did, topic, text, createdAt: '2026-12-04T12:00:00Z' }); },
-    create: async () => assert.fail('members cannot create the Space'),
+    create: async did => assert.equal(did, authority),
   } });
   const fan = browser(origin);
   await fan.page(path + '/kickoff');
@@ -134,8 +148,15 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.equal(signIn.status, 303);
   assert.equal(scope, 'member scope');
   const params = new URL(signIn.headers.get('location')).search;
+  const otherBrowser = browser(origin);
+  await otherBrowser.page(path);
+  const wrongBrowser = await otherBrowser.page(path + '/oauth/callback' + params, 'manual');
+  assert.equal(wrongBrowser.response.status, 400);
+  assert.equal(wrongBrowser.html, 'Club sign-in expired.');
   const signedIn = await fan.page(path + '/oauth/callback' + params, 'manual');
+  assert.equal(signedIn.response.status, 303, signedIn.html);
   assert.equal(signedIn.response.headers.get('location'), path + '/kickoff');
+  assert.equal((await fan.page(path + '/oauth/callback' + params, 'manual')).response.status, 400);
   assert.match((await fan.page(path + '/kickoff')).html, /Post to the Space/);
   assert.equal((await fan.post(path + '/create', {})).status, 403);
   assert.equal((await fan.post(path + '/post', { topic: 'episode-11', text: 'wrong topic' })).status, 400);
@@ -146,6 +167,14 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.match(personal.html, /&lt;b&gt;Still just text&lt;\/b&gt;/);
   assert.doesNotMatch((await fan.page(path + '/episodes/1')).html, /Still just text/);
   assert.doesNotMatch((await browser(origin).page(path + '/kickoff')).html, /Still just text/);
+  const hostLogin = await otherBrowser.post(path + '/login', { as: 'host' });
+  assert.equal(hostLogin.status, 303);
+  assert.equal(scope, 'host scope');
+  const hostParams = new URL(hostLogin.headers.get('location')).search;
+  const hostSignedIn = await otherBrowser.page(path + '/oauth/callback' + hostParams, 'manual');
+  assert.equal(hostSignedIn.response.status, 303, hostSignedIn.html);
+  assert.match((await otherBrowser.page(path)).html, /Create or verify Space/);
+  assert.equal((await otherBrowser.post(path + '/create', {})).headers.get('location'), path + '?notice=created');
 });
 
 test('guests get a canonical share card, source links and ten Widow’s Bay pages with Apple watch links', async t => {
@@ -532,7 +561,23 @@ test('documentation-only mode serves public docs without creating a demo browser
 
 test('the second watch client has a separate browser session and rejects an anonymous clear', async t => {
   const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
-  const watchCheck = { clientMetadata: { scope: 'watch-test' }, client: {}, scope: 'watch-test' };
+  let appState;
+  const sdkNonce = 'sdk-watch-nonce';
+  const watchCheck = {
+    clientMetadata: { scope: 'watch-test' }, scope: 'watch-test',
+    async matchesBrowserState(state, id) { return state === sdkNonce && appState === id; },
+    client: {
+      async authorize(handle, options) {
+        assert.equal(handle, 'tester.example');
+        appState = options.state;
+        return new URL(`https://issuer.example/authorize?state=${sdkNonce}`);
+      },
+      async callback(params) {
+        assert.equal(params.get('state'), sdkNonce);
+        return { state: appState, session: { did } };
+      },
+    },
+  };
   const { origin } = await pilot(t, { catalogDid: did, pilotTester: { did, handle: 'tester.example' }, watchCheck, pilotKem: async () => ({ hasKem: true }) });
   const response = await fetch(`${origin}/watch-check`);
   const html = await response.text();
@@ -547,4 +592,12 @@ test('the second watch client has a separate browser session and rejects an anon
   assert.equal(clear.status, 403);
   const metadata = await fetch(`${origin}/watch-check/oauth-client-metadata.json`);
   assert.deepEqual(await metadata.json(), watchCheck.clientMetadata);
+  const tester = browser(origin);
+  await tester.page('/watch-check');
+  const signIn = await tester.post('/watch-check/login', {});
+  assert.equal(signIn.status, 303);
+  const params = new URL(signIn.headers.get('location')).search;
+  const signedIn = await tester.page('/watch-check/oauth/callback' + params, 'manual');
+  assert.equal(signedIn.response.status, 303, signedIn.html);
+  assert.equal(signedIn.response.headers.get('location'), '/watch-check');
 });

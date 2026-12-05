@@ -14,6 +14,8 @@ The club works asynchronously. The main page highlights the current scheduled re
 
 The operator configures `TV_CLUB_AUTHORITY_DID` with the DID of the host account. The public pilot uses Dan’s personal account, `danhon.com`. On the club page, choose **Host sign-in**, authorize the club with the configured account, then choose **Create or verify Space**. Enter a guest’s verified handle or DID to grant access, then share the club link so they can sign in. Use the same control to revoke access. [Neuromancer TV Club](/clubs/neuromancer)
 
+If a sign-in expires, return to the club page and start a fresh sign-in. Complete authorization in the browser that started it.
+
 Check with two accounts on Spaces-capable PDSes. Confirm that the guest and a signed-in uninvited account have no club messages. Invite the second account, have it post a throwaway message in the kickoff discussion, and verify that the host can read it from the other account’s Space repo. Revoke access and retest from a new request. Keep the original public schedule readable throughout. [Moderating Spaces](https://atproto.com/guides/moderating-spaces)
 
 ## Candidate contracts
