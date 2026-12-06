@@ -1,0 +1,312 @@
+[
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/whoniverse",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collection",
+      "title": "Whoniverse",
+      "kind": "franchise"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/doctor-who",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collection",
+      "title": "Doctor Who",
+      "kind": "programme"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/doctor-who-60th-anniversary-specials",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collection",
+      "title": "60th anniversary specials",
+      "kind": "specials",
+      "sourceUrl": "https://www.doctorwho.tv/news-and-features/revealed-the-episode-titles-for-the-60th-anniversary-specials"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/star-trek",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collection",
+      "title": "Star Trek",
+      "kind": "franchise",
+      "sourceUrl": "https://www.startrek.com/series-and-movies"
+    }
+  },
+  {
+    "uri": "at://did:plc:cccccccccccccccccccccccc/com.verylittlegravitas.media.collection/picard-companions",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collection",
+      "title": "Picard Season 1 companion watch",
+      "kind": "viewing-order",
+      "sourceUrl": "https://www.startrek.com/news/star-trek-picards-debut-season-hits-bluray"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/marvel-cinematic-universe",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collection",
+      "title": "Marvel Cinematic Universe",
+      "kind": "franchise"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/multiverse-saga",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collection",
+      "title": "The Multiverse Saga",
+      "kind": "saga",
+      "sourceUrl": "https://thewaltdisneycompany.com/news/marvel-studios-debuts-trailers-for-black-panther-wakanda-forever-and-she-hulk-attorney-at-law-alongside-major-announcements-at-san-diego-comic-con-2022/"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/phase-four",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collection",
+      "title": "Marvel Phase Four",
+      "kind": "phase",
+      "sourceUrl": "https://press.disneyplus.com/news/marvel-studios-phase-four-san-diego-comic-con"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/phase-five",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collection",
+      "title": "Marvel Phase Five",
+      "kind": "phase",
+      "sourceUrl": "https://thewaltdisneycompany.com/news/marvel-studios-debuts-trailers-for-black-panther-wakanda-forever-and-she-hulk-attorney-at-law-alongside-major-announcements-at-san-diego-comic-con-2022/"
+    }
+  },
+  {
+    "uri": "at://did:plc:cccccccccccccccccccccccc/com.verylittlegravitas.media.collection/marvel-timeline",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collection",
+      "title": "Marvel viewing order",
+      "kind": "viewing-order"
+    }
+  },
+  {
+    "uri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.series/loki",
+    "value": {
+      "$type": "com.verylittlegravitas.media.series",
+      "title": "Loki"
+    }
+  },
+  {
+    "uri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.season/loki-season-1",
+    "value": {
+      "$type": "com.verylittlegravitas.media.season",
+      "title": "Season 1",
+      "number": 1,
+      "seriesUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.series/loki"
+    }
+  },
+  {
+    "uri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.season/loki-season-2",
+    "value": {
+      "$type": "com.verylittlegravitas.media.season",
+      "title": "Season 2",
+      "number": 2,
+      "seriesUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.series/loki"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/whoniverse-programme",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/whoniverse",
+      "memberUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/doctor-who"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/doctor-who-specials",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/doctor-who",
+      "memberUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/doctor-who-60th-anniversary-specials"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/doctor-who-0",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/doctor-who",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.series/doctor-who-1963",
+      "position": 0
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/doctor-who-1",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/doctor-who",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.series/doctor-who-2005",
+      "position": 1
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/doctor-who-2",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/doctor-who",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.series/doctor-who-2024",
+      "position": 2
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/anniversary-special-0",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/doctor-who-60th-anniversary-specials",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.episode/doctor-who-2024-tvmaze-2688613",
+      "position": 0,
+      "sourceUrl": "https://www.doctorwho.tv/news-and-features/revealed-the-episode-titles-for-the-60th-anniversary-specials"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/anniversary-special-1",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/doctor-who-60th-anniversary-specials",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.episode/doctor-who-2024-tvmaze-2688616",
+      "position": 1,
+      "sourceUrl": "https://www.doctorwho.tv/news-and-features/revealed-the-episode-titles-for-the-60th-anniversary-specials"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/anniversary-special-2",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/doctor-who-60th-anniversary-specials",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.episode/doctor-who-2024-tvmaze-2688617",
+      "position": 2,
+      "sourceUrl": "https://www.doctorwho.tv/news-and-features/revealed-the-episode-titles-for-the-60th-anniversary-specials"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/trek-short-series",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/star-trek",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.series/star-trek-short-treks"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/trek-very-short-series",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/star-trek",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.series/star-trek-very-short-treks"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/trek-mars",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/star-trek",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.episode/star-trek-short-treks-tvmaze-1685792",
+      "sourceUrl": "https://www.startrek.com/series-and-movies"
+    }
+  },
+  {
+    "uri": "at://did:plc:cccccccccccccccccccccccc/com.verylittlegravitas.media.collectionMember/picard-season",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:cccccccccccccccccccccccc/com.verylittlegravitas.media.collection/picard-companions",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.season/star-trek-picard-season-1",
+      "position": 1,
+      "sourceUrl": "https://www.startrek.com/news/star-trek-picards-debut-season-hits-bluray"
+    }
+  },
+  {
+    "uri": "at://did:plc:cccccccccccccccccccccccc/com.verylittlegravitas.media.collectionMember/picard-mars",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:cccccccccccccccccccccccc/com.verylittlegravitas.media.collection/picard-companions",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.episode/star-trek-short-treks-tvmaze-1685792",
+      "position": 2,
+      "sourceUrl": "https://www.startrek.com/news/star-trek-picards-debut-season-hits-bluray"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/mcu-saga",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/marvel-cinematic-universe",
+      "memberUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/multiverse-saga"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/mcu-loki",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/marvel-cinematic-universe",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.series/loki"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/saga-four",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/multiverse-saga",
+      "memberUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/phase-four",
+      "position": 4,
+      "sourceUrl": "https://press.disneyplus.com/news/marvel-studios-phase-four-san-diego-comic-con"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/saga-five",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/multiverse-saga",
+      "memberUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/phase-five",
+      "position": 5,
+      "sourceUrl": "https://thewaltdisneycompany.com/news/marvel-studios-debuts-trailers-for-black-panther-wakanda-forever-and-she-hulk-attorney-at-law-alongside-major-announcements-at-san-diego-comic-con-2022/"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/phase-four-loki",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/phase-four",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.season/loki-season-1",
+      "sourceUrl": "https://press.disneyplus.com/news/marvel-studios-phase-four-san-diego-comic-con"
+    }
+  },
+  {
+    "uri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collectionMember/phase-five-loki",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/phase-five",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.season/loki-season-2",
+      "sourceUrl": "https://thewaltdisneycompany.com/news/marvel-studios-debuts-trailers-for-black-panther-wakanda-forever-and-she-hulk-attorney-at-law-alongside-major-announcements-at-san-diego-comic-con-2022/"
+    }
+  },
+  {
+    "uri": "at://did:plc:cccccccccccccccccccccccc/com.verylittlegravitas.media.collectionMember/timeline-loki-1",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:cccccccccccccccccccccccc/com.verylittlegravitas.media.collection/marvel-timeline",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.season/loki-season-1",
+      "position": 1
+    }
+  },
+  {
+    "uri": "at://did:plc:cccccccccccccccccccccccc/com.verylittlegravitas.media.collectionMember/timeline-loki-2",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:cccccccccccccccccccccccc/com.verylittlegravitas.media.collection/marvel-timeline",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.season/loki-season-2",
+      "position": 2
+    }
+  },
+  {
+    "uri": "at://did:plc:cccccccccccccccccccccccc/com.verylittlegravitas.media.collectionMember/timeline-loki-again",
+    "value": {
+      "$type": "com.verylittlegravitas.media.collectionMember",
+      "collectionUri": "at://did:plc:cccccccccccccccccccccccc/com.verylittlegravitas.media.collection/marvel-timeline",
+      "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.season/loki-season-1",
+      "position": 3
+    }
+  }
+]
