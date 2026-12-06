@@ -2,9 +2,56 @@
 
 Help fans find discussions about a TV show or episode and participate wherever they already post. Keep episode references, watch history, and published curation usable by independent apps. The active product scope is TV discussions and clubs.
 
-The next pilot exercise is to host an invited Neuromancer club and see whether people return for a second episode discussion. In parallel, finish the public discovery and private watch acceptance checks. [Pilot retrospective and priorities](docs/reviews/pilot-retro-2026-12-04.md)
+## Neuromancer launch
 
-The host has verified sign-in as `danhon.com`. The next club acceptance check is to invite a second Spaces-capable account, exchange a message in a pre-premiere discussion, and confirm that a fresh request loses access after revocation. [Host and invitations](https://github.com/danhon/atproto-media/issues/33) · [Pre-premiere discussions](https://github.com/danhon/atproto-media/issues/34)
+**Launch target Wednesday, December 30, 2026. Deadline Friday, January 1, 2027.** Apple lists Friday, January 22 for the two-episode premiere. January 1 is three calendar weeks before it. Launch an installable TV Club web app where people can start their own Neuromancer club, invite members, and open spoiler-free pre-premiere discussions. An iPhone beta in TestFlight is a stretch goal with its own distribution schedule. Dates use Pacific time. [Launch tracker](https://github.com/danhon/atproto-media/issues/57) · [Launch milestone](https://github.com/danhon/atproto-media/milestone/5) · [Apple’s premiere announcement](https://www.apple.com/tv-pr/news/2026/07/apple-tvs-highly-anticipated-cyberpunk-series-neuromancer-hacks-into-san-diego-comic-con-with-first-ever-teaser/)
+
+Each host gets a shareable link to their own club and controls invitations to its Space. Clubs can use the same public Neuromancer schedule and episode references. Each has its own membership, threads, and replies. Two hosts should be able to create clubs independently, and an invitation to one club grants access to that club alone.
+
+### Critical path
+
+```mermaid
+flowchart LR
+    identity["Create and address a club"] --> access["Invite and verify Space access"]
+    access --> discussions["Read, start, and reply in an episode topic"]
+    discussions --> rehearsal["Rehearse two independent clubs on iPhone"]
+    install["Install the PWA and return from OAuth"] --> rehearsal
+    launchchecks["Verify schedule, sharing, and support"] --> rehearsal
+    rehearsal --> recover["Fix blockers and rehearse recovery"]
+    recover --> production["Verify the deployed release with test accounts"]
+    production --> launch["Open club creation on Dec 30"]
+```
+
+1. **Create a club and get a durable link.** A signed-in host can start a Neuromancer club under their own DID. Bind its share link to the full Space identity and reuse it across retries. Keep the pilot links working. Share the public schedule across clubs, with separate topics for both premiere episodes. Keep the episode slot links stable as Apple confirms titles and the catalog publishes the records. The first engineering proof is two different hosts creating distinct Spaces.
+2. **Join the right club and preserve access boundaries.** Make it clear which account and club an invitation is for. Reuse account search with avatars and full handles. Scope invites, posts, profiles, and discussion links to the selected Space, and check access when serving them. An invited member can post and read back their reply. A signed-out, uninvited, or revoked viewer can use the public schedule. Verify that an invitation to one club grants access to that club alone. [Access review](https://github.com/danhon/atproto-media/issues/46) · [Concurrent edit review](https://github.com/danhon/atproto-media/issues/47)
+3. **Make installation and the first conversation work together.** Give hosts a clear **Start a Neuromancer club** action and give invitees one obvious next action. Install from an iPhone, reopen the right club from the Home Screen, and return to the intended discussion after consent. Show a connection state offline and keep private responses out of offline storage. In the discussion, show display names and avatars, distinct episode and book spoiler boundaries, a clear way to start or reply, and an older-thread link. Use the existing patterns and check narrow-screen layout, focus, and screen reader announcements. [Spoiler guidance review](https://github.com/danhon/atproto-media/issues/52) · [Pattern library](https://media.experiments.verylittlegravitas.com/docs/patterns)
+4. **Rehearse as a small group before opening creation.** Watch first-time hosts and invitees complete both paths on real phones. Include a member using two clubs, a revoked member, a repeated or interrupted create request, and an OAuth expiry. Check public previews and Apple TV links, share the short host and member instructions, and walk through a spoiler or conduct report using the named host or backup contact. Record what people struggled with and the fixes needed for launch. [First-time host and invitee observations](https://github.com/danhon/atproto-media/issues/56)
+5. **Release and verify in production.** Confirm the deployed version, exercise club creation, invite, install, post, and revocation with designated test accounts, and check that the original pilot remains usable. Have a named person cover launch support and know how to restore the previous verified release if needed. Open pre-premiere conversations as clubs are created. Recheck both premiere topics and release links before Jan 22.
+
+PWA work can start while the club access model is being proved. The TestFlight track can start once native signing and one authorized Space read are viable. The native beta joins an existing club. Curator switching, broader public discovery, and expanded moderation tooling can continue on their own tracks.
+
+### Working back from premiere
+
+| By | Required web launch | iPhone TestFlight stretch |
+| --- | --- | --- |
+| **Dec 11** | Put the PWA spec in this repo. Prove that a second host can create a separate club Space. Set the club URL and authorization model, including how the pilot keeps its existing links. Continue the launch-critical review fixes. | Confirm Apple Developer access, signing, and a physical test device. Decide whether a separately authorized Space read and the native sign-in path are feasible on this schedule. Start the native repo when work begins. |
+| **Dec 18** | Have self-serve club creation, invitations, and an installable PWA on iPhone ready for a rehearsal. Preserve the intended club or episode across sign-in. Show a clear connection state offline. | Aim for an internal build with sign-in, schedule, threads, and replies in an existing club. Prepare reviewer access and reporting, blocking, and contact details for the external beta. |
+| **Dec 21–23** | Rehearse with two hosts and their invitees. Create separate clubs, install from Safari, post and reply, reopen an older thread, and check that one club’s invitation and discussions remain private to it. Verify revocation and walk both January 22 episode paths separately. | Submit by Dec 21 if the build and review materials are ready. Apple reviews the first build submitted for external testers. [External TestFlight process](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/) |
+| **Dec 28** | Resolve rehearsal blockers. With designated accounts, verify club creation, invitations, posting, revocation, and the original pilot on the deployed release. Recheck share links and previews, the two-episode schedule, and signed-out and cross-club privacy. Confirm who will handle host and member support. | Verify install and participation with the invited beta group if Apple has approved distribution. |
+| **Dec 30** | After the production checks pass, open Neuromancer club creation and invitations. Hosts can start their own spoiler-free pre-premiere conversations. Use Jan 1 as the latest launch date. | Offer TestFlight to the cohort if ready. |
+
+[Self-serve club creation](https://github.com/danhon/atproto-media/issues/58) · [PWA launch work](https://github.com/danhon/atproto-media/issues/59) · [TestFlight stretch](https://github.com/danhon/atproto-media/issues/60) · [Review fixes](https://github.com/danhon/atproto-media/issues/45) · [First-time host and invitee observations](https://github.com/danhon/atproto-media/issues/56)
+
+### What we already have
+
+| Layer | Working now | Specified or still to prove |
+| --- | --- | --- |
+| **Catalog and resolver** | Published series, season, episode, and mapping records. Public search and franchise browsing, exact episode URL resolution, and durable episode links. | Evolution and migration rules, complex TV fixtures, and an independent SDK draft. Show that another client can use the same episode reference. [Catalog reference](public/docs/index.html) · [Evolution](public/docs/evolution.md) · [SDK](public/docs/sdk/spec-and-roadmap.md) |
+| **Club and Spaces** | A single hosted Neuromancer club has a landing page, schedule, pre-premiere topics, member-started episode threads and replies, and club profiles. A two-account web rehearsal recorded invitations, posting, and fresh revocation behavior. | Self-serve creation for multiple hosts and access isolation across their clubs are launch work. Private reporting and co-hosting are designed. An independent Spaces client still needs evidence. [Club guide](public/docs/club.md) · [Two-account rehearsal](https://github.com/danhon/atproto-media/issues/33#issuecomment-7445276888) · [Reporting and co-hosting design](docs/tv-club-reporting-and-hosts.md) |
+| **Web and iPhone clients** | The browser club runs on the public TV Club hostname. | A reviewed draft covers the installable web app and native iPhone app. Move the web spec into this repo and keep the native spec with the iPhone project when it starts. |
+| **Interoperability and curator choice** | Published release events have been read in independent event apps. The episode directory reviews public Bluesky links. | Documented curator choices include a runnable reference curator and separate host and member preferences. Demonstrate switching curators while preserving saved episode references and existing club threads. [Event interoperability](public/docs/events.md) · [Curator design](public/docs/project-aims.md#choosing-curators) |
+
+Use the three pre-premiere weeks to watch hosts create clubs and see how invited members join and return. Look for members finding the right conversation and coming back for the next one. Reuse the catalog, resolver, Space records, and public schedule already in the pilot. Keep curator switching and broader cross-app experiments on the post-pilot track. [Project aims](public/docs/project-aims.md) · [Pilot retrospective](docs/reviews/pilot-retro-2026-12-04.md)
 
 ## 1. Episode pilot
 
