@@ -39,6 +39,24 @@ The catalog search and resolver play the role of an AppView for television data.
 
 [Catalog Lexicon reference](https://media.experiments.verylittlegravitas.com/docs/reference) · [Resolver example](https://media.experiments.verylittlegravitas.com/docs#try-it) · [Episode URLs and browse routes](https://media.experiments.verylittlegravitas.com/docs/episode-urls) · [Spaces visual guide](https://atproto.com/guides/spaces)
 
+## Choosing curators
+
+People should be able to choose whose view of a show they use. Catalog curators can build on published media records and offer different coverage, descriptions, groupings, and viewing orders. A viewer could use a studio catalog for release dates and a fan catalog for arranging shorts, specials, and alternate cuts. Curators can offer those views using the same episode AT URIs.
+
+| Choice | What the curator decides |
+| --- | --- |
+| **Media catalog** | Which shows and episodes to include, which sources to credit, and how to present or group the records. |
+| **Resolver** | Which publishers’ mapping claims to trust for an external URL or identifier. When trusted claims point to different episodes, show the choices and where they came from. |
+| **Discussion directory** | Which conversations to surface for an episode. Public listings still depend on the source’s signed-out visibility. |
+
+Someone should be able to change any of these choices independently. Keep the original episode AT URI in posts and watch history when someone switches catalogs. If two publishers issue separate records, an attributed crosswalk can describe how they relate. Preserve the original references so readers can choose how to interpret that relationship. [Catalog and mapping evolution](https://media.experiments.verylittlegravitas.com/docs/evolution) · [Source visibility](https://media.experiments.verylittlegravitas.com/docs#discussions)
+
+### Reference curator implementation
+
+The pilot uses operator-configured trusted sources. The reference implementation should give other operators a curator they can run, with a documented policy for choosing sources, ordering releases, trusting mapping claims, and reviewing public discussions. Label which curator supplied each view and credit the publishers behind its records and claims. Viewer-level curator selection is planned. [Portable show curation issue](https://github.com/danhon/atproto-media/issues/9)
+
+Demonstrate two curators arranging the same episodes differently, such as broadcast order and a viewing order that includes shorts. Ask a viewer to save an episode in one view, switch catalogs, and reopen the saved episode at the same AT URI. Then change the resolver or discussion directory separately and confirm that the other preferences and saved references hold. [Independent implementation guide](https://media.experiments.verylittlegravitas.com/docs/conformance/agents)
+
 ## Interoperability to demonstrate
 
 | Path | What we have and what to check next |

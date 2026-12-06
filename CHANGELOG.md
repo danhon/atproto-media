@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.31
+
+- Document how people can choose independent catalog, resolver, and discussion curators while keeping saved episode references.
+
 ## 0.1.0-alpha.30
 
 - Publish the project aims and architecture diagram for the media catalog, TV Club, and interoperability.
