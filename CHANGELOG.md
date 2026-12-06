@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.41
+
+- Give hosted club setup, publication and recovery one set of rules. A host can retry an interrupted setup with the same Space and choose its initial name until publication succeeds.
+
 ## 0.1.0-alpha.40
 
 - Add TV Club to the Home Screen once for all your clubs. Shared links open their club or discussion, and offline visits show a reconnect screen.

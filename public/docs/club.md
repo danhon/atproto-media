@@ -54,7 +54,7 @@ Check with two accounts on Spaces-capable PDSes. Confirm that the guest and a si
 
 ### Start a rehearsal club
 
-On the TV Club site, the designated test account can choose **Start a Neuromancer club**, authorize Space setup, and enter a public club name. **Create club** creates and verifies an invitation-only Space under that account and opens the new page. If creation is interrupted, return to **Start a Neuromancer club** to resume. After creation, open **Manage club**, use **Invite member**, and copy the club link. Ask the invitee to sign in with the account you invited and reply in **Introductions**. Each rehearsal club has its own link, access, and conversations.
+On the TV Club site, the designated test account can choose **Start a Neuromancer club**, authorize Space setup, and enter a public club name. **Create club** creates and verifies an invitation-only Space under that account and opens the new page. If creation is interrupted, return to **Start a Neuromancer club**. Pending setup resumes with the same Space, and you can still change the proposed name. If publication already succeeded, the link opens your club. Use **Edit club page** to rename it. After creation, open **Manage club**, use **Invite member**, and copy the club link. Ask the invitee to sign in with the account you invited and reply in **Introductions**. Each rehearsal club has its own link, access, and conversations.
 
 ## Edit the club page
 

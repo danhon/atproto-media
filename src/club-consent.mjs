@@ -4,7 +4,6 @@ import { clubThreadKey, clubThreadLink } from './club-threads.mjs';
 import { isActorDid } from './media.mjs';
 
 export const clubAccountBrowser = { cookie: 'tvclub_account', path: '/', bucket: 'tvclub-account-browser' };
-export const setupDrafts = 'club-setup-drafts';
 const grantAttempts = 'club-grant-attempts';
 
 export function clubManageLink(root, next, notice) {
@@ -24,7 +23,7 @@ async function resolveDid(oauth, identifier) {
   return (await oauth.client.identityResolver.resolve(identifier, { signal: AbortSignal.timeout(5000) })).did;
 }
 
-export function createClubConsent({ store, accountOAuth, handleFor, persistBrowser, browserTtl }) {
+export function createClubConsent({ store, accountOAuth, handleFor, persistBrowser, browserTtl, publication }) {
   const read = (scope, id) => id ? store.get(scope.bucket, id) : undefined;
   const remove = (scope, id) => store.delete(scope.bucket, id);
   const expires = () => Date.now() + browserTtl;
@@ -131,7 +130,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
     const account = accountSession?.browser;
     const grantKeyFor = accountId => `${accountId}:${permanentPath}`;
     const grantKey = account && grantKeyFor(account.id);
-    const draftKey = account?.viewer && `${account.id}:${root}`;
+    const accountId = account?.viewer && account.id;
     const readClubBrowser = () => {
       const active = read(browserScope, browserCookieId);
       if (active?.viewer || active?.hostLogin !== undefined) return active;
@@ -161,7 +160,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
     }
 
     return {
-      browser, viewer, draftKey, mayAdoptLegacy, isCurrent,
+      browser, viewer, accountId, mayAdoptLegacy, isCurrent,
       formBrowser: account ?? (accountSession?.replaced ? undefined : browser),
       grant: () => accountMode && viewer ? oauth?.clubGrant?.(viewer) : undefined,
       discussionReturn: value => discussionReturn(value, root),
@@ -252,8 +251,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
               if (attempt.tracked) store.set(grantAttempts, grantKeyFor(signedIn.id), attempt.id, expires());
             }
             if (!accountMode) signedIn = persistBrowser({ did }, browserScope);
-            const draft = unpublished && draftKey ? store.get(setupDrafts, draftKey) : undefined;
-            if (draft) store.set(setupDrafts, draftKey, { title: draft.title, renew: false }, expires());
+            if (unpublished && attempt.hostLogin && did === authority) publication.hostGrantRenewed(root, accountId);
             remove(browserScope, attempt.id);
             return { previous };
           });

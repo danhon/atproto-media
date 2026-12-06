@@ -3,7 +3,6 @@ import { escapeHtml } from './share-metadata.mjs';
 import { clubPwaHead } from './club-pwa.mjs';
 
 export const clubStart = '/clubs/start';
-export const hostedClubs = 'hosted-club';
 
 export function rehearsalClub(tester) {
   // This rehearsal gives the designated account one club. A new attempt for
