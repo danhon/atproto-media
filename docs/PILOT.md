@@ -34,6 +34,8 @@ npm run test:browser
 
 The same command runs in CI on pull requests, pushes to `main`, and manual runs. It starts the real app on loopback with fictional accounts, simulated OAuth and Spaces, and a fresh roster per scenario. It exercises phone and desktop sign-in, invitations, and confirmation recovery. Use [live acceptance](#live-acceptance-checks) for real account consent and PDS behavior. The regular test suite checks public `.js` as classic browser scripts and `.mjs` as modules.
 
+The PWA scenario runs with a service worker and checks the manifest launch address, exact return from OAuth, offline navigation, and membership after reconnect. Use the [device acceptance checks](tv-club-pwa.md#device-acceptance) to verify installation and standalone consent on a physical iPhone.
+
 ### Review staged changes
 
 Stage the files you want to review, then run `npm run review:staged`. It installs dependencies and runs `npm test` in a private checkout of the Git index. Codex reviews that checkout with the base commit, the tested tree, and the test counts. Rerun after changing the staged files. On ubuntuplex the command runs the test suite through the fleet gate.

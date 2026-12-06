@@ -39,6 +39,7 @@ import { clubAlias, clubAliasAt, clubSlug, pilotClubPath } from './club-address.
 import { renderClubHome } from './club-home.mjs';
 import { clubAccountLink, clubAccountReturn, renderClubAccount, renderClubAuthRetry } from './club-account.mjs';
 import { clubAccountBrowser, clubManageLink, createClubConsent, setupDrafts } from './club-consent.mjs';
+import { clubManifest, clubManifestPath, clubPwaAssets } from './club-pwa.mjs';
 
 const DEFAULT_EPISODE = '73-yards';
 const catalogIndexes = new Map([['/catalog/show', 'series'], ['/catalog/season', 'season'], ['/catalog/episode', 'episode']]);
@@ -98,10 +99,11 @@ const messages = {
   'action-failed': 'Your request could not be completed. Please try again.',
 };
 
-function headers(res, live, { localImagePreview = false, blueskyAvatars = false, clubAvatars = false } = {}) {
+function headers(res, live, { localImagePreview = false, blueskyAvatars = false, clubAvatars = false, installable = false } = {}) {
   const loginDestinations = live ? "'self' https:" : "'self'";
   const imageSources = "'self'" + (localImagePreview ? ' blob:' : '') + (blueskyAvatars ? ` ${blueskyAvatarSource}` : '') + (clubAvatars ? ' data:' : '');
-  res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'self'; script-src 'self'; img-src ${imageSources}; connect-src 'self'; form-action ${loginDestinations}; base-uri 'none'; frame-ancestors 'none'`);
+  const pwa = installable ? "; manifest-src 'self'; worker-src 'self'" : '';
+  res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'self'; script-src 'self'; img-src ${imageSources}; connect-src 'self'; form-action ${loginDestinations}; base-uri 'none'; frame-ancestors 'none'${pwa}`);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Cache-Control', 'private, no-store');
@@ -114,6 +116,12 @@ function send(res, status, body, type = 'text/plain; charset=utf-8', head = fals
 
 function json(res, status, body, head) {
   send(res, status, JSON.stringify(body), 'application/json; charset=utf-8', head);
+}
+
+function sendClubManifest(res, path, head, startUrl = '/') {
+  if (path.search) return send(res, 404, 'Not found', undefined, head);
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  return send(res, 200, JSON.stringify(clubManifest(startUrl)), 'application/manifest+json; charset=utf-8', head);
 }
 
 function publicJson(res, status, body, head) {
@@ -400,6 +408,10 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
   async function serveClub(req, res, path, head, { separateHost = false, hosted, root = hosted?.path ?? clubPath } = {}) {
     const appOrigin = separateHost ? clubOrigin : origin;
     const permanentPath = hosted?.path ?? pilotClubPath;
+    if (separateHost && path.pathname === permanentPath + clubManifestPath && (req.method === 'GET' || head)) {
+      if (hosted && hosted.status !== 'ready') return send(res, 404, 'Club page not found.', undefined, head);
+      return sendClubManifest(res, path, head, permanentPath);
+    }
     const appearanceKey = hosted?.path ?? clubPath;
     const space = hosted ? await hostedClubSpace(hosted) : separateHost ? tvClubSpace : clubSpace;
     const browserScope = hosted ? { cookie: 'media_hosted_club', path: root, bucket: `hosted-club-browser:${root}` }
@@ -615,6 +627,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       }
       const topic = clubTopicAt(pathname, root);
       if (!topic && !managing && pathname !== root) return send(res, 404, 'Club page not found', undefined, head);
+      if (separateHost) headers(res, live, { installable: true });
       if (head) return send(res, 200, '', 'text/html; charset=utf-8', true);
       const episodeTopic = isEpisodeTopic(topic);
       const threadQuery = episodeTopic ? {
@@ -647,7 +660,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         for (const [did, profile] of profiles) profiles.set(did, clubProfiles.clubView(profileScope, did, profile));
       }
       if ((oauth && !viewer) || (host && !topic && access?.state === 'ready') || posts) {
-        headers(res, live, { blueskyAvatars: true, clubAvatars: canEditProfile });
+        headers(res, live, { blueskyAvatars: true, clubAvatars: canEditProfile, installable: separateHost });
       }
       if (viewer && !browserIsCurrent()) return redirect(res, pathname + path.search);
       const state = pageSession();
@@ -658,7 +671,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         path: root, sharePath: permanentPath, startClub: !hosted && rehearsal ? new URL(clubStart, clubOrigin ?? origin).href : undefined,
         resumePath: !hosted && root === pilotClubPath && oauth && !viewer && mayAdoptLegacy
             && browser?.hostLogin === undefined ? clubResumePath : undefined,
-        canSignIn: Boolean(oauth), canEditProfile, csrf: state?.csrf, viewer, host, access, accountMode, managing, canManage, canBulkInvite, accountLink,
+        canSignIn: Boolean(oauth), canEditProfile, csrf: state?.csrf, viewer, host, access, accountMode, installable: separateHost, managing, canManage, canBulkInvite, accountLink,
         manageLink: manageLink(discussionLink), returnToDiscussion,
         spaceUri: posts && space.uri, event: clubEventsByPath.get(clubPath + pathname.slice(root.length)), status, threadQuery, threadView, profiles }), 'text/html; charset=utf-8');
     }
@@ -773,6 +786,17 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       const requestHost = req.headers.host?.toLowerCase();
       const onClubHost = tvClubHost && requestHost === tvClubHost;
       const onPreviewHost = tvClubPreviewHost && requestHost === tvClubPreviewHost;
+      if (!docsOnly && onClubHost && safeRead) {
+        if (path.pathname === clubManifestPath) return sendClubManifest(res, path, head);
+        const assetType = clubPwaAssets.get(path.pathname);
+        if (assetType) {
+          if (path.search) return send(res, 404, 'Not found', undefined, head);
+          const asset = await readFile(new URL(`../public${path.pathname}`, import.meta.url));
+          res.setHeader('Cache-Control', path.pathname === '/tvclub-worker.js' ? 'no-cache' : 'public, max-age=300');
+          res.setHeader('Referrer-Policy', 'no-referrer');
+          return send(res, 200, asset, assetType, head);
+        }
+      }
       if (!docsOnly && clubAccountOAuth && (onClubHost || !clubOrigin)
         && (path.pathname === '/account' || path.pathname.startsWith('/account/'))) {
         return await serveClubAccount(req, res, path, head);
@@ -820,6 +844,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           return redirectClubUrl(res, clubOrigin, path, pilotClubPath, path.pathname.slice(clubPath.length));
         }
         if (onClubHost && path.pathname === '/' && safeRead) {
+          headers(res, live, { installable: true });
           return send(res, 200, renderClubHome({ origin: clubOrigin, mediaOrigin: origin, pilotPath: pilotClubPath,
             startPath: rehearsal && clubStart, accountMode: Boolean(clubAccountOAuth),
             signedIn: Boolean(clubAccountOAuth && clubConsent.site(browserCookieId(req, clubAccountBrowser)).browser?.viewer) }),

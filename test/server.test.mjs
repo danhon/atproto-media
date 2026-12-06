@@ -32,6 +32,22 @@ async function pilot(t, options = {}) {
   return { origin, store };
 }
 
+function requestAtHost(origin, hostname, route, method = 'GET', cookie = '') {
+  return new Promise((resolve, reject) => {
+    const req = request(origin + route, { method, headers: { Host: hostname, Cookie: cookie } }, response => {
+      response.setEncoding('utf8');
+      let body = '';
+      response.on('data', chunk => { body += chunk; });
+      response.on('end', () => resolve({ status: response.statusCode, location: response.headers.location,
+        cookie: response.headers['set-cookie']?.[0].split(';')[0], cors: response.headers['access-control-allow-origin'],
+        headers: response.headers, body }));
+      response.on('error', reject);
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
 test('club invite previews and confirmations require the current host, session and Space', async t => {
   const host = 'did:plc:' + 'a'.repeat(24);
   const kai = 'did:plc:' + 'b'.repeat(24);
@@ -900,6 +916,54 @@ test('Neuromancer club has a public calendar and ten scheduled episode discussio
   assert.doesNotMatch(topic, /Discussion prompt|Post to the Space/);
 });
 
+test('only the dedicated TV Club host serves install metadata for public club destinations', async t => {
+  const clubOrigin = 'https://tvclub.example';
+  const hostedPath = '/clubs/c-' + 'b'.repeat(32);
+  const pendingPath = '/clubs/c-' + 'c'.repeat(32);
+  const alias = '/@host.example/second';
+  const { origin, store } = await pilot(t, {
+    origin: 'https://media.example', clubOrigin, clubPreviewOrigin: 'https://preview.example',
+    hostedClubSpace: async () => undefined,
+  });
+  store.set('hosted-club', hostedPath, { path: hostedPath, key: 'second', title: 'Second Club', status: 'ready' });
+  store.set('hosted-club', pendingPath, { path: pendingPath, key: 'pending', title: 'Pending Club', status: 'pending' });
+  assert.equal(store.claimClubAlias(hostedPath, alias), true);
+
+  const atHost = (path, host = 'tvclub.example') => requestAtHost(origin, host, path);
+  for (const [page, launch] of [['/', '/'], [pilotClubPath + '/episodes/1?thread=private', pilotClubPath], [hostedPath, hostedPath]]) {
+    const response = await atHost(page);
+    assert.equal(response.headers['cache-control'], 'private, no-store');
+    assert.match(response.headers['content-security-policy'], /manifest-src 'self'/);
+    const manifestPath = `${launch === '/' ? '' : launch}/manifest.webmanifest`;
+    assert.ok(response.body.includes(`rel="manifest" href="${manifestPath}"`));
+    const manifestResponse = await atHost(manifestPath);
+    assert.equal(manifestResponse.status, 200);
+    assert.match(manifestResponse.headers['content-type'], /^application\/manifest\+json/);
+    assert.equal(manifestResponse.cookie, undefined);
+    const manifest = JSON.parse(manifestResponse.body);
+    assert.equal(manifest.id, launch);
+    assert.equal(manifest.scope, '/');
+    assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.start_url, launch);
+    for (const size of ['192x192', '512x512']) {
+      const icon = manifest.icons.find(icon => icon.sizes === size);
+      const asset = await atHost(icon.src);
+      assert.equal(asset.headers['content-type'], 'image/png');
+    }
+  }
+
+  assert.equal((await atHost(alias)).location, clubOrigin + hostedPath);
+  assert.equal((await atHost('/clubs/neuromancer')).location, clubOrigin + pilotClubPath);
+  assert.equal((await atHost(pendingPath + '/manifest.webmanifest')).status, 404);
+  assert.equal((await atHost('/manifest.webmanifest?start_url=https://other.example')).status, 404);
+  assert.equal((await atHost('/manifest.webmanifest', 'media.example')).status, 404);
+  assert.equal((await atHost('/tvclub-worker.js', 'media.example')).status, 404);
+  assert.equal((await atHost('/tvclub-worker.js', 'preview.example')).status, 308);
+  assert.doesNotMatch((await atHost('/clubs/neuromancer', 'media.example')).body, /rel="manifest"/);
+  const schedule = await atHost(pilotClubPath + '/events.json');
+  assert.equal(schedule.headers['cache-control'], 'private, no-store');
+});
+
 test('TV Club public and preview hosts preserve the old OAuth client and published invite links', async t => {
   const clubOrigin = 'https://tvclub.example';
   const clubPreviewOrigin = 'https://tvclub.preview.example';
@@ -926,18 +990,7 @@ test('TV Club public and preview hosts preserve the old OAuth client and publish
       client: { callback: async () => ({ state: oldTvAttempt, session: { did: authority } }) },
     } },
   });
-  const atHost = (hostname, route, method = 'GET', cookie = '') => new Promise((resolve, reject) => {
-    const req = request(origin + route, { method, headers: { Host: hostname, Cookie: cookie } }, response => {
-      response.setEncoding('utf8');
-      let body = '';
-      response.on('data', chunk => { body += chunk; });
-      response.on('end', () => resolve({ status: response.statusCode, location: response.headers.location,
-        cookie: response.headers['set-cookie']?.[0].split(';')[0], cors: response.headers['access-control-allow-origin'], body }));
-      response.on('error', reject);
-    });
-    req.on('error', reject);
-    req.end();
-  });
+  const atHost = (...args) => requestAtHost(origin, ...args);
   const invite = path + '/episodes/1?invite=true';
   const permanentEpisode = pilotClubPath + '/episodes/1';
   const permanentInvite = permanentEpisode + '?invite=true';

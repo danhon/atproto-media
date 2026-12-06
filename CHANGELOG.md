@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.40
+
+- Add Home Screen installation for TV Club, with a launch address for each club and a reconnect screen for offline visits.
+- Give site sign-in, Space grants, and reviewed invitations dedicated modules. Reject stale consent callbacks and preserve the result of a confirmed invitation when it is retried.
+- Recheck Bluesky Directory entries against current Curator decisions before serving episode pages and JSON.
+
 ## 0.1.0-alpha.39
 
 - Let hosts review and invite several accounts from search, their public Bluesky follows, a list, or a starter pack.

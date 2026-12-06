@@ -1,4 +1,5 @@
 import { clubEpisodeTopics } from './club-topics.mjs';
+import { clubPwaHead } from './club-pwa.mjs';
 import { escapeHtml as escape } from './share-metadata.mjs';
 
 const opening = clubEpisodeTopics[0].date;
@@ -13,7 +14,7 @@ export function renderClubHome({ origin, mediaOrigin, pilotPath, startPath, acco
 <title>TV Club</title><meta name="description" content="${description}"><link rel="canonical" href="${canonical}">
 <meta property="og:type" content="website"><meta property="og:title" content="TV Club"><meta property="og:url" content="${canonical}">
 <meta property="og:description" content="${description}"><meta name="twitter:card" content="summary">
-<meta name="theme-color" content="#111512"><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/tvclub-home.css">
+${clubPwaHead()}<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/tvclub-home.css">
 </head><body class="tv-home">
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header"><div class="site-bar shell"><a class="site-name" href="/">TV Club</a>

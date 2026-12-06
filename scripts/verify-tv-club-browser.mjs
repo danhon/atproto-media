@@ -275,6 +275,72 @@ async function rehearseLostResponse(t, browser, viewport) {
   await expect(memberPage.getByText(pilot.post.text, { exact: true })).toHaveCount(0);
 }
 
+test('the TV Club worker preserves private OAuth return and stores only the public offline screen', { timeout: 45_000 }, async t => {
+  const browser = await chromium.launch();
+  // Close the worker's connections before the fixture closes its listener.
+  t.after(() => browser.close());
+  const { origin, pilot, second, secondClubAlias, pwaRequests, accounts: { host } } = await startTvClubFixture(t);
+  const context = await browser.newContext(viewports[0]);
+  await context.addCookies([{ name: 'pwa_fixture', value: 'present', url: origin }]);
+  const page = await context.newPage();
+  await page.goto(origin + secondClubAlias);
+  await expect(page).toHaveURL(origin + second.path);
+  const cdp = await context.newCDPSession(page);
+  const install = await cdp.send('Page.getAppManifest');
+  assert.deepEqual(install.errors, []);
+  assert.equal(install.manifest.startUrl, origin + second.path);
+  assert.equal(install.manifest.id, origin + second.path);
+  assert.equal(install.manifest.scope, origin + '/');
+  assert.equal(install.manifest.display, 'kStandalone');
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  const assets = ['/tvclub/v1/offline.css', '/tvclub/v1/offline.html', '/tvclub/v1/pwa.js'];
+  assert.ok(pwaRequests.some(({ path, destination, hasCookie }) => path === '/tvclub/v1/pwa.js' && destination === 'script' && hasCookie));
+  const precache = pwaRequests.filter(({ path, destination }) => assets.includes(path) && destination === 'empty')
+    .sort((a, b) => a.path.localeCompare(b.path));
+  assert.deepEqual(precache, assets.map(path => ({ path, destination: 'empty', hasCookie: false })));
+
+  const threadKey = clubPostKey(second.post.uri);
+  const discussion = `${origin}${second.path}/episodes/1?thread=${threadKey}&message=${threadKey}#message-${threadKey}`;
+  await page.goto(discussion);
+  await expect(page.getByText(second.post.text, { exact: true })).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Atmosphere account' }).fill(host.handle);
+  await button(page, 'Sign in').click();
+  await approve(page, host, 'second:member');
+  await expect(page).toHaveURL(discussion);
+  await expect(page.getByText(second.post.text, { exact: true })).toBeVisible();
+
+  const eventPolicy = await page.evaluate(async path => (await fetch(path + '/events.json')).headers.get('cache-control'), second.path);
+  assert.equal(eventPolicy, 'private, no-store');
+  await context.setOffline(true);
+  const offlinePage = await context.newPage();
+  for (const destination of [origin + '/', origin + pilot.path, discussion]) {
+    await offlinePage.goto(destination);
+    await expect(heading(offlinePage, 'You’re offline')).toBeVisible();
+    await expect(offlinePage).toHaveURL(destination);
+    await expect(offlinePage.getByText(second.post.text, { exact: true })).toHaveCount(0);
+  }
+  const offlineWrite = await offlinePage.evaluate(async () => {
+    try { return (await fetch('/account/logout', { method: 'POST' })).status; }
+    catch { return 'network error'; }
+  });
+  assert.equal(offlineWrite, 'network error');
+  const cached = await offlinePage.evaluate(async () => {
+    const names = await caches.keys();
+    const requests = await Promise.all(names.map(async name => (await caches.open(name)).keys()));
+    return requests.flat().map(request => request.url).sort();
+  });
+  assert.deepEqual(cached, assets.map(path => origin + path));
+
+  await context.setOffline(false);
+  await button(offlinePage, 'Try again').click();
+  await expect(offlinePage).toHaveURL(discussion);
+  await expect(offlinePage.getByText(second.post.text, { exact: true })).toBeVisible();
+  second.roster.delete(host.did);
+  await offlinePage.reload();
+  await expect(heading(offlinePage, 'Invitation required')).toBeVisible();
+  await expect(offlinePage.getByText(second.post.text, { exact: true })).toHaveCount(0);
+});
+
 test('TV Club browser rehearsal', async t => {
   const browser = await chromium.launch();
   t.after(() => browser.close());

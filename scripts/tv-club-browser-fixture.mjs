@@ -6,6 +6,7 @@ import { createEpisodeServer } from '../src/server.mjs';
 import { openStore } from '../src/store.mjs';
 
 const secondClubPath = '/clubs/c-' + 'b'.repeat(32);
+const secondClubAlias = '/@secondhost.example/second-club';
 const profile = (letter, handle, displayName) => ({
   did: 'did:plc:' + letter.repeat(24), handle: handle + '.example', displayName, labels: [],
 });
@@ -30,12 +31,16 @@ export async function startTvClubFixture(t, { unconfirmedOnce } = {}) {
   const authorizations = [];
   const inviteAttempts = [];
   const membershipWrites = [];
+  const pwaRequests = [];
   const pending = new Map();
   let sequence = 0;
   let app;
 
   // Bind before constructing the app so its configured origin uses the port actually reserved by this listener.
   const listener = createServer((req, res) => {
+    if (/^\/tvclub\/v1\/[a-z0-9.-]+$/.test(req.url)) {
+      pwaRequests.push({ path: req.url, destination: req.headers['sec-fetch-dest'], hasCookie: Boolean(req.headers.cookie) });
+    }
     const nonce = /^\/fixture-consent\/(\d+)$/.exec(req.url)?.[1];
     if (!nonce) return app.emit('request', req, res);
     const attempt = pending.get(nonce);
@@ -162,6 +167,7 @@ export async function startTvClubFixture(t, { unconfirmedOnce } = {}) {
   const pilot = space(pilotClubPath, 'neuromancer', host, [sam], '/clubs/neuromancer/oauth/callback');
   const second = space(secondClubPath, 'second', secondHost, [host], secondClubPath + '/oauth/callback');
   store.set('hosted-club', second.path, { path: second.path, key: 'second', title: 'Second Club', authority: second.authority, status: 'ready' });
+  assert.equal(store.claimClubAlias(second.path, secondClubAlias), true);
 
   const listUri = key => `at://${host.did}/app.bsky.graph.list/${key}`;
   function fakeBluesky(input) {
@@ -217,5 +223,5 @@ export async function startTvClubFixture(t, { unconfirmedOnce } = {}) {
     fetchImpl: fakeBluesky,
   });
 
-  return { origin, pilot, second, accounts, authorizations, inviteAttempts, membershipWrites };
+  return { origin, pilot, second, secondClubAlias, accounts, authorizations, inviteAttempts, membershipWrites, pwaRequests };
 }
