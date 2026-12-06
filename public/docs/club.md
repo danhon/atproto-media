@@ -14,7 +14,7 @@ The club works asynchronously. The main page highlights the current scheduled re
 
 ## Your club profile
 
-Threads and replies show your club name and avatar. Before you choose a club profile, the app can display your public Bluesky name and picture. Open **Edit club profile** and choose **Import from Bluesky** to review your name, bio, and avatar. Then save the details you want this club to see. You can keep the imported picture, upload a club-only photo, or use initials. To change your account-wide profile, use **Edit profile on Bluesky**. You can import the updated details later when you want them in a club.
+Threads and replies show your display name and avatar from your club profile. Before you choose a club profile, the app can display your public Bluesky name and picture. Open **Edit club profile** and choose **Import from Bluesky** to review your name, bio, and avatar. Then save the details you want this club to see. You can keep the imported picture, upload a club-only photo, or use initials. To change your account-wide profile, use **Edit profile on Bluesky**. You can import the updated details later when you want them in a club.
 
 The pilot stores club profile overrides and uploaded photos in the hosted app, keyed by your account and Space. The app checks the invitation-only policy and current read membership before it shows club-only details. If the profile check fails after discussion access is confirmed, a visible post can still show the author's public Bluesky details or their account identifier. Space posts use your AT Protocol identity and remain in your Space repository.
 
@@ -32,9 +32,9 @@ Check with two accounts on Spaces-capable PDSes. Confirm that the guest and a si
 
 ## Edit the club page
 
-After host sign-in, select **Edit club page** to set the title and invitation. For a cover, upload a wide JPEG, PNG, or WebP up to 4 MB and describe it in the artwork field. Keep the artwork and text spoiler-free. Preview the changes before choosing **Publish changes**. Select **Use a solid background** to remove the cover.
+After host sign-in, select **Edit club page**. Set your **Club name** and invitation, preview the changes, then choose **Publish changes**. The name is public and appears in link previews. You can rename the club and keep using the same link. Discussion messages still require an invitation and current Space access.
 
-The title and invitation appear in share metadata. A host-uploaded cover and its description also appear there. With a solid background the club uses text-only share metadata. The instance stores this public presentation in its database alongside the app’s other local settings. [Neuromancer TV Club](/clubs/neuromancer)
+For a cover, upload a wide JPEG, PNG, or WebP up to 4 MB and describe it in the artwork field. Keep the name, invitation, and artwork spoiler-free. The invitation and uploaded cover also appear in link previews. Select **Use a solid background** for a text-only preview. The instance stores this public presentation in its database. [Neuromancer TV Club](/clubs/neuromancer)
 
 ## Candidate contracts
 

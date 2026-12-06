@@ -512,6 +512,8 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.equal(editor.response.status, 200);
   assert.match(editor.response.headers.get('content-security-policy'), /img-src 'self' blob:;/);
   assert.match(editor.html, /multipart\/form-data/);
+  assert.match(editor.html, /Club name <input[^>]+aria-describedby="club-name-help"/);
+  assert.match(editor.html, /Your club name appears on the public club page and in link previews/);
   const revision = html => /name="revision" value="([^"]*)"/.exec(html)[1];
   const form = new FormData();
   form.set('revision', revision(editor.html));
@@ -525,7 +527,9 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.equal((await otherBrowser.post(editorPath, form)).status, 409);
   const guest = browser(origin);
   const customized = (await guest.page(path)).html;
-  assert.match(customized, /A &lt;Neuromancer&gt; Watch Club/);
+  assert.match(customized, /<h1 class="club-hero-title">A &lt;Neuromancer&gt; Watch Club<\/h1>/);
+  assert.match(customized, /property="og:title" content="A &lt;Neuromancer&gt; Watch Club"/);
+  assert.ok(customized.includes(`rel="canonical" href="${origin}${path}"`));
   assert.match(customized, /Watch an episode when you can/);
   assert.match(customized, /alt="Rail tracks over a rain-soaked city"/);
   const cover = /property="og:image" content="([^"]+)"/.exec(customized)[1];

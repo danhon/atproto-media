@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.33
+
+- Label the host’s club name field and show where the public name appears.
+
 ## 0.1.0-alpha.32
 
 - Check invitation-only Space access on club discussions and guard profile and appearance saves against concurrent edits.

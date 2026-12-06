@@ -85,7 +85,7 @@ export function renderPatternLibrary(searchParams = new URLSearchParams()) {
       <a class="ui-button" href="#club">Explore club examples</a><a class="ui-button ui-button--quiet" href="#feedback">See feedback states</a><button class="ui-button" type="button" disabled>Unavailable</button>
     </div><a href="#forms">Jump to form fields</a></div>
     <div class="ui-card pattern-stack" id="forms"><h3>Form fields</h3>
-      <div class="ui-field"><label for="example-title">Club title</label><input class="ui-input" id="example-title" value="Friday TV Club" aria-describedby="title-help"><p class="ui-help" id="title-help">Use the name people will recognize in a shared link.</p></div>
+      <div class="ui-field"><label for="example-title">Club name</label><input class="ui-input" id="example-title" value="Friday TV Club" aria-describedby="title-help"><p class="ui-help" id="title-help">Your club name appears on the public club page and in link previews.</p></div>
       <div class="ui-field"><label for="example-link">Club link</label><input class="ui-input" id="example-link" type="url" value="tv-club.example" aria-invalid="true" aria-describedby="link-error"><p class="ui-error" id="link-error">Enter a complete URL starting with https://.</p></div>
     </div>
     <div class="ui-card pattern-stack"><h3>Account autocomplete</h3>

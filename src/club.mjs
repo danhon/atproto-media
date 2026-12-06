@@ -48,7 +48,8 @@ export function renderClubAppearance({ appearance, csrf, error, draft }) {
   <form class="club-form club-editor-form" method="post" action="${clubPath}/appearance" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="${escape(csrf)}">
     <input type="hidden" name="revision" value="${escape(appearance.revision)}">
-    <label>Title <input class="ui-input" name="title" maxlength="80" value="${escape(title)}" required></label>
+    <label>Club name <input class="ui-input" name="title" maxlength="80" value="${escape(title)}" aria-describedby="club-name-help" required></label>
+    <p id="club-name-help">Your club name appears on the public club page and in link previews.</p>
     <label>Invitation <textarea class="ui-input" name="invitation" rows="3" maxlength="240" required>${escape(invitation)}</textarea></label>
     <label>Cover
       <select class="ui-input" name="coverMode">

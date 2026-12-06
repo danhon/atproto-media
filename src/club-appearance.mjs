@@ -74,7 +74,7 @@ export async function saveClubAppearance(store, form) {
   const invitation = textInput(form, 'invitation', 240);
   const alt = textInput(form, 'alt', 160);
   if (!title || title.length > 80 || !invitation || invitation.length > 240) {
-    return { code: 400, error: 'Enter a title of up to 80 characters and an invitation of up to 240 characters.' };
+    return { code: 400, error: 'Enter a club name of up to 80 characters and an invitation of up to 240 characters.' };
   }
   const mode = form.get('coverMode');
   if (!['keep', 'none'].includes(mode)) return { code: 400, error: 'Choose a cover option.' };
