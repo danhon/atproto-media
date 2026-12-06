@@ -1,0 +1,85 @@
+{
+  "checkedThrough": "2026-12-04",
+  "series": [
+    {
+      "slug": "star-trek-khan",
+      "title": "Star Trek: Khan",
+      "releaseType": "scripted-audio",
+      "sources": [
+        {
+          "name": "StarTrek.com",
+          "url": "https://www.startrek.com/news/star-trek-khan-audio-series-sdcc-announcements"
+        },
+        {
+          "name": "Star Trek podcast distribution page",
+          "url": "https://link.podtrac.com/star-trek-khan"
+        }
+      ],
+      "episodes": [
+        {
+          "slug": "paradise",
+          "number": 1,
+          "title": "Paradise",
+          "released": "2025-09-08",
+          "source": "https://podcasts.apple.com/us/podcast/paradise/id1829173222?i=1000725481781"
+        },
+        {
+          "slug": "scheherazade",
+          "number": 2,
+          "title": "Scheherazade",
+          "released": "2025-09-15",
+          "source": "https://podcasts.apple.com/us/podcast/scheherazade/id1829173222?i=1000726863645"
+        },
+        {
+          "slug": "do-your-worst",
+          "number": 3,
+          "title": "Do Your Worst",
+          "released": "2025-09-22",
+          "source": "https://podcasts.apple.com/us/podcast/do-your-worst/id1829173222?i=1000727826316"
+        },
+        {
+          "slug": "magical-thinking",
+          "number": 4,
+          "title": "Magical Thinking",
+          "released": "2025-09-29",
+          "source": "https://podcasts.apple.com/us/podcast/magical-thinking/id1829173222?i=1000729036569"
+        },
+        {
+          "slug": "imaginations-limits",
+          "number": 5,
+          "title": "Imagination's Limits",
+          "released": "2025-10-06",
+          "source": "https://podcasts.apple.com/us/podcast/imaginations-limits/id1829173222?i=1000730370323"
+        },
+        {
+          "slug": "the-good-of-all",
+          "number": 6,
+          "title": "The Good of All",
+          "released": "2025-10-13",
+          "source": "https://www.youtube.com/watch?v=Tg91tPYefh4"
+        },
+        {
+          "slug": "i-am-marla",
+          "number": 7,
+          "title": "I Am Marla",
+          "released": "2025-10-20",
+          "source": "https://podcasts.apple.com/us/podcast/i-am-marla/id1829173222?i=1000732613906"
+        },
+        {
+          "slug": "original-sin",
+          "number": 8,
+          "title": "Original Sin",
+          "released": "2025-10-27",
+          "source": "https://podcasts.apple.com/us/podcast/original-sin/id1829173222?i=1000733655881"
+        },
+        {
+          "slug": "eternitys-face",
+          "number": 9,
+          "title": "Eternity's Face",
+          "released": "2025-11-03",
+          "source": "https://podcasts.apple.com/us/podcast/eternitys-face/id1829173222?i=1000735004748"
+        }
+      ]
+    }
+  ]
+}

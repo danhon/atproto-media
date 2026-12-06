@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Episode link client concept</title>
+  <link rel="stylesheet" href="mock.css">
+</head>
+<body class="mock">
+  <header class="mock-header">
+    <span class="wordmark"><span class="mark" aria-hidden="true"></span>Signal Desk</span>
+    <nav aria-label="Example screens"><a href="#compose">Compose</a><a href="#feed">Feed</a></nav>
+    <span class="concept">Client concept</span>
+  </header>
+  <main class="mock-main">
+    <section id="feed" class="screen feed-screen" aria-labelledby="feed-title">
+      <div class="screen-heading"><h1 id="feed-title">Following</h1><p>Posts from the accounts you follow</p></div>
+      <div class="mock-grid">
+        <article class="panel post-panel" aria-label="Example Bluesky post">
+          <header class="post-author"><span class="avatar" aria-hidden="true">NV</span><div><strong>Nora Vale</strong><p>@nora.example</p></div><span class="post-time">2h ago</span></header>
+          <p class="post-body">The sound design in The Signal Room stayed with me. What did you notice?</p>
+          <a class="original-link" href="https://catalog.example/episodes/the-signal-room">catalog.example/episodes/the-signal-room</a>
+          <div class="preview">
+            <div class="cover" aria-hidden="true"><div class="cover-horizon"></div><div class="cover-tower"></div><div class="cover-light"></div></div>
+            <div class="preview-content">
+              <p class="episode-series">Low Water <span>·</span> Season 1, episode 4</p>
+              <h2>The Signal Room</h2>
+              <p class="spoiler">Episode spoilers possible</p>
+              <a class="directory-link" href="https://episodes.example/episodes/the-signal-room">Browse episode discussions <span aria-hidden="true">↗</span></a>
+            </div>
+          </div>
+        </article>
+        <aside class="panel directory-panel" aria-labelledby="directory-title">
+          <h2 id="directory-title">Episode directory</h2>
+          <p>Follow discussions back to their original communities.</p>
+          <ul class="directory-list">
+            <li><strong>Before the episode</strong><span>Breakwater Forum</span></li>
+            <li><strong>Release-night reactions</strong><span>Bluesky</span></li>
+            <li><strong>After the episode</strong><span>Signal Notes</span></li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <section id="compose" class="screen compose-screen" aria-labelledby="compose-title">
+      <div class="screen-heading"><h1 id="compose-title">New post</h1><p>Share an episode link from your usual account</p></div>
+      <div class="mock-grid">
+        <article class="panel composer" aria-label="Example Bluesky composer">
+          <header class="post-author"><span class="avatar" aria-hidden="true">NV</span><div><strong>Nora Vale</strong><p>@nora.example</p></div><span class="audience">Public</span></header>
+          <p class="post-body">The sound design in The Signal Room stayed with me. What did you notice?</p>
+          <div class="link-box"><span>Link</span><a href="https://catalog.example/episodes/the-signal-room">catalog.example/episodes/the-signal-room</a></div>
+          <div class="compose-footer"><span>Bluesky post</span><button type="button" aria-disabled="true">Publish post</button></div>
+        </article>
+        <aside class="panel match-panel" aria-labelledby="match-title">
+          <p class="match-state"><span aria-hidden="true">✓</span> Episode match found</p>
+          <h2 id="match-title">The Signal Room</h2>
+          <p class="episode-series">Low Water <span>·</span> Season 1, episode 4</p>
+          <dl class="match-details">
+            <div><dt>Mapping publisher</dt><dd>catalog.example</dd></div>
+            <div><dt>Episode AT URI</dt><dd><code>at://did:web:catalog.example/<wbr>com.verylittlegravitas.media.episode/<wbr>the-signal-room</code></dd></div>
+          </dl>
+          <p class="match-help">The published post keeps the original link.</p>
+        </aside>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,52 @@
+import { renderActorPicker } from './actor-picker.mjs';
+import { escapeHtml as escape } from './share-metadata.mjs';
+import { hostedClubRoot } from './club-onboarding.mjs';
+import { clubPath } from './episode-events.mjs';
+import { clubTopicAt } from './club-topics.mjs';
+
+export function clubAccountReturn(input) {
+  if (!input?.startsWith('/') || input.startsWith('//') || /[\\\u0000-\u0020\u007f]/.test(input)) return '/';
+  const base = 'https://tvclub.example';
+  const url = URL.parse(input, base);
+  if (!url || url.origin !== base) return '/';
+  const { pathname, search, hash } = url;
+  const root = hostedClubRoot(pathname) ?? clubPath;
+  if (pathname === '/' || pathname === root || pathname === root + '/setup' || pathname === root + '/manage' || clubTopicAt(pathname, root)) {
+    return pathname + search + hash;
+  }
+  return '/';
+}
+
+export function clubAccountLink(next = '/') {
+  return next === '/' ? '/account' : '/account?' + new URLSearchParams({ next });
+}
+
+export function renderClubAuthRetry(message, next) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Return to TV Club</title>
+<link rel="stylesheet" href="/catalog.css"></head><body><main class="shell catalog-body">
+<h1>Authorization incomplete</h1><p>${escape(message)}</p><p><a href="${escape(next)}">Return to TV Club</a></p>
+</main></body></html>`;
+}
+
+export function renderClubAccount({ viewer, next, csrf, error }) {
+  const title = viewer ? 'Your TV Club account' : 'Sign in to TV Club';
+  const inputs = `<input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="next" value="${escape(next)}">`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
+<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
+${viewer ? '' : '<link rel="stylesheet" href="/actor-picker.css"><script src="/actor-picker.js" defer></script>'}
+</head><body><a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">TV Club</a></div></header>
+<main class="shell catalog-body" id="main" tabindex="-1"><section class="results">
+<h1>${title}</h1>
+${error ? `<p class="ui-notice ui-notice--error" role="alert">${escape(error)}</p>` : ''}
+${viewer ? `<p>Signed in as <strong>${escape(viewer.handle ? '@' + viewer.handle : viewer.did)}</strong>.</p>
+<div class="ui-actions"><a href="${escape(next)}">${next === '/' ? 'Back to TV Club' : 'Return to your club'}</a>
+<form method="post" action="/account/logout">${inputs}<button class="ui-button ui-button--quiet" type="submit">Sign out of TV Club</button></form></div>`
+  : `<p>Use your Atmosphere account across TV Club. You can authorize individual clubs when you visit them.</p>
+<form class="club-form" method="post" action="/account/login">${inputs}
+${renderActorPicker({ id: 'tvclub-account', name: 'handle', label: 'Atmosphere account', allowDid: true })}
+<button class="ui-button" type="submit">Sign in</button></form>`}
+</section></main></body></html>`;
+}

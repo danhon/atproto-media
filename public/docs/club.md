@@ -1,0 +1,65 @@
+# Neuromancer TV Club
+
+The club follows Apple’s announced release calendar. Two episodes are scheduled for January 22, 2027, followed by one each Friday through March 19. Fans watch when it suits them. Each episode has its own availability event and calendar entry. The calendar records release days without prescribing a meeting time. Apple’s show page is the viewing destination. [Club schedule](/clubs/neuromancer) · [Episode event and app guide](/docs/events.md) · [Apple’s release announcement](https://www.apple.com/tv-pr/news/2026/07/apple-tvs-highly-anticipated-cyberpunk-series-neuromancer-hacks-into-san-diego-comic-con-with-first-ever-teaser/)
+
+## Joining and catching up
+
+1. Open the shared club link. The schedule, discussion titles, and Apple TV link are visible immediately. Download the calendar to follow the release dates.
+2. Give the host your Atmosphere account handle so they can invite you to the Space. Use **Sign in** from the invitation with that account. If you already signed in to TV Club, choose **Allow club access** when that club first needs authorization. Your account provider needs to support Spaces. Apple TV access is separate.
+3. Pick the discussion for the episode you’ve watched. Episodes 1 and 2 have separate topics even though they arrive together. Within a topic, start a thread or reply to a specific message. Browse by **Recent replies** or **Oldest threads** and use the page links to catch up. The topic and each composer remind you to keep spoilers to that episode and earlier ones, and to keep book spoilers out.
+
+Before the premiere, start with [Introductions](/clubs/neuromancer/kickoff), [Teaser impressions](/clubs/neuromancer/teaser), and [Expectations](/clubs/neuromancer/expectations). Keep spoilers for the novel and episodes out of all three. Guests can see the topics and their spoiler guidance. Space members can read and write messages.
+
+The club works asynchronously. The main page highlights the current scheduled release and keeps earlier discussions reachable from the calendar. A member can use another compatible client after authorizing it to read the same Space. Spoiler boundaries are an app convention within the membership boundary. Any invited reader with the right scope can access the club's Space records. [Spaces model](https://atproto.com/guides/spaces)
+
+TV Club remembers your Atmosphere account across clubs in the same browser. You can host one club and join another as a member. If you need the account your host invited, open **Account** and sign out, then return to the invitation and sign in with that account. When you open a thread before signing in, TV Club returns you to that thread after authorization.
+
+## Your club profile
+
+Threads and replies show your display name and avatar from your club profile. Before you choose a club profile, the app can display your public Bluesky name and picture. Open **Edit club profile** and choose **Import from Bluesky** to review your name, bio, and avatar. Then save the details you want this club to see. You can keep the imported picture, upload a club-only photo, or use initials. To change your account-wide profile, use **Edit profile on Bluesky**. You can import the updated details later when you want them in a club.
+
+The pilot stores club profile overrides and uploaded photos in the hosted app, keyed by your account and Space. The app checks the invitation-only policy and current read membership before it shows club-only details. If the profile check fails after discussion access is confirmed, a visible post can still show the author's public Bluesky details or their account identifier. Space posts use your AT Protocol identity and remain in your Space repository.
+
+## Host setup
+
+The operator configures `TV_CLUB_AUTHORITY_DID` with the DID of the host account. The public pilot uses Dan’s personal account, `danhon.com`. Sign in with that account, open **Manage club**, and allow Space management when prompted. Choose **Create or verify Space**. Once the Space is ready, find the guest’s account, choose **Invite member**, and send them the club link shown below the form. Guests sign in with the account you invited. Use **Revoke access** on the same form to remove access. [Neuromancer TV Club](/clubs/neuromancer)
+
+If a sign-in expires, return to the club page and start a fresh sign-in. Complete authorization in the browser that started it.
+
+Discussion and club profile access require an active host authorization on each club origin that serves members. Signing out of the TV Club website ends your browser session. Club authorizations remain available to the app. If the host grant expires or is revoked at the account provider, open **Manage club** and authorize the Space again. The app pauses discussion reads and writes whenever it cannot confirm the invitation-only policy or the required access. The public schedule and calendar remain available.
+
+The sign-in and member controls search public Bluesky accounts as you type a name or handle. Exact ATProto handles and DIDs also work. The club verifies a handle before using it to grant or revoke access.
+
+### Invite several people
+
+In **Manage club**, search for people and choose each matching account to add it to **Selected people**. You can also enter a full Atmosphere handle or DID and choose **Add account**. Open **Following** to browse or filter accounts that your signed-in account publicly follows on Bluesky. Choose people there to add them to the same selection. Public follows require no additional authorization.
+
+To choose from a public Bluesky list or starter pack, paste its link under **Import from Bluesky**, preview the accounts, then choose individual accounts or **Select all eligible accounts**. Starter packs bring in recommended accounts. The preview skips restricted accounts and excludes moderation lists.
+
+Review the selected accounts and remove anyone you do not want to invite. Choose **Invite _n_ people** to grant access to those accounts in this club. The review skips the host, duplicate accounts, and accounts with existing membership settings. Accounts whose reading access is disabled are marked so you can review them individually. After confirming, copy the club link and share it with the people you invited. If the Space could not confirm some additions, the remaining selection is available to retry. A list or starter pack is a one-time source for the selection. Later edits to that source leave the club’s access unchanged.
+
+For a single invitation or to remove someone, use **Invite or revoke one account**. [Bluesky lists](https://github.com/bluesky-social/atproto/blob/main/lexicons/app/bsky/graph/getList.json) · [Bluesky starter packs](https://bsky.social/about/blog/06-26-2024-starter-packs)
+
+Check with two accounts on Spaces-capable PDSes. Confirm that the guest and a signed-in uninvited account have no club messages. Invite the second account, have it post a throwaway message in the kickoff discussion, and verify that the host can read it from the other account’s Space repo. Revoke access and retest from a new request. Keep the original public schedule readable throughout. [Moderating Spaces](https://atproto.com/guides/moderating-spaces)
+
+### Start a rehearsal club
+
+On the TV Club site, the designated test account can choose **Start a Neuromancer club**, authorize Space setup, and enter a public club name. **Create club** creates and verifies an invitation-only Space under that account and opens the new page. If creation is interrupted, return to **Start a Neuromancer club** to resume. After creation, open **Manage club**, use **Invite member**, and copy the club link. Ask the invitee to sign in with the account you invited and reply in **Introductions**. Each rehearsal club has its own link, access, and conversations.
+
+## Edit the club page
+
+Open **Manage club** and select **Edit club page**. Set your **Club name** and invitation, preview the changes, then choose **Publish changes**. The name is public and appears in link previews. You can rename the club and keep using the same link. Discussion messages still require an invitation and current Space access.
+
+In **Club links**, enter a slug such as `neuromancer-watch` and choose **Add club link**. TV Club checks your current Atmosphere handle and adds a readable link like `/@danhon.com/neuromancer-watch`. If another club already uses the link, pick a different slug. You can add a link under a new handle later, and earlier links still lead to the same club. Keep using the permanent club link from the invitation form when inviting members. [Club addresses](/docs/episode-urls#proposed-club-addresses)
+
+For a cover, upload a wide JPEG, PNG, or WebP up to 4 MB and describe it in the artwork field. Keep the name, invitation, and artwork spoiler-free. The invitation and uploaded cover also appear in link previews. Select **Use a solid background** for a text-only preview. The instance stores this public presentation in its database. [Neuromancer TV Club](/clubs/neuromancer)
+
+## Candidate contracts
+
+The public club route and calendar are separate from member data. The Space uses the `neuromancer` key in the `com.verylittlegravitas.media.clubspace` type. The configured host’s DID determines the Space address. For `danhon.com` that is `at:space/did:plc:okcllivvkleedwsmroggepzd/com.verylittlegravitas.media.clubspace/neuromancer`. The authority creates it with a `memberspace` policy and disables public reads, public writes, and publishing the member list. Each author writes `com.verylittlegravitas.media.clubpost` to their own repo in that Space. [Space schema](/docs/club/clubspace.json) · [Post schema](/docs/club/clubpost.json)
+
+The discussion keys are `kickoff`, `teaser`, `expectations`, and `episode-1` through `episode-10`. Introductions keeps the `kickoff` key and its original URL. Episode topics use threads even when their release date is unknown. A date determines whether the episode appears in the release calendar. Episode messages without `root` and `parent` are thread starters, including records from the earlier flat discussions. A reply uses both fields with full Space record URIs in the same episode topic. `root` identifies the thread starter and `parent` identifies the message it answers. A thread starter may have a `subject`. The app derives private web link keys from the Space record URIs and keeps episode URLs unchanged. [Post schema](/docs/club/clubpost.json)
+
+The pilot pages through up to 150 writer entries and up to 200 records per writer, across all club topics, and retains up to 2,000 matching posts for the selected order or thread. The app keeps a private index of known thread starter addresses so an authorized reader can reopen a thread directly, even when a broad history scan omits it. Inside a thread it can look up a bounded set of missing reply targets. It indicates when a read hits its limits, times out, or cannot reach a writer’s repo. Guest pages and calendar responses show the public schedule and discussion titles. Thread details require current Space access.
+
+TV Club can authenticate an account with the identity-only `atproto` OAuth scope at `/account/oauth-client-metadata.json`. Each club has its own OAuth client and asks for read and create permissions scoped to that authority, Space key, and post collection. TV Club can complete both steps together when someone follows a club link while signed out. **Manage club** requests create and update management permissions for the configured authority. Other apps can use the same Atmosphere DID and Space address with their own grants. [AT Protocol OAuth](https://atproto.com/specs/oauth#authorization-scopes) · [Spaces read/write API](https://atproto.com/guides/spaces-data) · [OAuth Space permissions](https://atproto.com/guides/permission-requests#space-permissions)

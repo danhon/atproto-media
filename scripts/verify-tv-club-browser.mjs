@@ -1,0 +1,290 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { chromium, expect } from 'playwright/test';
+import { clubPostKey } from '../src/club-threads.mjs';
+import { startTvClubFixture } from './tv-club-browser-fixture.mjs';
+
+// Playwright 1.65.0 uses the fleet's Chromium revision 1254.
+const viewports = [
+  { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+  { viewport: { width: 1200, height: 900 } },
+];
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const heading = (page, name) => page.getByRole('heading', { name, exact: true });
+const link = (page, name) => page.getByRole('link', { name, exact: true });
+const named = actor => new RegExp(actor.displayName);
+const checkbox = (list, actor) => list.getByRole('checkbox', { name: named(actor) });
+const selection = page => page.getByRole('region', { name: 'Selected people' });
+const status = page => page.locator('[data-invite-status]');
+const dids = (...actors) => actors.map(actor => actor.did).sort();
+const membershipWrite = (space, actor, action) => ({ path: space.path, did: actor.did, action });
+
+async function openBrowser(t, browser, viewport, origin) {
+  const context = await browser.newContext({ ...viewport, serviceWorkers: 'block' });
+  t.after(() => context.close());
+  await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  context.setDefaultTimeout(7_500);
+  const errors = [];
+  t.after(() => assert.deepEqual(errors, [], 'Page JavaScript errors'));
+  const newPage = async () => {
+    const page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.message));
+    return page;
+  };
+  return { page: await newPage(), newPage };
+}
+
+async function approve(page, actor, scope) {
+  await expect(heading(page, 'Fixture OAuth provider')).toBeVisible();
+  await expect(page.getByText(`${actor.handle} requesting ${scope}`, { exact: true })).toBeVisible();
+  await button(page, 'Approve fixture authorization').click();
+}
+
+async function signIn(page, origin, actor) {
+  await page.goto(origin);
+  await link(page, 'Sign in').click();
+  await page.getByRole('combobox', { name: 'Atmosphere account' }).fill(actor.handle);
+  await button(page, 'Sign in').click();
+  await approve(page, actor, 'atproto');
+  await expect(link(page, 'Account')).toBeVisible();
+}
+
+async function manageClub(page, origin, space, actor, scope) {
+  await page.goto(origin + space.path);
+  await link(page, 'Manage club').click();
+  await button(page, 'Allow Space management').click();
+  await approve(page, actor, scope);
+  await expect(heading(page, 'Manage the Space')).toBeVisible();
+  await expect(page).toHaveURL(origin + space.path + '/manage');
+}
+
+async function revokeAccount(page, origin, space, actor) {
+  await page.goto(origin + space.path + '/manage');
+  await page.getByText('Invite or revoke one account', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Member account' }).fill(actor.handle);
+  await button(page, 'Revoke access').click();
+  await expect(page).toHaveURL(origin + space.path + '/manage?notice=revoked');
+}
+
+async function addByTypeahead(page, query, actor, keyboard = false) {
+  const search = page.getByRole('combobox', { name: 'Search people' });
+  await search.fill(query);
+  const option = page.getByRole('option', { name: named(actor) });
+  await expect(option).toBeVisible();
+  if (keyboard) {
+    await search.press('ArrowDown');
+    await search.press('Enter');
+  } else {
+    await option.click();
+  }
+  await expect(status(page)).toHaveText(`${actor.displayName} added to the selection.`);
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+}
+
+function confirmations(page, origin, space) {
+  const requests = [];
+  page.on('request', request => {
+    if (request.method() !== 'POST' || request.url() !== origin + space.path + '/invite-members') return;
+    const form = new URLSearchParams(request.postData());
+    requests.push({ operation: form.get('operation'), dids: form.getAll('did').sort() });
+  });
+  return requests;
+}
+
+async function checkNoHorizontalScroll(page) {
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Page scrolls horizontally');
+}
+
+async function rehearseAccountRoles(t, browser, viewport) {
+  const fixture = await startTvClubFixture(t);
+  const { origin, pilot, second, accounts: { host, secondHost }, authorizations, membershipWrites } = fixture;
+  const { page } = await openBrowser(t, browser, viewport, origin);
+  await signIn(page, origin, host);
+  await link(page, 'Open the pilot club').click();
+  await expect(page).toHaveURL(origin + pilot.path);
+  await expect(link(page, 'Manage club')).toBeVisible();
+  await expect(heading(page, 'Manage the Space')).toHaveCount(0);
+  await manageClub(page, origin, pilot, host, 'neuromancer:host');
+  await checkNoHorizontalScroll(page);
+
+  const threadKey = clubPostKey(second.post.uri);
+  const discussion = `${origin}${second.path}/episodes/1?thread=${threadKey}&message=${threadKey}&sort=oldest#message-${threadKey}`;
+  await page.goto(discussion);
+  await expect(page.getByText(second.post.text, { exact: true })).toHaveCount(0);
+  await expect(link(page, 'Manage club')).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Atmosphere account' })).toHaveCount(0);
+  await button(page, 'Allow club access').click();
+  await approve(page, host, 'second:member');
+  await expect(page).toHaveURL(discussion);
+  await expect(page.getByText(second.post.text, { exact: true })).toBeVisible();
+  await expect(link(page, 'Manage club')).toHaveCount(0);
+  assert.deepEqual(authorizations, [
+    { scope: 'atproto', did: host.did },
+    { scope: 'neuromancer:host', did: host.did },
+    { scope: 'second:member', did: host.did },
+  ]);
+  assert.equal((await page.goto(origin + second.path + '/manage')).status(), 403);
+  await page.goto(discussion);
+
+  const { page: secondHostPage } = await openBrowser(t, browser, viewport, origin);
+  await signIn(secondHostPage, origin, secondHost);
+  await manageClub(secondHostPage, origin, second, secondHost, 'second:host');
+  await revokeAccount(secondHostPage, origin, second, host);
+  assert.deepEqual(membershipWrites, [membershipWrite(second, host, 'revoke')]);
+  await page.reload();
+  await expect(heading(page, 'Invitation required')).toBeVisible();
+  await expect(page.getByText(second.post.text, { exact: true })).toHaveCount(0);
+  await page.goto(origin + pilot.path + '/manage');
+  await expect(heading(page, 'Manage the Space')).toBeVisible();
+
+  await page.goto(discussion);
+  await link(page, 'Account').click();
+  await expect(page.getByText('@' + host.handle, { exact: true })).toBeVisible();
+  await button(page, 'Sign out of TV Club').click();
+  await expect(page).toHaveURL(discussion);
+  await expect(button(page, 'Sign in')).toBeVisible();
+  await expect(page.getByText(second.post.text, { exact: true })).toHaveCount(0);
+}
+
+async function rehearseInviteSelection(t, browser, viewport) {
+  const fixture = await startTvClubFixture(t, { unconfirmedOnce: 'rowan' });
+  const { origin, pilot, second, accounts, inviteAttempts, membershipWrites } = fixture;
+  const { host, kai, morgan, ari, inez, rowan, sam, harper, restricted } = accounts;
+  const { page } = await openBrowser(t, browser, viewport, origin);
+  const writes = confirmations(page, origin, pilot);
+  await signIn(page, origin, host);
+  await manageClub(page, origin, pilot, host, 'neuromancer:host');
+
+  await addByTypeahead(page, 'Kai', kai);
+  await addByTypeahead(page, 'Morgan', morgan, true);
+  await addByTypeahead(page, 'Ari', ari);
+  await expect(button(page, 'Invite 3 people')).toBeEnabled();
+
+  await page.getByText('Following', { exact: true }).click();
+  const following = page.getByRole('list', { name: 'People you follow' });
+  await expect(checkbox(following, kai)).toBeChecked();
+  await expect(checkbox(following, sam)).toBeDisabled();
+  await expect(following).not.toContainText(restricted.displayName);
+  await button(page, 'Show more people').click();
+  await expect(checkbox(following, harper)).toBeVisible();
+  await expect(checkbox(following, kai)).toHaveCount(1);
+  const filter = page.getByRole('searchbox', { name: 'Filter people you follow' });
+  await filter.fill('tRaN');
+  await filter.press('Enter');
+  await expect(following.getByRole('checkbox')).toHaveCount(1);
+  await checkbox(following, harper).check();
+
+  await page.getByText('Import from Bluesky', { exact: true }).click();
+  const source = page.getByLabel('Bluesky list or starter pack link');
+  const imported = page.getByRole('list', { name: 'Accounts from Bluesky' });
+  await source.fill(`https://bsky.app/profile/${host.handle}/lists/television-friends`);
+  await button(page, 'Preview people').click();
+  await expect(checkbox(imported, kai)).toBeChecked();
+  await expect(checkbox(imported, sam)).toBeDisabled();
+  await expect(checkbox(imported, host)).toBeDisabled();
+  await page.getByLabel('Select all eligible accounts').check();
+  await expect(checkbox(imported, inez)).toBeChecked();
+  await expect(selection(page).getByRole('listitem')).toHaveCount(5);
+
+  await source.fill('https://go.bsky.app/FixturePack');
+  await button(page, 'Preview people').click();
+  await expect(checkbox(imported, rowan)).toBeEnabled();
+  await expect(checkbox(imported, rowan)).not.toBeChecked();
+  await checkbox(imported, rowan).check();
+  await expect(selection(page).getByRole('listitem')).toHaveCount(6);
+  await button(page, 'Remove Morgan Chen').click();
+  await expect(selection(page)).not.toContainText(morgan.displayName);
+  await checkNoHorizontalScroll(page);
+  assert.deepEqual(writes, [], 'Only confirmation submits membership');
+  assert.deepEqual(inviteAttempts, [], 'Preview and draft edits must leave the roster alone');
+  assert.deepEqual(membershipWrites, []);
+  assert.deepEqual([...pilot.roster], [sam.did]);
+  assert.deepEqual([...second.roster], [host.did]);
+
+  const intended = dids(kai, ari, harper, inez, rowan);
+  await button(page, 'Invite 5 people').click();
+  await expect(status(page)).toContainText('Could not confirm access for 1');
+  assert.deepEqual(writes.map(write => write.dids), [intended]);
+  await expect(selection(page).getByRole('listitem')).toHaveCount(1);
+  await expect(selection(page)).toContainText(rowan.displayName);
+  await button(page, 'Invite 1 person').click();
+  await expect(status(page)).toContainText('Access granted to 1');
+  await expect(page.getByText('No one selected.')).toBeVisible();
+  assert.deepEqual(writes.map(write => write.dids), [intended, [rowan.did]]);
+  assert.notEqual(writes[0].operation, writes[1].operation, 'A different remaining selection needs a new operation');
+  assert.deepEqual(inviteAttempts.map(attempt => [attempt.path, attempt.dids.toSorted()]), [
+    [pilot.path, intended], [pilot.path, [rowan.did]],
+  ]);
+  assert.deepEqual(membershipWrites.map(write => [write.path, write.action]), intended.map(() => [pilot.path, 'invite']));
+  assert.deepEqual(membershipWrites.map(write => write.did).sort(), intended);
+  assert.deepEqual([...pilot.roster].sort(), dids(sam, kai, ari, harper, inez, rowan));
+  assert.deepEqual([...second.roster], [host.did]);
+}
+
+async function rehearseLostResponse(t, browser, viewport) {
+  const fixture = await startTvClubFixture(t);
+  const { origin, pilot, second, accounts: { host, kai, sam }, inviteAttempts, membershipWrites } = fixture;
+  const { page, newPage } = await openBrowser(t, browser, viewport, origin);
+  const writes = confirmations(page, origin, pilot);
+  await signIn(page, origin, host);
+  await manageClub(page, origin, pilot, host, 'neuromancer:host');
+  await addByTypeahead(page, 'Kai', kai);
+
+  let lostResponse;
+  await page.route(origin + pilot.path + '/invite-members', async route => {
+    try {
+      // Let the app commit the operation, then drop its response before Chromium sees it.
+      lostResponse = await route.fetch({ maxRedirects: 0 });
+    } finally {
+      await route.abort();
+    }
+  }, { times: 1 });
+  await button(page, 'Invite 1 person').click();
+  await expect(status(page)).toContainText('Could not confirm access');
+  assert.equal(lostResponse.status(), 200);
+  assert.deepEqual((await lostResponse.json()).invited, [kai.did]);
+  assert.deepEqual([...pilot.roster].sort(), dids(sam, kai));
+
+  const { page: memberPage } = await openBrowser(t, browser, viewport, origin);
+  await signIn(memberPage, origin, kai);
+  await memberPage.goto(origin + pilot.path + '/kickoff');
+  await button(memberPage, 'Allow club access').click();
+  await approve(memberPage, kai, 'neuromancer:member');
+  await expect(memberPage.getByText(pilot.post.text, { exact: true })).toBeVisible();
+
+  // A second host tab can revoke access while the original tab still holds its draft and operation ID.
+  await revokeAccount(await newPage(), origin, pilot, kai);
+  await memberPage.reload();
+  await expect(heading(memberPage, 'Invitation required')).toBeVisible();
+  await expect(memberPage.getByText(pilot.post.text, { exact: true })).toHaveCount(0);
+
+  await button(page, 'Invite 1 person').click();
+  await expect(status(page)).toContainText('This invitation was already processed');
+  await expect(page.getByText('No one selected.')).toBeVisible();
+  assert.equal(writes.length, 2);
+  assert.match(writes[0].operation, /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
+  assert.deepEqual(writes[0].dids, [kai.did]);
+  assert.deepEqual(writes[1], writes[0]);
+  assert.deepEqual(inviteAttempts, [{ path: pilot.path, dids: [kai.did] }]);
+  assert.deepEqual(membershipWrites, [membershipWrite(pilot, kai, 'invite'), membershipWrite(pilot, kai, 'revoke')]);
+  assert.deepEqual([...pilot.roster], [sam.did]);
+  assert.deepEqual([...second.roster], [host.did]);
+  await memberPage.reload();
+  await expect(heading(memberPage, 'Invitation required')).toBeVisible();
+  await expect(memberPage.getByText(pilot.post.text, { exact: true })).toHaveCount(0);
+}
+
+test('TV Club browser rehearsal', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  for (const viewport of viewports) {
+    const width = viewport.viewport.width + 'px';
+    await t.test(`${width} site sign-in, independent Space grants, discussion return and revocation`, { timeout: 90_000 },
+      t => rehearseAccountRoles(t, browser, viewport));
+    await t.test(`${width} exact invite recipients across search, Following, list and starter pack`, { timeout: 90_000 },
+      t => rehearseInviteSelection(t, browser, viewport));
+    await t.test(`${width} lost confirmation response retries after revocation without regranting`, { timeout: 90_000 },
+      t => rehearseLostResponse(t, browser, viewport));
+  }
+});

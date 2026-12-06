@@ -1,0 +1,119 @@
+.reference .intro {
+  padding-top: clamp(1.6rem, 5vw, 3.5rem);
+}
+
+.reference h1 {
+  font-size: clamp(2.25rem, 6vw, 3.75rem);
+}
+
+.reference .reference-identifier {
+  margin: 0;
+  color: #38615b;
+}
+
+.reference .reference-status {
+  margin: .25rem 0 0;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.reference-list {
+  list-style: none;
+  padding: 0;
+}
+
+.reference-list li {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) 3fr;
+  gap: .15rem 1.25rem;
+  border-top: 1px solid #d1dbd0;
+  margin: 0;
+  padding: .65rem 0;
+}
+
+.reference-list a {
+  font-weight: 650;
+}
+
+.reference table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.reference th,
+.reference td {
+  padding: .65rem .7rem;
+  border-bottom: 1px solid #d1dbd0;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.reference thead th {
+  color: #244944;
+  background: #e7ede4;
+}
+
+.reference thead th:nth-child(1) { width: 18%; }
+.reference thead th:nth-child(2) { width: 16%; }
+.reference thead th:nth-child(3) { width: 12%; }
+
+.reference .field-format {
+  display: block;
+  color: #38615b;
+}
+
+.reference .field-constraints {
+  padding-inline-start: 1.15em;
+  margin: .25rem 0 0;
+}
+
+.reference .field-constraints li {
+  margin: 0;
+}
+
+.reference-meta dt:not(:first-child) {
+  margin-top: .75rem;
+}
+
+.reference-meta ul {
+  margin: 0;
+  padding-inline-start: 1.2em;
+  overflow-wrap: anywhere;
+}
+
+.reference-address {
+  display: block;
+  margin-top: .3rem;
+  color: #244944;
+}
+
+.reference pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reference pre code {
+  white-space: inherit;
+}
+
+@media (max-width: 40rem) {
+  .reference.shell {
+    padding-inline: 1rem;
+  }
+
+  .reference-list li {
+    grid-template-columns: 1fr;
+  }
+
+  .reference th,
+  .reference td {
+    font-size: .875rem;
+    padding: .5rem .25rem;
+  }
+
+  .reference thead th:nth-child(1) { width: 21%; }
+  .reference thead th:nth-child(2) { width: 17%; }
+  .reference thead th:nth-child(3) { width: 15%; }
+}

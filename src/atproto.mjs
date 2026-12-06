@@ -1,0 +1,170 @@
+import { Keyset, JoseKey, NodeOAuthClient, requestLocalLock } from '@atproto/oauth-client-node';
+import { mediaCollections } from './record-contract.mjs';
+import { clubPath } from './club.mjs';
+import { clubPostCollection, clubSpaceKey, clubSpaceType } from './club-space.mjs';
+
+export const REPLY_COLLECTION = mediaCollections.reply;
+export const WATCH_COLLECTION = mediaCollections.watch;
+export const WATCH_SPACE = mediaCollections.watchspace;
+
+function sdkStore(store, namespace, ttl = null) {
+  return {
+    async get(key) { return store.get(namespace, key); },
+    async set(key, value) { store.set(namespace, key, value, ttl === null ? null : Date.now() + ttl); },
+    async del(key) { store.delete(namespace, key); },
+  };
+}
+
+function isolatedSessionStore(expectedDid, session) {
+  return {
+    async get(did) { return did === expectedDid ? session : undefined; },
+    async del(did) { if (did === expectedDid) session = undefined; },
+    async set(did, value) {
+      expectedDid ??= did;
+      if (did !== expectedDid) throw new Error('Club authorization returned a different account');
+      session = value;
+    },
+  };
+}
+
+function clubGrantFromToken(tokenSet, did, clubAuthority, spaceKey) {
+  if (!tokenSet || tokenSet.sub !== did || typeof tokenSet.scope !== 'string') return undefined;
+  const scopes = tokenSet.scope.trim().split(/\s+/);
+  if (!scopes.includes('atproto')) return undefined;
+
+  const spacePrefix = `space:${clubSpaceType}?`;
+  const actions = new Set();
+  const management = new Set();
+  const isAuthority = did === clubAuthority;
+  for (const scope of scopes) {
+    if (!scope.startsWith(spacePrefix)) continue;
+    const permission = new URLSearchParams(scope.slice(spacePrefix.length));
+    const authorities = permission.getAll('authority');
+    const keys = permission.getAll('skey');
+    if (authorities.length !== 1 || keys.length !== 1 || keys[0] !== spaceKey
+      || !permission.getAll('collection').includes(clubPostCollection)) continue;
+    if (authorities[0] !== clubAuthority && !(authorities[0] === 'self' && isAuthority)) continue;
+    for (const action of permission.getAll('action')) actions.add(action);
+    if (isAuthority) for (const action of permission.getAll('manage')) management.add(action);
+  }
+  if (!actions.has('read') || !actions.has('create')) return undefined;
+  return management.has('create') && management.has('update') ? 'host' : 'member';
+}
+
+export async function buildAtproto({ origin, privateJwk, store, watchSupport, watchCheck = false, clubAuthority,
+  separateClubOrigin = false, hostedClub, clubAccount = false }) {
+  const hasClubGrant = !clubAccount && Boolean(clubAuthority);
+  const prefix = clubAccount ? '/account' : hostedClub?.path ?? (clubAuthority ? clubPath : watchCheck ? '/watch-check' : '');
+  const clubKey = hostedClub?.key ?? clubSpaceKey;
+  const clubPermission = `space:${clubSpaceType}?skey=${clubKey}&collection=${clubPostCollection}&action=read&action=create`;
+  const memberScope = hasClubGrant ? `atproto ${clubPermission}&authority=${encodeURIComponent(clubAuthority)}` : null;
+  const hostScope = hasClubGrant ? `atproto ${clubPermission}&authority=self&manage=create&manage=update` : null;
+  const scope = clubAccount ? 'atproto' : hasClubGrant ? `${memberScope} ${hostScope.slice('atproto '.length)}` : (watchCheck ? [
+    'atproto', `space:${WATCH_SPACE}?authority=self&skey=self&collection=${WATCH_COLLECTION}&action=read_self&action=delete`,
+  ] : [
+    'atproto', `repo:${REPLY_COLLECTION}`,
+    ...(watchSupport ? [`space:${WATCH_SPACE}?authority=self&skey=self&collection=${WATCH_COLLECTION}&action=read_self&action=create&action=delete&manage=create`] : []),
+  ]).join(' ');
+  const clientMetadata = {
+    client_id: `${origin}${prefix}/oauth-client-metadata.json`,
+    client_name: clubAccount ? 'TV Club' : clubAuthority ? 'Neuromancer TV Club' : watchCheck ? 'Media Discussions Watch Check' : 'Media Discussions',
+    client_uri: clubAccount || hostedClub ? origin : `${origin}${prefix}`,
+    redirect_uris: [`${origin}${prefix}/oauth/callback`],
+    grant_types: ['authorization_code', 'refresh_token'],
+    response_types: ['code'],
+    application_type: 'web',
+    scope,
+    token_endpoint_auth_method: 'private_key_jwt',
+    token_endpoint_auth_signing_alg: 'ES256',
+    jwks_uri: `${origin}/.well-known/jwks.json`,
+    dpop_bound_access_tokens: true,
+  };
+  const jwk = JSON.parse(privateJwk);
+  const { kty, crv, x, y, kid, d } = jwk;
+  if (kty !== 'EC' || crv !== 'P-256' || ![x, y, kid, d].every(value => typeof value === 'string' && value)) {
+    throw new Error('AT_OAUTH_PRIVATE_JWK must be a private ES256 JWK with a key ID');
+  }
+  const key = await JoseKey.fromJWK(jwk);
+  const namespace = clubAccount ? 'tvclub-account-oauth' : hostedClub ? `hosted-club-oauth:${hostedClub.key}`
+    : clubAuthority ? (separateClubOrigin ? 'tvclub-oauth' : 'club-oauth') : watchCheck ? 'watch-check-oauth' : 'oauth';
+  const stateStore = sdkStore(store, `${namespace}-state`, 10 * 60 * 1000);
+  const sessionNamespace = `${namespace}-session`;
+  const sessionStore = clubAccount ? isolatedSessionStore() : sdkStore(store, sessionNamespace);
+  const options = {
+    clientMetadata,
+    keyset: new Keyset([key]),
+    requestLock: requestLocalLock,
+    stateStore,
+    sessionStore,
+  };
+  const client = new NodeOAuthClient(options);
+  const jwks = { keys: [{ kty, crv, x, y, kid, alg: 'ES256', use: 'sig' }] };
+  return {
+    client, clientMetadata, jwks, scope, watchSupport, memberScope, hostScope,
+    ...(clubAccount ? {
+      async completeAccountCallback(params) {
+        // Account sign-in only needs the verified DID. Keep the temporary lease out of SQLite.
+        const callbackClient = new NodeOAuthClient({ ...options, sessionStore: isolatedSessionStore() });
+        const { state, session } = await callbackClient.callback(params);
+        const did = session.did;
+        await session.signOut().catch(() => {});
+        return { state, did };
+      },
+    } : hasClubGrant ? {
+      async completeClubCallback(params, { expectedDid, intent, commit }) {
+        // The SDK revokes any session it can see for the returned subject during exchange.
+        const stagedStore = isolatedSessionStore(expectedDid);
+        const callbackClient = new NodeOAuthClient({ ...options, sessionStore: stagedStore });
+        const result = await callbackClient.callback(params);
+        const did = result.session.did;
+        const staged = await stagedStore.get(did);
+        const token = staged?.tokenSet;
+        let accepted;
+        try {
+          const grant = clubGrantFromToken(token, did, clubAuthority, clubKey);
+          if ((expectedDid && did !== expectedDid) || !grant || (intent === 'host' && grant !== 'host')) {
+            throw new Error('Club authorization did not grant the required permissions');
+          }
+          // Serialize replacement with the SDK's refresh of this subject. The caller checks
+          // and updates its browser records in the same synchronous transaction as install.
+          accepted = await requestLocalLock(`@atproto-oauth-client-${did}`, () => commit(result, () => {
+            const previous = store.get(sessionNamespace, did);
+            store.set(sessionNamespace, did, staged);
+            return previous;
+          }));
+        } finally {
+          if (!accepted) await result.session.signOut().catch(() => {});
+        }
+        if (!accepted) return undefined;
+
+        const previous = accepted.previous;
+        const priorToken = previous?.tokenSet;
+        if (priorToken?.sub === did && priorToken.access_token && priorToken.access_token !== token.access_token
+          && (!priorToken.refresh_token || priorToken.refresh_token !== token.refresh_token)) {
+          const priorClient = new NodeOAuthClient({ ...options, sessionStore: isolatedSessionStore(did, previous) });
+          void priorClient.revoke(did).catch(() => {});
+        }
+        return result;
+      },
+      async clubGrant(did) {
+        // Read the persisted grant without refreshing the session. Space operations still check live access.
+        const session = await sessionStore.get(did);
+        return clubGrantFromToken(session?.tokenSet, did, clubAuthority, clubKey);
+      },
+    } : {}),
+    async matchesBrowserState(state, browserId) {
+      // The SDK stores its callback nonce separately from our browser binding.
+      return Boolean(state && (await stateStore.get(state))?.appState === browserId);
+    },
+  };
+}
+
+export async function xrpc(session, method, body) {
+  const response = await session.fetchHandler(`/xrpc/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`PDS request ${method} failed (${response.status})`);
+  return response.json();
+}

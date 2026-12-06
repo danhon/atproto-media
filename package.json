@@ -1,0 +1,35 @@
+{
+  "name": "atproto-media",
+  "version": "0.1.0-alpha.39",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "docs:build": "node scripts/build-docs.mjs",
+    "prestart": "npm run docs:build",
+    "start": "node src/server.mjs",
+    "check:browser": "node scripts/check-browser-syntax.mjs",
+    "pretest": "npm run check:browser && npm run docs:build",
+    "test": "node --test",
+    "test:browser": "node --test scripts/verify-tv-club-browser.mjs",
+    "review:staged": "bash scripts/review-staged.sh",
+    "catalog:manifest": "node scripts/catalog-manifest.mjs",
+    "oauth:key": "node scripts/oauth-key.mjs",
+    "catalog:publish": "node scripts/catalog-publish.mjs"
+  },
+  "dependencies": {
+    "@atproto-labs/fetch-node": "0.6.0",
+    "@atproto/lex": "0.8.1",
+    "@atproto/lex-document": "0.2.0",
+    "@atproto/lex-space": "0.1.0",
+    "@atproto/oauth-client-node": "0.5.23",
+    "markdown-it": "15.0.3",
+    "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "playwright": "1.65.0"
+  }
+}
