@@ -2,6 +2,8 @@
 
 The club follows Apple’s announced release calendar. Two episodes are scheduled for January 22, 2027, followed by one each Friday through March 19. Fans watch when it suits them. Each episode has its own availability event and calendar entry. The calendar records release days without prescribing a meeting time. Apple’s show page is the viewing destination. [Club schedule](/clubs/neuromancer) · [Episode event and app guide](/docs/events.md) · [Apple’s release announcement](https://www.apple.com/tv-pr/news/2026/07/apple-tvs-highly-anticipated-cyberpunk-series-neuromancer-hacks-into-san-diego-comic-con-with-first-ever-teaser/)
 
+At public launch, share the episode page when you want to tell anyone what’s airing. To invite someone to watch with your group, share your club link. To bring a member into a conversation, copy the thread or reply link from your club. [Public launch links](/docs/episode-urls#public-launch-links)
+
 ## Joining and catching up
 
 1. Open the shared club link. The schedule, discussion titles, and Apple TV link are visible immediately. Download the calendar to follow the release dates.

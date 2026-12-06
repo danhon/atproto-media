@@ -35,13 +35,29 @@ Show pages use the canonical `/shows/{show}` URL for previews. The initial HTML 
 
 The public Club address is `tvclub.verylittlegravitas.com`. Its experiment address redirects to it. The homepage introduces TV Club and links to the Neuromancer pilot. An invitation opens the specific club or discussion. The host account DID, Space AT URI, and schedule records stay linked to the same club. A legacy Club session can continue on the media host, while sign-in on the Club host uses that origin’s OAuth client. TV episode share pages stay on the media host.
 
+### Public launch links
+
+The first public Neuromancer release is when TV Club commits to durable web addresses. A release event points to the public page for its episode. An invitation points to the host’s particular club. A thread or reply link opens that conversation in that club after sign-in and Space authorization. A club’s permanent link survives a new display name or host handle. The one TV Club Home Screen app opens the site homepage.
+
+For the ten announced Neuromancer episodes, reserve `https://media.experiments.verylittlegravitas.com/shows/neuromancer/episodes/episode-1` through `episode-10` as the launch share URLs. These are planned routes. The numeric slug identifies the original release slot even if Apple later changes a title or display number. When its Catalog episode record is published, bind that record to the reserved URL. Publishers should take the verified episode link from the launch calendar.
+
+For example, two clubs watching episode 1 share the same release event and public episode page. Each host shares a distinct invitation. Following a reply link from the second club must return the invited member to that reply in the second club.
+
+**Cutover.** Testers can sign in and authorize again with the launch client. Pilot-only hostnames, sessions, callbacks and rehearsal aliases carry no launch compatibility requirement. Before cutover:
+
+1. Re-read all ten published event records from the catalog PDS. Record each event AT URI, current CID and episode link.
+2. Open all ten proposed shared pages signed out. Confirm each page identifies the correct episode, including both premiere slots. Verify the release calendar can match each event with its planned link.
+3. Either redirect the published HTTP link to the shared episode or correct the link in the existing event record. For an in-place correction, preserve the other fields and use the expected record CID as the write precondition. On conflict, stop and review the newer record. Re-read each result at the original AT URI and open the HTTP URL stored in its Episode page field signed out, following any redirect. Compare the final URL with the reserved media-host URL for that original slot. Keep the scoped publication manifest consistent with the chosen link for each record and run the event publication dry run after cutover. [Event publication procedure](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/RELEASING.md#episode-release-events)
+
+After cutover, confirm all ten events still appear under `/events?show=neuromancer` and each opens its shared episode. Follow a premiere link from an independent event app. [Launch address decision](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/adr/0004-public-launch-links.md) · [Implementation tracker](https://github.com/danhon/atproto-media/issues/76) · [Release events](/docs/events)
+
 ### Proposed club addresses
 
 Each club on the TV Club site has a permanent `/clubs/{id}` address. Hosts can add a readable alias in **Edit club page → Club links**. For example, the host of one club can add `/@danhon.com/neuromancer`, and another host can use the same `neuromancer` slug under their own handle. Use the permanent address for invitations, canonical links, and links to threads. The display name and the club’s media subjects can change independently of the address.
 
 An alias redirects to a specific club ID. Following an alias to an episode or thread keeps the destination and query string. TV Club verifies the host’s current Atmosphere handle when they add a slug and keeps every saved alias pinned to the original club, including if a handle is later reassigned. If the requested link is reserved for another club, choose a different slug. Discussion access still depends on the viewer’s invitation to the club’s Space.
 
-The original `/clubs/neuromancer` and its discussion links redirect to the permanent pilot address on TV Club. Existing OAuth client metadata and callbacks keep their registered URLs. Calendar event UIDs and the Space address retain their original identities. The host rehearsal keeps its separate permanent address. [Open the Neuromancer pilot](https://tvclub.verylittlegravitas.com/clubs/c-bc5a907b49514fdaa3a1a2cb6a9f9b9a)
+In the test pilot, the original `/clubs/neuromancer` and its discussion links redirect to the permanent pilot address on TV Club. Existing OAuth client metadata and callbacks keep their registered URLs. Calendar event UIDs and the Space address retain their original identities. The host rehearsal keeps its separate permanent address. [Open the Neuromancer pilot](https://tvclub.verylittlegravitas.com/clubs/c-bc5a907b49514fdaa3a1a2cb6a9f9b9a)
 
 ## Bluesky review intake
 
