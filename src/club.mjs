@@ -97,8 +97,8 @@ function accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, 
     message = 'Member discussion setup is pending.';
   } else if (!viewer) {
     heading = 'Join the discussion';
-    message = 'Ask the host to invite your ATProto account, then sign in with that account.';
-    controls = form('login', renderActorPicker({ id: 'club-account', name: 'handle', label: 'ATProto account', allowDid: true })
+    message = 'Ask the host to invite your Atmosphere account, then sign in with that account.';
+    controls = form('login', renderActorPicker({ id: 'club-account', name: 'handle', label: 'Atmosphere account', allowDid: true })
       + button('Sign in to open the club discussion'));
     if (!topic) controls += form('login', '<button class="ui-button ui-button--quiet" name="as" value="host">Host sign-in</button>');
   } else {

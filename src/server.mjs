@@ -76,7 +76,7 @@ const messages = {
   'moderation-changed': 'The review queue changed. Review it again before continuing.',
   'watch-saved': 'Your private watch history was updated.',
   'watch-unavailable': 'The PDS could not verify the change to your private watch history.',
-  'invalid-handle': 'Enter an AT Protocol handle such as example.bsky.social.',
+  'invalid-handle': 'Enter a handle in the form name.example.',
   'invalid-reply': 'Write a reaction of up to 1,000 characters.',
   'invalid-mention': 'Use a publicly visible Bluesky post with a link to this episode.',
   'episode-unavailable': 'The published episode could not be verified. Try again before attaching a Bluesky discussion.',

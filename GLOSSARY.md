@@ -30,6 +30,9 @@ A **Catalog** publisher’s assertion that an external identifier or URL refers 
 
 ## Discussion
 
+**Atmosphere account**
+An account on the AT Protocol network, such as a Bluesky account.
+
 **Discussion**
 A conversation about one or more media subjects. It may be hosted in this app or in another community.
 

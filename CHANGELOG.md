@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.34
+
+- Use “Atmosphere account” in sign-in, invitations, and the TV Club style guide.
+
 ## 0.1.0-alpha.33
 
 - Label the host’s club name field and show where the public name appears.

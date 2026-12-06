@@ -89,6 +89,7 @@ export function renderPatternLibrary(searchParams = new URLSearchParams()) {
       <div class="ui-field"><label for="example-link">Club link</label><input class="ui-input" id="example-link" type="url" value="tv-club.example" aria-invalid="true" aria-describedby="link-error"><p class="ui-error" id="link-error">Enter a complete URL starting with https://.</p></div>
     </div>
     <div class="ui-card pattern-stack"><h3>Account autocomplete</h3>
+      <p>Use “Atmosphere account” in sign-in and invitation copy. Name Bluesky when describing its search results.</p>
       <p>Try <strong>Morgan</strong> for matching display names with a loaded photo and a failed photo. Try <strong>night</strong> for a handle-only account, <strong>missing</strong> for no matches, or <strong>offline</strong> for an unavailable search.</p>
       ${renderActorPicker({ id: 'pattern-account', name: 'member', label: 'Member account', allowDid: true, fixture: true })}
       <p class="ui-help">Example avatar photo by the Apollo 17 crew. <a href="https://images.nasa.gov/details/as17-148-22727">NASA image archive</a></p>

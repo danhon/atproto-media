@@ -5,7 +5,7 @@ The club follows Apple’s announced release calendar. Two episodes are schedule
 ## Joining and catching up
 
 1. Open the shared club link. The schedule, discussion titles, and Apple TV link are visible immediately. Download the calendar to follow the release dates.
-2. Give the host your ATProto handle so they can grant access. Sign in through ATProto on the club page using an account and host that support Spaces. A club invitation grants access to the club Space. Apple TV access is separate.
+2. Give the host your Atmosphere account handle so they can grant access. Sign in on the club page with that account. Your account provider needs to support Spaces. A club invitation grants access to the club Space. Apple TV access is separate.
 3. Pick the discussion for the episode you’ve watched. Episodes 1 and 2 have separate topics even though they arrive together. Within a topic, start a thread or reply to a specific message. Browse by **Recent replies** or **Oldest threads** and use the page links to catch up. The topic and each composer remind you to keep spoilers to that episode and earlier ones, and to keep book spoilers out.
 
 Before the premiere, start with [Introductions](/clubs/neuromancer/kickoff), [Teaser impressions](/clubs/neuromancer/teaser), and [Expectations](/clubs/neuromancer/expectations). Keep spoilers for the novel and episodes out of all three. Guests can see the topics and their spoiler guidance. Space members can read and write messages.

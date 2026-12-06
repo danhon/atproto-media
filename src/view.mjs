@@ -136,11 +136,11 @@ function signInForm({ enabled, demo, fields }) {
   if (!enabled) return '';
 
   return `<section class="utility" aria-labelledby="sign-in-title" id="sign-in"><h2 id="sign-in-title">${demo ? 'Sign in to the demo' : 'Join the discussion'}</h2>
-    ${demo ? '<p>Use a local demo identity to try the forms.</p>' : '<p>Sign in with your AT Protocol account.</p>'}
+    ${demo ? '<p>Use a local demo identity to try the forms.</p>' : '<p>Sign in with your Atmosphere account.</p>'}
     <form method="post" action="/login" class="compact-form">${fields}
       ${demo ? `<label for="handle">Demo handle</label>
       <input id="handle" name="handle" autocomplete="username" placeholder="you.example" required maxlength="253" spellcheck="false" autocapitalize="none">`
-    : renderActorPicker({ id: 'handle', name: 'handle', label: 'ATProto account' })}
+    : renderActorPicker({ id: 'handle', name: 'handle', label: 'Atmosphere account' })}
       <button class="button" type="submit">${demo ? 'Enter demo' : 'Sign in'}</button>
     </form>
   </section>`;

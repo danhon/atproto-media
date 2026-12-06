@@ -4,7 +4,7 @@ Version {{VERSION}}. [Human interoperability docs]({{ORIGIN}}/docs) · [Lexicon 
 
 Use the extensionless guide URLs for browser reading and the `.md` URLs for Markdown. The discovery index at `/llms.txt` links directly to the machine-readable resources. [Agent discovery index]({{ORIGIN}}/llms.txt)
 
-When a person needs to find a Bluesky account, offer typeahead suggestions and an exact identifier field. Show the full handle and an optional avatar from the allowed Bluesky image service. Keep the handle usable when the name or image is missing. Verify identity when the person signs in or changes access.
+Use “Atmosphere account” in product copy. Offer Bluesky typeahead suggestions and an exact identifier field. Show the full handle and an optional avatar from the allowed Bluesky image service. Keep the handle usable when the name or image is missing. Verify identity when the person signs in or changes access.
 
 Use the club’s stable discussion keys for Space posts. Episode thread starters omit `root` and `parent`. Episode replies set both fields to Space record URIs in the same topic and use `root` for the thread starter. Public topic pages can show the title and spoiler guidance. Before reading or writing messages, use the authority grant to verify the configured Space’s current invitation-only policy and the member’s explicit permissions. Use a fresh Space client for the viewer and report when a bounded read may have omitted history. [TV club and Space guide]({{ORIGIN}}/docs/club.md)
 
