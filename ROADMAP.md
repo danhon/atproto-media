@@ -58,6 +58,8 @@ Use the same launch identity, invitation flow, and episode journey in the option
 
 ### Club themes
 
+TV Club is a TV discussion app with a fansite aesthetic. Carry that identity through the default theme, the patterns, and the host’s customization options.
+
 Use Letterboxd as a reference for a quiet default. Lead with the show, watch schedule, and recent discussions. Use clear sans-serif type and include a low-glare dark theme for watching with the lights off.
 
 Give hosts a few ready-to-use themes, then explore deeper customization in the spirit of GeoCities and MySpace. A host can start from a theme and make it their own with text and link colors, heading type, cover art, and tiled backgrounds. In the design sprint, show the same club in its quiet default and in a full fansite treatment. Preview both on the landing page, in a discussion, and in a shared link.
