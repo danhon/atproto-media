@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.37
+
+- Give the Neuromancer pilot a permanent club address and let hosts add readable links under their verified Atmosphere handles.
+- Keep earlier club links, OAuth clients, and release calendar identities working.
+- Add a draft TV Club homepage and track its launch design sprint.
+- Document episode and broadcast disambiguation with SNL, BBC, and PBS cases.
+
 ## 0.1.0-alpha.36
 
 - Test and document the draft franchise collections with Battlestar Galactica, Detective Conan, Power Rangers, and The Simpsons.

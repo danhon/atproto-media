@@ -38,6 +38,8 @@ On the TV Club site, the designated test account can choose **Start a Neuromance
 
 After host sign-in, select **Edit club page**. Set your **Club name** and invitation, preview the changes, then choose **Publish changes**. The name is public and appears in link previews. You can rename the club and keep using the same link. Discussion messages still require an invitation and current Space access.
 
+In **Club links**, enter a slug such as `neuromancer-watch` and choose **Add club link**. TV Club checks your current Atmosphere handle and adds a readable link like `/@danhon.com/neuromancer-watch`. If another club already uses the link, pick a different slug. You can add a link under a new handle later, and earlier links still lead to the same club. Keep using the permanent club link from the invitation form when inviting members. [Club addresses](/docs/episode-urls#proposed-club-addresses)
+
 For a cover, upload a wide JPEG, PNG, or WebP up to 4 MB and describe it in the artwork field. Keep the name, invitation, and artwork spoiler-free. The invitation and uploaded cover also appear in link previews. Select **Use a solid background** for a text-only preview. The instance stores this public presentation in its database. [Neuromancer TV Club](/clubs/neuromancer)
 
 ## Candidate contracts

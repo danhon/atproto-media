@@ -27,7 +27,7 @@ export function renderClubHero(appearance, { titleTag = 'h1', release = '', link
   </div>`;
 }
 
-export function renderClubAppearance({ appearance, csrf, error, draft, path = clubPath }) {
+export function renderClubAppearance({ appearance, csrf, error, draft, path = clubPath, aliases = [], aliasError, aliasSlug, aliasSaved }) {
   const field = (name, value, max) => {
     const input = draft?.get(name);
     return typeof input === 'string' ? input.slice(0, max) : value;
@@ -65,6 +65,19 @@ export function renderClubAppearance({ appearance, csrf, error, draft, path = cl
   <section class="club-editor-preview" aria-labelledby="club-preview-heading">
     <h2 id="club-preview-heading">Preview</h2>
     ${renderClubHero({ ...appearance, title, invitation }, { titleTag: 'h3', path })}
+  </section>
+  <section class="results" aria-labelledby="club-links-heading">
+    <h2 id="club-links-heading">Club links</h2>
+    <p>Add a readable link under your current Atmosphere handle. It stays tied to this club. Your permanent invitation link still works.</p>
+    ${aliasSaved ? '<p class="ui-notice" role="status">Club link saved.</p>' : ''}
+    ${aliasError ? `<p class="ui-notice ui-notice--error" role="alert">${escape(aliasError)}</p>` : ''}
+    ${aliases.length ? `<ul>${aliases.map(alias => `<li><a href="${escape(alias)}">${escape(alias)}</a></li>`).join('')}</ul>` : ''}
+    <form class="club-form" method="post" action="${path}/alias">
+      <input type="hidden" name="_csrf" value="${escape(csrf)}">
+      <label>Club slug <input class="ui-input" name="slug" maxlength="64" value="${escape(aliasSlug)}" placeholder="neuromancer-watch" aria-describedby="club-slug-help" required></label>
+      <p id="club-slug-help">Use letters, numbers, and single hyphens. Choose a different slug if the link is already reserved.</p>
+      <button class="ui-button" type="submit">Add club link</button>
+    </form>
   </section>
 </main></body></html>`;
 }
@@ -200,7 +213,7 @@ function discussionPages(page, link) {
   </nav>`;
 }
 
-export function renderClubEpisodeDiscussion({ partial, form, button, query, view, profiles, linkTo, heading = 'h2', spoilerIdPrefix = '', path = clubPath }) {
+export function renderClubEpisodeDiscussion({ partial, form, button, query, view, profiles, linkTo, shareLinkTo = linkTo, heading = 'h2', spoilerIdPrefix = '', path = clubPath }) {
   const { sort, thread: key, message } = query;
   const link = options => escape(linkTo(options));
   const { current, selected: thread } = view;
@@ -231,13 +244,18 @@ export function renderClubEpisodeDiscussion({ partial, form, button, query, view
     const id = clubPostKey(post.uri);
     const parent = parents.get(post.parent);
     const parentKey = parent && clubPostKey(parent.uri);
+    const messageOptions = { thread: key, message: id, sort };
+    const localLink = linkTo(messageOptions);
+    const shareLink = shareLinkTo(messageOptions);
     const reply = thread.root && form('post', `<input type="hidden" name="root" value="${escape(thread.root.uri)}"><input type="hidden" name="parent" value="${escape(post.uri)}">${renderEpisodeMessageField(`${spoilerIdPrefix}reply-${id}-spoilers`)}${button('Post reply')}`);
     return `<article id="message-${id}" class="club-thread-post${message === id ? ' club-thread-post--target' : ''}">
       <header class="ui-actions">${renderClubIdentity(post.author, profiles.get(post.author), true, path)} <time datetime="${escape(post.createdAt)}">${escape(post.createdAt.slice(0, 10))}</time></header>
       ${parent ? `<p class="ui-help">In reply to <a href="${link({ thread: key, message: parentKey, sort })}">${escape(memberName(parent.author, profiles.get(parent.author)))}</a></p>`
       : post.parent ? '<p class="ui-help">Earlier message unavailable.</p>' : ''}
       <p class="club-thread-text">${escape(post.text)}</p>
-      <p><a href="${link({ thread: key, message: id, sort })}">Link to this message</a></p>
+      <p><a href="${escape(localLink)}">Link to this message</a></p>
+      ${shareLink !== localLink ? `<details class="club-message-share"><summary>Share message</summary>
+        <label class="ui-field">Permanent message link <input class="ui-input" type="url" value="${escape(shareLink)}" readonly></label></details>` : ''}
       ${reply ? `<details><summary>Reply</summary>${reply}</details>` : ''}
     </article>`;
   };
@@ -253,10 +271,10 @@ export function renderClubRelease(date, releases) {
     `<span><a href="${escape(path)}">${escape(label)}</a> <a class="club-event-link" href="${escape(eventPath)}" aria-label="ATProto event for ${escape(label)}">Event</a></span>`).join('')}</div></li>`;
 }
 
-export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, startClub, today = new Date().toISOString().slice(0, 10) }) {
+export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, today = new Date().toISOString().slice(0, 10) }) {
   const episodes = pilotEpisodes.map(episode => clubTopic(episode.key, path));
   const prePremiereTopics = pilotPrePremiereTopics.map(item => clubTopic(item.key, path));
-  const canonical = shareOrigin + (topic?.path ?? path);
+  const canonical = shareOrigin + sharePath + (topic?.path.slice(path.length) ?? '');
   const title = topic ? `${topic.label} · ${appearance.title}` : appearance.title;
   const inputs = `<input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="topic" value="${escape(topic?.key)}">`;
   const threadInputs = threadQuery.thread ? `<input type="hidden" name="thread" value="${escape(threadQuery.thread)}"><input type="hidden" name="message" value="${escape(threadQuery.message)}">` : '';
@@ -269,13 +287,15 @@ export function renderClub({ origin, shareOrigin = origin, topic, appearance, ca
     ${readyToInvite ? `<h3>Invite people</h3><p>Grant access first, then send them the club link.</p>
       ${form('member', `${renderActorPicker({ id: 'club-member', name: 'member', label: 'Member account', allowDid: true })}
         <button class="ui-button" name="action" value="invite">Invite member</button><button class="ui-button ui-button--quiet" name="action" value="revoke">Revoke access</button>`)}
-      <label class="club-share">Club link <input class="ui-input" type="url" value="${escape(shareOrigin + path)}" readonly></label>` : ''}
+      <label class="club-share">Club link <input class="ui-input" type="url" value="${escape(shareOrigin + sharePath)}" readonly></label>` : ''}
     </section>` : '';
   const posts = access?.posts;
   const episodeTopic = isEpisodeTopic(topic);
   const spaceAddress = spaceUri ? `<details><summary>ATProto Space address</summary><code>${escape(spaceUri)}</code></details>` : '';
   const discussion = posts && episodeTopic ? renderClubEpisodeDiscussion({ partial: access.partial, form, button, query: threadQuery,
     path, view: threadView ?? clubThreadView(posts, threadQuery), profiles, linkTo: options => clubThreadLink(topic.path, options),
+    shareLinkTo: shareOrigin !== origin || sharePath !== path
+      ? options => clubThreadLink(shareOrigin + sharePath + topic.path.slice(path.length), options) : undefined,
   }) + spaceAddress
     : posts ? `<section class="results"><h2>Club discussion</h2>
     ${renderClubMessages(posts, access.partial, profiles, true, path)}
@@ -302,7 +322,7 @@ export function renderClub({ origin, shareOrigin = origin, topic, appearance, ca
       ${current ? '<a href="#watch-schedule">Watch schedule</a>' : '<a href="#before-premiere">Pre-premiere discussions</a>'}
     </div>`,
   });
-  const shareCover = clubCover(appearance, path);
+  const shareCover = clubCover(appearance, sharePath);
   const kickoff = `<section class="results" id="before-premiere"><h2>Before the premiere</h2>
     <p>Keep episode and book spoilers out of these discussions.</p>
     <ul class="club-topics">${prePremiereTopics.map(({ path, label }) => `<li><a href="${path}"><strong>${escape(label)}</strong></a></li>`).join('')}</ul>
@@ -314,6 +334,7 @@ export function renderClub({ origin, shareOrigin = origin, topic, appearance, ca
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)}</title><link rel="canonical" href="${escape(canonical)}"><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
 ${(canSignIn && !viewer) || readyToInvite ? '<link rel="stylesheet" href="/actor-picker.css"><script src="/actor-picker.js" defer></script>' : ''}
+${resumePath ? `<script src="/club-resume.js" data-resume-path="${escape(resumePath)}"></script>` : ''}
 ${posts ? '<script src="/club-avatar.js" defer></script>' : ''}
 <meta property="og:type" content="website"><meta property="og:title" content="${escape(title)}"><meta property="og:url" content="${escape(canonical)}">
 <meta property="og:description" content="${escape(appearance.invitation)}">

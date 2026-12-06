@@ -14,6 +14,8 @@ Open the local demo at `http://127.0.0.1:3000/`. The app uses `.data/demo.sqlite
 
 `npm start` builds the rendered guides from their Markdown sources. While editing the guides, run `npm run docs:build` to refresh the HTML without restarting the server. Open `/docs` to browse the guides.
 
+For local TV Club copy work, start the app with `TV_CLUB_PUBLIC_URL=http://localhost:3000 npm start`. Open `http://localhost:3000/` for the TV Club homepage and `http://127.0.0.1:3000/docs` for the media docs. These hostnames let one local process serve both sites. Edit `src/club-home.mjs` for homepage copy, `src/club.mjs` for club pages, and `public/docs/club.md` for the club guide. Local demo mode omits live Atmosphere sign-in and the designated host rehearsal.
+
 1. Open *73 Yards* while signed out. When the source verifies anonymous visibility, check that its attribution, spoiler guidance, and original link appear. A source that denies or cannot verify access must be absent from the page and `/api/episodes/73-yards`. FanFare may present a challenge. Reddit verification requires approved API access and is currently unavailable on the pilot.
 2. Open `/episodes/widows-bay-s01e01`. Use the season links to check that all ten released episodes have their own pages and each watch link opens the corresponding Apple TV episode page.
 3. Check the page source for its canonical URL and Open Graph metadata. Confirm the preview copy and artwork omit spoilers and restricted discussion material.

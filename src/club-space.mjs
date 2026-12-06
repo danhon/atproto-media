@@ -114,15 +114,27 @@ async function resolveThreadReferences(space, signal, writers, posts, topic, thr
   return [...roots, ...parents].some(uri => !posts.has(uri));
 }
 
-async function memberDid(identifier, signal) {
-  if (isActorDid(identifier)) return identifier;
-  if (!isStringFormat(identifier, 'handle')) throw new Error('A member handle or DID is required');
+async function resolveHandleDid(identifier, signal) {
   const { did } = await repoRequest(publicRepoFetch, 'https://public.api.bsky.app', 'com.atproto.identity.resolveHandle', {
     query: { handle: identifier }, signal,
   });
+  return did;
+}
+
+async function memberDid(identifier, signal) {
+  if (isActorDid(identifier)) return identifier;
+  if (!isStringFormat(identifier, 'handle')) throw new Error('A member handle or DID is required');
+  const did = await resolveHandleDid(identifier, signal);
   const { aliases } = await resolvePublisher(did, publicRepoFetch, signal);
   if (!aliases?.includes(`at://${identifier}`)) throw new Error('Club member handle does not match its DID');
   return did;
+}
+
+export async function verifiedClubHandle(did, signal) {
+  const { aliases } = await resolvePublisher(did, publicRepoFetch, signal);
+  const handle = Array.isArray(aliases) ? aliases.find(alias => typeof alias === 'string' && alias.startsWith('at://'))?.slice(5) : undefined;
+  if (!handle || !isStringFormat(handle, 'handle') || (await resolveHandleDid(handle, signal)) !== did) return undefined;
+  return handle;
 }
 
 export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpace = SpaceClient.openSpace }) {

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Media Discussions Public Reads",
-    "version": "0.1.0-alpha.14",
+    "version": "0.1.0-alpha.37",
     "description": "Read-only tools for the alpha pilot. A docs-only host serves documentation, Lexicons, and health. Episode, resolver, and catalog operations require a full app. Check /api/healthz for a deployment's software version."
   },
   "servers": [
@@ -267,16 +267,30 @@
     "/clubs/neuromancer/events.json": {
       "get": {
         "operationId": "getNeuromancerReleaseEvents",
-        "summary": "Read the ten public episode availability events",
+        "summary": "Read the Neuromancer episode availability events using the legacy club path",
         "responses": {
-          "200": {
-            "description": "Individual announced releases with provider date precision",
-            "content": {
-              "application/json": { "schema": { "type": "object", "required": ["events"], "properties": {
-                "events": { "type": "array", "items": { "$ref": "#/components/schemas/EpisodeEvent" } }
-              } } }
-            }
+          "200": { "$ref": "#/components/responses/ClubEvents" },
+          "308": {
+            "description": "When a dedicated club origin is configured, follow Location to the permanent TV Club feed.",
+            "headers": { "Location": { "schema": { "type": "string", "format": "uri" } } }
           },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/clubs/{id}/events.json": {
+      "get": {
+        "operationId": "getClubReleaseEvents",
+        "summary": "Read episode availability events at a permanent club address",
+        "servers": [
+          { "url": "https://tvclub.verylittlegravitas.com", "description": "Public TV Club prototype. For another deployment, use its configured club origin." },
+          { "url": "/", "description": "Same-origin deployment" }
+        ],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^c-[0-9a-f]{32}$", "example": "c-bc5a907b49514fdaa3a1a2cb6a9f9b9a" } }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/ClubEvents" },
           "404": { "$ref": "#/components/responses/NotFound" }
         }
       }
@@ -331,6 +345,14 @@
   },
   "components": {
     "responses": {
+      "ClubEvents": {
+        "description": "Individual announced releases with provider date precision",
+        "content": {
+          "application/json": { "schema": { "type": "object", "required": ["events"], "properties": {
+            "events": { "type": "array", "items": { "$ref": "#/components/schemas/EpisodeEvent" } }
+          } } }
+        }
+      },
       "NotFound": {
         "description": "The resource or route is unavailable on this deployment",
         "content": { "text/plain": { "schema": { "type": "string" } } }

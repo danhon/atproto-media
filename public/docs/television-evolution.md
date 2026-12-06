@@ -35,7 +35,7 @@ YTV’s original *Moonlight Sonata Murder Case* is #11. Crunchyroll’s two-part
 
 ## Worked franchise fixtures
 
-These examples exercise the draft `com.verylittlegravitas.media.collection` and `collectionMember` Lexicons against the television backfill. A curator publishes a collection and one membership record per occurrence. The membership points to the existing media AT URI and may assign it a display `position`. These examples use fixture DIDs. [Candidate contract and tests](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/franchise-collections.md)
+These examples exercise the draft `com.verylittlegravitas.media.collection` and `collectionMember` Lexicons against the television backfill. A curator publishes a collection and one membership record per occurrence. The membership points to the existing media AT URI and may assign it a display `position`. The repeated letters in the example DIDs are placeholders for the two curators (`a` and `c`) and the catalog (`b`). Use the publishing accounts’ actual DIDs when building records. [Candidate contract and tests](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/franchise-collections.md)
 
 ### Battlestar Galactica
 
@@ -92,6 +92,8 @@ Put *Treehouse of Horror XXXV* and *Simpsons Wicked This Way Comes* in the same 
 ## Release precision and independent calendars
 
 *73 Yards* has a timed BBC One broadcast and a separate Disney+ U.S. release. Apple announced calendar days for *Neuromancer*. Some independent calendar apps require `startsAt`, so the pilot labels midnight Eastern as an inferred start for those streaming premieres and keeps the announced day in its date-only feed. This is an early candidate for a shared release-event extension or companion record if independent readers need to filter inferred and reported times by provider and market without parsing prose. Keep the episode and event addresses, market, source, and supplied precision. Test that reported times, inferred times, and unknown dates stay distinct in export. [Published event behavior](/docs/events) · [Disney+ release listing](https://press.disneyplus.com/news/next-on-disney-plus-may-2024)
+
+SNL’s 1975 premiere and its 2025 rebroadcast share an installment with separate airings. Broadcasters can also publish several installments on the same day, or list a shortened version under an existing installment. Separate the episode identity, edition, and broadcast event when resolving these links. [Worked research on live programmes, repeats, and cuts](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/episode-disambiguation.md)
 
 ## What to check on the next integrations
 

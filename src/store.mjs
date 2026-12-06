@@ -11,6 +11,10 @@ export function openStore(path) {
       namespace TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL,
       expires INTEGER, PRIMARY KEY(namespace, key)
     );
+    CREATE TABLE IF NOT EXISTS club_alias (
+      alias TEXT PRIMARY KEY NOT NULL, club TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS club_alias_by_club ON club_alias (club, alias);
   `);
   const read = db.prepare('SELECT value FROM kv WHERE namespace = ? AND key = ? AND (expires IS NULL OR expires > ?)');
   const write = db.prepare(`INSERT INTO kv VALUES (?, ?, ?, ?) ON CONFLICT(namespace, key)
@@ -24,6 +28,9 @@ export function openStore(path) {
   const prune = db.prepare('DELETE FROM kv WHERE expires <= ?');
   const list = db.prepare(`SELECT value FROM kv WHERE namespace = ?
     AND (expires IS NULL OR expires > ?) AND (? IS NULL OR json_extract(value, '$.status') = ?) ORDER BY rowid DESC LIMIT ?`);
+  const readAlias = db.prepare('SELECT club FROM club_alias WHERE alias = ?');
+  const insertAlias = db.prepare('INSERT INTO club_alias VALUES (?, ?) ON CONFLICT(alias) DO NOTHING');
+  const aliasesFor = db.prepare('SELECT alias FROM club_alias WHERE club = ? ORDER BY alias');
   return {
     get(namespace, key) {
       const row = read.get(namespace, key, Date.now());
@@ -47,6 +54,11 @@ export function openStore(path) {
     },
     delete(namespace, key) { remove.run(namespace, key); },
     list(namespace, limit = 50, status = null) { return list.all(namespace, Date.now(), status, status, limit).map(row => JSON.parse(row.value)); },
+    clubForAlias(alias) { return readAlias.get(alias)?.club; },
+    claimClubAlias(club, alias) {
+      return insertAlias.run(alias, club).changes === 1 || readAlias.get(alias)?.club === club;
+    },
+    clubAliases(club) { return aliasesFor.all(club).map(row => row.alias); },
     close() { db.close(); },
   };
 }

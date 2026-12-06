@@ -10,6 +10,8 @@ import { catalogEpisodeEvents, clubEpisodeEvents, eventCollection } from '../src
 import { mediaCollections } from '../src/record-contract.mjs';
 import { createBlueskyMentionDiscovery } from '../src/mention-discovery.mjs';
 import { clubTopic } from '../src/club-topics.mjs';
+import { pilotClubPath } from '../src/club-address.mjs';
+import { clubPostKey } from '../src/club-threads.mjs';
 
 async function pilot(t, options = {}) {
   const store = openStore(':memory:');
@@ -40,6 +42,7 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
   let beforeCreate;
   let creates = 0;
   let invitation;
+  let handle = 'dev.example';
   const messages = [];
   const oauth = {
     hostScope: 'host scope', memberScope: 'member scope',
@@ -53,8 +56,9 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
       async callback() { return { state: browserId, session: { did: signedIn } }; },
     },
   };
-  const { origin } = await pilot(t, {
+  const { origin, store } = await pilot(t, {
     pilotTester: { did, handle: 'dev.example' },
+    clubHandleFor: async account => { assert.equal(account, did); return handle; },
     fetchImpl: async () => new Response(null, { status: 404 }),
     async hostedClubSpace({ authority, key }) {
       assert.equal(authority, did);
@@ -105,6 +109,7 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
   assert.match((await host.page(setup)).html, /Club name/);
   assert.equal((await host.post(setup, { title: 'Friday Watch' })).status, 503);
   assert.equal((await fetch(origin + club)).status, 404);
+  assert.equal((await fetch(origin + '/@dev.example/friday', { redirect: 'manual' })).status, 404);
   const waiting = Promise.withResolvers();
   const requested = Promise.withResolvers();
   beforeCreate = async () => {
@@ -130,6 +135,27 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
   assert.deepEqual(premiere, events.events[0]);
   assert.doesNotMatch((await host.page('/clubs/neuromancer')).html, /Friday Watch/);
   await host.page(club + '/appearance');
+  const alias = '/@dev.example/friday';
+  const extension = '/episodes/1?thread=2222222222223&message=2222222222224';
+  assert.equal((await host.post(club + '/alias', { slug: 'not a slug' })).status, 400);
+  assert.equal((await host.post(club + '/alias', { slug: 'Friday' })).status, 303);
+  assert.equal((await host.post(club + '/alias', { slug: 'friday' })).status, 303);
+  assert.ok((await host.page(club + '/appearance')).html.includes(`href="${alias}"`));
+  assert.equal((await host.page('/@DEV.EXAMPLE/FRIDAY' + extension, 'manual')).response.headers.get('location'), origin + club + extension);
+  assert.equal((await host.page(alias + '/oauth/callback?code=fixture', 'manual')).response.status, 404);
+  assert.equal((await host.post(alias + '/alias', { slug: 'other' })).status, 404);
+  assert.equal((await browser(origin).post(club + '/alias', { slug: 'other' })).status, 403);
+  store.claimClubAlias(pilotClubPath, '/@dev.example/reserved');
+  const conflict = await host.post(club + '/alias', { slug: 'reserved' });
+  assert.equal(conflict.status, 409);
+  assert.match(await conflict.text(), /Choose a different slug/);
+  assert.equal(store.clubForAlias('/@dev.example/reserved'), pilotClubPath);
+  handle = 'new.example';
+  assert.equal((await host.post(club + '/alias', { slug: 'friday' })).status, 303);
+  assert.equal(store.clubForAlias(alias), club);
+  assert.equal(store.clubForAlias('/@new.example/friday'), club);
+  assert.equal(store.claimClubAlias(pilotClubPath, alias), false);
+  assert.equal(store.claimClubAlias(pilotClubPath, '/@another.example/friday'), true);
   const rename = new FormData();
   rename.set('title', 'Friday Night Watch');
   rename.set('invitation', 'Watch and talk together.');
@@ -143,7 +169,7 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
   await host.page(club + '/kickoff');
   assert.equal((await host.post(club + '/post', { topic: 'kickoff', text: 'Welcome to Friday Watch.' })).status, 303);
   const guest = browser(origin);
-  assert.doesNotMatch((await guest.page(club + '/kickoff')).html, /Welcome to Friday Watch/);
+  assert.doesNotMatch((await guest.page(alias + '/kickoff')).html, /Welcome to Friday Watch/);
   assert.equal((await guest.post(club + '/login', { handle: 'dev.example', topic: 'kickoff' })).status, 303);
   assert.deepEqual(authorized, { account: 'dev.example', scope: 'member scope' });
   await guest.page(club + '/kickoff');
@@ -151,13 +177,16 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
   assert.deepEqual(authorized, { account: 'guest.example', scope: 'member scope' });
   signedIn = other;
   assert.equal((await guest.page(club + '/oauth/callback?state=test-state', 'manual')).response.headers.get('location'), club + '/kickoff');
-  assert.match((await guest.page(club + '/kickoff')).html, /Welcome to Friday Watch/);
+  assert.match((await guest.page(alias + '/kickoff')).html, /Welcome to Friday Watch/);
   assert.equal((await guest.post(club + '/post', { topic: 'kickoff', text: 'Glad to be here.' })).status, 303);
   assert.match((await host.page(club + '/kickoff')).html, /Glad to be here/);
   assert.equal((await host.post(club + '/member', { action: 'revoke', member: 'guest.example' })).status, 303);
   const revoked = (await guest.page(club + '/kickoff')).html;
   assert.match(revoked, /Invitation required/);
   assert.doesNotMatch(revoked, /Glad to be here|Welcome to Friday Watch/);
+  const revokedAlias = (await guest.page(alias + '/kickoff')).html;
+  assert.match(revokedAlias, /Invitation required/);
+  assert.doesNotMatch(revokedAlias, /Glad to be here|Welcome to Friday Watch/);
 });
 
 function browser(origin) {
@@ -312,16 +341,24 @@ test('TV Club public and preview hosts preserve the old OAuth client and publish
   const oldClient = { client_id: `https://media.example${path}/oauth-client-metadata.json` };
   const newClient = { client_id: `${clubOrigin}${path}/oauth-client-metadata.json` };
   const attempt = 'a'.repeat(64);
+  const oldTvAttempt = 'b'.repeat(64);
   const authority = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const message = { uri: `at:space/${authority}/test.example.club/neuromancer/${authority}/test.example.post/2222222222223`,
+    author: authority, text: 'A legacy media thread.', createdAt: '2026-12-05T23:00:00Z' };
   const { origin, store } = await pilot(t, {
     origin: 'https://media.example',
     clubOrigin, clubPreviewOrigin,
-    clubSpace: { authority, read: async () => ({ state: 'ready' }), oauth: {
+    fetchImpl: async () => new Response(null, { status: 404 }),
+    clubSpace: { authority, read: async (_, topic) => ({ state: 'ready', posts: topic ? [message] : undefined }), oauth: {
       clientMetadata: oldClient,
       matchesBrowserState: async (state, id) => state === 'old-state' && id === attempt,
       client: { callback: async () => ({ state: attempt, session: { did: authority } }) },
     } },
-    tvClubSpace: { oauth: { clientMetadata: newClient } },
+    tvClubSpace: { authority, read: async () => ({ state: 'ready' }), oauth: {
+      clientMetadata: newClient,
+      matchesBrowserState: async (state, id) => state === 'tv-state' && id === oldTvAttempt,
+      client: { callback: async () => ({ state: oldTvAttempt, session: { did: authority } }) },
+    } },
   });
   const atHost = (hostname, route, method = 'GET', cookie = '') => new Promise((resolve, reject) => {
     const req = request(origin + route, { method, headers: { Host: hostname, Cookie: cookie } }, response => {
@@ -329,32 +366,111 @@ test('TV Club public and preview hosts preserve the old OAuth client and publish
       let body = '';
       response.on('data', chunk => { body += chunk; });
       response.on('end', () => resolve({ status: response.statusCode, location: response.headers.location,
-        cookie: response.headers['set-cookie']?.[0].split(';')[0], body }));
+        cookie: response.headers['set-cookie']?.[0].split(';')[0], cors: response.headers['access-control-allow-origin'], body }));
       response.on('error', reject);
     });
     req.on('error', reject);
     req.end();
   });
   const invite = path + '/episodes/1?invite=true';
-  assert.equal((await atHost('media.example', invite, 'HEAD')).location, clubOrigin + invite);
+  const permanentEpisode = pilotClubPath + '/episodes/1';
+  const permanentInvite = permanentEpisode + '?invite=true';
+  assert.equal((await atHost('media.example', invite, 'HEAD')).location, clubOrigin + permanentInvite);
+  assert.equal((await atHost('media.example', permanentInvite)).location, clubOrigin + permanentInvite);
   assert.deepEqual(JSON.parse((await atHost('media.example', path + '/oauth-client-metadata.json')).body), oldClient);
   assert.deepEqual(JSON.parse((await atHost('tvclub.example', path + '/oauth-client-metadata.json')).body), newClient);
-  assert.equal((await atHost('tvclub.preview.example', invite)).location, clubOrigin + invite);
+  assert.equal((await atHost('tvclub.preview.example', invite)).location, clubOrigin + permanentInvite);
   assert.equal((await atHost('tvclub.preview.example', path + '/oauth/callback?code=fixture')).status, 404);
   assert.equal((await atHost('tvclub.preview.example', path + '/login', 'POST')).status, 404);
-  assert.equal((await atHost('tvclub.example', '/')).location, path);
-  const episode = await atHost('tvclub.example', invite);
+  const home = await atHost('tvclub.example', '/');
+  assert.equal(home.status, 200);
+  assert.match(home.body, /Watch together\./);
+  assert.ok(home.body.includes(`href="${pilotClubPath}">Open the pilot club`));
+  assert.ok(home.body.includes(`rel="canonical" href="${clubOrigin}/"`));
+  assert.equal(home.cookie, undefined);
+  assert.equal((await atHost('tvclub.example', '/tvclub-home.css')).status, 200);
+  assert.equal((await atHost('tvclub.preview.example', '/')).location, clubOrigin + '/');
+  assert.equal((await atHost('tvclub.example', invite)).location, clubOrigin + permanentInvite);
+  const episode = await atHost('tvclub.example', permanentInvite);
   assert.equal(episode.status, 200);
-  assert.ok(episode.body.includes(`rel="canonical" href="${clubOrigin}${path}/episodes/1"`));
+  assert.ok(episode.body.includes(`rel="canonical" href="${clubOrigin}${permanentEpisode}"`));
+  assert.match(episode.body, /data-resume-path="\/clubs\/neuromancer\/resume"/);
   assert.equal((await atHost('tvclub.example', '/shows')).location, 'https://media.example/shows');
-  assert.match((await atHost('tvclub.example', path + '/releases.ics')).body, /UID:neuromancer-release-1@media.example/);
+  assert.equal((await atHost('tvclub.example', path + '/releases.ics')).location, clubOrigin + pilotClubPath + '/releases.ics');
+  const calendar = await atHost('tvclub.example', pilotClubPath + '/releases.ics');
+  assert.match(calendar.body, /UID:neuromancer-release-1@media.example/);
+  assert.ok(calendar.body.replaceAll('\r\n ', '').includes(`URL:${clubOrigin}${permanentEpisode}`));
+  assert.equal(JSON.parse((await atHost('tvclub.example', permanentEpisode + '/event.json')).body).episodePage, clubOrigin + permanentEpisode);
+  for (const suffix of ['/events.json', '/episodes/1/event.json']) {
+    const legacyFeed = await atHost('tvclub.example', path + suffix);
+    assert.equal(legacyFeed.location, clubOrigin + pilotClubPath + suffix);
+    assert.equal(legacyFeed.cors, '*');
+    assert.equal((await atHost('tvclub.example', pilotClubPath + suffix)).cors, '*');
+  }
   store.set('club-browser', attempt, { id: attempt });
   const callback = await atHost('media.example', path + '/oauth/callback?state=old-state', 'GET', `media_club=${attempt}`);
   assert.equal(callback.status, 303);
   assert.equal(callback.location, path);
   const legacySession = await atHost('media.example', path, 'GET', callback.cookie);
   assert.equal(legacySession.status, 200);
-  assert.ok(legacySession.body.includes(`rel="canonical" href="${clubOrigin}${path}"`));
+  assert.ok(legacySession.body.includes(`rel="canonical" href="${clubOrigin}${pilotClubPath}"`));
+  const movedSession = await atHost('media.example', pilotClubPath, 'GET', callback.cookie);
+  assert.match(movedSession.body, /Manage the Space/);
+  store.set('club-browser', attempt, { id: attempt });
+  const standaloneCallback = await atHost('media.example', path + '/oauth/callback?state=old-state', 'GET', `media_tvclub=${attempt}`);
+  assert.equal(standaloneCallback.status, 303);
+  const key = clubPostKey(message.uri);
+  const legacyThread = await atHost('media.example', path + `/episodes/1?thread=${key}`, 'GET', callback.cookie);
+  assert.ok(legacyThread.body.includes(`href="${path}/episodes/1?thread=${key}&amp;message=${key}#message-${key}">Link to this message`));
+  assert.ok(legacyThread.body.includes(`value="${clubOrigin}${permanentEpisode}?thread=${key}&amp;message=${key}#message-${key}" readonly`));
+  store.set('tvclub-browser', attempt, { id: attempt, viewer: { did: authority } });
+  const bridged = await atHost('tvclub.example', path, 'GET', `media_club=${attempt}`);
+  assert.equal(bridged.location, clubOrigin + pilotClubPath);
+  assert.equal(bridged.cookie, `media_tvclub=${attempt}`);
+  assert.match((await atHost('tvclub.example', pilotClubPath, 'GET', bridged.cookie)).body, /Manage the Space/);
+  const fresh = await atHost('tvclub.example', pilotClubPath);
+  assert.equal((await atHost('tvclub.example', path, 'GET', `${fresh.cookie}; media_club=${attempt}`)).cookie, bridged.cookie);
+  const resumePath = path + '/resume';
+  const resume = await atHost('tvclub.example', resumePath, 'GET', `${fresh.cookie}; media_club=${attempt}`);
+  assert.equal(resume.status, 200);
+  assert.equal(resume.cookie, bridged.cookie);
+  assert.equal((await atHost('tvclub.example', resumePath, 'GET', fresh.cookie)).status, 204);
+  assert.equal((await atHost('tvclub.example', resumePath, 'GET', `${bridged.cookie}; media_club=${attempt}`)).status, 204);
+  store.set('tvclub-browser', oldTvAttempt, { id: oldTvAttempt, topic: 'episode-1' });
+  store.set('tvclub-browser', 'c'.repeat(64), { id: 'c'.repeat(64), hostLogin: false });
+  assert.equal((await atHost('tvclub.example', resumePath, 'GET', `media_tvclub=${'c'.repeat(64)}; media_club=${attempt}`)).status, 204);
+  const inFlight = await atHost('tvclub.example', path + '/oauth/callback?state=tv-state', 'GET', `media_club=${oldTvAttempt}; media_tvclub=${attempt}`);
+  assert.equal(inFlight.status, 303);
+  assert.ok(inFlight.cookie.startsWith('media_tvclub='));
+  assert.equal(inFlight.location, pilotClubPath + '/episodes/1');
+});
+
+test('a standalone club alias supports sign-in through the original OAuth callback', async t => {
+  const authority = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  let attempt;
+  const { origin, store } = await pilot(t, {
+    clubSpace: { authority, oauth: {
+      hostScope: 'host fixture scope',
+      matchesBrowserState: async (state, id) => state === 'standalone' && id === attempt,
+      client: {
+        async authorize(did, { state }) {
+          assert.equal(did, authority);
+          attempt = state;
+          return new URL('https://login.example/consent');
+        },
+        async callback() { return { state: attempt, session: { did: authority } }; },
+      },
+    } },
+  });
+  const alias = '/@host.example/club';
+  store.claimClubAlias(pilotClubPath, alias);
+  const host = browser(origin);
+  const { response } = await host.page(alias + '/episodes/1');
+  assert.equal(new URL(response.url).pathname, pilotClubPath + '/episodes/1');
+  assert.match(response.headers.get('set-cookie'), /Path=\/clubs;/);
+  assert.equal((await host.post(pilotClubPath + '/login', { as: 'host', topic: 'episode-1' })).status, 303);
+  const callback = await host.page('/clubs/neuromancer/oauth/callback?state=standalone', 'manual');
+  assert.equal(callback.response.headers.get('location'), pilotClubPath + '/episodes/1');
 });
 
 test('calendar events describe individual episodes and preserve the precision of the release evidence', async t => {
@@ -368,7 +484,7 @@ test('calendar events describe individual episodes and preserve the precision of
   assert.equal(new Set(premiere.map(entry => entry.uri)).size, 2);
   for (const [index, event] of premiere.entries()) {
     assert.equal(event.kind, 'availability');
-    assert.equal(event.episodePage, `${origin}/clubs/neuromancer/episodes/${index + 1}`);
+    assert.equal(event.episodePage, `${origin}${pilotClubPath}/episodes/${index + 1}`);
     assert.equal(event.episodeUri, null);
     assert.equal(event.record.$type, calendarType);
     assert.equal(event.record.rsvpExpected, false);
@@ -417,8 +533,10 @@ test('the OpenAPI episode schema covers canonical URLs and the event start basis
   const [schema, detail, resolved, club] = await Promise.all([
     get('/docs/tools/openapi.json'), get('/api/episodes/73-yards'),
     get('/api/resolve?' + new URLSearchParams({ url: `${origin}/episodes/73-yards` })),
-    get('/clubs/neuromancer/events.json'),
+    get(pilotClubPath + '/events.json'),
   ]);
+  assert.equal(schema.paths['/clubs/{id}/events.json'].get.parameters[0].schema.example, pilotClubPath.split('/').at(-1));
+  assert.ok(schema.paths['/clubs/neuromancer/events.json'].get.responses['308'].headers.Location);
   const { Episode, EpisodeEvent } = schema.components.schemas;
   const canonicalPath = '/shows/doctor-who-2023/episodes/73-yards';
   for (const { episode } of [detail, resolved]) {
@@ -636,7 +754,7 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.match(hostPage, /Space ready/);
   assert.match(hostResponse.headers.get('content-security-policy'), /img-src 'self' https:\/\/cdn\.bsky\.app\/img\/avatar\/plain\//);
   assert.match(hostPage, /<input[^>]+name="member"[^>]+data-actor-query/);
-  assert.ok(hostPage.includes(`value="${origin}${path}"`));
+  assert.ok(hostPage.includes(`value="${origin}${pilotClubPath}"`));
   const editorPath = path + '/appearance';
   assert.equal((await fan.page(editorPath)).response.status, 403);
   const editor = await otherBrowser.page(editorPath);
@@ -660,10 +778,11 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   const customized = (await guest.page(path)).html;
   assert.match(customized, /<h1 class="club-hero-title">A &lt;Neuromancer&gt; Watch Club<\/h1>/);
   assert.match(customized, /property="og:title" content="A &lt;Neuromancer&gt; Watch Club"/);
-  assert.ok(customized.includes(`rel="canonical" href="${origin}${path}"`));
+  assert.ok(customized.includes(`rel="canonical" href="${origin}${pilotClubPath}"`));
   assert.match(customized, /Watch an episode when you can/);
   assert.match(customized, /alt="Rail tracks over a rain-soaked city"/);
   const cover = /property="og:image" content="([^"]+)"/.exec(customized)[1];
+  assert.equal(new URL(cover).pathname, pilotClubPath + '/cover.jpg');
   const image = await fetch(cover);
   assert.match(image.headers.get('content-type'), /^image\/jpeg/);
   assert.equal(Buffer.from(await image.arrayBuffer()).subarray(0, 2).toString('hex'), 'ffd8');
@@ -693,7 +812,7 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.doesNotMatch(topic.html, /Apple TV release <time|All pre-premiere discussions/);
   const undatedCalendar = await fetch(`${origin}${path}/releases.ics`).then(response => response.text());
   assert.equal(undatedCalendar.match(/BEGIN:VEVENT/g)?.length, 9);
-  assert.ok(undatedCalendar.includes(`${path}/episodes/2\r\n`));
+  assert.ok(undatedCalendar.replaceAll('\r\n ', '').includes(`${pilotClubPath}/episodes/2\r\n`));
   assert.match(topic.html, /<summary>Start a thread<\/summary><form[^>]*>[\s\S]*?Keep book spoilers out\.[\s\S]*?aria-describedby="start-thread-spoilers"[\s\S]*?<\/form>/);
   assert.match(topic.html, /Oldest threads/);
   assert.match(topic.html, /Our original episode message/);

@@ -2,6 +2,7 @@ import { isStringFormat } from '@atproto/lex';
 import { clubPath, eventCollection } from './episode-events.mjs';
 import { mediaCollections, parsePublicRecordUri } from './record-contract.mjs';
 import { episodeSharePath } from './franchise-navigation.mjs';
+import { pilotClubPath } from './club-address.mjs';
 
 const subjectUri = input => parsePublicRecordUri(input, mediaCollections.episode);
 const dateTime = value => isStringFormat(value, 'datetime') && Number.isFinite(Date.parse(value));
@@ -49,8 +50,8 @@ export function projectEpisodeEvents(records, { catalog, catalogDid, bySubject, 
     } else if (!episodeRefs.length && hasSource && !hint.episodeUri) {
       const path = new URL(hint.episodePage).pathname;
       if (!uris.includes(hint.episodePage) && !uris.some(link => httpsUrl(link)?.pathname === path)) return [];
-      show = clubOrigin ? { ...club, path: new URL(club.path, clubOrigin).href } : club;
-      episode = { path: clubOrigin ? new URL(path, clubOrigin).href : path, name: `Episode ${path.split('/').at(-1)}` };
+      show = clubOrigin ? { ...club, path: new URL(pilotClubPath, clubOrigin).href } : club;
+      episode = { path: clubOrigin ? new URL(pilotClubPath + path.slice(clubPath.length), clubOrigin).href : path, name: `Episode ${path.split('/').at(-1)}` };
     } else {
       return [];
     }

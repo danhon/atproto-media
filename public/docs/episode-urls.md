@@ -33,15 +33,15 @@ Show pages use the canonical `/shows/{show}` URL for previews. The initial HTML 
 
 ## A TV club hostname
 
-The public Club address is `tvclub.verylittlegravitas.com`. Its experiment address redirects to it. The host account DID, Space AT URI, and schedule records stay linked to the same club. An invited member can follow an old invitation to the new host and sign in there. A legacy Club session can continue on the media host, while sign-in on the Club host uses that origin’s OAuth client. TV episode share pages stay on the media host.
+The public Club address is `tvclub.verylittlegravitas.com`. Its experiment address redirects to it. The homepage introduces TV Club and links to the Neuromancer pilot. An invitation opens the specific club or discussion. The host account DID, Space AT URI, and schedule records stay linked to the same club. A legacy Club session can continue on the media host, while sign-in on the Club host uses that origin’s OAuth client. TV episode share pages stay on the media host.
 
 ### Proposed club addresses
 
-Give each club a permanent `/clubs/{id}` address and give hosts a readable alias such as `/@danhon.com/neuromancer`. Use the permanent address for invitations, canonical links, and links to threads. A host can choose a slug for each club, for example `/@danhon.com/neuromancer-rewatch`. Another host can use `neuromancer` in their own namespace. The display name and the club’s media subjects can change independently of either address.
+Each club on the TV Club site has a permanent `/clubs/{id}` address. Hosts can add a readable alias in **Edit club page → Club links**. For example, the host of one club can add `/@danhon.com/neuromancer`, and another host can use the same `neuromancer` slug under their own handle. Use the permanent address for invitations, canonical links, and links to threads. The display name and the club’s media subjects can change independently of the address.
 
-Assign a new identifier per club and keep it when a host changes handles or hands off the club. Resolve every alias to a specific club ID. Keep old aliases pinned to the same club, including if a handle is later reassigned. If a requested alias is reserved, ask the host for a different slug. Apply the same visibility rules to both addresses and keep private club information out of public host pages and directories.
+An alias redirects to a specific club ID. Following an alias to an episode or thread keeps the destination and query string. TV Club verifies the host’s current Atmosphere handle when they add a slug and keeps every saved alias pinned to the original club, including if a handle is later reassigned. If the requested link is reserved for another club, choose a different slug. Discussion access still depends on the viewer’s invitation to the club’s Space.
 
-Keep `/clubs/neuromancer` working as a legacy address for the existing pilot. Before redirecting it to a permanent ID, verify old invitations and deep links, OAuth return paths, and calendar identities. The current host rehearsal already uses a separate ID-based address for its test club.
+The original `/clubs/neuromancer` and its discussion links redirect to the permanent pilot address on TV Club. Existing OAuth client metadata and callbacks keep their registered URLs. Calendar event UIDs and the Space address retain their original identities. The host rehearsal keeps its separate permanent address. [Open the Neuromancer pilot](https://tvclub.verylittlegravitas.com/clubs/c-bc5a907b49514fdaa3a1a2cb6a9f9b9a)
 
 ## Bluesky review intake
 
