@@ -5,12 +5,14 @@ The club follows Apple’s announced release calendar. Two episodes are schedule
 ## Joining and catching up
 
 1. Open the shared club link. The schedule, discussion titles, and Apple TV link are visible immediately. Download the calendar to follow the release dates.
-2. Give the host your Atmosphere account handle so they can grant access. Sign in on the club page with that account. Your account provider needs to support Spaces. A club invitation grants access to the club Space. Apple TV access is separate.
+2. Give the host your Atmosphere account handle so they can invite you to the Space. Use **Sign in** from the invitation with that account. If you already signed in to TV Club, choose **Allow club access** when that club first needs authorization. Your account provider needs to support Spaces. Apple TV access is separate.
 3. Pick the discussion for the episode you’ve watched. Episodes 1 and 2 have separate topics even though they arrive together. Within a topic, start a thread or reply to a specific message. Browse by **Recent replies** or **Oldest threads** and use the page links to catch up. The topic and each composer remind you to keep spoilers to that episode and earlier ones, and to keep book spoilers out.
 
 Before the premiere, start with [Introductions](/clubs/neuromancer/kickoff), [Teaser impressions](/clubs/neuromancer/teaser), and [Expectations](/clubs/neuromancer/expectations). Keep spoilers for the novel and episodes out of all three. Guests can see the topics and their spoiler guidance. Space members can read and write messages.
 
 The club works asynchronously. The main page highlights the current scheduled release and keeps earlier discussions reachable from the calendar. A member can use another compatible client after authorizing it to read the same Space. Spoiler boundaries are an app convention within the membership boundary. Any invited reader with the right scope can access the club's Space records. [Spaces model](https://atproto.com/guides/spaces)
+
+TV Club remembers your Atmosphere account across clubs in the same browser. You can host one club and join another as a member. If you need the account your host invited, open **Account** and sign out, then return to the invitation and sign in with that account. When you open a thread before signing in, TV Club returns you to that thread after authorization.
 
 ## Your club profile
 
@@ -20,11 +22,11 @@ The pilot stores club profile overrides and uploaded photos in the hosted app, k
 
 ## Host setup
 
-The operator configures `TV_CLUB_AUTHORITY_DID` with the DID of the host account. The public pilot uses Dan’s personal account, `danhon.com`. On the club page, choose **Host sign-in**, authorize the club with the configured account, then choose **Create or verify Space**. Once the page reports **Space ready**, find the guest’s account, choose **Invite member**, and send them the club link shown below the form. Guests sign in with the account you invited. Use **Revoke access** on the same form to remove access. [Neuromancer TV Club](/clubs/neuromancer)
+The operator configures `TV_CLUB_AUTHORITY_DID` with the DID of the host account. The public pilot uses Dan’s personal account, `danhon.com`. Sign in with that account, open **Manage club**, and allow Space management when prompted. Choose **Create or verify Space**. Once the Space is ready, find the guest’s account, choose **Invite member**, and send them the club link shown below the form. Guests sign in with the account you invited. Use **Revoke access** on the same form to remove access. [Neuromancer TV Club](/clubs/neuromancer)
 
 If a sign-in expires, return to the club page and start a fresh sign-in. Complete authorization in the browser that started it.
 
-Discussion and club profile access require an active host authorization on each club origin that serves members. If the host grant expires or the host signs out, use **Host sign-in** on that origin to restore access. The app pauses discussion reads and writes whenever it cannot confirm the invitation-only policy or the required access. The public schedule and calendar remain available.
+Discussion and club profile access require an active host authorization on each club origin that serves members. Signing out of the TV Club website ends your browser session. Club authorizations remain available to the app. If the host grant expires or is revoked at the account provider, open **Manage club** and authorize the Space again. The app pauses discussion reads and writes whenever it cannot confirm the invitation-only policy or the required access. The public schedule and calendar remain available.
 
 The sign-in and member controls search public Bluesky accounts as you type a name or handle. Exact ATProto handles and DIDs also work. The club verifies a handle before using it to grant or revoke access.
 
@@ -32,11 +34,11 @@ Check with two accounts on Spaces-capable PDSes. Confirm that the guest and a si
 
 ### Start a rehearsal club
 
-On the TV Club site, the designated test account can choose **Start a Neuromancer club**, sign in, and enter a public club name. **Create club** creates and verifies an invitation-only Space under that account and opens the new page. If creation is interrupted, return to **Start a Neuromancer club** to resume. After creation, use **Invite member** and copy the club link. Ask the invitee to sign in with the account you invited and reply in **Introductions**. Each rehearsal club has its own link, access, and conversations.
+On the TV Club site, the designated test account can choose **Start a Neuromancer club**, authorize Space setup, and enter a public club name. **Create club** creates and verifies an invitation-only Space under that account and opens the new page. If creation is interrupted, return to **Start a Neuromancer club** to resume. After creation, open **Manage club**, use **Invite member**, and copy the club link. Ask the invitee to sign in with the account you invited and reply in **Introductions**. Each rehearsal club has its own link, access, and conversations.
 
 ## Edit the club page
 
-After host sign-in, select **Edit club page**. Set your **Club name** and invitation, preview the changes, then choose **Publish changes**. The name is public and appears in link previews. You can rename the club and keep using the same link. Discussion messages still require an invitation and current Space access.
+Open **Manage club** and select **Edit club page**. Set your **Club name** and invitation, preview the changes, then choose **Publish changes**. The name is public and appears in link previews. You can rename the club and keep using the same link. Discussion messages still require an invitation and current Space access.
 
 In **Club links**, enter a slug such as `neuromancer-watch` and choose **Add club link**. TV Club checks your current Atmosphere handle and adds a readable link like `/@danhon.com/neuromancer-watch`. If another club already uses the link, pick a different slug. You can add a link under a new handle later, and earlier links still lead to the same club. Keep using the permanent club link from the invitation form when inviting members. [Club addresses](/docs/episode-urls#proposed-club-addresses)
 
@@ -50,4 +52,4 @@ The discussion keys are `kickoff`, `teaser`, `expectations`, and `episode-1` thr
 
 The pilot pages through up to 150 writer entries and up to 200 records per writer, across all club topics, and retains up to 2,000 matching posts for the selected order or thread. The app keeps a private index of known thread starter addresses so an authorized reader can reopen a thread directly, even when a broad history scan omits it. Inside a thread it can look up a bounded set of missing reply targets. It indicates when a read hits its limits, times out, or cannot reach a writer’s repo. Guest pages and calendar responses show the public schedule and discussion titles. Thread details require current Space access.
 
-The club uses a dedicated OAuth client for `neuromancer` and its post collection. Other club clients should likewise ask members for read and create permission scoped to this authority and Space key. Only the configured authority receives the create and update management permissions requested through the host sign-in. [Spaces read/write API](https://atproto.com/guides/spaces-data) · [OAuth Space permissions](https://atproto.com/guides/permission-requests#space-permissions)
+TV Club can authenticate an account with the identity-only `atproto` OAuth scope at `/account/oauth-client-metadata.json`. Each club has its own OAuth client and asks for read and create permissions scoped to that authority, Space key, and post collection. TV Club can complete both steps together when someone follows a club link while signed out. **Manage club** requests create and update management permissions for the configured authority. Other apps can use the same Atmosphere DID and Space address with their own grants. [AT Protocol OAuth](https://atproto.com/specs/oauth#authorization-scopes) · [Spaces read/write API](https://atproto.com/guides/spaces-data) · [OAuth Space permissions](https://atproto.com/guides/permission-requests#space-permissions)

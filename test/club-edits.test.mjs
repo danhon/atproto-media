@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -58,6 +58,24 @@ test('an appearance without a revision can be edited and gains a revision', asyn
   const saved = editor.get(namespace, club);
   assert.equal(saved.title, 'Revised club page');
   assert.ok(saved.revision);
+});
+
+test('cover processing cannot publish an edit after the host session ends', async t => {
+  const { editor, other } = stores(t);
+  const bytes = readFileSync(new URL('../public/docs/examples/compose.png', import.meta.url));
+  const file = new File([bytes], 'cover.png', { type: 'image/png' });
+  const inputs = form({ revision: '', title: 'New cover', invitation: 'Join us', coverMode: 'keep', alt: 'A fixture cover' });
+  editor.set('test-browser', 'host', { active: true });
+  const readImage = file.arrayBuffer.bind(file);
+  file.arrayBuffer = async () => {
+    const buffer = await readImage();
+    other.delete('test-browser', 'host');
+    return buffer;
+  };
+  const upload = { get: name => name === 'image' ? file : inputs.get(name) };
+  const result = await saveClubAppearance(editor, upload, club, () => Boolean(editor.get('test-browser', 'host')));
+  assert.equal(result.code, 403);
+  assert.equal(editor.get('club-appearance', club), undefined);
 });
 
 test('a club profile edit preserves another editor’s simultaneous update', async t => {

@@ -63,7 +63,7 @@ export async function normalizeClubImage(file, width, height) {
     .jpeg({ quality: 84 }).toBuffer();
 }
 
-export async function saveClubAppearance(store, form, path = clubPath) {
+export async function saveClubAppearance(store, form, path = clubPath, canWrite) {
   const stored = store.get(namespace, path);
   const current = stored ?? defaults;
   const revision = form.get('revision');
@@ -96,8 +96,12 @@ export async function saveClubAppearance(store, form, path = clubPath) {
     cover = { ...cover, alt };
   }
 
-  const saved = store.setIfRevision(namespace, path, stored ? revision : undefined, {
-    title, invitation, revision: randomUUID(), coverKind, cover,
-  });
-  return saved ? { code: 200 } : stale;
+  const save = () => {
+    if (canWrite && !canWrite()) return { code: 403, error: 'Club sign-in changed. Reopen the club and try again.' };
+    const saved = store.setIfRevision(namespace, path, stored ? revision : undefined, {
+      title, invitation, revision: randomUUID(), coverKind, cover,
+    });
+    return saved ? { code: 200 } : stale;
+  };
+  return canWrite ? store.transaction(save) : save();
 }

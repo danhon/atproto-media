@@ -59,6 +59,17 @@ export function openStore(path) {
       return insertAlias.run(alias, club).changes === 1 || readAlias.get(alias)?.club === club;
     },
     clubAliases(club) { return aliasesFor.all(club).map(row => row.alias); },
+    transaction(write) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const result = write();
+        db.exec('COMMIT');
+        return result;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
     close() { db.close(); },
   };
 }

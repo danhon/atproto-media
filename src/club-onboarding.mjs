@@ -15,9 +15,10 @@ export function hostedClubRoot(pathname) {
   return /^\/clubs\/c-[0-9a-f]{32}(?=\/|$)/.exec(pathname)?.[0];
 }
 
-export function renderClubSetup({ path, handle, signedIn, csrf, title, error }) {
+export function renderClubSetup({ path, handle, signedIn, csrf, title, error, accountMode, hasViewer, canCreate = signedIn, accountLink }) {
   const account = escapeHtml(handle);
-  const action = signedIn ? 'setup' : 'login';
+  const action = canCreate ? 'setup' : 'login';
+  const changeAccount = accountMode && hasViewer;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Start a Neuromancer club | TV Club</title><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
@@ -26,15 +27,19 @@ export function renderClubSetup({ path, handle, signedIn, csrf, title, error }) 
 <main class="shell catalog-body" id="main" tabindex="-1"><section class="results">
 <h1>Start a Neuromancer club</h1>
 ${error ? `<p class="ui-notice ui-notice--error" role="alert">${escapeHtml(error)}</p>` : ''}
-${signedIn ? `<p>You’re hosting with <strong>${account}</strong>. Your club name and schedule will be public. Invited members can read and post.</p>`
+${canCreate ? `<p>You’re hosting with <strong>${account}</strong>. Your club name and schedule will be public. Invited members can read and post.</p>`
+    : accountMode && signedIn ? '<p>Allow TV Club to create this Space so you can start the club.</p>'
+    : accountMode && hasViewer ? `<p>Switch to <strong>${account}</strong> to host the rehearsal club.</p>`
     : `<p>Sign in with the rehearsal Atmosphere account <strong>${account}</strong>. TV Club will ask for permission to create and manage your club’s Space.</p>`}
-<form class="club-form" method="post" action="${escapeHtml(path)}/${action}">
+${accountMode && hasViewer && !signedIn ? '' : `<form class="club-form" method="post" action="${escapeHtml(path)}/${action}">
   <input type="hidden" name="_csrf" value="${escapeHtml(csrf)}">
-  ${signedIn ? `<label class="ui-field">Club name <input class="ui-input" name="title" maxlength="80" value="${escapeHtml(title)}" required></label>
+  ${canCreate ? `<label class="ui-field">Club name <input class="ui-input" name="title" maxlength="80" value="${escapeHtml(title)}" required></label>
   <button class="ui-button" type="submit">Create club</button>`
+    : accountMode ? `<button class="ui-button" type="submit">${signedIn ? 'Allow Space setup' : 'Sign in'}</button>`
     : '<button class="ui-button" type="submit" name="as" value="host">Sign in to host</button>'}
-</form>
-${signedIn ? `<form class="club-form" method="post" action="${escapeHtml(path)}/logout">
+</form>`}
+${changeAccount ? `<p><a href="${escapeHtml(accountLink)}">${signedIn ? 'Your TV Club account' : 'Switch account'}</a></p>` : ''}
+${signedIn && !accountMode ? `<form class="club-form" method="post" action="${escapeHtml(path)}/logout">
   <input type="hidden" name="_csrf" value="${escapeHtml(csrf)}">
   <button class="ui-button ui-button--quiet" type="submit">Sign out</button>
 </form>` : ''}

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { once } from 'node:events';
 import { createServer, request } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { TokenRefreshError } from '@atproto/oauth-client-node';
 import { openStore } from '../src/store.mjs';
 import { createEpisodeServer } from '../src/server.mjs';
 import { buildBackfillRecords, resolveEpisodeLink } from '../src/media.mjs';
@@ -190,12 +191,23 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
 });
 
 function browser(origin) {
-  let cookie = '';
+  const cookies = new Map();
   let csrf;
+  const requestCookies = () => [...cookies].map(([name, value]) => `${name}=${value}`).join('; ');
+  const rememberCookies = response => {
+    for (const header of response.headers.getSetCookie()) {
+      const entry = header.split(';', 1)[0];
+      const separator = entry.indexOf('=');
+      const name = entry.slice(0, separator);
+      const value = entry.slice(separator + 1);
+      if (value) cookies.set(name, value);
+      else cookies.delete(name);
+    }
+  };
   return {
     async page(path = '/episodes/73-yards', redirect = 'follow') {
-      const response = await fetch(`${origin}${path}`, { headers: { cookie }, redirect });
-      if (response.headers.has('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0];
+      const response = await fetch(`${origin}${path}`, { headers: { cookie: requestCookies() }, redirect });
+      rememberCookies(response);
       const html = await response.text();
       csrf = /name="_csrf" value="([^"]+)"/.exec(html)?.[1] ?? csrf;
       return { response, html };
@@ -204,14 +216,297 @@ function browser(origin) {
       const data = form instanceof FormData ? form : new URLSearchParams({ _csrf: csrf, episode: '73-yards', ...form });
       if (form instanceof FormData) data.set('_csrf', csrf);
       const response = await fetch(`${origin}${path}`, {
-        method: 'POST', redirect: 'manual', headers: { cookie, origin },
+        method: 'POST', redirect: 'manual', headers: { cookie: requestCookies(), origin },
         body: data,
       });
-      if (response.headers.has('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0];
+      rememberCookies(response);
       return response;
     },
   };
 }
+
+test('one TV Club account can manage one club and join another with isolated grants', async t => {
+  const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const otherHost = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  const otherClub = '/clubs/c-' + 'b'.repeat(32);
+  const otherSpaceUri = `at:space/${otherHost}/com.verylittlegravitas.media.clubspace/second-club`;
+  const message = { uri: `${otherSpaceUri}/${otherHost}/com.verylittlegravitas.media.clubpost/2222222222223`,
+    author: otherHost, text: 'The second club’s private premiere notes', createdAt: '2026-12-06T01:00:00Z' };
+  const messageKey = clubPostKey(message.uri);
+  const discussion = otherClub + `/episodes/1?thread=${messageKey}&message=${messageKey}&sort=oldest&page=2`;
+  const checks = [];
+  let expectedScope;
+  let authorizedAccount;
+  let completesAs = did;
+  let member = true;
+  let managed = 0;
+  let commitCount = 0;
+  let beforeGrant;
+  let beforeAuthorize;
+  let setupDenials = 0;
+  const grants = new Map();
+  const oauth = name => {
+    const attempts = new Map();
+    const memberScope = `${name}:member`;
+    const hostScope = `${name}:host`;
+    return {
+      clientMetadata: { name }, memberScope, hostScope,
+      async clubGrant(viewer) { return grants.get(`${name}:${viewer}`); },
+      async matchesBrowserState(nonce, id) { return attempts.get(nonce)?.id === id; },
+      async completeClubCallback(params, { expectedDid, commit }) {
+        const nonce = params.get('state');
+        const attempt = attempts.get(nonce);
+        attempts.delete(nonce);
+        if (params.get('error') || (expectedDid && expectedDid !== completesAs)) throw new Error('Authorization incomplete');
+        const result = { state: attempt.id, session: { did: completesAs } };
+        await beforeGrant?.();
+        const accepted = commit(result, () => {
+          commitCount++;
+          const key = `${name}:${result.session.did}`;
+          const previous = grants.get(key);
+          grants.set(key, attempt.scope === hostScope ? 'host' : 'member');
+          return previous;
+        });
+        return accepted ? result : undefined;
+      },
+      client: {
+        identityResolver: { async resolve(handle) {
+          if (handle === 'missing.example') throw new Error('Identity resolution failed');
+          return { did: handle === 'viewer.example' ? did : otherHost };
+        } },
+        async authorize(account, { state, scope }) {
+          if (beforeAuthorize) await beforeAuthorize(name);
+          authorizedAccount = account;
+          expectedScope = scope;
+          attempts.set(name, { id: state, scope });
+          return new URL(`https://login.example/consent/${name}`);
+        },
+        async callback(params) {
+          const nonce = params.get('state');
+          const attempt = attempts.get(nonce);
+          attempts.delete(nonce);
+          if (attempt.scope !== 'atproto') grants.set(`${name}:${completesAs}`, attempt.scope === hostScope ? 'host' : 'member');
+          return { state: attempt.id, session: { did: completesAs } };
+        },
+      },
+    };
+  };
+  const clubAccountOAuth = oauth('account');
+  const hostOAuth = oauth('first');
+  const guestOAuth = oauth('second');
+  const rehearsalOAuth = oauth('rehearsal');
+  grants.set(`second:${otherHost}`, 'host');
+  const { origin, store } = await pilot(t, {
+    clubAccountOAuth,
+    pilotTester: { did, handle: 'viewer.example' },
+    clubHandleFor: async viewer => viewer === did ? 'viewer.example' : 'other.example',
+    fetchImpl: async () => new Response(null, { status: 404 }),
+    clubSpace: {
+      authority: did, oauth: hostOAuth, uri: `at:space/${did}/com.verylittlegravitas.media.clubspace/neuromancer`,
+      async read() { return { state: 'ready' }; },
+      async member(viewer) { assert.equal(viewer, did); managed++; },
+    },
+    async hostedClubSpace(club) {
+      if (club.authority === did) return { authority: did, oauth: rehearsalOAuth,
+        async create() {
+          if (!setupDenials++) throw new TokenRefreshError(did, 'Provider denied access');
+        },
+      };
+      assert.equal(club.path, otherClub);
+      return { authority: otherHost, oauth: guestOAuth, uri: otherSpaceUri,
+        async read(viewer, topic) {
+          checks.push([viewer, topic, member]);
+          return member ? { state: 'ready', posts: topic ? [message] : undefined } : { state: 'invitation' };
+        },
+      };
+    },
+  });
+  store.set('hosted-club', otherClub, { path: otherClub, title: 'Second club', key: 'second-club', authority: otherHost, status: 'ready' });
+  const user = browser(origin);
+  const signedOut = await user.page(pilotClubPath);
+  assert.match(signedOut.html, />Sign in<\/button>/);
+  assert.doesNotMatch(signedOut.html, /Host sign-in|Manage club/);
+  await user.page('/account');
+  const failedStart = await user.post('/account/login', { handle: 'missing.example', next: discussion });
+  assert.equal(failedStart.status, 400);
+  assert.ok((await failedStart.text()).includes('/account?' + new URLSearchParams({ next: discussion })));
+  assert.equal((await user.post('/account/login', { handle: 'viewer.example' })).status, 303);
+  assert.equal(authorizedAccount, did);
+  completesAs = otherHost;
+  assert.equal((await user.page('/account/oauth/callback?state=account', 'manual')).response.status, 400);
+  assert.doesNotMatch((await user.page('/account')).html, /@other\.example/);
+  completesAs = did;
+  assert.equal((await user.post('/account/login', { handle: 'viewer.example', next: '//outside.example/' })).status, 303);
+  assert.equal(expectedScope, 'atproto');
+  assert.equal((await user.page('/account/oauth/callback?state=account', 'manual')).response.headers.get('location'), '/');
+  assert.match((await user.page('/account')).html, /@viewer\.example/);
+
+  const home = await user.page(pilotClubPath);
+  assert.match(home.html, /Manage club/);
+  assert.doesNotMatch(home.html, /Manage the Space/);
+  assert.equal((await user.post(pilotClubPath + '/member', { action: 'invite', member: 'guest.example' })).status, 403);
+  assert.match((await user.page(pilotClubPath + '/manage')).html, /Allow Space management/);
+  assert.equal((await user.post(pilotClubPath + '/manage', {})).status, 303);
+  assert.equal(expectedScope, 'first:host');
+  assert.equal(authorizedAccount, did);
+  assert.equal((await user.page('/clubs/neuromancer/oauth/callback?state=first', 'manual')).response.headers.get('location'), pilotClubPath + '/manage');
+  assert.match((await user.page(pilotClubPath + '/manage')).html, /Manage the Space/);
+  assert.equal((await user.post(pilotClubPath + '/member', { action: 'invite', member: 'guest.example' })).status, 303);
+  assert.equal(managed, 1);
+
+  const needGrant = await user.page(discussion);
+  assert.match(needGrant.html, /Allow club access/);
+  assert.doesNotMatch(needGrant.html, /Host sign-in|Manage club|private premiere notes/);
+  assert.deepEqual(checks, []);
+  assert.equal((await user.page(otherClub + '/manage')).response.status, 403);
+  const context = { topic: 'episode-1', thread: messageKey, message: messageKey, sort: 'oldest', page: '2' };
+  assert.equal((await user.post(otherClub + '/login', { ...context, handle: 'other.example' })).status, 303);
+  assert.equal(expectedScope, 'second:member');
+  assert.equal(authorizedAccount, did);
+  completesAs = otherHost;
+  const wrongAccount = await user.page(otherClub + '/oauth/callback?state=second', 'manual');
+  assert.equal(wrongAccount.response.status, 400);
+  assert.ok(wrongAccount.html.includes(discussion.replaceAll('&', '&amp;') + '#message-' + messageKey));
+  assert.equal(grants.get(`second:${otherHost}`), 'host');
+  assert.match((await user.page('/account')).html, /@viewer\.example/);
+  completesAs = did;
+  await user.page(discussion);
+  const newerStarted = Promise.withResolvers();
+  const newerContinues = Promise.withResolvers();
+  const olderStarted = Promise.withResolvers();
+  const olderContinues = Promise.withResolvers();
+  const firstAuthorization = Promise.withResolvers();
+  const allowFirstAuthorization = Promise.withResolvers();
+  let secondClubStarts = 0;
+  beforeAuthorize = name => {
+    if (name !== 'second') return;
+    if (++secondClubStarts === 1) {
+      firstAuthorization.resolve();
+      return allowFirstAuthorization.promise;
+    }
+    newerStarted.resolve();
+    return newerContinues.promise;
+  };
+  beforeGrant = () => { olderStarted.resolve(); return olderContinues.promise; };
+  const olderStart = user.post(otherClub + '/login', context);
+  await firstAuthorization.promise;
+  const newerStart = user.post(otherClub + '/login', context);
+  await newerStarted.promise;
+  allowFirstAuthorization.resolve();
+  assert.equal((await olderStart).status, 303);
+  const olderCallback = user.page(otherClub + '/oauth/callback?state=second', 'manual');
+  await olderStarted.promise;
+  beforeGrant = undefined;
+  beforeAuthorize = undefined;
+  newerContinues.resolve();
+  assert.equal((await newerStart).status, 303);
+  const countBeforeNewer = commitCount;
+  assert.equal((await user.page(otherClub + '/oauth/callback?state=second', 'manual')).response.status, 303);
+  olderContinues.resolve();
+  assert.equal((await olderCallback).response.status, 400);
+  assert.equal(commitCount, countBeforeNewer + 1);
+
+  await user.page(discussion);
+  assert.equal((await user.post(otherClub + '/login', context)).status, 303);
+  const callback = await user.page(otherClub + '/oauth/callback?state=second', 'manual');
+  assert.equal(callback.response.headers.get('location'), discussion + '#message-' + messageKey);
+  assert.match((await user.page(discussion)).html, /private premiere notes/);
+  assert.deepEqual(checks.at(-1), [did, 'episode-1', true]);
+  assert.match((await user.page(pilotClubPath + '/manage')).html, /Manage the Space/);
+
+  member = false;
+  const revoked = (await user.page(discussion)).html;
+  assert.match(revoked, /Invitation required/);
+  assert.doesNotMatch(revoked, /private premiere notes/);
+  await user.page('/account');
+  assert.equal((await user.post('/account/logout', { next: discussion })).headers.get('location'), discussion);
+  assert.match((await user.page(discussion)).html, />Sign in<\/button>/);
+  assert.equal(grants.get(`first:${did}`), 'host');
+
+  // A signed-out visitor can sign in and authorize an invited club in the same flow.
+  member = true;
+  assert.equal((await user.post(otherClub + '/login', { ...context, handle: 'viewer.example' })).status, 303);
+  const declined = await user.page(otherClub + '/oauth/callback?state=second&error=access_denied', 'manual');
+  assert.equal(declined.response.headers.get('location'), discussion + '&notice=authorization-declined#message-' + messageKey);
+  assert.match((await user.page(declined.response.headers.get('location'))).html, /try again when you’re ready/);
+  assert.equal((await user.post(otherClub + '/login', { ...context, handle: 'viewer.example' })).status, 303);
+  assert.equal(authorizedAccount, did);
+  assert.equal(expectedScope, 'second:member');
+  assert.equal((await user.page(otherClub + '/oauth/callback?state=second', 'manual')).response.status, 303);
+  assert.match((await user.page('/account')).html, /@viewer\.example/);
+  assert.match((await user.page(discussion)).html, /private premiere notes/);
+
+  await user.page('/account');
+  await user.post('/account/logout', { next: pilotClubPath });
+  await user.page(pilotClubPath);
+  assert.equal((await user.post(pilotClubPath + '/login', { handle: 'viewer.example' })).status, 303);
+  assert.equal(expectedScope, 'atproto');
+  assert.equal(grants.get(`first:${did}`), 'host');
+  assert.equal((await user.page('/account/oauth/callback?state=account', 'manual')).response.headers.get('location'), pilotClubPath);
+  assert.match((await user.page(pilotClubPath + '/manage')).html, /Manage the Space/);
+
+  await user.page(discussion);
+  assert.equal((await user.post(otherClub + '/login', context)).status, 303);
+  const grantStarted = Promise.withResolvers();
+  const grantContinues = Promise.withResolvers();
+  beforeGrant = () => { grantStarted.resolve(); return grantContinues.promise; };
+  const countBeforeLogout = commitCount;
+  const pendingCallback = user.page(otherClub + '/oauth/callback?state=second', 'manual');
+  await grantStarted.promise;
+  await user.page('/account');
+  await user.post('/account/logout', { next: discussion });
+  grantContinues.resolve();
+  assert.equal((await pendingCallback).response.status, 400);
+  assert.equal(commitCount, countBeforeLogout);
+  assert.equal(grants.get(`second:${did}`), 'member');
+  beforeGrant = undefined;
+
+  grants.delete(`first:${did}`);
+  const hostDiscussion = pilotClubPath + discussion.slice(otherClub.length) + '#message-' + messageKey;
+  await user.page(hostDiscussion);
+  assert.equal((await user.post(pilotClubPath + '/login', { ...context, handle: 'viewer.example' })).status, 303);
+  assert.equal(expectedScope, 'atproto');
+  assert.equal((await user.page('/account/oauth/callback?state=account', 'manual')).response.headers.get('location'), hostDiscussion);
+  const manageLink = pilotClubPath + '/manage?' + new URLSearchParams({ next: hostDiscussion });
+  assert.ok((await user.page(hostDiscussion)).html.includes(`href="${manageLink}">Manage club`));
+  const management = await user.page(manageLink);
+  assert.match(management.html, /Back to discussion/);
+  assert.equal((await user.post(pilotClubPath + '/manage', { next: hostDiscussion })).status, 303);
+  assert.equal(expectedScope, 'first:host');
+  assert.equal((await user.page('/clubs/neuromancer/oauth/callback?state=first', 'manual')).response.headers.get('location'), hostDiscussion);
+
+  grants.set(`rehearsal:${did}`, 'host');
+  const setup = new URL((await user.page('/clubs/start')).response.url).pathname;
+  const rehearsalPath = setup.slice(0, -'/setup'.length);
+  const setupTitle = 'Name stays through consent';
+  const deniedSetup = await user.post(setup, { title: setupTitle });
+  assert.equal(deniedSetup.status, 403);
+  assert.match(await deniedSetup.text(), /Allow Space setup/);
+  assert.match((await user.page(setup)).html, /Allow Space setup/);
+  assert.equal((await user.post(rehearsalPath + '/login', {})).status, 303);
+  assert.equal(expectedScope, 'rehearsal:host');
+  assert.equal((await user.page(rehearsalPath + '/oauth/callback?state=rehearsal', 'manual')).response.headers.get('location'), setup);
+  assert.match((await user.page(setup)).html, /value="Name stays through consent"/);
+  assert.equal((await user.post(setup, { title: setupTitle })).headers.get('location'), rehearsalPath);
+
+  const legacySession = 'a'.repeat(64);
+  store.set('club-browser', legacySession, { id: legacySession, viewer: { did } });
+  const retiredAccount = 'b'.repeat(64);
+  const stale = await fetch(origin + '/clubs/neuromancer', { headers: { Cookie: `media_club=${legacySession}; tvclub_account=${retiredAccount}` } });
+  assert.doesNotMatch(await stale.text(), /Manage club/);
+  const anonymousCookie = stale.headers.getSetCookie().find(item => item.startsWith('tvclub_account=')).split(';', 1)[0];
+  assert.doesNotMatch(await (await fetch(origin + '/clubs/neuromancer', { headers: { Cookie: `media_club=${legacySession}; ${anonymousCookie}` } })).text(), /Manage club/);
+  const migrated = await fetch(origin + '/clubs/neuromancer', { headers: { Cookie: `media_club=${legacySession}` } });
+  assert.match(await migrated.text(), /Manage club/);
+  assert.ok(migrated.headers.getSetCookie().some(item => item.startsWith('tvclub_account=') && item.includes('Path=/;')));
+  const opening = await fetch(origin + pilotClubPath);
+  assert.match(await opening.text(), /data-resume-path="\/clubs\/neuromancer\/resume"/);
+  const wideCookie = opening.headers.getSetCookie().find(item => item.startsWith('tvclub_account=')).split(';', 1)[0];
+  const resumed = await fetch(origin + '/clubs/neuromancer/resume', { headers: { Cookie: `${wideCookie}; media_club=${legacySession}` } });
+  assert.equal(resumed.status, 200);
+  const resumedCookie = resumed.headers.getSetCookie().find(item => item.startsWith('tvclub_account=')).split(';', 1)[0];
+  assert.match(await (await fetch(origin + pilotClubPath + '/manage', { headers: { Cookie: resumedCookie } })).text(), /Manage the Space/);
+});
 
 test('pattern reference uses shared app styles and a local account picker fixture', async t => {
   const { origin } = await pilot(t, { docsOnly: true, fetchImpl: async () => assert.fail('fixture users stay local') });

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.38
+
+- Remember one Atmosphere account across TV Club and ask for Space access as each club needs it.
+- Put host authorization behind **Manage club** and keep discussion links and existing club OAuth callbacks working.
+
 ## 0.1.0-alpha.37
 
 - Give the Neuromancer pilot a permanent club address and let hosts add readable links under their verified Atmosphere handles.

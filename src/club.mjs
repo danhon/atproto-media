@@ -101,7 +101,7 @@ export function clubCalendar(origin, catalogDid, uidOrigin = origin, root = club
   return [...lines, 'END:VCALENDAR', ''].map(line => line.match(/.{1,74}/g)?.join('\r\n ') ?? '').join('\r\n');
 }
 
-function accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path }) {
+function accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path, accountMode }) {
   let heading;
   let message;
   let controls = '';
@@ -112,21 +112,27 @@ function accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, 
     heading = 'Join the discussion';
     message = 'Ask the host to invite your Atmosphere account, then sign in with that account.';
     controls = form('login', renderActorPicker({ id: 'club-account', name: 'handle', label: 'Atmosphere account', allowDid: true })
-      + button('Sign in to open the club discussion'));
-    if (!topic) controls += form('login', '<button class="ui-button ui-button--quiet" name="as" value="host">Host sign-in</button>');
+      + button(accountMode ? 'Sign in' : 'Sign in to open the club discussion'));
+    if (!topic && !accountMode) controls += form('login', '<button class="ui-button ui-button--quiet" name="as" value="host">Host sign-in</button>');
   } else {
     const labels = {
       setup: ['Set up the club Space', 'Create the invitation-only Space before you invite members.'],
+      authorize: host ? ['Club access', 'Open Manage club to set up access to your Space.']
+        : ['Allow club access', 'Let TV Club read and post in this Space with your signed-in account. The club still checks your invitation.'],
       ready: host ? ['Space ready', 'Your invitation-only Space is ready to use.']
         : ['Club access confirmed', 'Choose a discussion to read and post.'],
       invitation: ['Invitation required', 'Ask the host to invite the same account you used to sign in. Refresh this page after they grant access.'],
-      reauthorize: ['Renew club permissions', 'Sign out and sign back in to grant the club permission to access the Space.'],
+      reauthorize: ['Renew club permissions', accountMode ? 'Your provider needs to renew this club’s permissions.'
+        : 'Sign out and sign back in to grant the club permission to access the Space.'],
       unavailable: ['Club access unavailable', 'The app could not verify your Space access. Try again in a moment.'],
     };
     [heading, message] = labels[access?.state ?? 'unavailable'];
-    if (host && topic && access?.state !== 'ready') controls += `<a href="${path}#club-access">Go to host setup</a>`;
+    if (accountMode && !host && (access?.state === 'authorize' || access?.state === 'reauthorize')) {
+      controls += form('login', button(access.state === 'authorize' ? 'Allow club access' : 'Renew club access'));
+    }
+    if (host && topic && !accountMode && access?.state !== 'ready') controls += `<a href="${path}#club-access">Go to host setup</a>`;
     if (canEditProfile) controls += `<a href="${path}/profile">Edit club profile</a>`;
-    controls += form('logout', button('Sign out'));
+    if (!accountMode) controls += form('logout', button('Sign out'));
   }
   return `<section class="results club-access" id="club-access"><h2>${heading}</h2><p>${message}</p>${controls}</section>`;
 }
@@ -271,24 +277,31 @@ export function renderClubRelease(date, releases) {
     `<span><a href="${escape(path)}">${escape(label)}</a> <a class="club-event-link" href="${escape(eventPath)}" aria-label="ATProto event for ${escape(label)}">Event</a></span>`).join('')}</div></li>`;
 }
 
-export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, today = new Date().toISOString().slice(0, 10) }) {
+export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, managing, canManage = host, accountLink, manageLink, returnToDiscussion, today = new Date().toISOString().slice(0, 10) }) {
   const episodes = pilotEpisodes.map(episode => clubTopic(episode.key, path));
   const prePremiereTopics = pilotPrePremiereTopics.map(item => clubTopic(item.key, path));
   const canonical = shareOrigin + sharePath + (topic?.path.slice(path.length) ?? '');
-  const title = topic ? `${topic.label} · ${appearance.title}` : appearance.title;
+  const title = managing ? `Manage ${appearance.title}` : topic ? `${topic.label} · ${appearance.title}` : appearance.title;
   const inputs = `<input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="topic" value="${escape(topic?.key)}">`;
-  const threadInputs = threadQuery.thread ? `<input type="hidden" name="thread" value="${escape(threadQuery.thread)}"><input type="hidden" name="message" value="${escape(threadQuery.message)}">` : '';
+  const threadInputs = Object.entries(threadQuery).filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `<input type="hidden" name="${escape(key)}" value="${escape(value)}">`).join('');
   const form = (action, contents) => `<form class="club-form" method="post" action="${path}/${action}">${inputs}${action === 'login' ? threadInputs : ''}${contents}</form>`;
   const button = label => `<button class="ui-button" type="submit">${label}</button>`;
-  const account = accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path });
-  const readyToInvite = host && !topic && access?.state === 'ready';
-  const hostTools = host && !topic && access?.state !== 'reauthorize' ? `<section class="results"><h2>Manage the Space</h2>
+  const account = accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path, accountMode });
+  const showHostTools = canManage && !topic && (!accountMode || managing) && access?.state !== 'reauthorize';
+  const readyToInvite = showHostTools && access?.state === 'ready';
+  const hostTools = showHostTools ? `<section class="results"><h2>Manage the Space</h2>
     ${form('create', button('Create or verify Space'))}
     ${readyToInvite ? `<h3>Invite people</h3><p>Grant access first, then send them the club link.</p>
       ${form('member', `${renderActorPicker({ id: 'club-member', name: 'member', label: 'Member account', allowDid: true })}
         <button class="ui-button" name="action" value="invite">Invite member</button><button class="ui-button ui-button--quiet" name="action" value="revoke">Revoke access</button>`)}
       <label class="club-share">Club link <input class="ui-input" type="url" value="${escape(shareOrigin + sharePath)}" readonly></label>` : ''}
     </section>` : '';
+  const management = managing ? `<div class="shell catalog-body"><a href="${escape(returnToDiscussion ?? path)}">${returnToDiscussion ? 'Back to discussion' : 'Back to the club'}</a><h1>${escape(title)}</h1>
+    ${status ? `<p class="ui-notice" role="status">${escape(status)}</p>` : ''}
+    ${showHostTools ? `<p><a href="${path}/appearance">Edit club page</a></p>${hostTools}` : `<section class="results"><h2>Allow Space management</h2>
+    <p>Authorize TV Club to set up this Space and manage its invitations with your Atmosphere account.</p>
+    ${form('manage', `<input type="hidden" name="next" value="${escape(returnToDiscussion)}">${button('Allow Space management')}`)}</section>`}</div>` : '';
   const posts = access?.posts;
   const episodeTopic = isEpisodeTopic(topic);
   const spaceAddress = spaceUri ? `<details><summary>ATProto Space address</summary><code>${escape(spaceUri)}</code></details>` : '';
@@ -341,9 +354,10 @@ ${posts ? '<script src="/club-avatar.js" defer></script>' : ''}
 ${shareCover ? `<meta property="og:image" content="${escape(shareOrigin + shareCover.src)}"><meta property="og:image:alt" content="${escape(shareCover.alt)}">
 <meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1600"><meta property="og:image:height" content="900">` : ''}
 <meta name="twitter:card" content="${shareCover ? 'summary_large_image' : 'summary'}"></head><body${topic ? '' : ' class="club-landing"'}>
-<a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">Media Discussions</a></div></header>
+<a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">${accountMode ? 'TV Club' : 'Media Discussions'}</a>
+${accountMode && viewer ? `<nav aria-label="Club"><a href="${escape(accountLink)}">Account</a>${host && !managing ? `<a href="${escape(manageLink)}">Manage club</a>` : ''}</nav>` : ''}</div></header>
 <main id="main" tabindex="-1">
-${topic ? `<div class="intro"><div class="shell">
+${managing ? management : `${topic ? `<div class="intro"><div class="shell">
   <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="${path}">${escape(appearance.title)}</a></nav>
   <h1>${escape(topic.label)}</h1>
   ${topic.date ? `<p>Apple TV release <time datetime="${topic.date}">${dateText(topic.date)}</time></p>` : ''}
@@ -351,6 +365,6 @@ ${topic ? `<div class="intro"><div class="shell">
 </div></div>` : hero}
 <div class="shell catalog-body">
 ${status ? `<p class="ui-notice" role="status">${escape(status)}</p>` : ''}
-${!topic ? `<nav class="club-links club-page-links" aria-label="Club resources"><a href="${neuromancerWatch}">Open on Apple TV</a><a href="/events?show=neuromancer">Release calendar</a><a href="${path}/releases.ics">Download calendar</a><a href="${path}/events.json">ATProto events</a>${startClub ? `<a href="${startClub}">Start a Neuromancer club</a>` : ''}${host ? `<a href="${path}/appearance">Edit club page</a>` : ''}</nav>` : ''}
-${topic ? `${spoilers}${discussion}${account}` : `${startingPoint}${account}${hostTools}${schedule}${current ? kickoff : ''}`}</div></main></body></html>`;
+${!topic ? `<nav class="club-links club-page-links" aria-label="Club resources"><a href="${neuromancerWatch}">Open on Apple TV</a><a href="/events?show=neuromancer">Release calendar</a><a href="${path}/releases.ics">Download calendar</a><a href="${path}/events.json">ATProto events</a>${startClub ? `<a href="${startClub}">Start a Neuromancer club</a>` : ''}${host && !accountMode ? `<a href="${path}/appearance">Edit club page</a>` : ''}</nav>` : ''}
+${topic ? `${spoilers}${discussion}${account}` : `${startingPoint}${account}${hostTools}${schedule}${current ? kickoff : ''}`}</div>`}</main></body></html>`;
 }

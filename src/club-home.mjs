@@ -5,7 +5,7 @@ const opening = clubEpisodeTopics[0].date;
 const openingDay = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(opening));
 const description = 'Start a TV club with your friends. Watch on your own time and catch up in episode-by-episode discussions.';
 
-export function renderClubHome({ origin, mediaOrigin, pilotPath, startPath }) {
+export function renderClubHome({ origin, mediaOrigin, pilotPath, startPath, accountMode, signedIn }) {
   const guide = escape(new URL('/docs/club', mediaOrigin).href);
   const canonical = escape(new URL('/', origin).href);
   return `<!doctype html>
@@ -17,7 +17,7 @@ export function renderClubHome({ origin, mediaOrigin, pilotPath, startPath }) {
 </head><body class="tv-home">
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header"><div class="site-bar shell"><a class="site-name" href="/">TV Club</a>
-<nav aria-label="Site"><a href="${escape(new URL('/shows', mediaOrigin).href)}">Shows</a><a href="${guide}">How it works</a></nav></div></header>
+<nav aria-label="Site"><a href="${escape(new URL('/shows', mediaOrigin).href)}">Shows</a><a href="${guide}">How it works</a>${accountMode ? `<a href="/account">${signedIn ? 'Account' : 'Sign in'}</a>` : ''}</nav></div></header>
 <main id="main" class="shell" tabindex="-1">
   <div class="tv-home-layout">
     <section class="tv-home-intro" aria-labelledby="tv-home-heading">

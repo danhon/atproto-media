@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { JoseKey } from '@atproto/oauth-client-node';
+import { JoseKey, NodeOAuthClient } from '@atproto/oauth-client-node';
 import { XrpcResponseError } from '@atproto/lex';
 import { memberspace } from '@atproto/lex-space';
 import { buildAtproto, WATCH_COLLECTION, WATCH_SPACE } from '../src/atproto.mjs';
@@ -85,6 +85,148 @@ test('a hosted club OAuth client is restricted to its Space and uses separate ca
   }
   store.set('club-oauth-state', 'other-club-nonce', { appState: 'browser-id' });
   assert.equal(await at.matchesBrowserState('other-club-nonce', 'browser-id'), false);
+});
+
+test('TV Club account sign-in has its own identity-only OAuth client and callback state', async t => {
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const key = await JoseKey.generate(['ES256'], 'test-key');
+  const origin = 'https://tvclub.example.com';
+  const settings = { origin, privateJwk: JSON.stringify(key.privateJwk), store };
+  const account = await buildAtproto({ ...settings, clubAccount: true });
+  const club = await buildAtproto({ ...settings, clubAuthority: TEST_DID, separateClubOrigin: true });
+  assert.equal(account.clientMetadata.client_id, `${origin}/account/oauth-client-metadata.json`);
+  assert.equal(account.clientMetadata.client_name, 'TV Club');
+  assert.deepEqual(account.clientMetadata.redirect_uris, [`${origin}/account/oauth/callback`]);
+  assert.equal(account.clientMetadata.scope, 'atproto');
+  assert.equal(account.scope, 'atproto');
+  assert.equal(account.memberScope, null);
+  assert.equal(account.hostScope, null);
+  store.set('tvclub-account-oauth-state', 'account-nonce', { appState: 'browser-id' });
+  store.set('tvclub-oauth-state', 'club-nonce', { appState: 'browser-id' });
+  assert.equal(await account.matchesBrowserState('account-nonce', 'browser-id'), true);
+  assert.equal(await account.matchesBrowserState('club-nonce', 'browser-id'), false);
+  assert.equal(await club.matchesBrowserState('account-nonce', 'browser-id'), false);
+
+  store.set('tvclub-account-oauth-session', TEST_DID, { tokenSet: { sub: TEST_DID, scope: 'atproto' } });
+  assert.equal(await club.clubGrant(TEST_DID), undefined);
+});
+
+test('TV Club identity exchanges revoke their temporary credentials without writing them to SQLite', async t => {
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const key = await JoseKey.generate(['ES256'], 'test-key');
+  const account = await buildAtproto({ origin: 'https://tvclub.example.com', privateJwk: JSON.stringify(key.privateJwk),
+    store, clubAccount: true });
+  const otherDid = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  const revoked = [];
+  const credential = did => ({ dpopKey: key, tokenSet: { sub: did, scope: 'atproto', access_token: `access-${did}` } });
+  t.mock.method(NodeOAuthClient.prototype, 'callback', async function(params) {
+    const did = params.get('did');
+    assert.equal(await this.sessionGetter.getStored(did), undefined);
+    await this.sessionGetter.setStored(did, credential(did));
+    return { state: 'browser', session: { did, signOut: async () => {
+      const stored = await this.sessionGetter.getStored(did);
+      if (stored?.tokenSet.access_token === `access-${did}`) revoked.push(did);
+      await this.sessionGetter.delStored(did);
+    } } };
+  });
+
+  // Direct base-client storage is also memory-only. Its session is invisible to callbacks.
+  await account.client.sessionGetter.setStored(TEST_DID, credential(TEST_DID));
+  for (const did of [TEST_DID, otherDid, TEST_DID]) {
+    assert.deepEqual(await account.completeAccountCallback(new URLSearchParams({ did })), { state: 'browser', did });
+    assert.equal(store.get('tvclub-account-oauth-session', did), undefined);
+  }
+  assert.deepEqual(revoked, [TEST_DID, otherDid, TEST_DID]);
+});
+
+test('TV Club classifies the stored grant for the exact club and actor', async t => {
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const key = await JoseKey.generate(['ES256'], 'test-key');
+  const member = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  const clubKey = 'club-12345678901234567890123456789012';
+  const namespace = `hosted-club-oauth:${clubKey}-session`;
+  const club = await buildAtproto({ origin: 'https://tvclub.example.com', privateJwk: JSON.stringify(key.privateJwk),
+    store, clubAuthority: TEST_DID, hostedClub: { path: '/clubs/c-12345678901234567890123456789012', key: clubKey } });
+  const save = (did, scope, sub = did) => store.set(namespace, did, { tokenSet: { sub, scope } });
+  const hostScope = `space:${clubSpaceType}?manage=update&action=create&authority=self&skey=${clubKey}&manage=create&collection=${clubPostCollection}&action=read atproto`;
+
+  assert.equal(typeof club.clubGrant, 'function');
+  assert.equal(await club.clubGrant(member), undefined);
+  save(TEST_DID, hostScope);
+  save(member, club.memberScope);
+  assert.equal(await club.clubGrant(TEST_DID), 'host');
+  assert.equal(await club.clubGrant(member), 'member');
+
+  for (const wrongScope of ['atproto', club.memberScope.replace(clubKey, 'another-club'),
+    club.memberScope.replace(clubPostCollection, WATCH_COLLECTION), club.memberScope.replace(TEST_DID.replaceAll(':', '%3A'), 'self'),
+    club.memberScope.replace('&action=create', ''), `${club.memberScope}&skey=other`]) {
+    save(member, wrongScope);
+    assert.equal(await club.clubGrant(member), undefined, wrongScope);
+  }
+  save(member, club.memberScope, TEST_DID);
+  assert.equal(await club.clubGrant(member), undefined);
+  save(member, hostScope);
+  assert.equal(await club.clubGrant(member), undefined);
+  save(TEST_DID, hostScope.replace('&manage=create', ''));
+  assert.equal(await club.clubGrant(TEST_DID), 'member');
+
+  store.delete(namespace, TEST_DID);
+  assert.equal(await club.clubGrant(TEST_DID), undefined);
+});
+
+test('a club OAuth callback stages its token until the browser commit accepts it', async t => {
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const key = await JoseKey.generate(['ES256'], 'test-key');
+  const club = await buildAtproto({ origin: 'https://tvclub.example.com', privateJwk: JSON.stringify(key.privateJwk),
+    store, clubAuthority: TEST_DID, separateClubOrigin: true });
+  const namespace = 'tvclub-oauth-session';
+  const previous = { dpopJwk: key.privateJwk, tokenSet: { sub: TEST_DID, scope: club.hostScope, access_token: 'prior' } };
+  store.set(namespace, TEST_DID, previous);
+
+  const revoked = [];
+  const oldTokenCleanedUp = Promise.withResolvers();
+  t.mock.method(NodeOAuthClient.prototype, 'revoke', async function(did) {
+    const stored = await this.sessionGetter.getStored(did);
+    if (!stored) return;
+    revoked.push(stored.tokenSet.access_token);
+    await this.sessionGetter.delStored(did);
+    if (stored.tokenSet.access_token === 'prior') oldTokenCleanedUp.resolve();
+  });
+  t.mock.method(NodeOAuthClient.prototype, 'callback', async function(params) {
+    const token = params.get('token');
+    // Model the SDK callback's unconditional pre-install revocation.
+    await this.revoke(TEST_DID);
+    assert.deepEqual(store.get(namespace, TEST_DID), previous);
+    await this.sessionGetter.setStored(TEST_DID, { dpopKey: key, tokenSet: {
+      sub: TEST_DID, scope: token === 'under-scoped' ? club.memberScope : club.hostScope, access_token: token,
+    } });
+    return { state: 'browser', session: { did: TEST_DID, signOut: () => this.revoke(TEST_DID) } };
+  });
+  const complete = (token, commit) => club.completeClubCallback(new URLSearchParams({ token }), {
+    expectedDid: TEST_DID, intent: 'host', commit,
+  });
+
+  assert.equal(await complete('refused', () => undefined), undefined);
+  assert.deepEqual(store.get(namespace, TEST_DID), previous);
+  assert.equal(await club.completeClubCallback(new URLSearchParams({ token: 'legacy-refused' }), {
+    intent: 'member', commit: () => undefined,
+  }), undefined);
+  assert.deepEqual(store.get(namespace, TEST_DID), previous);
+  await assert.rejects(complete('under-scoped', () => assert.fail('under-scoped grants must never be committed')), /permissions/i);
+  assert.deepEqual(store.get(namespace, TEST_DID), previous);
+  const result = await complete('accepted', (candidate, install) => {
+    assert.equal(candidate.state, 'browser');
+    assert.deepEqual(store.get(namespace, TEST_DID), previous);
+    return { previous: install() };
+  });
+  assert.equal(result.session.did, TEST_DID);
+  assert.equal(store.get(namespace, TEST_DID).tokenSet.access_token, 'accepted');
+  await oldTokenCleanedUp.promise;
+  assert.deepEqual(revoked, ['refused', 'legacy-refused', 'under-scoped', 'prior']);
 });
 
 test('club Space requires current access before displaying topic records or writing', async () => {
