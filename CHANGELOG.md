@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.36
+
+- Test and document the draft franchise collections with Battlestar Galactica, Detective Conan, Power Rangers, and The Simpsons.
+- Document the proposed permanent club addresses and host-scoped aliases.
+
 ## 0.1.0-alpha.35
 
 - Let the designated test account create, name, and share a separate invitation-only Neuromancer club.

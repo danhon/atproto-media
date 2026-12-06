@@ -33,6 +33,62 @@ YTV’s original *Moonlight Sonata Murder Case* is #11. Crunchyroll’s two-part
 
 *Children of Mars* belongs to *Short Treks* and appears as a bonus on the *Picard* Season 1 Blu-ray. *The Good, the Bart, and the Loki* can appear in both Simpsons and Marvel collections. Hasbro describes *Dino Fury* as the 28th Power Rangers season and credits *Ryusoulger* as its source. The original and reimagined *Battlestar Galactica* can share a franchise with distinct production identities. The *73 Yards* novelisation is a related work with its own formats. Start with navigation and source evidence. Add attributable collection, package, and adaptation relationships when other publishers need to author or exchange these links. Require evidence and an independent use case for genuine multiple primary series memberships before considering a replacement episode contract. Verify that collection membership, adaptation, and continuity each retain their own meaning when exported. [Star Trek package](https://www.startrek.com/news/star-trek-picards-debut-season-hits-bluray) · [Disney+ crossover](https://press.disneyplus.com/news/loki-simpsons-short-premieres-july-7) · [Hasbro adaptation](https://newsroom.hasbro.com/news-releases/news-release-details/power-rangers-dino-fury-premieres-feb-20th-nickelodeon) · [Paramount+ franchise guide](https://www.paramountplus.com/sneak-peak/how-to-watch-battlestar-galactica-on-paramount-plus/) · [Doctor Who novelisation](https://www.doctorwho.tv/news-and-features/read-an-exclusive-extract-from-the-73-yards-novelisation)
 
+## Worked franchise fixtures
+
+These examples exercise the draft `com.verylittlegravitas.media.collection` and `collectionMember` Lexicons against the television backfill. A curator publishes a collection and one membership record per occurrence. The membership points to the existing media AT URI and may assign it a display `position`. These examples use fixture DIDs. [Candidate contract and tests](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/franchise-collections.md)
+
+### Battlestar Galactica
+
+Put the 1978 show and a reimagined collection under the franchise. In the reimagined collection, include the 2003 miniseries, the 2004 series, and a viewing order for the ten *Blood & Chrome* web installments. Each production keeps its own Season 1 where present. The web parts keep their prequel `seriesUri` and have no `seasonUri` in this catalog. A reference to the standalone TV recut returns `unsupported` in the candidate reader. An addressable film or edition and a typed relationship to the web parts would let a reader show both releases accurately. [Release research](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/fixture-battlestar-galactica.md)
+
+```json
+{
+  "$type": "com.verylittlegravitas.media.collectionMember",
+  "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/battlestar-reimagined",
+  "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.series/battlestar-galactica-2003-miniseries",
+  "position": 0
+}
+```
+
+### Detective Conan / Case Closed
+
+Group the 1996 *Moonlight Sonata Murder Case* with a nested collection for the two 2021 remake episodes. Expanding the story yields three distinct addresses in order, with original episode numbers 11, 1000, and 1001. All three point to the same series and have no assigned season. The nested collection preserves the two-part grouping. A reader would still need a typed remake relationship to explain the link between versions. In a separate example, YTV’s `#R172` is a remaster of episode 829. Keep both YTV archive links as evidence until a contract can express that edition and later airing. [YTV and regional numbering research](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/fixture-conan-and-simpsons.md)
+
+```json
+{
+  "$type": "com.verylittlegravitas.media.collectionMember",
+  "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/moonlight-sonata-2021",
+  "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.episode/detective-conan-ytv-k20210306",
+  "position": 0
+}
+```
+
+### Power Rangers and Super Sentai
+
+Keep *Dino Fury* in Power Rangers and *Kishiryu Sentai Ryusoulger* in Super Sentai. Put both local Season 1 records in a comparison watch list. Hasbro’s franchise-wide Season 28 is a scoped source label. A collection position controls only the order of this watch list. A typed adaptation claim would let other readers discover the relationship and its source. Likewise, put *Once & Always* in an anniversary collection while keeping the special’s original *Mighty Morphin Power Rangers* series reference and absent episode and season numbers. [Adaptation and reunion research](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/fixture-power-rangers.md)
+
+```json
+{
+  "$type": "com.verylittlegravitas.media.collectionMember",
+  "collectionUri": "at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/com.verylittlegravitas.media.collection/dino-fury-source-viewing",
+  "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.season/power-rangers-dino-fury-season-1",
+  "position": 0
+}
+```
+
+### The Simpsons
+
+Put *Treehouse of Horror XXXV* and *Simpsons Wicked This Way Comes* in the same horror anthology. They remain Season 36 episodes 5 and 7. A separate curator can add *The Good, the Bart, and the Loki* to Marvel crossovers while a Simpsons curator lists it under shorts. Both membership records use the same seasonless episode AT URI. Removing the Simpsons occurrence still leaves the Marvel link. Individual sketches within an anthology would need their own address and a part relationship to support sketch-level discussion. [Anthology and crossover research](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/research/fixture-conan-and-simpsons.md)
+
+```json
+{
+  "$type": "com.verylittlegravitas.media.collectionMember",
+  "collectionUri": "at://did:plc:cccccccccccccccccccccccc/com.verylittlegravitas.media.collection/marvel-crossovers",
+  "memberUri": "at://did:plc:bbbbbbbbbbbbbbbbbbbbbbbb/com.verylittlegravitas.media.episode/the-simpsons-disney-plus-3ffb8049-a23a-4251-b0f6-8a70386919e2",
+  "position": 0
+}
+```
+
 ## Release precision and independent calendars
 
 *73 Yards* has a timed BBC One broadcast and a separate Disney+ U.S. release. Apple announced calendar days for *Neuromancer*. Some independent calendar apps require `startsAt`, so the pilot labels midnight Eastern as an inferred start for those streaming premieres and keeps the announced day in its date-only feed. This is an early candidate for a shared release-event extension or companion record if independent readers need to filter inferred and reported times by provider and market without parsing prose. Keep the episode and event addresses, market, source, and supplied precision. Test that reported times, inferred times, and unknown dates stay distinct in export. [Published event behavior](/docs/events) · [Disney+ release listing](https://press.disneyplus.com/news/next-on-disney-plus-may-2024)

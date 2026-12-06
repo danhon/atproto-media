@@ -35,6 +35,14 @@ Show pages use the canonical `/shows/{show}` URL for previews. The initial HTML 
 
 The public Club address is `tvclub.verylittlegravitas.com`. Its experiment address redirects to it. The host account DID, Space AT URI, and schedule records stay linked to the same club. An invited member can follow an old invitation to the new host and sign in there. A legacy Club session can continue on the media host, while sign-in on the Club host uses that origin’s OAuth client. TV episode share pages stay on the media host.
 
+### Proposed club addresses
+
+Give each club a permanent `/clubs/{id}` address and give hosts a readable alias such as `/@danhon.com/neuromancer`. Use the permanent address for invitations, canonical links, and links to threads. A host can choose a slug for each club, for example `/@danhon.com/neuromancer-rewatch`. Another host can use `neuromancer` in their own namespace. The display name and the club’s media subjects can change independently of either address.
+
+Assign a new identifier per club and keep it when a host changes handles or hands off the club. Resolve every alias to a specific club ID. Keep old aliases pinned to the same club, including if a handle is later reassigned. If a requested alias is reserved, ask the host for a different slug. Apply the same visibility rules to both addresses and keep private club information out of public host pages and directories.
+
+Keep `/clubs/neuromancer` working as a legacy address for the existing pilot. Before redirecting it to a permanent ID, verify old invitations and deep links, OAuth return paths, and calendar identities. The current host rehearsal already uses a separate ID-based address for its test club.
+
 ## Bluesky review intake
 
 When a moderator opens an episode, Media Discussions checks Constellation for posts that link to its canonical page, registered share aliases, or selected trusted provider URLs. It validates each candidate against the current, anonymous Bluesky AppView and the episode resolver, then adds eligible posts as pending. A curator still lists entries. The source is rechecked when a moderator views the pending queue, when they approve a link, and when a guest reads the directory. A removed entry stays removed. Manual submission covers misses or index interruptions. [Constellation](https://constellation.microcosm.blue/) · [Directory visibility decision](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/docs/adr/0002-directory-entries-preserve-source-visibility.md)

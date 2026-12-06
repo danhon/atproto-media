@@ -17,11 +17,12 @@ const guideEdge = key => uri(guide, 'collectionMember', key);
 const memberType = mediaNamespace + '.collectionMember';
 const catalogOptions = { catalogDid, publicOrigin: origin };
 
-function records() {
+function records(...extraBackfills) {
   const published = [
     ...buildCatalogRecords(catalogOptions),
     ...buildBackfillRecords('doctor-who', catalogOptions),
     ...buildBackfillRecords('star-trek', catalogOptions),
+    ...extraBackfills.flatMap(name => buildBackfillRecords(name, catalogOptions)),
   ];
   return new Map([
     ...published.map(({ collection, rkey, record }) => ['at://' + catalogDid + '/' + collection + '/' + rkey, record]),
@@ -33,6 +34,13 @@ function putEdge(snapshot, key, collectionUri, memberUri, fields = {}, did = gui
   const edgeUri = uri(did, 'collectionMember', key);
   snapshot.set(edgeUri, { $type: memberType, collectionUri, memberUri, ...fields });
   return edgeUri;
+}
+
+function putCollection(snapshot, key, kind, title, members, did = guide) {
+  const root = uri(did, 'collection', key);
+  snapshot.set(root, { $type: mediaNamespace + '.collection', kind, title });
+  members.forEach((member, position) => putEdge(snapshot, `${key}-${position}`, root, member, { position }, did));
+  return root;
 }
 
 test('candidate collection Lexicons validate sample records and leave the publication manifest at four schemas', () => {
@@ -86,6 +94,107 @@ test('Marvel phases use season subjects while viewing orders retain repeated occ
   const timeline = graph.expand(uri(other, 'collection', 'marvel-timeline')).occurrences;
   assert.deepEqual(timeline.map(entry => entry.memberUri), [first, second, first]);
   assert.notDeepEqual(timeline[0].edgePath, timeline[2].edgePath);
+});
+
+test('Battlestar Galactica keeps separate runs and distinguishes web installments from the recut', () => {
+  const snapshot = records('television-fixtures');
+  const productions = ['battlestar-galactica-1978', 'battlestar-galactica-2003-miniseries', 'battlestar-galactica-2004'];
+  const [original, miniseries, reboot] = productions.map(key => uri(catalogDid, 'series', key));
+  const prequel = uri(catalogDid, 'series', 'battlestar-galactica-blood-and-chrome');
+  const parts = [...snapshot].filter(([, record]) => record.seriesUri === prequel && record.$type === mediaNamespace + '.episode')
+    .sort(([, left], [, right]) => left.episodeNumber - right.episodeNumber);
+  const installments = parts.map(([address]) => address);
+  assert.deepEqual(parts.map(([, record]) => record.episodeNumber), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.ok(parts.every(([, record]) => record.seasonUri === undefined));
+  const web = putCollection(snapshot, 'blood-and-chrome-web', 'viewing-order', 'Blood & Chrome web release', installments);
+  const reimagined = putCollection(snapshot, 'battlestar-reimagined', 'saga', 'Reimagined Battlestar Galactica', [miniseries, reboot, web]);
+  const franchise = putCollection(snapshot, 'battlestar-galactica', 'franchise', 'Battlestar Galactica', [original, reimagined]);
+  const recut = putEdge(snapshot, 'blood-and-chrome-tv-cut', reimagined,
+    uri(catalogDid, 'film', 'blood-and-chrome-tv-cut'), { position: 3 });
+
+  const { occurrences, issues } = indexCollections(snapshot).expand(franchise);
+  assert.deepEqual(occurrences.map(entry => entry.memberUri), [original, miniseries, reboot, ...installments]);
+  assert.deepEqual(issues, [{ edgeUri: recut, status: 'unsupported' }]);
+  for (const key of productions) {
+    const localSeason = snapshot.get(uri(catalogDid, 'season', key + '-season-1'));
+    assert.equal(localSeason.seriesUri, uri(catalogDid, 'series', key));
+    assert.equal(localSeason.number, 1);
+  }
+});
+
+test('Detective Conan story grouping preserves the original and both remake episode addresses', () => {
+  const snapshot = records('television-fixtures');
+  const [original, first, second] = ['k19960408', 'k20210306', 'k20210313']
+    .map(key => uri(catalogDid, 'episode', 'detective-conan-ytv-' + key));
+  const remake = putCollection(snapshot, 'moonlight-sonata-2021', 'story', 'Moonlight Sonata (2021)', [first, second]);
+  const story = putCollection(snapshot, 'moonlight-sonata', 'story', 'Moonlight Sonata', [original, remake]);
+  const result = indexCollections(snapshot).expand(story);
+  assert.deepEqual(result.issues, []);
+  assert.deepEqual(result.occurrences.map(entry => entry.memberUri), [original, first, second]);
+  assert.deepEqual(result.occurrences.map(entry => entry.edgePath.length), [1, 2, 2]);
+  assert.deepEqual([original, first, second].map(address => {
+    const { seriesUri, seasonUri, episodeNumber } = snapshot.get(address);
+    assert.equal(seriesUri, uri(catalogDid, 'series', 'detective-conan'));
+    assert.equal(seasonUri, undefined);
+    return episodeNumber;
+  }), [11, 1000, 1001]);
+});
+
+test('Power Rangers viewing groups preserve local seasons, separate franchises, and a seasonless reunion', () => {
+  const snapshot = records('television-fixtures');
+  const dino = uri(catalogDid, 'series', 'power-rangers-dino-fury');
+  const ryusoulger = uri(catalogDid, 'series', 'kishiryu-sentai-ryusoulger');
+  const mighty = uri(catalogDid, 'series', 'mighty-morphin-power-rangers');
+  const reunion = uri(catalogDid, 'episode', 'mighty-morphin-power-rangers-once-and-always');
+  const anniversary = putCollection(snapshot, 'power-rangers-anniversary', 'specials', 'Power Rangers anniversary', [reunion]);
+  const rangers = putCollection(snapshot, 'power-rangers', 'franchise', 'Power Rangers', [mighty, dino, anniversary]);
+  const sentai = putCollection(snapshot, 'super-sentai', 'franchise', 'Super Sentai', [ryusoulger]);
+  const dinoSeason = uri(catalogDid, 'season', 'power-rangers-dino-fury-season-1');
+  const sentaiSeason = uri(catalogDid, 'season', 'kishiryu-sentai-ryusoulger-season-1');
+  const comparison = putCollection(snapshot, 'dino-fury-source-viewing', 'viewing-order', 'Dino Fury and Ryusoulger', [dinoSeason, sentaiSeason]);
+  const graph = indexCollections(snapshot);
+
+  for (const [collection, expected] of [[rangers, [mighty, dino, reunion]], [sentai, [ryusoulger]], [comparison, [dinoSeason, sentaiSeason]]]) {
+    const { occurrences, issues } = graph.expand(collection);
+    assert.deepEqual(issues, []);
+    assert.deepEqual(occurrences.map(entry => entry.memberUri), expected);
+  }
+  for (const [season, series] of [[dinoSeason, dino], [sentaiSeason, ryusoulger]]) {
+    assert.equal(snapshot.get(season).seriesUri, series);
+    assert.equal(snapshot.get(season).number, 1);
+  }
+  assert.equal(snapshot.get(reunion).seriesUri, mighty);
+  assert.equal(snapshot.get(reunion).seasonUri, undefined);
+  assert.equal(snapshot.get(reunion).episodeNumber, undefined);
+});
+
+test('Simpsons anthology and crossover collections leave episode placement and another curator intact', () => {
+  const snapshot = records('television-fixtures');
+  const first = uri(catalogDid, 'episode', 'the-simpsons-tvmaze-3034363');
+  const second = uri(catalogDid, 'episode', 'the-simpsons-tvmaze-3047395');
+  const short = uri(catalogDid, 'episode', 'the-simpsons-disney-plus-3ffb8049-a23a-4251-b0f6-8a70386919e2');
+  const anthology = putCollection(snapshot, 'treehouse-of-horror', 'specials', 'Treehouse of Horror', [first, second]);
+  const shorts = putCollection(snapshot, 'simpsons-shorts', 'specials', 'The Simpsons shorts', [short]);
+  const crossovers = putCollection(snapshot, 'marvel-crossovers', 'specials', 'Marvel crossovers', [short], other);
+  const graph = indexCollections(snapshot);
+  assert.deepEqual(graph.direct(anthology).members.map(edge => [edge.memberUri, edge.position, edge.status]), [
+    [first, 0, 'ready'], [second, 1, 'ready'],
+  ]);
+  assert.deepEqual([first, second].map(address => {
+    const { seasonUri, episodeNumber } = snapshot.get(address);
+    assert.equal(seasonUri, uri(catalogDid, 'season', 'the-simpsons-season-36'));
+    return episodeNumber;
+  }), [5, 7]);
+  assert.equal(snapshot.get(short).seriesUri, uri(catalogDid, 'series', 'the-simpsons'));
+  assert.equal(snapshot.get(short).seasonUri, undefined);
+  const simpsonsOccurrence = graph.direct(shorts).members[0];
+  const marvelOccurrence = graph.direct(crossovers).members[0];
+  assert.deepEqual([simpsonsOccurrence.memberUri, marvelOccurrence.memberUri], [short, short]);
+  assert.deepEqual([simpsonsOccurrence.status, marvelOccurrence.status], ['ready', 'ready']);
+  snapshot.delete(simpsonsOccurrence.uri);
+  const updated = indexCollections(snapshot);
+  assert.deepEqual(updated.direct(shorts).members, []);
+  assert.deepEqual(updated.direct(crossovers).members, [marvelOccurrence]);
 });
 
 test('only a collection owner can assert membership and both endpoints must be public typed records', () => {
