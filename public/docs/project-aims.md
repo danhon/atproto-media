@@ -51,11 +51,15 @@ People should be able to choose whose view of a show they use. Catalog curators 
 
 Someone should be able to change any of these choices independently. Keep the original episode AT URI in posts and watch history when someone switches catalogs. If two publishers issue separate records, an attributed crosswalk can describe how they relate. Preserve the original references so readers can choose how to interpret that relationship. [Catalog and mapping evolution](https://media.experiments.verylittlegravitas.com/docs/evolution) · [Source visibility](https://media.experiments.verylittlegravitas.com/docs#discussions)
 
+### A club’s shared choices
+
+Let the host choose the curators the club follows. The catalog and viewing order give members a shared plan. The resolver supplies trusted mappings for links used in the club, and the discussion directory supplies public conversations the club chooses to surface. A member can use different curators for personal browsing and still land in the club’s shared episode topic. Keep each existing topic bound to its chosen episode AT URI when the host changes curators. Use the updated choices when browsing or setting up future topics.
+
 ### Reference curator implementation
 
-The pilot uses operator-configured trusted sources. The reference implementation should give other operators a curator they can run, with a documented policy for choosing sources, ordering releases, trusting mapping claims, and reviewing public discussions. Label which curator supplied each view and credit the publishers behind its records and claims. Viewer-level curator selection is planned. [Portable show curation issue](https://github.com/danhon/atproto-media/issues/9)
+The pilot uses operator-configured trusted sources. The reference implementation should give other operators a curator they can run, with a documented policy for choosing sources, ordering releases, trusting mapping claims, and reviewing public discussions. Label which curator supplied each view and credit the publishers behind its records and claims. Host and member curator selection are planned. [Portable show curation issue](https://github.com/danhon/atproto-media/issues/9)
 
-Demonstrate two curators arranging the same episodes differently, such as broadcast order and a viewing order that includes shorts. Ask a viewer to save an episode in one view, switch catalogs, and reopen the saved episode at the same AT URI. Then change the resolver or discussion directory separately and confirm that the other preferences and saved references hold. [Independent implementation guide](https://media.experiments.verylittlegravitas.com/docs/conformance/agents)
+Demonstrate two curators arranging the same episodes differently, such as broadcast order and a viewing order that includes shorts. Ask a viewer to save an episode in one view, switch catalogs, and reopen the saved episode at the same AT URI. Then change the resolver or discussion directory separately and confirm that the other preferences and saved references hold. Have a host switch the club catalog after an episode thread has started and verify that members still reach the same thread and episode. [Independent implementation guide](https://media.experiments.verylittlegravitas.com/docs/conformance/agents)
 
 ## Interoperability to demonstrate
 
