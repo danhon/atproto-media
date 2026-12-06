@@ -9,6 +9,7 @@ import { buildBackfillRecords, resolveEpisodeLink } from '../src/media.mjs';
 import { catalogEpisodeEvents, clubEpisodeEvents, eventCollection } from '../src/episode-events.mjs';
 import { mediaCollections } from '../src/record-contract.mjs';
 import { createBlueskyMentionDiscovery } from '../src/mention-discovery.mjs';
+import { clubTopic } from '../src/club-topics.mjs';
 
 async function pilot(t, options = {}) {
   const store = openStore(':memory:');
@@ -68,6 +69,37 @@ test('pattern reference uses shared app styles and a local account picker fixtur
   assert.ok(html.includes('<a href="#discussion-example">Episode 1</a>'));
   assert.ok(html.includes('<a href="#episode-two-discussion">Episode 2</a>'));
   assert.match(html, /id="episode-two-discussion"><h3>Episode 2 discussion<\/h3>/);
+  assert.match(html, /class="record-list club-thread-list"/);
+  assert.match(html, /<summary>Start a thread<\/summary>/);
+  assert.match(html, /No threads yet\./);
+  assert.match(html, /Some club history may be missing\./);
+  function spoilerDescriptions(markup) {
+    const ids = [...markup.matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id);
+    assert.equal(new Set(ids).size, ids.length, 'HTML IDs are unique');
+    const references = [...markup.matchAll(/<textarea[^>]* aria-describedby="([^"]+)"/g)].map(([, id]) => id);
+    for (const id of references) {
+      assert.ok(markup.includes(`<p class="ui-help" id="${id}">Keep spoilers to this episode and earlier episodes. Keep book spoilers out.</p>`));
+    }
+    return references;
+  }
+  assert.deepEqual(spoilerDescriptions(html), [
+    'discussion-example-start-thread-spoilers', 'episode-two-discussion-start-thread-spoilers', 'partial-history-example-start-thread-spoilers',
+  ]);
+  const threadPath = /href="([^"<>]+\?thread=[0-9a-f]{32}#discussion-example)">Opening scene</.exec(html)?.[1];
+  assert.ok(threadPath);
+  const thread = await fetch(origin + threadPath).then(result => result.text());
+  assert.match(thread, /class="club-thread-post"/);
+  assert.match(thread, /In reply to <a[^>]*>Morgan Lee<\/a>/);
+  assert.match(thread, /<summary>Reply<\/summary>/);
+  const replyDescriptions = spoilerDescriptions(thread);
+  assert.equal(replyDescriptions.length, 4);
+  for (const id of replyDescriptions.slice(0, 2)) assert.match(id, /^discussion-example-reply-[a-f0-9]{32}-spoilers$/);
+  assert.match(thread, /<button class="ui-button" type="button" disabled>Post reply<\/button>/);
+  assert.doesNotMatch(thread, /action="\/clubs\//);
+  const messagePath = /href="([^"<>]+&amp;message=[0-9a-f]{32}#message-[0-9a-f]{32})">Link to this message</.exec(thread)?.[1];
+  assert.ok(messagePath);
+  const message = await fetch(origin + messagePath.replaceAll('&amp;', '&')).then(result => result.text());
+  assert.match(message, /club-thread-post--target/);
   for (const [, id] of html.matchAll(/href="#([\w-]+)"/g)) assert.ok(html.includes(`id="${id}"`), id);
   for (const asset of ['/catalog.css', '/club.css', '/patterns.css', '/actor-picker.css', '/actor-picker.js', '/pattern-library.css', '/pattern-library.js']) {
     assert.equal((await fetch(origin + asset)).status, 200, asset);
@@ -83,6 +115,17 @@ test('pattern reference uses shared app styles and a local account picker fixtur
   assert.equal((await handleOnly.json()).actors[0].avatar, undefined);
   assert.deepEqual(await (await fetch(origin + '/docs/patterns/accounts?q=missing')).json(), { actors: [] });
   assert.equal((await fetch(origin + '/docs/patterns/accounts?q=offline')).status, 503);
+});
+
+test('the full app serves the same threaded patterns without a club session', async t => {
+  const { origin } = await pilot(t, { clubSpace: { oauth: {}, read: async () => assert.fail('pattern fixtures cannot read the Club Space') } });
+  const response = await fetch(`${origin}/docs/patterns?sort=oldest`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('set-cookie'), null);
+  const html = await response.text();
+  assert.match(html, /Oldest threads<\/a>/);
+  assert.match(html, /aria-current="true">Oldest threads<\/a>/);
+  assert.doesNotMatch(html, /action="\/clubs\//);
 });
 
 test('Neuromancer club has a public calendar and ten scheduled episode discussions without exposing Space posts', async t => {
@@ -126,7 +169,7 @@ test('Neuromancer club has a public calendar and ten scheduled episode discussio
   assert.equal(thread.status, 200);
   const topic = await thread.text();
   assert.match(topic, /Sign in to open the club discussion/);
-  assert.match(topic, /Keep spoilers to this episode and earlier episodes/);
+  assert.match(topic, /Keep spoilers to this episode and earlier episodes\. Keep book spoilers out\./);
   assert.doesNotMatch(topic, cannedQuestions);
   assert.doesNotMatch(topic, /Discussion prompt|Post to the Space/);
 });
@@ -237,6 +280,31 @@ test('calendar events describe individual episodes and preserve the precision of
   assert.ok(joy.events.every(event => event.episodeUri === joy.episode.uri));
 });
 
+test('the OpenAPI episode schema covers canonical URLs and the event start basis', async t => {
+  const { origin } = await pilot(t, { catalogDid: 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa' });
+  const get = path => fetch(origin + path).then(response => response.json());
+  const [schema, detail, resolved, club] = await Promise.all([
+    get('/docs/tools/openapi.json'), get('/api/episodes/73-yards'),
+    get('/api/resolve?' + new URLSearchParams({ url: `${origin}/episodes/73-yards` })),
+    get('/clubs/neuromancer/events.json'),
+  ]);
+  const { Episode, EpisodeEvent } = schema.components.schemas;
+  const canonicalPath = '/shows/doctor-who-2023/episodes/73-yards';
+  for (const { episode } of [detail, resolved]) {
+    assert.equal(episode.canonicalPath, canonicalPath);
+    assert.equal(episode.canonicalUrl, origin + canonicalPath);
+  }
+  for (const name of ['canonicalPath', 'canonicalUrl']) assert.ok(Episode.required.includes(name));
+  assert.equal(Episode.properties.canonicalPath.example, canonicalPath);
+  assert.equal(new URL(Episode.properties.canonicalUrl.example).pathname, canonicalPath);
+
+  const startBasis = EpisodeEvent.properties.startTimeBasis;
+  assert.ok(EpisodeEvent.required.includes('startTimeBasis'));
+  assert.deepEqual(startBasis.enum, ['reported', 'inferred', 'unknown']);
+  assert.ok(detail.events.every(event => event.startTimeBasis === 'reported' && event.record.startsAt));
+  assert.ok(club.events.every(event => event.startTimeBasis === 'inferred' && event.record.startsAt));
+});
+
 test('the event calendar combines verified publishers and keeps day precision and episode provenance', async t => {
   const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
   const partnerDid = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
@@ -324,6 +392,7 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   let sdkNonce;
   let created = false;
   let invited = false;
+  let accessUnavailable = false;
   let publicReads = false;
   let publicMemberAvatar = true;
   let pauseRoster;
@@ -372,6 +441,7 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
       return did === authority ? created : did === member && invited;
     },
     async read(did, topic) {
+      if (accessUnavailable) throw new Error('Fixture policy check unavailable');
       if (did === authority && !created) return { state: 'setup' };
       if (did === member && !invited && !(publicReads && topic === 'episode-1')) return { state: 'invitation' };
       return { state: 'ready', partial: topic === 'teaser',
@@ -406,6 +476,19 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.match(uninvited.html, /Invitation required/);
   assert.doesNotMatch(uninvited.html, /Post to the Space/);
   assert.doesNotMatch(uninvited.response.headers.get('content-security-policy'), /cdn\.bsky\.app/);
+  accessUnavailable = true;
+  const unavailable = await fan.page(path + '/episodes/1');
+  assert.equal(unavailable.response.status, 200);
+  assert.match(unavailable.html, /Club access unavailable/);
+  assert.match(unavailable.html, /Episode 1/);
+  assert.doesNotMatch(unavailable.html, /Our original episode message\.|Post to the Space/);
+  const publicSchedule = await fan.page(path);
+  assert.equal(publicSchedule.response.status, 200);
+  assert.match(publicSchedule.html, /Watch schedule/);
+  const publicCalendar = await fan.page(path + '/releases.ics');
+  assert.equal(publicCalendar.response.status, 200);
+  assert.match(publicCalendar.html, /BEGIN:VCALENDAR/);
+  accessUnavailable = false;
   assert.equal((await fan.post(path + '/create', {})).status, 403);
   const hostLogin = await otherBrowser.post(path + '/login', { as: 'host' });
   assert.equal(hostLogin.status, 303);
@@ -466,8 +549,17 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   await otherBrowser.page(path);
   assert.equal((await otherBrowser.post(path + '/member', { member: 'member.example', action: 'invite' })).headers.get('location'), path + '?notice=invited');
   const episode = path + '/episodes/1';
+  const released = clubTopic('episode-1');
+  const scheduled = released.date;
+  delete released.date;
+  t.after(() => { released.date = scheduled; });
   const topic = await fan.page(episode);
   assert.match(topic.html, /Start a thread/);
+  assert.doesNotMatch(topic.html, /Apple TV release <time|All pre-premiere discussions/);
+  const undatedCalendar = await fetch(`${origin}${path}/releases.ics`).then(response => response.text());
+  assert.equal(undatedCalendar.match(/BEGIN:VEVENT/g)?.length, 9);
+  assert.ok(undatedCalendar.includes(`${path}/episodes/2\r\n`));
+  assert.match(topic.html, /<summary>Start a thread<\/summary><form[^>]*>[\s\S]*?Keep book spoilers out\.[\s\S]*?aria-describedby="start-thread-spoilers"[\s\S]*?<\/form>/);
   assert.match(topic.html, /Oldest threads/);
   assert.match(topic.html, /Our original episode message/);
   const started = await fan.post(path + '/post', { topic: 'episode-1', subject: 'Opening scene', text: 'What I noticed in the opening.' });
@@ -475,6 +567,7 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.match(thread, /\/episodes\/1\?thread=/);
   const threadPage = await otherBrowser.page(thread);
   assert.match(threadPage.html, /Opening scene/);
+  assert.match(threadPage.html, /<summary>Reply<\/summary><form[^>]*>[\s\S]*?Keep book spoilers out\.[\s\S]*?aria-describedby="reply-[a-f0-9]{32}-spoilers"[\s\S]*?<\/form>/);
   assert.match(threadPage.html, /What I noticed in the opening/);
   assert.match(threadPage.html, /Public Member Name/);
   assert.ok(threadPage.html.includes(avatar(member)));
@@ -523,6 +616,7 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.match(replied, /Public Host Name/);
   assert.ok(replied.includes(avatar(authority)));
   assert.equal((replied.match(/Link to this message/g) ?? []).length, 2);
+  released.date = scheduled;
   const unconfirmed = await fan.post(path + '/post', { topic: 'episode-1', root, parent: root, text: 'Unconfirmed reply' });
   assert.match(unconfirmed.headers.get('location'), /\/episodes\/1\?thread=[a-f0-9]{32}&notice=post-failed$/);
   const guestThread = await browser(origin).page(thread);
@@ -801,6 +895,33 @@ test('television fixtures are browsable and keep original, remake and crossover 
   assert.equal(crossover.seasonUri, undefined);
 });
 
+test('signed-out crawlers receive canonical show metadata and the existing episode card', async t => {
+  const { origin } = await pilot(t);
+  const showPath = '/shows/doctor-who-2023';
+  const headers = { 'User-Agent': 'PreviewFixture/1.0' };
+  const response = await fetch(`${origin}${showPath}?source=fixture`, { headers });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('set-cookie'), null);
+  const head = (await response.text()).split('</head>')[0];
+  const meta = key => head.match(new RegExp(`(?:name|property)="${key}" content="([^"]*)"`))?.[1];
+  assert.ok(head.includes(`<link rel="canonical" href="${origin}${showPath}">`));
+  assert.equal(meta('og:url'), origin + showPath);
+  assert.equal(meta('og:title'), 'Doctor Who (2023–)');
+  assert.equal(meta('og:description'), 'Browse episodes and find discussions for Doctor Who (2023–).');
+  assert.equal(meta('twitter:card'), 'summary_large_image');
+  const expectedImage = `${origin}/og/episode.png`;
+  assert.equal(meta('og:image'), expectedImage);
+  assert.equal(meta('og:image:alt'), 'Episode threads over an abstract indigo landscape');
+  for (const key of ['title', 'description', 'image', 'image:alt']) assert.equal(meta(`twitter:${key}`), meta(`og:${key}`));
+  const image = await fetch(expectedImage, { headers });
+  assert.equal(image.headers.get('content-type'), 'image/png');
+  const bytes = Buffer.from(await image.arrayBuffer());
+  assert.equal(bytes.readUInt32BE(16), 1200);
+  assert.equal(bytes.readUInt32BE(20), 630);
+  const episode = await fetch(`${origin}${showPath}/episodes/73-yards`, { headers }).then(result => result.text());
+  assert.ok(episode.includes(`<meta property="og:image" content="${origin}/og/73-yards.png">`));
+});
+
 test('BBC links preserve subject scope and only exact episode PIDs enter the additive manifest', async t => {
   const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
   const claims = buildBackfillRecords('bbc', { catalogDid, publicOrigin: 'https://media.example.com' })
@@ -866,6 +987,77 @@ test('an approved external post disappears as soon as its public eligibility is 
   assert.equal((await moderator.post('/episode/moderate', { key, action: 'list' })).status, 303);
   assert.ok((await guest.page()).html.includes(url));
   eligible = false;
+  assert.ok(!(await guest.page()).html.includes(url));
+});
+
+test('public episode HTML and API share approved replies and independently visible roots', async t => {
+  const collection = 'app.bsky.feed.post';
+  const author = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const rootAuthor = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  const uri = `at://${author}/${collection}/3n3x4d5wkyc22`;
+  const url = `https://bsky.app/profile/${author}/post/3n3x4d5wkyc22`;
+  const rootUri = `at://${rootAuthor}/${collection}/3n3x4d5wkyc23`;
+  const rootUrl = `https://bsky.app/profile/${rootAuthor}/post/3n3x4d5wkyc23`;
+  const createdAt = '2026-12-04T20:00:00Z';
+  let replyRestricted = false;
+  let rootRestricted = false;
+  const { origin } = await pilot(t, {
+    staticInspector: async entry => entry.source === 'FanFare',
+    async fetchImpl(input, options) {
+      assert.equal(options.credentials, 'omit');
+      const request = new URL(input);
+      assert.equal(request.origin, 'https://public.api.bsky.app');
+      if (request.pathname.endsWith('getProfile')) {
+        const did = request.searchParams.get('actor');
+        const restricted = did === rootAuthor ? rootRestricted : replyRestricted;
+        return Response.json({ did, handle: did === rootAuthor ? 'root.example' : 'reply.example',
+          labels: restricted ? [{ val: '!no-unauthenticated' }] : [] });
+      }
+      assert.ok(request.pathname.endsWith('getPosts'));
+      if (request.searchParams.get('uris') === rootUri) {
+        return Response.json({ posts: [{ uri: rootUri, author: { did: rootAuthor }, record: { $type: collection, text: 'Thread opening', createdAt } }] });
+      }
+      assert.equal(request.searchParams.get('uris'), uri);
+      return Response.json({ posts: [{ uri, author: { did: author }, record: {
+        $type: collection, text: 'A reply with spoilers', createdAt,
+        facets: [{ features: [{ $type: 'app.bsky.richtext.facet#link', uri: origin + '/episodes/73-yards' }] }],
+        reply: { root: { uri: rootUri }, parent: { uri: rootUri } },
+      } }] });
+    },
+  });
+  const moderator = browser(origin);
+  const guest = browser(origin);
+  const discussions = async () => (await (await fetch(`${origin}/api/episodes/73-yards`)).json()).discussions;
+  await moderator.page();
+  await moderator.post('/login', { handle: 'moderator.example' });
+  await moderator.page();
+  assert.match((await moderator.post('/episode/mention', { url })).headers.get('location'), /mention-added/);
+  assert.deepEqual((await discussions()).map(entry => entry.source), ['FanFare']);
+  assert.ok(!(await guest.page()).html.includes(url));
+  assert.match((await moderator.post('/episode/moderate', { key: uri, action: 'list' })).headers.get('location'), /moderated/);
+
+  const [staticEntry, reply] = await discussions();
+  assert.equal(staticEntry.source, 'FanFare');
+  assert.deepEqual(reply, {
+    source: 'Bluesky', title: 'Bluesky reply', spoilers: 'Spoilers possible', phase: 'unclassified',
+    uri, url, author: '@reply.example', createdAt, isReply: true, rootUri, rootUrl,
+  });
+  const withRoot = (await guest.page()).html;
+  assert.ok(withRoot.includes(url));
+  assert.ok(withRoot.includes(rootUrl));
+  assert.doesNotMatch(withRoot, /A reply with spoilers|Thread opening/);
+
+  rootRestricted = true;
+  const [, withoutRoot] = await discussions();
+  assert.equal(withoutRoot.uri, uri);
+  assert.ok(!JSON.stringify(withoutRoot).includes(rootUri));
+  assert.ok(!JSON.stringify(withoutRoot).includes(rootUrl));
+  const replyOnly = (await guest.page()).html;
+  assert.ok(replyOnly.includes(url));
+  assert.ok(!replyOnly.includes(rootUrl));
+
+  replyRestricted = true;
+  assert.deepEqual((await discussions()).map(entry => entry.source), ['FanFare']);
   assert.ok(!(await guest.page()).html.includes(url));
 });
 
@@ -943,6 +1135,63 @@ test('opening review automatically queues public episode backlinks without rever
   html = (await moderator.page()).html;
   assert.ok(!html.includes(postUrl));
   assert.ok(!(await guest.page()).html.includes(postUrl));
+});
+
+test('unavailable pending links leave room for discovery and recover on recheck', async t => {
+  const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const entry = name => ({ key: `at://${did}/app.bsky.feed.post/${name}`, url: `https://bsky.app/profile/${did}/post/${name}`, status: 'pending' });
+  const older = entry('older-eligible');
+  const fresh = entry('fresh-backlink');
+  const second = entry('second-backlink');
+  const lateArrival = entry('late-unavailable');
+  const unavailable = Array.from({ length: 30 }, (_, index) => entry(`unavailable-${index}`));
+  const recovered = unavailable.at(-1);
+  const checks = new Map([older, fresh, second, lateArrival, ...unavailable].map(item => [item.url, item]));
+  let recoveredAccess = false;
+  const { origin, store } = await pilot(t, {
+    mentionDiscovery: async () => (recoveredAccess ? [fresh, second] : [fresh]).map(({ key, url }) => ({ uri: key, url })),
+    inspector: async url => {
+      const candidate = checks.get(url);
+      if (candidate === recovered && !recoveredAccess) throw new DOMException('Fixture timeout', 'TimeoutError');
+      const eligible = [older, fresh, second, recovered].includes(candidate);
+      return eligible ? { status: 'eligible', post: { uri: candidate.key, url } } : { status: 'unavailable' };
+    },
+  });
+  const bucket = 'mentions:73-yards';
+  for (const item of [older, ...unavailable]) store.set(bucket, item.key, item);
+  const moderator = browser(origin);
+  const guest = browser(origin);
+  await moderator.page();
+  await moderator.post('/login', { handle: 'moderator.example' });
+  const queue = await moderator.page();
+  assert.ok(queue.html.includes(fresh.url));
+  assert.match(queue.html, /30 pending links are unavailable/);
+  assert.equal(store.get(bucket, recovered.key).status, 'pending');
+  const recheck = /<form method="get" action="([^"]+#review-directory)">/.exec(queue.html)?.[1];
+  assert.ok(recheck);
+  assert.ok(!queue.html.includes(unavailable[0].url));
+  assert.ok(!queue.html.includes(unavailable[0].key));
+  assert.doesNotMatch((await guest.page()).html, /fresh-backlink|unavailable-0|Recheck pending links/);
+  assert.doesNotMatch(await (await fetch(`${origin}/api/episodes/73-yards`)).text(), /fresh-backlink|unavailable-0/);
+
+  store.set(bucket, lateArrival.key, lateArrival);
+  const obsolete = await moderator.post('/episode/moderate', { action: 'clear-unavailable' });
+  assert.equal(obsolete.status, 400);
+  recoveredAccess = true;
+  const refresh = new URL(recheck, origin);
+  refresh.searchParams.set('review', '1');
+  const next = await moderator.page(refresh.pathname + refresh.search + refresh.hash);
+  assert.match(next.html, /<details class="disclosure" id="review-directory" open>/);
+  assert.equal(store.get(bucket, recovered.key).status, 'pending');
+  assert.equal(store.get(bucket, unavailable[0].key).status, 'pending');
+  assert.equal(store.get(bucket, lateArrival.key).status, 'pending');
+  assert.ok(next.html.includes(older.url));
+  assert.ok(next.html.includes(recovered.url));
+  assert.ok(next.html.includes(fresh.url));
+  assert.ok(next.html.includes(second.url));
+  assert.ok(!next.html.includes(lateArrival.url));
+  assert.match((await moderator.post('/episode/moderate', { key: recovered.key, action: 'remove' })).headers.get('location'), /notice=moderated/);
+  assert.equal(store.get(bucket, recovered.key).status, 'removed');
 });
 
 test('new mapping conflicts and edits withdraw a reviewed link without listing it under a different episode', async t => {

@@ -31,8 +31,8 @@ function escapeHtml(value) {
   return value.replace(/[&<>"']/g, character => entities[character]);
 }
 
-export async function documentation(path, origin, { catalogBrowser = false } = {}) {
-  if (path === '/docs/patterns') return { body: renderPatternLibrary(), type: 'text/html; charset=utf-8' };
+export async function documentation(path, origin, { catalogBrowser = false, searchParams } = {}) {
+  if (path === '/docs/patterns') return { body: renderPatternLibrary(searchParams), type: 'text/html; charset=utf-8' };
   const staticDoc = staticDocs.get(path);
   if (staticDoc) {
     const [file, type, template] = staticDoc;

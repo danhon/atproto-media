@@ -1,5 +1,6 @@
 import { renderActorPicker } from './actor-picker.mjs';
-import { renderClubHero, renderClubMessageField, renderClubMessages, renderClubRelease } from './club.mjs';
+import { clubEpisodeSpoilers, renderClubEpisodeDiscussion, renderClubHero, renderClubMessages, renderClubRelease } from './club.mjs';
+import { clubThreadKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
 
 const previewAccounts = [
   { handle: 'morgan.example', displayName: 'Morgan Lee', avatar: '/docs/patterns/earth.jpg' },
@@ -15,7 +16,37 @@ export function patternAccounts(input) {
   return previewAccounts.filter(({ handle, displayName }) => `${displayName} ${handle}`.toLowerCase().includes(query));
 }
 
-export function renderPatternLibrary() {
+const opening = { uri: 'at:space/fixture/episode-1-opening', author: 'morgan.example', createdAt: '2027-01-22T12:00:00Z',
+  subject: 'Opening scene', text: 'What did everyone think of the opening?' };
+const episodeOnePosts = [opening, {
+  uri: 'at:space/fixture/episode-1-reply', root: opening.uri, parent: opening.uri, author: 'avery.example',
+  createdAt: '2027-01-23T12:00:00Z', text: 'The opening made me want to keep watching.',
+}];
+const partialPosts = [{
+  uri: 'at:space/fixture/missing-root-reply', root: 'at:space/fixture/missing-root', parent: 'at:space/fixture/missing-root',
+  author: 'avery.example', createdAt: '2027-01-22T18:00:00Z', text: 'I noticed that too.',
+}];
+const exampleProfiles = new Map(previewAccounts.filter(account => account.displayName).map(account => [account.handle, account]));
+
+function discussionExample(id, title, posts, searchParams, partial = false) {
+  const example = searchParams.get('example') ?? 'discussion-example';
+  const query = example === id ? { thread: clubThreadKey(searchParams.get('thread')), message: clubThreadKey(searchParams.get('message')),
+    sort: searchParams.get('sort'), page: searchParams.get('page'),
+  } : {};
+  const linkTo = options => {
+    const path = clubThreadLink('/docs/patterns', options);
+    const url = new URL(path, 'https://fixture.example');
+    if (id !== 'discussion-example') url.searchParams.set('example', id);
+    return url.pathname + url.search + (url.hash || `#${id}`);
+  };
+  const discussion = renderClubEpisodeDiscussion({ partial, query, view: clubThreadView(posts, query), profiles: exampleProfiles, linkTo,
+    heading: 'h4', spoilerIdPrefix: `${id}-`, form: (_action, content) => `<div class="club-form">${content}</div>`,
+    button: label => `<button class="ui-button" type="button" disabled>${label}</button>`,
+  });
+  return `<div class="ui-card pattern-stack" id="${id}"><h3>${title}</h3><p class="ui-notice">${clubEpisodeSpoilers}</p>${discussion}</div>`;
+}
+
+export function renderPatternLibrary(searchParams = new URLSearchParams()) {
   const exampleHero = renderClubHero({ title: 'Friday TV Club', invitation: 'Watch at your own pace. Meet here after the credits.' }, {
     titleTag: 'h3',
     release: '<p class="club-hero-release">Episodes 1 and 2 premiere <strong>January 22</strong></p>',
@@ -71,7 +102,7 @@ export function renderPatternLibrary() {
 </section>
 <section class="pattern-section" id="feedback"><h2>Feedback</h2>
   <div class="pattern-grid">
-    <div class="ui-card pattern-stack"><h3>Notices</h3><p class="ui-notice">Keep spoilers to this episode and earlier episodes.</p><p class="ui-notice ui-notice--success">Member access granted.</p><p class="ui-notice ui-notice--error">The change couldn’t be confirmed. Check member access before retrying.</p></div>
+    <div class="ui-card pattern-stack"><h3>Notices</h3><p class="ui-notice">${clubEpisodeSpoilers}</p><p class="ui-notice ui-notice--success">Member access granted.</p><p class="ui-notice ui-notice--error">The change couldn’t be confirmed. Check member access before retrying.</p></div>
     <div class="ui-card pattern-stack"><h3>Loading and empty states</h3><p class="ui-notice">Checking Space access…</p>${renderClubMessages([])}</div>
     <div class="ui-card pattern-stack"><h3>Destructive confirmation</h3><p>Name the affected account, explain the consequence, and keep cancel easy to reach.</p>
       <div><button class="ui-button ui-button--danger" type="button" data-pattern-dialog="revoke-demo" data-pattern-result="removal-result">Review removal</button></div><p role="status" id="removal-result"></p>
@@ -95,19 +126,13 @@ export function renderPatternLibrary() {
     <div class="ui-card pattern-stack" id="access-example"><h3>Club access</h3><p><span class="ui-badge">Invitation required</span> Ask the host to invite the account you used to sign in.</p><p><span class="ui-badge">Club access confirmed</span> Choose a discussion to read and post.</p><p><span class="ui-badge">Space ready</span> Invite people by account.</p></div>
     <div class="ui-card pattern-stack"><h3>Membership controls</h3><p>Grant access before sharing the club link.</p><div class="ui-actions">
       <a class="ui-button" href="#pattern-account">Find a member</a><button class="ui-button ui-button--quiet" type="button" data-pattern-dialog="revoke-demo" data-pattern-result="member-removal-result">Review removal</button></div><p role="status" id="member-removal-result"></p></div>
-    <div class="ui-card pattern-stack" id="discussion-example"><h3>Episode 1 discussion</h3><p class="ui-notice">Keep spoilers to Episode 1.</p>
-      ${renderClubMessages([{ author: 'morgan.example', createdAt: '2027-01-22T12:00:00Z', text: 'What did everyone think of the opening?' }], false,
-        new Map([['morgan.example', { displayName: 'Morgan Lee', avatar: '/docs/patterns/earth.jpg' }]]))}
-      ${renderClubMessageField()}<div><button class="ui-button" type="button" disabled>Post to the Space</button></div>
-    </div>
-    <div class="ui-card pattern-stack" id="episode-two-discussion"><h3>Episode 2 discussion</h3><p class="ui-notice">Keep spoilers to Episode 2 and earlier episodes.</p>
-      ${renderClubMessages([])}
-      ${renderClubMessageField()}<div><button class="ui-button" type="button" disabled>Post to the Space</button></div>
-    </div>
+    ${discussionExample('discussion-example', 'Episode 1 discussion', episodeOnePosts, searchParams)}
+    ${discussionExample('episode-two-discussion', 'Episode 2 discussion', [], searchParams)}
+    ${discussionExample('partial-history-example', 'Partial episode history', partialPosts, searchParams, true)}
   </div>
 </section>
 <section class="pattern-section pattern-stack" id="contributing"><h2>Contributing</h2>
-  <p>Start with the shared styles in <code>public/patterns.css</code>. The catalog, episode, and club pages import those styles. The account picker also uses <code>public/actor-picker.css</code> and <code>public/actor-picker.js</code>. Club layouts belong in <code>public/club.css</code>. This reference uses the same styles and calls the club’s renderers for its header, releases, and messages.</p>
+  <p>Start with the shared styles in <code>public/patterns.css</code>. The catalog, episode, and club pages import those styles. The account picker also uses <code>public/actor-picker.css</code> and <code>public/actor-picker.js</code>. Club layouts belong in <code>public/club.css</code>. This reference uses the same styles and calls the club’s renderers for its header, releases, and threads.</p>
   <p>When adding a pattern, reuse the shared tokens and native elements first. Add its common states and fixture data here, then use the same pattern in a real screen. Check it at narrow and wide widths, at 200% zoom, and with the keyboard. Review contrast, visible focus and accessible names. Test any changes to screen reader announcements.</p>
 </section>
 </div></main></body></html>`;

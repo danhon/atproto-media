@@ -2,8 +2,8 @@ import { isStringFormat, l, XrpcResponseError } from '@atproto/lex';
 import { MemberspacePolicyManager, memberspace, SpaceClient, SpaceManager } from '@atproto/lex-space';
 import postLexicon from '../lexicons/clubpost.json' with { type: 'json' };
 import spaceLexicon from '../lexicons/clubspace.json' with { type: 'json' };
-import { clubTopic } from './club-topics.mjs';
-import { clubPostKey } from './club-threads.mjs';
+import { clubTopic, isEpisodeTopic } from './club-topics.mjs';
+import { clubPostKey, compareClubPosts } from './club-threads.mjs';
 import { isActorDid } from './record-contract.mjs';
 import { publicRepoFetch, repoRequest, resolvePublisher } from './publisher-repo.mjs';
 
@@ -56,6 +56,16 @@ function readTimedOut(error, signal) {
 function repoReadUnavailable(error, signal) {
   return readTimedOut(error, signal) || (error instanceof XrpcResponseError
     && (unavailableRepositories.has(error.error) || error.status === 429 || error.status >= 500));
+}
+
+function accessState(error, host, authorityCheck = false) {
+  if (!(error instanceof XrpcResponseError)) return 'unavailable';
+  if (error.error === 'SpaceNotFound') return host ? 'setup' : 'invitation';
+  if (!authorityCheck && error.error === 'AccountNotAuthorized') return host ? 'unavailable' : 'invitation';
+  if ((error.error === 'AppNotAuthorized' && (!authorityCheck || host)) || (host && error.error === 'NotAuthorized')) {
+    return 'reauthorize';
+  }
+  return 'unavailable';
 }
 
 async function readPages(fetchPage, maxPages, signal) {
@@ -129,8 +139,8 @@ export function createClubSpace({ authority, oauth, openSpace = SpaceClient.open
 
   async function manager(viewer) {
     if (viewer !== authority) throw new Error('Club authority required');
-    const { agent, signal } = await open(viewer);
-    return { agent, manager: new SpaceManager(agent, ref), signal };
+    const host = await open(viewer);
+    return { ...host, manager: new SpaceManager(host.agent, ref) };
   }
 
   async function verifyPolicy(manager, signal) {
@@ -138,6 +148,26 @@ export function createClubSpace({ authority, oauth, openSpace = SpaceClient.open
     if (current.space !== ref.toString() || !memberspace.policy.$matches(current.policy)
       || current.policy.publicRead || current.policy.publicWrite || current.policy.publishMembers) {
       throw new Error('The club requires an invitation-only memberspace');
+    }
+    return current.policy;
+  }
+
+  async function checkClubAccess(viewer, write = false) {
+    if (!isActorDid(viewer)) return { state: 'invitation' };
+    try {
+      const host = await manager(authority);
+      const policy = await verifyPolicy(host.manager, host.signal);
+      if (viewer === authority) return { state: 'ready', host };
+      const roster = new MemberspacePolicyManager(host.agent, ref, policy);
+      const { items, partial } = await readPages(async cursor => {
+        const page = await roster.listMembers({ limit: 200, cursor, signal: host.signal });
+        return { items: page.members, cursor: page.cursor };
+      }, 5, host.signal);
+      const member = items.find(member => member.did === viewer);
+      if (member) return { state: member.read && (!write || member.write) ? 'ready' : 'invitation' };
+      return { state: partial ? 'unavailable' : 'invitation' };
+    } catch (error) {
+      return { state: accessState(error, viewer === authority, true) };
     }
   }
 
@@ -164,34 +194,21 @@ export function createClubSpace({ authority, oauth, openSpace = SpaceClient.open
       const host = await manager(viewer);
       const did = await memberDid(identifier, host.signal);
       if (did === authority) throw new Error('The host is already the authority');
-      await verifyPolicy(host.manager, host.signal);
-      const members = await host.manager.managePolicy({ policies: [MemberspacePolicyManager], signal: host.signal });
+      const policy = await verifyPolicy(host.manager, host.signal);
+      const members = new MemberspacePolicyManager(host.agent, ref, policy);
       if (invite) await members.putMembers([memberspace.defs.member.$build({ did, read: true, write: true })], { signal: host.signal });
       else await members.removeMembers([did], { signal: host.signal });
     },
     async canReadClubProfiles(viewer) {
-      if (!isActorDid(viewer)) return false;
-      const host = await manager(authority);
-      if (viewer === authority) {
-        await verifyPolicy(host.manager, host.signal);
-        return true;
-      }
-      const roster = await host.manager.managePolicy({ policies: [MemberspacePolicyManager], signal: host.signal });
-      const { items } = await readPages(async cursor => {
-        const page = await roster.listMembers({ limit: 200, cursor, signal: host.signal });
-        return { items: page.members, cursor: page.cursor };
-      }, 5, host.signal);
-      return items.some(member => member.did === viewer && member.read === true);
+      return (await checkClubAccess(viewer)).state === 'ready';
     },
     async read(viewer, topic, { thread, sort, rootHint } = {}) {
+      const check = await checkClubAccess(viewer);
+      if (check.state !== 'ready') return check;
+      if (check.host && !topic) return { state: 'ready' };
       let access;
       try {
-        if (viewer === authority && !topic) {
-          const host = await manager(viewer);
-          await verifyPolicy(host.manager, host.signal);
-          return { state: 'ready' };
-        }
-        const { space } = await open(viewer);
+        const { space } = check.host ?? await open(viewer);
         const signal = AbortSignal.timeout(5000);
         // Each request uses a fresh Space client so the authority rechecks membership.
         const writers = await readPages(async cursor => {
@@ -200,14 +217,7 @@ export function createClubSpace({ authority, oauth, openSpace = SpaceClient.open
         }, topic ? 6 : 1, signal);
         access = { space, writers };
       } catch (error) {
-        if (error instanceof XrpcResponseError && error.error === 'SpaceNotFound') {
-          return { state: viewer === authority ? 'setup' : 'invitation' };
-        }
-        if (error instanceof XrpcResponseError
-          && (error.error === 'AppNotAuthorized' || (viewer === authority && error.error === 'NotAuthorized'))) {
-          return { state: 'reauthorize' };
-        }
-        return { state: 'unavailable' };
+        return { state: accessState(error, viewer === authority) };
       }
       if (!topic) return { state: 'ready' };
       const { space, writers } = access;
@@ -218,7 +228,6 @@ export function createClubSpace({ authority, oauth, openSpace = SpaceClient.open
       let posts = new Map();
       if (thread && rootHint) partial = await resolveThreadReferences(space, signal, currentWriters, posts, topic, thread, rootHint) || partial;
       const oldest = sort === 'oldest' && !thread;
-      const byAge = (left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt) || left.uri.localeCompare(right.uri);
       for (let index = 0; index < authors.length; index += 6) {
         if (signal.aborted) { partial = true; break; }
         const batch = await Promise.all(authors.slice(index, index + 6).map(async author => {
@@ -244,22 +253,25 @@ export function createClubSpace({ authority, oauth, openSpace = SpaceClient.open
         }
         if (posts.size > maxTopicPosts) {
           partial = true;
-          const ordered = [...posts.values()].sort(byAge);
+          const ordered = [...posts.values()].sort(compareClubPosts);
           const kept = oldest ? ordered.slice(0, maxTopicPosts) : ordered.slice(-maxTopicPosts);
           posts = new Map(kept.map(post => [post.uri, post]));
         }
       }
       if (thread) partial = await resolveThreadReferences(space, signal, currentWriters, posts, topic, thread, rootHint) || partial;
-      const history = [...posts.values()].sort(byAge);
-      if (!clubTopic(topic)?.date) return { state: 'ready', posts: history.slice(-50), partial: partial || history.length > 50 };
+      const history = [...posts.values()].sort(compareClubPosts);
+      if (!isEpisodeTopic(clubTopic(topic))) return { state: 'ready', posts: history.slice(-50), partial: partial || history.length > 50 };
       return { state: 'ready', posts: history, partial };
     },
     async post(viewer, topic, text, { root, parent, subject } = {}) {
       const discussion = clubTopic(topic);
       if (!discussion || !isClubText(text)) throw new Error('Invalid club post');
-      if ((subject !== undefined || root !== undefined || parent !== undefined) && !discussion.date) throw new Error('Only episodes support threads');
+      if ((subject !== undefined || root !== undefined || parent !== undefined) && !isEpisodeTopic(discussion)) throw new Error('Only episodes support threads');
       if (subject !== undefined && !isClubSubject(subject)) throw new Error('Invalid thread subject');
-      const { space, signal } = await open(viewer);
+      const check = await checkClubAccess(viewer, true);
+      if (check.state === 'invitation') throw new Error('Club invitation with read and write access required');
+      if (check.state !== 'ready') throw new Error('Club discussion access could not be verified');
+      const { space, signal } = check.host ?? await open(viewer);
       await space.listWriters({ limit: 1, signal });
       if (root !== undefined || parent !== undefined) {
         const rootAddress = postAddress(space.uri, root);

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { mediaCollections, parsePublicRecordUri } from './record-contract.mjs';
 import { clubPath } from './club.mjs';
+import { escapeHtml, shareMetadata } from './share-metadata.mjs';
 
 const { films } = JSON.parse(readFileSync(new URL('../data/star-trek/films.json', import.meta.url), 'utf8'));
 const { series: audioSeries } = JSON.parse(readFileSync(new URL('../data/star-trek/audio.json', import.meta.url), 'utf8'));
@@ -19,12 +20,7 @@ const franchises = new Map([
   ['power-rangers', 'Power Rangers'],
 ]);
 const whoSeries = new Set(['doctor-who-1963', 'doctor-who-2005', 'doctor-who-2024']);
-const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const seriesRoute = /^(?:\/franchises\/(?<franchise>[a-z0-9-]+))?\/series\/(?<slug>[a-z0-9-]+)(?:\/seasons\/(?<number>0|[1-9]\d*)(?:\/episodes\/(?<installment>[a-z0-9-]+))?|\/seasons\/key\/(?<seasonKey>[A-Za-z0-9._~:-]+)|\/specials\/(?<special>[a-z0-9-]+))?$/;
-
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, character => entities[character]);
-}
 
 function franchiseFor(key) {
   if (whoSeries.has(key)) return 'whoniverse';
@@ -50,13 +46,14 @@ function legacySeriesPath(pathname) {
     .replace('/season/', '/seasons/').replace('/episode/', '/episodes/').replace('/special/', '/specials/');
 }
 
-function page(title, parents, sections) {
+function page(title, parents, sections, metadata = '') {
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)} | Media Discussions</title>
+  ${metadata}
   <link rel="stylesheet" href="/catalog.css">
 </head>
 <body>
@@ -134,7 +131,7 @@ function seasonPath(show, group) {
   return `${seriesPath(show)}/seasons/${numbered ? group.number : `key/${group.key}`}`;
 }
 
-export function createFranchiseNavigation(allMedia, { showCatalog = false, catalogDid = null, clubUrl = clubPath } = {}) {
+export function createFranchiseNavigation(allMedia, { origin, showCatalog = false, catalogDid = null, clubUrl = clubPath } = {}) {
   const shows = new Map();
   const episodeContext = new Map();
   const episodesByKey = new Map();
@@ -286,7 +283,8 @@ export function createFranchiseNavigation(allMedia, { showCatalog = false, catal
         section('Programme sources', show.programmeSources),
         section('Seasons', seasonLinks),
         episodeSection(seasons.length ? 'Specials and other releases' : 'Installments', show.specials),
-      ]),
+      ], origin && shareMetadata({ canonical: new URL(url, origin).href,
+        title: show.label, description: `Browse episodes and find discussions for ${show.label}.` })),
     };
   }
 

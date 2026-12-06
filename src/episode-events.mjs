@@ -69,7 +69,7 @@ function eventView(release, { origin, catalogDid, episode, series }) {
 }
 
 export function clubEpisodeEvents(options) {
-  return neuromancerReleases.map(release => eventView(release, options));
+  return neuromancerReleases.filter(release => release.date != null).map(release => eventView(release, options));
 }
 
 export function catalogEpisodeEvents({ episode, series }, options) {

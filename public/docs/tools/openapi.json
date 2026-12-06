@@ -176,7 +176,11 @@
                       "description": "Current claims for the episode. Empty when the published episode cannot be verified.",
                       "items": { "$ref": "#/components/schemas/Mapping" }
                     },
-                    "discussions": { "type": "array", "items": { "$ref": "#/components/schemas/Discussion" } },
+                    "discussions": {
+                      "type": "array",
+                      "description": "Current verified discussions, including approved eligible Bluesky posts and replies.",
+                      "items": { "$ref": "#/components/schemas/Discussion" }
+                    },
                     "events": { "type": "array", "items": { "$ref": "#/components/schemas/EpisodeEvent" } }
                   }
                 }
@@ -340,7 +344,7 @@
       },
       "Episode": {
         "type": "object",
-        "required": ["id", "key", "title", "path", "url", "uri", "seriesUri", "sources"],
+        "required": ["id", "key", "title", "path", "url", "canonicalPath", "canonicalUrl", "uri", "seriesUri", "sources"],
         "properties": {
           "id": { "type": "string", "example": "73-yards" },
           "key": { "type": "string", "example": "doctor-who-2024-73-yards" },
@@ -348,6 +352,16 @@
           "description": { "type": "string" },
           "path": { "type": "string", "example": "/episodes/73-yards" },
           "url": { "type": "string", "format": "uri" },
+          "canonicalPath": {
+            "type": "string", "format": "uri-reference", "pattern": "^/(?!/)[^?#]*$",
+            "description": "Origin-relative episode share path. The registered path stays bound to this episode.",
+            "example": "/shows/doctor-who-2023/episodes/73-yards"
+          },
+          "canonicalUrl": {
+            "type": "string", "format": "uri", "pattern": "^https?://",
+            "description": "Absolute episode share URL on the serving instance. Use this URL when sharing the episode.",
+            "example": "https://media.example/shows/doctor-who-2023/episodes/73-yards"
+          },
           "uri": { "$ref": "#/components/schemas/NullableAtUri" },
           "seriesUri": { "$ref": "#/components/schemas/NullableAtUri" },
           "seasonUri": { "$ref": "#/components/schemas/NullableAtUri" },
@@ -437,12 +451,18 @@
           "title": { "type": "string" },
           "phase": { "type": "string" },
           "spoilers": { "type": "string" },
-          "url": { "type": "string", "format": "uri" }
+          "url": { "type": "string", "format": "uri" },
+          "uri": { "type": "string", "format": "uri", "description": "AT URI of a Bluesky contribution." },
+          "author": { "type": "string", "description": "Public Bluesky handle with its @ prefix." },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "isReply": { "type": "boolean" },
+          "rootUri": { "type": "string", "format": "uri", "description": "AT URI of a reply's root when independently verified as public." },
+          "rootUrl": { "type": "string", "format": "uri", "description": "Bluesky URL of the verified thread root." }
         }
       },
       "EpisodeEvent": {
         "type": "object",
-        "required": ["uri", "episodeUri", "episodePage", "kind", "provider", "region", "date", "sourceUrl", "record"],
+        "required": ["uri", "episodeUri", "episodePage", "kind", "provider", "region", "date", "sourceUrl", "startTimeBasis", "record"],
         "properties": {
           "uri": { "$ref": "#/components/schemas/NullableAtUri" },
           "episodeUri": { "$ref": "#/components/schemas/NullableAtUri" },
@@ -452,6 +472,11 @@
           "region": { "type": "string" },
           "date": { "type": "string", "format": "date" },
           "sourceUrl": { "type": "string", "format": "uri" },
+          "startTimeBasis": {
+            "type": "string", "enum": ["reported", "inferred", "unknown"],
+            "description": "Reported times use the sourced start. Inferred streaming premieres use midnight in America/New_York on the announced date. Unknown means record.startsAt is omitted.",
+            "example": "reported"
+          },
           "smokeSignalUrl": { "type": "string", "format": "uri" },
           "atmoRsvpUrl": { "type": "string", "format": "uri" },
           "record": {

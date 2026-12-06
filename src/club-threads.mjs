@@ -19,7 +19,7 @@ export function clubThreadLink(path, { thread, message, sort, page, notice } = {
   return `${path}${query.size ? '?' + query : ''}${selectedMessage ? '#message-' + selectedMessage : ''}`;
 }
 
-function inDateOrder(left, right) {
+export function compareClubPosts(left, right) {
   return Date.parse(left.createdAt) - Date.parse(right.createdAt) || left.uri.localeCompare(right.uri);
 }
 
@@ -33,12 +33,12 @@ export function clubThreads(posts, sort) {
     if (!post.root) thread.root = post;
     thread.posts.push(post);
   }
-  for (const thread of threads.values()) thread.posts.sort(inDateOrder);
+  for (const thread of threads.values()) thread.posts.sort(compareClubPosts);
   const timestamp = sort === 'oldest'
     ? thread => thread.root ?? thread.posts[0]
     : thread => thread.posts.at(-1);
   return [...threads.values()].sort((left, right) => sort === 'oldest'
-    ? inDateOrder(timestamp(left), timestamp(right)) : inDateOrder(timestamp(right), timestamp(left)));
+    ? compareClubPosts(timestamp(left), timestamp(right)) : compareClubPosts(timestamp(right), timestamp(left)));
 }
 
 export function clubThreadPage(items, page, { size = 15, messageIndex = -1 } = {}) {

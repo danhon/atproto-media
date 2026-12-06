@@ -22,7 +22,7 @@ import { checkPilotWatch, renderWatchCheck } from './watch-check.mjs';
 import { resolvePublisher } from './publisher-repo.mjs';
 import { documentation, version } from './public-docs.mjs';
 import { clubCalendar, clubPath, renderClub, renderClubAppearance, renderClubProfile } from './club.mjs';
-import { clubTopic, clubTopicAt } from './club-topics.mjs';
+import { clubTopic, clubTopicAt, isEpisodeTopic } from './club-topics.mjs';
 import { clubPostKey, clubThreadKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
 import { readClubAppearance, readClubAppearanceForm, saveClubAppearance } from './club-appearance.mjs';
 import { createClubSpace, isClubSubject, isClubText } from './club-space.mjs';
@@ -73,6 +73,7 @@ const messages = {
   'reply-added': 'Your public reaction was posted.',
   'mention-added': 'Your link was submitted for directory review.',
   moderated: 'The directory entry was updated.',
+  'moderation-changed': 'The review queue changed. Review it again before continuing.',
   'watch-saved': 'Your private watch history was updated.',
   'watch-unavailable': 'The PDS could not verify the change to your private watch history.',
   'invalid-handle': 'Enter an AT Protocol handle such as example.bsky.social.',
@@ -167,6 +168,7 @@ function parseHandle(value) {
 
 function mentionsFor(episodeId) { return `mentions:${episodeId}`; }
 const automaticReviewLifetime = 14 * 24 * 60 * 60 * 1000;
+const reviewLimit = 30;
 function repliesFor(episodeId) { return `replies:${episodeId}`; }
 function watchedBy(viewer) { return `watch:${viewer.did}`; }
 
@@ -204,7 +206,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     const canonicalPath = episodeSharePath(episode);
     return { ...episode, canonicalPath, canonicalUrl: new URL(canonicalPath, origin).href };
   }
-  const navigation = createFranchiseNavigation(allMedia, { showCatalog: Boolean(catalogBrowser), catalogDid,
+  const navigation = createFranchiseNavigation(allMedia, { origin, showCatalog: Boolean(catalogBrowser), catalogDid,
     clubUrl: clubOrigin && new URL(clubPath, clubOrigin).href });
   const clubEvents = docsOnly ? [] : clubEpisodeEvents({ origin, catalogDid });
   const clubEventsByPath = new Map(clubEvents.map(event => [new URL(event.episodePage).pathname, event]));
@@ -231,28 +233,45 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     episodeCatalog: publishedEpisodeCatalog,
   });
   async function reviewQueueFor(media) {
-    if (!media.episodeAvailable) return [];
+    if (!media.episodeAvailable) return null;
     const bucket = mentionsFor(media.episode.id);
-    const pending = store.list(bucket, 30, 'pending');
-    const check = entry => inspector(entry.url, { media, fetchImpl });
-    const existing = visibleSelections(pending, async entry => {
-      const result = await check(entry);
+    const pending = store.list(bucket, 2 * reviewLimit, 'pending');
+    const verified = await visibleSelections(pending, async entry => {
+      const result = await inspector(entry.url, { media, fetchImpl });
       return result.status === 'eligible' && result.post.uri === entry.key ? entry : null;
     });
-    if (!mentionDiscovery || pending.length >= 30) return existing;
+    const unavailable = pending.length - verified.length;
+    const existing = verified.filter(entry => store.get(bucket, entry.key)?.status === 'pending');
+    if (!mentionDiscovery || existing.length >= reviewLimit) {
+      return { entries: existing.slice(0, reviewLimit), unavailable };
+    }
     const targets = [
       ...navigation.episodeSharePaths(media.episode).map(path => new URL(path, origin).href),
       ...media.mappings.filter(({ url }) => media.resolveLink(url)).map(({ url }) => url),
     ];
     const candidates = await mentionDiscovery(targets).catch(() => []);
     const fresh = await visibleSelections(candidates.filter(({ uri }) => !store.get(bucket, uri)).slice(0, 12), async candidate => {
-      const result = await check(candidate);
+      const result = await inspector(candidate.url, { media, fetchImpl });
       return result.status === 'eligible' && result.post.uri === candidate.uri
         ? { key: candidate.uri, url: result.post.url, status: 'pending' } : null;
     });
-    const slots = 30 - store.list(bucket, 30, 'pending').length;
+    const slots = reviewLimit - existing.length;
     const added = fresh.slice(0, slots).filter(entry => store.insert(bucket, entry.key, entry, Date.now() + automaticReviewLifetime));
-    return [...added, ...await existing].filter(entry => store.get(bucket, entry.key)?.status === 'pending');
+    return { entries: [...added, ...existing].filter(entry => store.get(bucket, entry.key)?.status === 'pending'), unavailable };
+  }
+  async function listedMentionsFor(media) {
+    if (!media.episodeAvailable) return [];
+    const bucket = mentionsFor(media.episode.id);
+    return visibleSelections(store.list(bucket, reviewLimit, 'listed'), async entry => {
+      const result = await inspector(entry.url, { media, fetchImpl });
+      if (result.status !== 'eligible' || result.post.uri !== entry.key || store.get(bucket, entry.key)?.status !== 'listed') return null;
+      const { uri, url, author, createdAt, rootUri, rootUrl } = result.post;
+      const isReply = result.post.isReply === true;
+      return {
+        source: 'Bluesky', title: isReply ? 'Bluesky reply' : 'Bluesky discussion', phase: 'unclassified', spoilers: 'Spoilers possible',
+        uri, url, author, createdAt, isReply, ...(isReply && rootUri ? { rootUri, rootUrl } : {}),
+      };
+    });
   }
   const episodeNavigation = allMedia.map(({ episode, series }) => ({
     slug: episode.id, title: episode.title, canonicalPath: episodeSharePath(episode), seriesKey: series.key,
@@ -422,7 +441,8 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       if (!topic && pathname !== clubPath) return send(res, 404, 'Club page not found', undefined, head);
       if (head) return send(res, 200, '', 'text/html; charset=utf-8', true);
       const state = browser ?? (oauth && newBrowser(store, res, live, null, browserScope));
-      const threadQuery = topic?.date ? {
+      const episodeTopic = isEpisodeTopic(topic);
+      const threadQuery = episodeTopic ? {
         thread: clubThreadKey(path.searchParams.get('thread')), message: clubThreadKey(path.searchParams.get('message')),
         sort: path.searchParams.get('sort'), page: path.searchParams.get('page'),
       } : {};
@@ -438,7 +458,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       const status = viewer && (notice !== 'appearance-saved' || host) ? clubNotices.get(notice) : '';
       const appearance = readClubAppearance(store);
       const posts = access?.state === 'ready' ? access.posts : undefined;
-      const threadView = posts && topic?.date ? clubThreadView(posts, threadQuery) : undefined;
+      const threadView = posts && episodeTopic ? clubThreadView(posts, threadQuery) : undefined;
       const shown = !threadView ? posts : threadQuery.thread
         ? [threadView.selected?.root, ...threadView.current.items] : threadView.current.items.map(thread => thread.root);
       const authors = new Set((shown ?? []).filter(Boolean).map(post => post.author));
@@ -462,6 +482,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     const form = await readForm(req, action === 'post' ? 64_000 : undefined);
     if (req.headers.origin !== appOrigin || !validCsrf(form?.get('_csrf'), browser)) return send(res, 403, 'Club form expired.');
     const topic = clubTopic(form.get('topic'));
+    const episodeTopic = isEpisodeTopic(topic);
     const back = notice => redirect(res, `${topic?.path ?? clubPath}${notice ? `?notice=${notice}` : ''}`);
     if (action === 'login') {
       const input = form.get('handle')?.trim();
@@ -471,7 +492,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       store.delete(browserScope.bucket, browser.id);
       const attempt = newBrowser(store, res, live, null, browserScope);
       store.set(browserScope.bucket, attempt.id, { ...attempt, topic: topic?.key,
-        ...(topic?.date ? { thread: clubThreadKey(form.get('thread')), message: clubThreadKey(form.get('message')) } : {}),
+        ...(episodeTopic ? { thread: clubThreadKey(form.get('thread')), message: clubThreadKey(form.get('message')) } : {}),
       }, Date.now() + BROWSER_TTL);
       const url = await oauth.client.authorize(account, { state: attempt.id, scope: hostLogin ? oauth.hostScope : oauth.memberScope });
       return redirect(res, url.href);
@@ -496,9 +517,9 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         if ((root !== undefined && root.length > 2048) || (parent !== undefined && parent.length > 2048)) {
           return send(res, 400, 'Check the reply target.');
         }
-        if (topic.date && root && parent) replyThread = clubPostKey(root);
+        if (episodeTopic && root && parent) replyThread = clubPostKey(root);
         const uri = await space.post(viewer, topic.key, text, { subject, root, parent });
-        if (topic.date && uri) {
+        if (episodeTopic && uri) {
           const thread = replyThread ?? clubPostKey(uri);
           if (!root) store.insert('club-thread-link', threadAddressKey(topic.key, thread), { uri });
           return redirect(res, clubThreadLink(topic.path, { thread, message: root ? clubPostKey(uri) : undefined, notice: 'posted' }));
@@ -576,7 +597,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           return actors ? json(res, 200, { actors }, head) : json(res, 503, { status: 'unavailable' }, head);
         }
         if (path.pathname === '/llms.txt' || path.pathname === '/docs' || path.pathname.startsWith('/docs/')) {
-          const doc = await documentation(path.pathname, origin, { catalogBrowser: Boolean(catalogBrowser) });
+          const doc = await documentation(path.pathname, origin, { catalogBrowser: Boolean(catalogBrowser), searchParams: path.searchParams });
           if (!doc) return send(res, 404, 'Documentation not found', undefined, head);
           res.setHeader('Cache-Control', 'public, max-age=300');
           res.setHeader('Access-Control-Allow-Origin', '*');
@@ -732,7 +753,8 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           !api && eventDirectory ? readEpisodeEvents() : undefined,
         ]);
         const { episode, series } = media;
-        if (api) return publicJson(res, 200, summarizeMedia({ ...media, episode: withShareUrl(episode), discussions },
+        const listedMentions = listedMentionsFor(media);
+        if (api) return publicJson(res, 200, summarizeMedia({ ...media, episode: withShareUrl(episode), discussions: [...discussions, ...await listedMentions] },
           catalogEpisodeEvents(media, { origin, catalogDid })));
         const events = publishedEvents ? publishedEvents.events.filter(event => event.episode.path === canonicalPath)
           : catalogEpisodeEvents(media, { origin, catalogDid }).map(event => ({
@@ -745,15 +767,11 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         const watchAvailable = !live || Boolean(viewer && at.watchSupport && await pilotCanWatch());
         const [replies, mentions, watching, reviewQueue] = await Promise.all([
           visibleSelections(store.list(repliesFor(episode.id), 25, 'listed'), entry => nativeReply(entry, episode, fetchImpl)),
-          media.episodeAvailable ? visibleSelections(store.list(mentionsFor(episode.id), 30, 'listed'), async entry => {
-            const result = await inspector(entry.url, { media, fetchImpl });
-            if (result.status !== 'eligible' || result.post.uri !== entry.key) return null;
-            return { title: result.post.isReply ? 'Bluesky reply' : 'Bluesky discussion', url: result.post.url, author: result.post.author, createdAt: result.post.createdAt };
-          }) : [],
+          listedMentions,
           viewer && (live && watchAvailable ? at.watchSupport.get(viewer, media, at.client)
             .catch(error => error instanceof WatchSpaceUnconfirmedError ? 'unconfirmed' : null)
             : !live && Boolean(store.get(watchedBy(viewer), episode.id)?.watched)),
-          moderator ? reviewQueueFor(media) : [],
+          moderator ? reviewQueueFor(media) : null,
         ]);
         const notice = path.searchParams.get('notice');
         if (live && !viewer) headers(res, live, { blueskyAvatars: true });
@@ -770,7 +788,8 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           csrfToken: browser.csrf, notice: Object.hasOwn(messages, notice) ? messages[notice] : '', demoMode: !live,
           error: viewer && live && (!watchAvailable || watching === null || watching === 'unconfirmed') ? 'Private watch history is unavailable.' : '',
           canModerate: Boolean(moderator),
-          reviewQueue, automaticReview: Boolean(moderator && mentionDiscovery),
+          reviewQueue: reviewQueue?.entries, unavailablePending: reviewQueue?.unavailable,
+          automaticReview: Boolean(moderator && mentionDiscovery), reviewOpen: path.searchParams.get('review') === '1',
           moderationEntries: moderator ? store.list(mentionsFor(episode.id), 30, 'listed') : [],
         }), 'text/html; charset=utf-8');
       }
@@ -856,7 +875,9 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           const result = await inspector(entry.url, { media: current, fetchImpl });
           if (result.status !== 'eligible' || result.post.uri !== entry.key) return back('invalid-mention');
         }
-        store.set(bucket, key, { ...entry, status: action === 'list' ? 'listed' : 'removed' });
+        const updated = { ...entry, status: action === 'list' ? 'listed' : 'removed' };
+        if (native) store.set(bucket, key, updated);
+        else if (!store.setIfStatus(bucket, key, entry.status, updated)) return back('moderation-changed');
         return back('moderated');
       }
       if (path.pathname === '/episode/watch') {

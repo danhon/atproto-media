@@ -64,9 +64,11 @@ export async function normalizeClubImage(file, width, height) {
 }
 
 export async function saveClubAppearance(store, form) {
-  const current = readClubAppearance(store);
-  const stale = () => ({ code: 409, error: 'Someone already updated this page. Review the latest version and try again.' });
-  if (form.get('revision') !== current.revision) return stale();
+  const stored = store.get(namespace, clubPath);
+  const current = stored ?? defaults;
+  const revision = form.get('revision');
+  const stale = { code: 409, error: 'Someone already updated this page. Review the latest version and try again.' };
+  if (revision !== (current.revision ?? '')) return stale;
 
   const title = textInput(form, 'title', 80);
   const invitation = textInput(form, 'invitation', 240);
@@ -94,7 +96,8 @@ export async function saveClubAppearance(store, form) {
     cover = { ...cover, alt };
   }
 
-  if (readClubAppearance(store).revision !== current.revision) return stale();
-  store.set(namespace, clubPath, { title, invitation, revision: randomUUID(), coverKind, cover });
-  return { code: 200 };
+  const saved = store.setIfRevision(namespace, clubPath, stored ? revision : undefined, {
+    title, invitation, revision: randomUUID(), coverKind, cover,
+  });
+  return saved ? { code: 200 } : stale;
 }

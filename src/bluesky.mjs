@@ -144,7 +144,7 @@ export async function inspectBlueskyPost(input, { media, fetchImpl = fetch, sign
         authorDid: profile.did,
         authorHandle: profile.handle,
         createdAt: record.createdAt,
-        ...(showRoot ? { rootUri } : {}),
+        ...(showRoot ? { rootUri, rootUrl: `https://bsky.app/profile/${root.did}/post/${root.rkey}` } : {}),
         isReply,
         matchedLinks,
       },

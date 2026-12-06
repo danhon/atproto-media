@@ -176,6 +176,7 @@ button { cursor: pointer; }
 .source-item:only-child .source-link { border-radius: .7rem; }
 .source-link:hover { background: #f5f2fc; }
 .source-link:hover .source-title { text-decoration: underline; }
+.source-thread { display: inline-block; margin: 0 1rem .8rem; font-size: .88rem; }
 .source-content { display: grid; gap: .16rem; min-width: 0; }
 .source-name { color: var(--accent); font-size: .73rem; font-weight: 750; letter-spacing: .03em; }
 .source-title { font-weight: 720; overflow-wrap: anywhere; }

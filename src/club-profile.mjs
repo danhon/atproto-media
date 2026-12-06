@@ -32,8 +32,9 @@ export function createClubProfiles(store, fetchImpl) {
 
   async function save(space, did, form, canSave) {
     const current = own(space, did);
+    const revision = form.get('revision');
     const stale = { code: 409, error: 'Your club profile changed. Reload it and try again.' };
-    if (form.get('revision') !== (current?.revision ?? '')) return stale;
+    if (revision !== (current?.revision ?? '')) return stale;
     const displayName = String(form.get('displayName') ?? '').trim();
     const description = String(form.get('description') ?? '').trim();
     const mode = form.get('avatarMode');
@@ -58,9 +59,10 @@ export function createClubProfiles(store, fetchImpl) {
       } catch { return { code: 400, error: 'Choose a still JPEG, PNG, or WebP avatar.' }; }
     }
     if (!await canSave()) return { code: 403, error: 'Club access needs to be confirmed before saving.' };
-    if (own(space, did)?.revision !== current?.revision) return stale;
-    store.set(profiles, keyFor(space, did), { revision: randomUUID(), displayName, description, avatar });
-    return { code: 200 };
+    const saved = store.setIfRevision(profiles, keyFor(space, did), current ? revision : undefined, {
+      revision: randomUUID(), displayName, description, avatar,
+    });
+    return saved ? { code: 200 } : stale;
   }
 
   async function publicViews(authors) {

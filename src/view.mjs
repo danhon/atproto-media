@@ -1,10 +1,5 @@
 import { renderActorPicker } from './actor-picker.mjs';
-
-const specialCharacters = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, (character) => specialCharacters[character]);
-}
+import { escapeHtml, shareMetadata } from './share-metadata.mjs';
 
 function webUrl(value) {
   try {
@@ -33,6 +28,7 @@ function phaseId(phase) {
 function sourceLink(link) {
   const href = webUrl(link.url);
   if (!href) return '';
+  const rootUrl = webUrl(link.rootUrl);
 
   return `<li class="source-item">
     <a class="source-link" href="${escapeHtml(href)}" rel="nofollow noreferrer">
@@ -43,6 +39,7 @@ function sourceLink(link) {
       </span>
       <span class="outbound" aria-hidden="true">↗</span>
     </a>
+    ${rootUrl ? `<a class="source-thread" href="${escapeHtml(rootUrl)}" rel="nofollow noreferrer">Open thread root</a>` : ''}
   </li>`;
 }
 
@@ -52,10 +49,8 @@ function sourceSection(links, mentions) {
     return items ? `<section class="source-group" id="${phase.id}"><h3>${phase.title}</h3><ul class="source-list">${items}</ul></section>` : '';
   }).join('');
   const indexed = mentions.map((mention) => sourceLink({
-    url: mention.url,
-    title: mention.author ? `Discussion from ${mention.author}` : 'Episode mention',
-    source: 'Bluesky',
-    spoilerPolicy: 'Spoilers possible',
+    ...mention,
+    title: mention.author ? `${mention.isReply ? 'Reply' : 'Discussion'} from ${mention.author}` : mention.title,
   })).join('');
   return `${groups}${indexed ? `<section class="source-group"><h3>Bluesky mentions</h3><ul class="source-list">${indexed}</ul></section>` : ''}` ||
     '<p class="panel-note">No outside discussions linked yet.</p>';
@@ -65,7 +60,7 @@ function contextInputs(slug, token) {
   return `<input type="hidden" name="episode" value="${escapeHtml(slug)}">${token ? `<input type="hidden" name="_csrf" value="${escapeHtml(token)}">` : ''}`;
 }
 
-function moderationPanel(queue, listed, fields, automaticReview) {
+function moderationPanel(queue, listed, fields, { automaticReview, unavailablePending, reviewOpen, canonicalPath }) {
   function entry({ key, url }, pending) {
     const href = webUrl(url);
     return `<li class="review-item"><form method="post" action="/episode/moderate">${fields}
@@ -80,10 +75,16 @@ function moderationPanel(queue, listed, fields, automaticReview) {
     </form></li>`;
   }
 
-  if (!queue.length && !listed.length) return automaticReview
-    ? '<details class="disclosure"><summary>Review directory</summary><p>No public links waiting for review.</p></details>' : '';
+  if (!queue.length && !listed.length && !unavailablePending && !automaticReview && !reviewOpen) return '';
 
-  return `<details class="disclosure"><summary>Review directory</summary><ol class="review-list">${queue.map((item) => entry(item, true)).join('')}${listed.map((item) => entry(item, false)).join('')}</ol></details>`;
+  const links = queue.length || listed.length
+    ? `<ol class="review-list">${queue.map((item) => entry(item, true)).join('')}${listed.map((item) => entry(item, false)).join('')}</ol>`
+    : '<p>No public links waiting for review.</p>';
+  const recheck = unavailablePending ? `<form method="get" action="${escapeHtml(canonicalPath)}#review-directory">
+    <p>${unavailablePending} pending ${unavailablePending === 1 ? 'link is' : 'links are'} unavailable.</p>
+    <button class="button button-quiet" name="review" value="1" type="submit">Recheck pending links</button>
+  </form>` : '';
+  return `<details class="disclosure" id="review-directory"${reviewOpen ? ' open' : ''}><summary>Review directory</summary>${links}${recheck}</details>`;
 }
 
 function replyList(replies, canModerate, fields) {
@@ -149,16 +150,16 @@ export function renderEpisodePage({
   origin, episode, episodes = [], links = [], events = [], replies = [], mentions = [], viewer = null,
   notice = '', error = '', csrfToken = '', watching = false, enableWatch = false,
   enableSignIn = true, enableReplies = true, enableMentions = true, demoMode = false,
-  reviewQueue = [], moderationEntries = [], canModerate = false, browseLinks = [], automaticReview = false,
+  reviewQueue = [], moderationEntries = [], canModerate = false, browseLinks = [], automaticReview = false, unavailablePending = 0,
+  reviewOpen = false,
 } = {}) {
   const slug = episode.slug || episode.id || '73-yards';
-  const canonical = new URL(episode.canonicalPath ?? episodePath(slug), origin).href;
+  const canonicalPath = episode.canonicalPath ?? episodePath(slug);
+  const canonical = new URL(canonicalPath, origin).href;
   const fields = contextInputs(slug, csrfToken);
   const title = `${episode.title} · ${episode.seriesTitle}`;
   const metadataDescription = `Find and join discussions about ${episode.title} from ${episode.seriesTitle}.`;
-  const imagePath = slug === '73-yards' ? '/og/73-yards.png' : '/og/episode.png';
-  const imageUrl = new URL(imagePath, origin).href;
-  const imageAlt = slug === '73-yards' ? '73 Yards in pale lettering over an abstract indigo landscape' : 'Episode threads over an abstract indigo landscape';
+  const image = slug === '73-yards' ? { path: '/og/73-yards.png', alt: '73 Yards in pale lettering over an abstract indigo landscape' } : undefined;
   const blueskyShare = `https://bsky.app/intent/compose?${new URLSearchParams({ text: `${title}\n\n${canonical}` })}`;
   const episodeNumber = episode.episodeNumber == null ? '' : [
     episode.seasonNumber == null ? '' : `Season ${escapeHtml(episode.seasonNumber)}`,
@@ -183,25 +184,7 @@ export function renderEpisodePage({
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>${escapeHtml(title)} · Episode threads</title>
-  <meta name="description" content="${escapeHtml(metadataDescription)}">
-  <link rel="canonical" href="${escapeHtml(canonical)}">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Media Discussions">
-  <meta property="og:locale" content="en_US">
-  <meta property="og:url" content="${escapeHtml(canonical)}">
-  <meta property="og:title" content="${escapeHtml(title)}">
-  <meta property="og:description" content="${escapeHtml(metadataDescription)}">
-  <meta property="og:image" content="${escapeHtml(imageUrl)}">
-  ${imageUrl.startsWith('https://') ? `<meta property="og:image:secure_url" content="${escapeHtml(imageUrl)}">` : ''}
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="${escapeHtml(imageAlt)}">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="${escapeHtml(title)}">
-  <meta name="twitter:description" content="${escapeHtml(metadataDescription)}">
-  <meta name="twitter:image" content="${escapeHtml(imageUrl)}">
-  <meta name="twitter:image:alt" content="${escapeHtml(imageAlt)}">
+  ${shareMetadata({ canonical, title, description: metadataDescription, image })}
   <link rel="stylesheet" href="/style.css">
   <script src="/episode.js" defer></script>
   ${!viewer && enableSignIn && !demoMode ? '<link rel="stylesheet" href="/actor-picker.css"><script src="/actor-picker.js" defer></script>' : ''}
@@ -252,7 +235,7 @@ export function renderEpisodePage({
               <input id="mention-url" type="url" name="url" inputmode="url" placeholder="https://bsky.app/profile/…/post/…" required maxlength="2048">
               <button class="button" type="submit">Add link</button>
             </form></details>` : ''}
-          ${canModerate ? moderationPanel(reviewQueue, moderationEntries, fields, automaticReview) : ''}
+          ${canModerate ? moderationPanel(reviewQueue, moderationEntries, fields, { automaticReview, unavailablePending, reviewOpen, canonicalPath }) : ''}
         </section>
 
         <section aria-labelledby="discussion-heading" id="discussion" class="content-section">

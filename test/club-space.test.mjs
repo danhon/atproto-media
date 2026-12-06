@@ -2,15 +2,105 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { XrpcResponseError } from '@atproto/lex';
 import { clubPostCollection, createClubSpace } from '../src/club-space.mjs';
-import { clubPostKey, clubThreadPage, clubThreads } from '../src/club-threads.mjs';
+import { clubPostKey, clubThreadPage, clubThreads, clubThreadView } from '../src/club-threads.mjs';
+import { clubTopic } from '../src/club-topics.mjs';
 
 const authority = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
 const member = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
 const earlierKey = '2222222222223';
 const newerKey = '2222222222224';
 const createdKey = '2222222222225';
+const privatePolicy = { $type: 'com.atproto.memberspace.policy', publicRead: false, publicWrite: false, publishMembers: false };
+const invitedMember = { $type: 'com.atproto.memberspace.defs#member', did: member, read: true, write: true };
+const spaceUri = `at:space/${authority}/com.verylittlegravitas.media.clubspace/neuromancer`;
 
-test('episode history follows writer and repository cursors and writes only replies to the same topic', async () => {
+function clubOauth({ getSpace = () => Response.json({ space: spaceUri, policy: privatePolicy }),
+  listMembers = () => Response.json({ members: [invitedMember] }),
+} = {}) {
+  return { client: { restore: async did => ({ did, async fetchHandler(path) {
+    assert.equal(did, authority);
+    const { pathname, searchParams } = new URL(path, 'https://host.example');
+    assert.equal(searchParams.get('space'), spaceUri);
+    if (pathname === '/xrpc/com.atproto.space.getSpace') return getSpace();
+    if (pathname === '/xrpc/com.atproto.memberspace.listMembers') return listMembers(searchParams.get('cursor'));
+    assert.fail(`Unexpected authority request ${pathname}`);
+  } }) } };
+}
+
+test('club discussion and profile access require the verified invitation-only policy on each request', async () => {
+  let current = { space: spaceUri, policy: privatePolicy };
+  let writerReads = 0;
+  let writes = 0;
+  const service = createClubSpace({ authority, oauth: clubOauth({ getSpace: () => Response.json(current) }),
+    openSpace(_schema, ref, { agent }) {
+      return {
+        uri: ref.toString(),
+        async listWriters() { writerReads++; return { body: { repos: [] } }; },
+        async create() { writes++; return { uri: `${ref}/${agent.did}/${clubPostCollection}/${createdKey}` }; },
+      };
+    },
+  });
+  assert.equal((await service.read(member, 'episode-1')).state, 'ready');
+  assert.equal(await service.canReadClubProfiles(member), true);
+  await service.post(member, 'episode-1', 'A fixture message');
+
+  for (const replacement of [
+    ...['publicRead', 'publicWrite', 'publishMembers'].map(key => ({ space: spaceUri, policy: { ...privatePolicy, [key]: true } })),
+    { space: spaceUri, policy: { $type: 'com.atproto.personalspace.policy' } },
+    { space: spaceUri.replace('/neuromancer', '/other'), policy: privatePolicy },
+  ]) {
+    current = replacement;
+    for (const viewer of [authority, member]) {
+      assert.deepEqual(await service.read(viewer), { state: 'unavailable' });
+      assert.deepEqual(await service.read(viewer, 'kickoff'), { state: 'unavailable' });
+      assert.deepEqual(await service.read(viewer, 'episode-1', { thread: 'example' }), { state: 'unavailable' });
+      assert.equal(await service.canReadClubProfiles(viewer), false);
+      await assert.rejects(service.post(viewer, 'episode-1', 'A fixture message'));
+    }
+  }
+  assert.equal(writerReads, 2);
+  assert.equal(writes, 1);
+});
+
+test('club discussion distinguishes an invitation from a failed authority check', async () => {
+  let policyResponse = () => Response.json({ space: spaceUri, policy: privatePolicy });
+  let rosterResponse = () => Response.json({ members: [] });
+  let writerError;
+  const service = createClubSpace({ authority,
+    oauth: clubOauth({ getSpace: () => policyResponse(), listMembers: cursor => rosterResponse(cursor) }),
+    openSpace() {
+      return { async listWriters() {
+        if (writerError) throw writerError;
+        return { body: { repos: [] } };
+      } };
+    },
+  });
+  assert.deepEqual(await service.read(member), { state: 'invitation' });
+  rosterResponse = () => Response.json({ members: [], cursor: 'checking' });
+  assert.deepEqual(await service.read(member), { state: 'unavailable' });
+  rosterResponse = cursor => {
+    if (!cursor) return Response.json({ members: [], cursor: 'next' });
+    return Response.json({ members: [{ ...invitedMember, write: false }] });
+  };
+  assert.deepEqual(await service.read(member), { state: 'ready' });
+  await assert.rejects(service.post(member, 'episode-1', 'A fixture message'), /invitation/i);
+
+  writerError = new XrpcResponseError('listWriters', new Response(null, { status: 403 }), {
+    encoding: 'application/json', body: { error: 'AppNotAuthorized', message: 'Fixture' },
+  });
+  assert.deepEqual(await service.read(member), { state: 'reauthorize' });
+  policyResponse = () => Response.json({ error: 'NotAuthorized' }, { status: 403 });
+  assert.deepEqual(await service.read(member), { state: 'unavailable' });
+  assert.deepEqual(await service.read(authority), { state: 'reauthorize' });
+  policyResponse = () => Response.json({ error: 'SpaceNotFound' }, { status: 404 });
+  assert.deepEqual(await service.read(authority), { state: 'setup' });
+});
+
+test('undated episode history and replies follow topic identity and repository cursors', async t => {
+  const topic = clubTopic('episode-1');
+  const scheduled = topic.date;
+  delete topic.date;
+  t.after(() => { topic.date = scheduled; });
   const values = {
     [earlierKey]: { topic: 'episode-1', text: 'An older message', createdAt: '2026-12-04T12:00:00Z' },
     [newerKey]: { topic: 'episode-2', text: 'A message in the next episode', createdAt: '2026-12-05T12:00:00Z' },
@@ -18,7 +108,7 @@ test('episode history follows writer and repository cursors and writes only repl
   const writes = [];
   const writer = repo => ({ repo, $type: 'com.atproto.space.defs#repoWrite' });
   const row = rkey => ({ rkey, valid: true, collection: clubPostCollection, value: values[rkey] });
-  const service = createClubSpace({ authority, oauth: { client: { restore: async did => ({ did }) } }, openSpace(_schema, ref) {
+  const service = createClubSpace({ authority, oauth: clubOauth(), openSpace(_schema, ref) {
     return {
       uri: ref.toString(),
       async listWriters({ cursor, limit }) {
@@ -50,6 +140,7 @@ test('episode history follows writer and repository cursors and writes only repl
   assert.equal(writes.length, 0);
   await service.post(member, 'episode-1', 'A reply', { root: earlier, parent: earlier });
   assert.deepEqual({ root: writes[0].root, parent: writes[0].parent }, { root: earlier, parent: earlier });
+  await assert.rejects(service.post(member, 'kickoff', 'A pre-premiere thread', { subject: 'Not an episode' }), /Only episodes support threads/);
   const subject = '界'.repeat(120);
   await service.post(member, 'episode-1', 'Root with subject', { subject });
   assert.equal(writes[1].subject, subject);
@@ -60,7 +151,7 @@ test('continuation timeouts keep completed pages, remove stale writers, and reso
   const writer = repo => ({ repo, $type: 'com.atproto.space.defs#repoWrite' });
   const rootValue = { topic: 'episode-1', text: 'An earlier root', createdAt: '2026-12-03T12:00:00Z' };
   let rootUnavailable = false;
-  const service = createClubSpace({ authority, oauth: { client: { restore: async did => ({ did }) } }, openSpace(_schema, ref) {
+  const service = createClubSpace({ authority, oauth: clubOauth(), openSpace(_schema, ref) {
     const root = `${ref}/${authority}/${clubPostCollection}/${earlierKey}`;
     return {
       uri: ref.toString(),
@@ -112,4 +203,44 @@ test('oldest ordering and pagination keep older threads and missing roots reacha
   assert.equal(oldest[0].root.uri, 'root-0');
   const olderPage = clubThreadPage(recent, '2');
   assert.ok(olderPage.items.some(thread => thread.root?.uri === 'root-1'));
+});
+
+test('history retains the oldest or newest 2,000 posts consistently when timestamps tie', async () => {
+  const authors = 'abcdefghijk'.split('').map(letter => `did:plc:${letter.repeat(24)}`);
+  const alphabet = '234567abcdefghijklmnopqrstuvwxyz';
+  const rkeys = Array.from({ length: 200 }, (_, index) => `22222222222${alphabet[Math.floor(index / 32)]}${alphabet[index % 32]}`);
+  const value = { topic: 'episode-1', text: 'A fixture message', createdAt: '2027-01-22T12:00:00Z' };
+  const records = rkeys.toReversed().map(rkey => ({ rkey, value, valid: true, collection: clubPostCollection }));
+  const service = createClubSpace({ authority, oauth: clubOauth(), openSpace(_schema, ref) {
+    return {
+      uri: ref.toString(),
+      async listWriters() { return { body: { repos: authors.toReversed().map(repo => ({ repo, $type: 'com.atproto.space.defs#repoWrite' })) } }; },
+      async list(_collection, { cursor }) {
+        const offset = Number(cursor ?? 0);
+        return { records: records.slice(offset, offset + 50), cursor: offset + 50 < records.length ? String(offset + 50) : undefined };
+      },
+    };
+  } });
+  const expected = authors.flatMap(repo => rkeys.map(key => `${spaceUri}/${repo}/${clubPostCollection}/${key}`));
+  const oldest = await service.read(member, 'episode-1', { sort: 'oldest' });
+  const recent = await service.read(member, 'episode-1');
+  assert.equal(oldest.partial, true);
+  assert.equal(recent.partial, true);
+  assert.deepEqual(oldest.posts.map(post => post.uri), expected.slice(0, 2000));
+  assert.deepEqual(recent.posts.map(post => post.uri), expected.slice(-2000));
+});
+
+test('tied timestamps keep thread pages and exact-message navigation stable', () => {
+  const createdAt = '2027-01-22T12:00:00Z';
+  const ids = Array.from({ length: 16 }, (_, index) => String(index + 1).padStart(2, '0'));
+  const roots = ids.map(id => ({ uri: `root-${id}`, createdAt }));
+  const inputs = roots.toReversed();
+  assert.deepEqual(clubThreadView(inputs, { sort: 'oldest', page: '2' }).current.items.map(thread => thread.root.uri), ['root-16']);
+  assert.deepEqual(clubThreadView(inputs, { page: '2' }).current.items.map(thread => thread.root.uri), ['root-01']);
+
+  const root = roots[0];
+  const replies = ids.map(id => ({ uri: `reply-${id}`, root: root.uri, parent: root.uri, createdAt }));
+  const thread = clubThreadView([root, ...replies.toReversed()], { thread: clubPostKey(root.uri), message: clubPostKey('reply-16'), page: '1' });
+  assert.equal(thread.current.current, 2);
+  assert.deepEqual(thread.current.items.map(post => post.uri), ['reply-16']);
 });

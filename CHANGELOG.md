@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.32
+
+- Check invitation-only Space access on club discussions and guard profile and appearance saves against concurrent edits.
+- Recover discussion discovery when pending links become unavailable and include approved visible Bluesky discussions in the episode API.
+- Add show share cards and align spoiler guidance, threaded patterns, and OpenAPI with the pilot.
+- Share thread ordering and model episode and pre-premiere topics explicitly.
+
 ## 0.1.0-alpha.31
 
 - Document how people can choose independent catalog, resolver, and discussion curators while keeping saved episode references.

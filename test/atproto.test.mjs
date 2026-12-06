@@ -116,11 +116,13 @@ test('club Space requires current access before displaying topic records or writ
   assert.equal(await club.canReadClubProfiles(TEST_DID), true);
   assert.equal(await club.canReadClubProfiles(author), true);
   onRoster = false;
-  assert.deepEqual(await club.read(author), { state: 'ready' });
+  assert.deepEqual(await club.read(author), { state: 'invitation' });
   assert.equal(await club.canReadClubProfiles(author), false);
+  await assert.rejects(club.post(author, 'kickoff', 'A fixture message'), /invitation/i);
   hostDenial = true;
   assert.deepEqual(await club.read(TEST_DID), { state: 'reauthorize' });
   hostDenial = false;
+  onRoster = true;
   const posts = [{ ...candidate.value, author, uri: `${club.uri}/${author}/${clubPostCollection}/${candidate.rkey}` }];
   assert.deepEqual(await club.read(author, 'episode-1'), { state: 'ready', posts, partial: false });
   cursor = 'more';
