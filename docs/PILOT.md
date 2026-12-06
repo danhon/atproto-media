@@ -24,6 +24,20 @@ For local TV Club copy work, start the app with `TV_CLUB_PUBLIC_URL=http://local
 6. Check `/catalog/franchise/battlestar-galactica`, `/catalog/franchise/power-rangers`, `/catalog/show/detective-conan`, and `/catalog/show/the-simpsons`. Compare what each episode page preserves against the source notes. [Fixture scope and sources](research/television-edge-case-fixtures.md)
 7. With the public catalog DID configured, open `/events`. Filter to `doctor-who-2023` to see the BBC broadcast and the separate Disney+ release of *73 Yards*, or to `neuromancer` for Apple’s announced releases labeled with inferred starts. Open **PDS record**, **Smoke Signal**, and **atmo.rsvp** and confirm the title and event key match. [Event AppView guide](../public/docs/events.md)
 
+### Browser rehearsal
+
+```sh
+npm ci
+PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install chromium
+npm run test:browser
+```
+
+The same command runs in CI on pull requests, pushes to `main`, and manual runs. It starts the real app on loopback with fictional accounts, simulated OAuth and Spaces, and a fresh roster per scenario. It exercises phone and desktop sign-in, invitations, and confirmation recovery. Use [live acceptance](#live-acceptance-checks) for real account consent and PDS behavior. The regular test suite checks public `.js` as classic browser scripts and `.mjs` as modules.
+
+### Review staged changes
+
+Stage the files you want to review, then run `npm run review:staged`. It installs dependencies and runs `npm test` in a private checkout of the Git index. Codex reviews that checkout with the base commit, the tested tree, and the test counts. Rerun after changing the staged files. On ubuntuplex the command runs the test suite through the fleet gate.
+
 ### Maintaining episode links
 
 `data/episode-routes.json` freezes the legacy aliases, and `data/episode-share-paths.json` binds the show-qualified share paths. Both registries are scoped to the instance’s catalog and keyed by episode record key. Keep their published paths and targets when changing numbering, season membership, or franchise navigation. Reserve paths to unavailable episodes and extend the registry when publishing a new share path. Verify redirects, the `/api/resolve` result, and discussion attachment together.

@@ -1,0 +1,221 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { pilotClubPath } from '../src/club-address.mjs';
+import { createEpisodeServer } from '../src/server.mjs';
+import { openStore } from '../src/store.mjs';
+
+const secondClubPath = '/clubs/c-' + 'b'.repeat(32);
+const profile = (letter, handle, displayName) => ({
+  did: 'did:plc:' + letter.repeat(24), handle: handle + '.example', displayName, labels: [],
+});
+
+export async function startTvClubFixture(t, { unconfirmedOnce } = {}) {
+  const accounts = {
+    host: profile('a', 'host', 'Host Account'),
+    kai: profile('b', 'kai', 'Kai Ortiz'),
+    morgan: profile('c', 'morgan', 'Morgan Chen'),
+    ari: profile('d', 'ari', 'Ari Bennett'),
+    inez: profile('e', 'inez', 'Inez Brooks'),
+    rowan: profile('f', 'rowan', 'Rowan Diaz'),
+    sam: profile('g', 'sam', 'Sam Nash'),
+    harper: profile('h', 'harper', 'Harper Tran'),
+    secondHost: profile('i', 'secondhost', 'Second Host'),
+    restricted: { ...profile('j', 'jules', 'Jules Park'), labels: [{ val: '!no-unauthenticated' }] },
+  };
+  const { host, kai, inez, rowan, sam, harper, secondHost, restricted } = accounts;
+  const actors = Object.values(accounts);
+  const findActor = input => actors.find(actor => actor.handle === input || actor.did === input);
+  const store = openStore(':memory:');
+  const authorizations = [];
+  const inviteAttempts = [];
+  const membershipWrites = [];
+  const pending = new Map();
+  let sequence = 0;
+  let app;
+
+  // Bind before constructing the app so its configured origin uses the port actually reserved by this listener.
+  const listener = createServer((req, res) => {
+    const nonce = /^\/fixture-consent\/(\d+)$/.exec(req.url)?.[1];
+    if (!nonce) return app.emit('request', req, res);
+    const attempt = pending.get(nonce);
+    if (!attempt) return res.writeHead(404).end();
+    if (req.method === 'GET') {
+      return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(`<!doctype html>
+        <title>Fixture OAuth provider</title>
+        <h1>Fixture OAuth provider</h1>
+        <p>${attempt.actor.handle} requesting ${attempt.scope}</p>
+        <form method="post"><button>Approve fixture authorization</button></form>`);
+    }
+    if (req.method !== 'POST') return res.writeHead(405).end();
+    attempt.approved = true;
+    return res.writeHead(303, { location: `${attempt.callback}?state=${nonce}` }).end();
+  });
+  listener.listen(0, '127.0.0.1');
+  t.after(async () => {
+    try {
+      await new Promise((resolve, reject) => listener.close(error => error ? reject(error) : resolve()));
+    } finally {
+      store.close();
+    }
+  });
+  await once(listener, 'listening');
+  const origin = `http://127.0.0.1:${listener.address().port}`;
+
+  function oauth(callback, key, authority) {
+    const grants = new Map();
+    const memberScope = `${key}:member`;
+    const hostScope = `${key}:host`;
+    function approvedCallback(params) {
+      const nonce = params.get('state');
+      const attempt = pending.get(nonce);
+      assert.equal(attempt?.callback, callback);
+      assert.equal(attempt.approved, true);
+      pending.delete(nonce);
+      return attempt;
+    }
+    return {
+      memberScope, hostScope,
+      async clubGrant(did) { return grants.get(did); },
+      async matchesBrowserState(nonce, state) {
+        const attempt = pending.get(nonce);
+        return attempt?.callback === callback && attempt.state === state;
+      },
+      async completeClubCallback(params, { expectedDid, intent, commit }) {
+        const attempt = approvedCallback(params);
+        assert.equal(attempt.actor.did, expectedDid);
+        assert.equal(attempt.scope, intent === 'host' ? hostScope : memberScope);
+        const result = { state: attempt.state, session: { did: expectedDid } };
+        return commit(result, () => grants.set(expectedDid, intent)) ? result : undefined;
+      },
+      client: {
+        identityResolver: { async resolve(handle) {
+          const actor = findActor(handle);
+          assert.ok(actor, 'Expected fictional account');
+          return { did: actor.did };
+        } },
+        async authorize(did, { state, scope }) {
+          const actor = findActor(did);
+          assert.ok(actor, 'Expected fictional account');
+          assert.equal(scope, authority ? (actor.did === authority ? hostScope : memberScope) : 'atproto');
+          const nonce = String(++sequence);
+          pending.set(nonce, { actor, state, scope, callback });
+          authorizations.push({ scope, did });
+          return new URL(`/fixture-consent/${nonce}`, origin);
+        },
+        async callback(params) {
+          const attempt = approvedCallback(params);
+          assert.equal(attempt.scope, 'atproto');
+          return { state: attempt.state, session: { did: attempt.actor.did } };
+        },
+      },
+    };
+  }
+
+  function space(path, key, authority, members, callback) {
+    const uri = `at:space/${authority.did}/com.verylittlegravitas.media.clubspace/${key}`;
+    const post = {
+      author: authority.did, uri: `${uri}/com.verylittlegravitas.media.clubpost/welcome`,
+      text: `Welcome to the ${key} fixture discussion.`, subject: 'Premiere plans', createdAt: '2026-06-01T08:00:00Z',
+    };
+    const roster = new Set(members.map(actor => actor.did));
+    return {
+      path, uri, authority: authority.did, oauth: oauth(callback, key, authority.did), post, roster,
+      async read(viewer, topic) {
+        if (viewer !== authority.did && !roster.has(viewer)) return { state: 'invitation' };
+        return { state: 'ready', posts: topic ? [post] : undefined };
+      },
+      async inviteRoster(viewer) {
+        assert.equal(viewer, authority.did);
+        return new Map([...roster].map(did => [did, { read: true, write: true }]));
+      },
+      async inviteMembers(viewer, dids, isCurrent) {
+        assert.equal(viewer, authority.did);
+        assert.ok(isCurrent());
+        inviteAttempts.push({ path, dids });
+        const result = { invited: [], existing: [], unconfirmed: [] };
+        for (const did of dids) {
+          if (roster.has(did)) result.existing.push(did);
+          else if (did === accounts[unconfirmedOnce]?.did) {
+            unconfirmedOnce = undefined;
+            result.unconfirmed.push(did);
+          } else {
+            roster.add(did);
+            result.invited.push(did);
+            membershipWrites.push({ path, did, action: 'invite' });
+          }
+        }
+        return result;
+      },
+      async member(viewer, identifier, invite, isCurrent) {
+        assert.equal(viewer, authority.did);
+        assert.ok(isCurrent());
+        const actor = findActor(identifier);
+        assert.ok(actor, 'Expected fictional account');
+        if (invite) roster.add(actor.did);
+        else roster.delete(actor.did);
+        membershipWrites.push({ path, did: actor.did, action: invite ? 'invite' : 'revoke' });
+      },
+    };
+  }
+
+  const pilot = space(pilotClubPath, 'neuromancer', host, [sam], '/clubs/neuromancer/oauth/callback');
+  const second = space(secondClubPath, 'second', secondHost, [host], secondClubPath + '/oauth/callback');
+  store.set('hosted-club', second.path, { path: second.path, key: 'second', title: 'Second Club', authority: second.authority, status: 'ready' });
+
+  const listUri = key => `at://${host.did}/app.bsky.graph.list/${key}`;
+  function fakeBluesky(input) {
+    const url = new URL(input);
+    const { pathname, searchParams } = url;
+    if (url.origin === 'https://go.bsky.app' && pathname === '/FixturePack') {
+      return Response.json({ url: `https://bsky.app/start/${host.did}/rehearsal-pack` });
+    }
+    if (url.origin !== 'https://public.api.bsky.app') return new Response(null, { status: 404 });
+    switch (pathname) {
+      case '/xrpc/app.bsky.actor.searchActorsTypeahead': {
+        const query = searchParams.get('q').toLowerCase();
+        return Response.json({ actors: actors.filter(actor => actor.displayName.toLowerCase().includes(query)) });
+      }
+      case '/xrpc/app.bsky.graph.getFollows':
+        if (searchParams.get('actor') !== host.did) return new Response(null, { status: 403 });
+        return Response.json(searchParams.get('cursor') === 'second'
+          ? { subject: host, follows: [kai, harper, rowan] }
+          : { subject: host, follows: [kai, inez, sam, restricted], cursor: 'second' });
+      case '/xrpc/app.bsky.actor.getProfile': {
+        const actor = findActor(searchParams.get('actor'));
+        return actor ? Response.json(actor) : new Response(null, { status: 404 });
+      }
+      case '/xrpc/app.bsky.graph.getStarterPack':
+        return Response.json({ starterPack: {
+          uri: `at://${host.did}/app.bsky.graph.starterpack/rehearsal-pack`, creator: host,
+          record: { list: listUri('pack-account-list'), name: 'Premiere recommendations' },
+        } });
+      case '/xrpc/app.bsky.graph.getList': {
+        const key = searchParams.get('list') === listUri('pack-account-list') ? 'pack-account-list' : 'television-friends';
+        if (searchParams.get('list') !== listUri(key)) return new Response(null, { status: 404 });
+        return Response.json({
+          list: { uri: listUri(key), name: 'Television friends', creator: host, purpose: 'app.bsky.graph.defs#curatelist' },
+          items: (key === 'pack-account-list' ? [rowan, kai] : [kai, inez, sam, host]).map(subject => ({ subject })),
+        });
+      }
+      default:
+        return new Response(null, { status: 404 });
+    }
+  }
+
+  app = createEpisodeServer({
+    origin: 'https://media.example', clubOrigin: origin, store,
+    clubAccountOAuth: oauth('/account/oauth/callback', 'account'),
+    clubSpace: pilot, tvClubSpace: pilot,
+    async hostedClubSpace(club) {
+      assert.equal(club.path, second.path);
+      return second;
+    },
+    async clubHandleFor(did) { return findActor(did)?.handle; },
+    async clubInviteAccount(input) { return findActor(input)?.did; },
+    staticInspector: async () => false,
+    fetchImpl: fakeBluesky,
+  });
+
+  return { origin, pilot, second, accounts, authorizations, inviteAttempts, membershipWrites };
+}

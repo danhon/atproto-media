@@ -1,7 +1,9 @@
 # Working in atproto-media
 
 - **Run or verify the pilot.** Read [the pilot guide](docs/PILOT.md) for startup, environment, and acceptance checks.
+- **Review staged changes.** Run [`npm run review:staged`](docs/PILOT.md#review-staged-changes) for the exact staged diff and test evidence.
 - **Change identifiers, discussion discovery, or visibility.** Read [the glossary](GLOSSARY.md) and the relevant [decision records](docs/adr/).
+- **Change Space access or invitations.** Read the [membership and invite write guarantees](docs/adr/0003-space-membership-and-invite-writes.md).
 - **Change a public contract or release.** Update the [public reference](public/docs/index.html) and [agent guide](public/docs/agents.md) where behavior changes. Follow the [release guide](docs/RELEASING.md) for version changes.
 - **Publish public code or examples.** Keep private configuration, OAuth keys, real session data, and hosts on private networks out of the repository.
 
