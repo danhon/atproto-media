@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.35
+
+- Let the designated test account create, name, and share a separate invitation-only Neuromancer club.
+
 ## 0.1.0-alpha.34
 
 - Use “Atmosphere account” in sign-in, invitations, and the TV Club style guide.

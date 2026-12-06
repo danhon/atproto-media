@@ -1,12 +1,12 @@
 import { clubEpisodeEvents, clubPath, neuromancerSource, neuromancerWatch } from './episode-events.mjs';
 import { renderActorPicker } from './actor-picker.mjs';
-import { clubEpisodeTopics as episodes, isEpisodeTopic, prePremiereTopics } from './club-topics.mjs';
+import { clubEpisodeTopics as pilotEpisodes, clubTopic, isEpisodeTopic, prePremiereTopics as pilotPrePremiereTopics } from './club-topics.mjs';
 import { clubCover } from './club-appearance.mjs';
 import { clubPostKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
 
 export { clubPath };
 export const clubEpisodeSpoilers = 'Keep spoilers to this episode and earlier episodes. Keep book spoilers out.';
-const releaseDays = [...new Set(episodes.map(release => release.date).filter(Boolean))];
+const releaseDays = [...new Set(pilotEpisodes.map(release => release.date).filter(Boolean))];
 const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 const releaseList = new Intl.ListFormat('en-US');
 const dateText = date => dateFormat.format(new Date(`${date}T00:00:00Z`));
@@ -15,8 +15,8 @@ function escape(value) {
   return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 }
 
-export function renderClubHero(appearance, { titleTag = 'h1', release = '', links = '' } = {}) {
-  const cover = clubCover(appearance);
+export function renderClubHero(appearance, { titleTag = 'h1', release = '', links = '', path = clubPath } = {}) {
+  const cover = clubCover(appearance, path);
   return `<div class="club-hero">
     <img class="club-hero-cover" ${cover ? `src="${escape(cover.src)}" alt="${escape(cover.alt)}"` : 'alt="" hidden'} fetchpriority="high">
     <div class="shell club-hero-inner"><div class="club-hero-copy">
@@ -27,7 +27,7 @@ export function renderClubHero(appearance, { titleTag = 'h1', release = '', link
   </div>`;
 }
 
-export function renderClubAppearance({ appearance, csrf, error, draft }) {
+export function renderClubAppearance({ appearance, csrf, error, draft, path = clubPath }) {
   const field = (name, value, max) => {
     const input = draft?.get(name);
     return typeof input === 'string' ? input.slice(0, max) : value;
@@ -42,10 +42,10 @@ export function renderClubAppearance({ appearance, csrf, error, draft }) {
 <script src="/club-appearance.js" defer></script></head><body>
 <a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">Media Discussions</a></div></header>
 <main class="shell club-editor" id="main" tabindex="-1">
-  <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="${clubPath}">Back to the club</a></nav>
+  <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="${path}">Back to the club</a></nav>
   <h1>Edit club page</h1>
   ${error ? `<p class="club-editor-error ui-notice ui-notice--error" role="alert">${escape(error)}</p>` : ''}
-  <form class="club-form club-editor-form" method="post" action="${clubPath}/appearance" enctype="multipart/form-data">
+  <form class="club-form club-editor-form" method="post" action="${path}/appearance" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="${escape(csrf)}">
     <input type="hidden" name="revision" value="${escape(appearance.revision)}">
     <label>Club name <input class="ui-input" name="title" maxlength="80" value="${escape(title)}" aria-describedby="club-name-help" required></label>
@@ -60,26 +60,26 @@ export function renderClubAppearance({ appearance, csrf, error, draft }) {
     <p id="club-image-help">Use a wide JPEG, PNG, or WebP up to 4 MB. The page crops the edges on narrow screens.</p>
     <label>Artwork description <input class="ui-input" name="alt" maxlength="160" value="${escape(alt)}" aria-describedby="club-alt-help"></label>
     <p id="club-alt-help">Describe uploaded artwork for people who can’t see it. Keep the artwork and invitation free of spoilers.</p>
-    <div class="club-editor-actions"><button class="ui-button" type="submit">Publish changes</button><a href="${clubPath}">Cancel</a></div>
+    <div class="club-editor-actions"><button class="ui-button" type="submit">Publish changes</button><a href="${path}">Cancel</a></div>
   </form>
   <section class="club-editor-preview" aria-labelledby="club-preview-heading">
     <h2 id="club-preview-heading">Preview</h2>
-    ${renderClubHero({ ...appearance, title, invitation }, { titleTag: 'h3' })}
+    ${renderClubHero({ ...appearance, title, invitation }, { titleTag: 'h3', path })}
   </section>
 </main></body></html>`;
 }
 
-export function clubCalendar(origin, catalogDid, uidOrigin = origin) {
+export function clubCalendar(origin, catalogDid, uidOrigin = origin, root = clubPath) {
   const host = new URL(uidOrigin).host;
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Media Discussions//Neuromancer TV Club//EN',
     'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Neuromancer TV Club'];
   const events = new Map(clubEpisodeEvents({ origin, catalogDid }).map(event => [event.episodePage, event]));
-  for (const [index, episode] of episodes.entries()) {
+  for (const [index, episode] of pilotEpisodes.entries()) {
     if (!episode.date) continue;
     // Keep the original release UIDs. Episode 2 is the new entry split from the premiere.
     const release = episode.number === 2 ? 'episode-2' : `release-${Math.max(1, index)}`;
-    const episodePage = origin + episode.path;
-    const eventUri = events.get(episodePage)?.uri;
+    const episodePage = origin + root + episode.path.slice(clubPath.length);
+    const eventUri = events.get(origin + episode.path)?.uri;
     lines.push('BEGIN:VEVENT', `UID:neuromancer-${release}@${host}`, 'DTSTAMP:20261205T010806Z',
       `SEQUENCE:${episode.number === 1 ? 1 : 0}`, `DTSTART;VALUE=DATE:${episode.date.replaceAll('-', '')}`,
       `SUMMARY:Neuromancer - ${episode.label}`, `URL:${episodePage}`, 'TRANSP:TRANSPARENT',
@@ -88,7 +88,7 @@ export function clubCalendar(origin, catalogDid, uidOrigin = origin) {
   return [...lines, 'END:VCALENDAR', ''].map(line => line.match(/.{1,74}/g)?.join('\r\n ') ?? '').join('\r\n');
 }
 
-function accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic }) {
+function accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path }) {
   let heading;
   let message;
   let controls = '';
@@ -111,8 +111,8 @@ function accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, 
       unavailable: ['Club access unavailable', 'The app could not verify your Space access. Try again in a moment.'],
     };
     [heading, message] = labels[access?.state ?? 'unavailable'];
-    if (host && topic && access?.state !== 'ready') controls += `<a href="${clubPath}#club-access">Go to host setup</a>`;
-    if (canEditProfile) controls += `<a href="${clubPath}/profile">Edit club profile</a>`;
+    if (host && topic && access?.state !== 'ready') controls += `<a href="${path}#club-access">Go to host setup</a>`;
+    if (canEditProfile) controls += `<a href="${path}/profile">Edit club profile</a>`;
     controls += form('logout', button('Sign out'));
   }
   return `<section class="results club-access" id="club-access"><h2>${heading}</h2><p>${message}</p>${controls}</section>`;
@@ -122,21 +122,21 @@ function memberName(did, profile) {
   return profile?.displayName || profile?.handle || did;
 }
 
-function renderClubIdentity(did, profile, link = false) {
+function renderClubIdentity(did, profile, link = false, path = clubPath) {
   const name = memberName(did, profile);
   const initials = (profile?.displayName || profile?.handle || did.split(':').at(-1)).split(/\s+/u).slice(0, 2)
     .map(word => [...word][0]).join('').toUpperCase();
   const avatar = `<span class="ui-avatar club-avatar" aria-hidden="true">${escape(initials)}${profile?.avatar
     ? `<img src="${escape(profile.avatar)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer" data-club-avatar>` : ''}</span>`;
   const label = `<strong>${escape(name)}</strong>`;
-  return link && profile?.clubProfile ? `<a class="club-person" href="${clubPath}/people/${encodeURIComponent(did)}">${avatar}${label}</a>`
+  return link && profile?.clubProfile ? `<a class="club-person" href="${path}/people/${encodeURIComponent(did)}">${avatar}${label}</a>`
     : `<span class="club-person">${avatar}${label}</span>`;
 }
 
-export function renderClubProfile({ viewer, member, profile, appearance, csrf, edit, importedAvatar = false, status = '', error = '' }) {
+export function renderClubProfile({ viewer, member, profile, appearance, csrf, edit, importedAvatar = false, status = '', error = '', path = clubPath }) {
   const name = memberName(member, profile);
   const title = edit ? 'Edit club profile' : name;
-  const back = `<a href="${clubPath}">${escape(appearance.title)}</a>`;
+  const back = `<a href="${path}">${escape(appearance.title)}</a>`;
   const bluesky = `https://bsky.app/profile/${encodeURIComponent(member)}`;
   const identity = renderClubIdentity(member, profile);
   const avatarMode = profile.avatarMode ?? (importedAvatar ? 'bluesky' : 'keep');
@@ -151,8 +151,8 @@ ${identity}
 ${error ? `<p class="ui-notice ui-notice--error" role="alert">${escape(error)}</p>` : ''}
 ${status ? `<p class="ui-notice" role="status">${escape(status)}</p>` : ''}
 ${edit ? `<p>People in this club can see these details. Use your Bluesky profile to change what people see there.</p>
-<div class="ui-actions"><a href="${clubPath}/profile?import=bluesky">Import from Bluesky</a><a href="${escape(bluesky)}">Edit profile on Bluesky</a></div>
-<form class="club-profile-form" method="post" action="${clubPath}/profile" enctype="multipart/form-data">
+<div class="ui-actions"><a href="${path}/profile?import=bluesky">Import from Bluesky</a><a href="${escape(bluesky)}">Edit profile on Bluesky</a></div>
+<form class="club-profile-form" method="post" action="${path}/profile" enctype="multipart/form-data">
   <input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="revision" value="${escape(profile.revision)}">
   <label class="ui-field">Display name <input class="ui-input" name="displayName" value="${escape(profile.displayName || profile.handle || '')}" maxlength="96" required></label>
   <label class="ui-field">Bio <textarea class="ui-input" name="description" rows="3" maxlength="384">${escape(profile.description)}</textarea></label>
@@ -164,14 +164,14 @@ ${edit ? `<p>People in this club can see these details. Use your Bluesky profile
   <p class="ui-help" id="avatar-help">Choose an image up to 1 MB and select “Use a club-only photo” as your avatar.</p>
   <div><button class="ui-button" type="submit">Save club profile</button></div>
 </form>` : `<p class="club-thread-text">${escape(profile.description)}</p><div class="ui-actions">
-  ${viewer === member ? `<a href="${clubPath}/profile">Edit club profile</a>` : ''}<a href="${escape(bluesky)}">View on Bluesky</a>
+  ${viewer === member ? `<a href="${path}/profile">Edit club profile</a>` : ''}<a href="${escape(bluesky)}">View on Bluesky</a>
 </div>`}
 </section></main></body></html>`;
 }
 
-export function renderClubMessages(posts, partial = false, profiles = new Map(), linkProfiles = false) {
+export function renderClubMessages(posts, partial = false, profiles = new Map(), linkProfiles = false, path = clubPath) {
   return `${partial ? '<p class="ui-notice" role="status">Some club history may be missing.</p>' : ''}
-    ${posts.length ? `<ol class="club-posts">${posts.map(post => `<li>${renderClubIdentity(post.author, profiles.get(post.author), linkProfiles)} <time datetime="${escape(post.createdAt)}">${escape(post.createdAt.slice(0, 10))}</time><p>${escape(post.text)}</p></li>`).join('')}</ol>`
+    ${posts.length ? `<ol class="club-posts">${posts.map(post => `<li>${renderClubIdentity(post.author, profiles.get(post.author), linkProfiles, path)} <time datetime="${escape(post.createdAt)}">${escape(post.createdAt.slice(0, 10))}</time><p>${escape(post.text)}</p></li>`).join('')}</ol>`
       : partial ? '' : '<p>No posts in this discussion yet.</p>'}`;
 }
 
@@ -200,7 +200,7 @@ function discussionPages(page, link) {
   </nav>`;
 }
 
-export function renderClubEpisodeDiscussion({ partial, form, button, query, view, profiles, linkTo, heading = 'h2', spoilerIdPrefix = '' }) {
+export function renderClubEpisodeDiscussion({ partial, form, button, query, view, profiles, linkTo, heading = 'h2', spoilerIdPrefix = '', path = clubPath }) {
   const { sort, thread: key, message } = query;
   const link = options => escape(linkTo(options));
   const { current, selected: thread } = view;
@@ -218,7 +218,7 @@ export function renderClubEpisodeDiscussion({ partial, form, button, query, view
         const replies = thread.posts.length - Number(Boolean(thread.root));
         const latest = thread.posts.at(-1).createdAt;
         return `<li><a href="${link({ thread: thread.key, sort })}">${escape(threadTitle(thread))}</a>
-          ${thread.root ? renderClubIdentity(thread.root.author, profiles.get(thread.root.author), true) : ''}
+          ${thread.root ? renderClubIdentity(thread.root.author, profiles.get(thread.root.author), true, path) : ''}
           <p class="ui-help">${replies} ${replies === 1 ? 'reply' : 'replies'} · <time datetime="${escape(latest)}">${escape(latest.slice(0, 10))}</time></p></li>`;
       }).join('')}</ul>` : partial ? '' : '<p>No threads yet.</p>'}
       ${discussionPages(current, next => linkTo({ sort, page: next }))}
@@ -233,7 +233,7 @@ export function renderClubEpisodeDiscussion({ partial, form, button, query, view
     const parentKey = parent && clubPostKey(parent.uri);
     const reply = thread.root && form('post', `<input type="hidden" name="root" value="${escape(thread.root.uri)}"><input type="hidden" name="parent" value="${escape(post.uri)}">${renderEpisodeMessageField(`${spoilerIdPrefix}reply-${id}-spoilers`)}${button('Post reply')}`);
     return `<article id="message-${id}" class="club-thread-post${message === id ? ' club-thread-post--target' : ''}">
-      <header class="ui-actions">${renderClubIdentity(post.author, profiles.get(post.author), true)} <time datetime="${escape(post.createdAt)}">${escape(post.createdAt.slice(0, 10))}</time></header>
+      <header class="ui-actions">${renderClubIdentity(post.author, profiles.get(post.author), true, path)} <time datetime="${escape(post.createdAt)}">${escape(post.createdAt.slice(0, 10))}</time></header>
       ${parent ? `<p class="ui-help">In reply to <a href="${link({ thread: key, message: parentKey, sort })}">${escape(memberName(parent.author, profiles.get(parent.author)))}</a></p>`
       : post.parent ? '<p class="ui-help">Earlier message unavailable.</p>' : ''}
       <p class="club-thread-text">${escape(post.text)}</p>
@@ -253,30 +253,32 @@ export function renderClubRelease(date, releases) {
     `<span><a href="${escape(path)}">${escape(label)}</a> <a class="club-event-link" href="${escape(eventPath)}" aria-label="ATProto event for ${escape(label)}">Event</a></span>`).join('')}</div></li>`;
 }
 
-export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), today = new Date().toISOString().slice(0, 10) }) {
-  const canonical = shareOrigin + (topic?.path ?? clubPath);
+export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, startClub, today = new Date().toISOString().slice(0, 10) }) {
+  const episodes = pilotEpisodes.map(episode => clubTopic(episode.key, path));
+  const prePremiereTopics = pilotPrePremiereTopics.map(item => clubTopic(item.key, path));
+  const canonical = shareOrigin + (topic?.path ?? path);
   const title = topic ? `${topic.label} · ${appearance.title}` : appearance.title;
   const inputs = `<input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="topic" value="${escape(topic?.key)}">`;
   const threadInputs = threadQuery.thread ? `<input type="hidden" name="thread" value="${escape(threadQuery.thread)}"><input type="hidden" name="message" value="${escape(threadQuery.message)}">` : '';
-  const form = (action, contents) => `<form class="club-form" method="post" action="${clubPath}/${action}">${inputs}${action === 'login' ? threadInputs : ''}${contents}</form>`;
+  const form = (action, contents) => `<form class="club-form" method="post" action="${path}/${action}">${inputs}${action === 'login' ? threadInputs : ''}${contents}</form>`;
   const button = label => `<button class="ui-button" type="submit">${label}</button>`;
-  const account = accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic });
+  const account = accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path });
   const readyToInvite = host && !topic && access?.state === 'ready';
   const hostTools = host && !topic && access?.state !== 'reauthorize' ? `<section class="results"><h2>Manage the Space</h2>
     ${form('create', button('Create or verify Space'))}
     ${readyToInvite ? `<h3>Invite people</h3><p>Grant access first, then send them the club link.</p>
       ${form('member', `${renderActorPicker({ id: 'club-member', name: 'member', label: 'Member account', allowDid: true })}
         <button class="ui-button" name="action" value="invite">Invite member</button><button class="ui-button ui-button--quiet" name="action" value="revoke">Revoke access</button>`)}
-      <label class="club-share">Club link <input class="ui-input" type="url" value="${escape(shareOrigin + clubPath)}" readonly></label>` : ''}
+      <label class="club-share">Club link <input class="ui-input" type="url" value="${escape(shareOrigin + path)}" readonly></label>` : ''}
     </section>` : '';
   const posts = access?.posts;
   const episodeTopic = isEpisodeTopic(topic);
   const spaceAddress = spaceUri ? `<details><summary>ATProto Space address</summary><code>${escape(spaceUri)}</code></details>` : '';
   const discussion = posts && episodeTopic ? renderClubEpisodeDiscussion({ partial: access.partial, form, button, query: threadQuery,
-    view: threadView ?? clubThreadView(posts, threadQuery), profiles, linkTo: options => clubThreadLink(topic.path, options),
+    path, view: threadView ?? clubThreadView(posts, threadQuery), profiles, linkTo: options => clubThreadLink(topic.path, options),
   }) + spaceAddress
     : posts ? `<section class="results"><h2>Club discussion</h2>
-    ${renderClubMessages(posts, access.partial, profiles, true)}
+    ${renderClubMessages(posts, access.partial, profiles, true, path)}
     ${form('post', renderClubMessageField() + button('Post to the Space'))}
     ${spaceAddress}
     </section>` : '';
@@ -290,6 +292,7 @@ export function renderClub({ origin, shareOrigin = origin, topic, appearance, ca
     : `${firstEpisodes[0]?.label ?? ''} releases`;
   const membership = viewer && access?.state === 'ready';
   const hero = renderClubHero(appearance, {
+    path,
     release: current ? `<p class="club-hero-release">Latest scheduled release <strong>${dateText(current)}</strong></p>`
       : firstRelease ? `<p class="club-hero-release">${escape(premiere)} <strong>${dateText(firstRelease)}</strong></p>` : '',
     links: `<div class="club-hero-actions">
@@ -299,7 +302,7 @@ export function renderClub({ origin, shareOrigin = origin, topic, appearance, ca
       ${current ? '<a href="#watch-schedule">Watch schedule</a>' : '<a href="#before-premiere">Pre-premiere discussions</a>'}
     </div>`,
   });
-  const shareCover = clubCover(appearance);
+  const shareCover = clubCover(appearance, path);
   const kickoff = `<section class="results" id="before-premiere"><h2>Before the premiere</h2>
     <p>Keep episode and book spoilers out of these discussions.</p>
     <ul class="club-topics">${prePremiereTopics.map(({ path, label }) => `<li><a href="${path}"><strong>${escape(label)}</strong></a></li>`).join('')}</ul>
@@ -320,13 +323,13 @@ ${shareCover ? `<meta property="og:image" content="${escape(shareOrigin + shareC
 <a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">Media Discussions</a></div></header>
 <main id="main" tabindex="-1">
 ${topic ? `<div class="intro"><div class="shell">
-  <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="${clubPath}">${escape(appearance.title)}</a></nav>
+  <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="${path}">${escape(appearance.title)}</a></nav>
   <h1>${escape(topic.label)}</h1>
   ${topic.date ? `<p>Apple TV release <time datetime="${topic.date}">${dateText(topic.date)}</time></p>` : ''}
-  <div class="club-links"><a href="${neuromancerWatch}">Open on Apple TV</a>${episodeTopic ? eventLinks : `<a href="${clubPath}#before-premiere">All pre-premiere discussions</a>`}</div>
+  <div class="club-links"><a href="${neuromancerWatch}">Open on Apple TV</a>${episodeTopic ? eventLinks : `<a href="${path}#before-premiere">All pre-premiere discussions</a>`}</div>
 </div></div>` : hero}
 <div class="shell catalog-body">
 ${status ? `<p class="ui-notice" role="status">${escape(status)}</p>` : ''}
-${!topic ? `<nav class="club-links club-page-links" aria-label="Club resources"><a href="${neuromancerWatch}">Open on Apple TV</a><a href="/events?show=neuromancer">Release calendar</a><a href="${clubPath}/releases.ics">Download calendar</a><a href="${clubPath}/events.json">ATProto events</a>${host ? `<a href="${clubPath}/appearance">Edit club page</a>` : ''}</nav>` : ''}
+${!topic ? `<nav class="club-links club-page-links" aria-label="Club resources"><a href="${neuromancerWatch}">Open on Apple TV</a><a href="/events?show=neuromancer">Release calendar</a><a href="${path}/releases.ics">Download calendar</a><a href="${path}/events.json">ATProto events</a>${startClub ? `<a href="${startClub}">Start a Neuromancer club</a>` : ''}${host ? `<a href="${path}/appearance">Edit club page</a>` : ''}</nav>` : ''}
 ${topic ? `${spoilers}${discussion}${account}` : `${startingPoint}${account}${hostTools}${schedule}${current ? kickoff : ''}`}</div></main></body></html>`;
 }

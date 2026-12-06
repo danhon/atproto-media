@@ -15,9 +15,10 @@ function sdkStore(store, namespace, ttl = null) {
   };
 }
 
-export async function buildAtproto({ origin, privateJwk, store, watchSupport, watchCheck = false, clubAuthority, separateClubOrigin = false }) {
-  const prefix = clubAuthority ? clubPath : watchCheck ? '/watch-check' : '';
-  const clubPermission = `space:${clubSpaceType}?skey=${clubSpaceKey}&collection=${clubPostCollection}&action=read&action=create`;
+export async function buildAtproto({ origin, privateJwk, store, watchSupport, watchCheck = false, clubAuthority,
+  separateClubOrigin = false, hostedClub }) {
+  const prefix = hostedClub?.path ?? (clubAuthority ? clubPath : watchCheck ? '/watch-check' : '');
+  const clubPermission = `space:${clubSpaceType}?skey=${hostedClub?.key ?? clubSpaceKey}&collection=${clubPostCollection}&action=read&action=create`;
   const memberScope = clubAuthority ? `atproto ${clubPermission}&authority=${encodeURIComponent(clubAuthority)}` : null;
   const hostScope = clubAuthority ? `atproto ${clubPermission}&authority=self&manage=create&manage=update` : null;
   const scope = clubAuthority ? `${memberScope} ${hostScope.slice('atproto '.length)}` : (watchCheck ? [
@@ -29,7 +30,7 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport, wa
   const clientMetadata = {
     client_id: `${origin}${prefix}/oauth-client-metadata.json`,
     client_name: clubAuthority ? 'Neuromancer TV Club' : watchCheck ? 'Media Discussions Watch Check' : 'Media Discussions',
-    client_uri: `${origin}${prefix}`,
+    client_uri: hostedClub ? origin : `${origin}${prefix}`,
     redirect_uris: [`${origin}${prefix}/oauth/callback`],
     grant_types: ['authorization_code', 'refresh_token'],
     response_types: ['code'],
@@ -46,8 +47,8 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport, wa
     throw new Error('AT_OAUTH_PRIVATE_JWK must be a private ES256 JWK with a key ID');
   }
   const key = await JoseKey.fromJWK(jwk);
-  const namespace = clubAuthority ? (separateClubOrigin ? 'tvclub-oauth' : 'club-oauth')
-    : watchCheck ? 'watch-check-oauth' : 'oauth';
+  const namespace = hostedClub ? `hosted-club-oauth:${hostedClub.key}`
+    : clubAuthority ? (separateClubOrigin ? 'tvclub-oauth' : 'club-oauth') : watchCheck ? 'watch-check-oauth' : 'oauth';
   const stateStore = sdkStore(store, `${namespace}-state`, 10 * 60 * 1000);
   const client = new NodeOAuthClient({
     clientMetadata,

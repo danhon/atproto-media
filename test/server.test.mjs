@@ -29,6 +29,137 @@ async function pilot(t, options = {}) {
   return { origin, store };
 }
 
+test('the rehearsal host creates and shares a separate invitation-only Neuromancer club', async t => {
+  const did = 'did:plc:dddddddddddddddddddddddd';
+  const other = 'did:plc:eeeeeeeeeeeeeeeeeeeeeeee';
+  let browserId;
+  let authorized;
+  let signedIn = did;
+  let spaceExists = false;
+  let failOnce = true;
+  let beforeCreate;
+  let creates = 0;
+  let invitation;
+  const messages = [];
+  const oauth = {
+    hostScope: 'host scope', memberScope: 'member scope',
+    async matchesBrowserState(nonce, id) { return nonce === 'test-state' && id === browserId; },
+    client: {
+      async authorize(account, { state, scope }) {
+        browserId = state;
+        authorized = { account, scope };
+        return new URL('https://login.example/consent');
+      },
+      async callback() { return { state: browserId, session: { did: signedIn } }; },
+    },
+  };
+  const { origin } = await pilot(t, {
+    pilotTester: { did, handle: 'dev.example' },
+    fetchImpl: async () => new Response(null, { status: 404 }),
+    async hostedClubSpace({ authority, key }) {
+      assert.equal(authority, did);
+      assert.notEqual(key, 'neuromancer');
+      return {
+        authority, oauth, uri: `at:space/${did}/com.verylittlegravitas.media.clubspace/${key}`,
+        async create(viewer) {
+          assert.equal(viewer, did);
+          if (!spaceExists) { spaceExists = true; creates++; }
+          if (failOnce) { failOnce = false; throw new Error('Lost response'); }
+          await beforeCreate?.();
+        },
+        async member(viewer, actor, invite) {
+          assert.equal(viewer, did);
+          assert.equal(actor, 'guest.example');
+          invitation = invite ? other : null;
+        },
+        async read(viewer, topic) {
+          return viewer === did || viewer === invitation
+            ? { state: 'ready', posts: topic ? messages : undefined } : { state: 'invitation' };
+        },
+        async post(viewer, topic, text) {
+          assert.ok(viewer === did || viewer === invitation);
+          assert.equal(topic, 'kickoff');
+          messages.push({ author: viewer, text, createdAt: '2026-12-05T23:00:00Z' });
+        },
+      };
+    },
+  });
+  const host = browser(origin);
+  const start = await host.page('/clubs/start');
+  assert.equal(start.response.status, 200);
+  assert.match(start.html, /Start a Neuromancer club/);
+  assert.match(start.html, /dev\.example/);
+  const setup = new URL(start.response.url).pathname;
+  const club = setup.slice(0, -'/setup'.length);
+  assert.match(club, /^\/clubs\/c-[0-9a-f]{32}$/);
+  assert.equal((await fetch(origin + club)).status, 404);
+  assert.equal((await host.post(setup, { title: 'Friday Watch' })).status, 401);
+  assert.equal((await host.post(club + '/login', { as: 'host' })).status, 303);
+  assert.deepEqual(authorized, { account: did, scope: 'host scope' });
+  signedIn = other;
+  assert.equal((await host.page(club + '/oauth/callback?state=test-state', 'manual')).response.status, 400);
+  signedIn = did;
+  await host.page(setup);
+  assert.equal((await host.post(club + '/login', { as: 'host' })).status, 303);
+  assert.equal((await host.page(club + '/oauth/callback?state=test-state', 'manual')).response.headers.get('location'), setup);
+  assert.match((await host.page(setup)).html, /Club name/);
+  assert.equal((await host.post(setup, { title: 'Friday Watch' })).status, 503);
+  assert.equal((await fetch(origin + club)).status, 404);
+  const waiting = Promise.withResolvers();
+  const requested = Promise.withResolvers();
+  beforeCreate = async () => {
+    beforeCreate = undefined;
+    requested.resolve();
+    await waiting.promise;
+  };
+  const competing = host.post(setup, { title: 'A different name' });
+  await requested.promise;
+  const winning = await host.post(setup, { title: 'Friday Watch' });
+  waiting.resolve();
+  assert.equal(winning.headers.get('location'), club);
+  assert.equal((await competing).status, 409);
+  assert.equal((await host.post(setup, { title: 'Friday Watch' })).headers.get('location'), club);
+  assert.equal(creates, 1);
+  const home = await host.page(club);
+  assert.match(home.html, /Friday Watch/);
+  assert.ok(home.html.includes(`href="${club}/kickoff"`));
+  assert.ok(home.html.includes(`value="${origin}${club}"`));
+  const events = await (await fetch(origin + club + '/events.json')).json();
+  const premiere = await (await fetch(origin + club + '/episodes/1/event.json')).json();
+  assert.equal(premiere.episodePage, origin + club + '/episodes/1');
+  assert.deepEqual(premiere, events.events[0]);
+  assert.doesNotMatch((await host.page('/clubs/neuromancer')).html, /Friday Watch/);
+  await host.page(club + '/appearance');
+  const rename = new FormData();
+  rename.set('title', 'Friday Night Watch');
+  rename.set('invitation', 'Watch and talk together.');
+  rename.set('coverMode', 'none');
+  rename.set('revision', '');
+  assert.equal((await host.post(club + '/appearance', rename)).headers.get('location'), club + '?notice=appearance-saved');
+  assert.match((await host.page(club)).html, /Friday Night Watch/);
+  assert.doesNotMatch((await host.page('/clubs/neuromancer')).html, /Friday Night Watch/);
+  await host.page(club);
+  assert.equal((await host.post(club + '/member', { action: 'invite', member: 'guest.example' })).status, 303);
+  await host.page(club + '/kickoff');
+  assert.equal((await host.post(club + '/post', { topic: 'kickoff', text: 'Welcome to Friday Watch.' })).status, 303);
+  const guest = browser(origin);
+  assert.doesNotMatch((await guest.page(club + '/kickoff')).html, /Welcome to Friday Watch/);
+  assert.equal((await guest.post(club + '/login', { handle: 'dev.example', topic: 'kickoff' })).status, 303);
+  assert.deepEqual(authorized, { account: 'dev.example', scope: 'member scope' });
+  await guest.page(club + '/kickoff');
+  assert.equal((await guest.post(club + '/login', { handle: 'guest.example', topic: 'kickoff' })).status, 303);
+  assert.deepEqual(authorized, { account: 'guest.example', scope: 'member scope' });
+  signedIn = other;
+  assert.equal((await guest.page(club + '/oauth/callback?state=test-state', 'manual')).response.headers.get('location'), club + '/kickoff');
+  assert.match((await guest.page(club + '/kickoff')).html, /Welcome to Friday Watch/);
+  assert.equal((await guest.post(club + '/post', { topic: 'kickoff', text: 'Glad to be here.' })).status, 303);
+  assert.match((await host.page(club + '/kickoff')).html, /Glad to be here/);
+  assert.equal((await host.post(club + '/member', { action: 'revoke', member: 'guest.example' })).status, 303);
+  const revoked = (await guest.page(club + '/kickoff')).html;
+  assert.match(revoked, /Invitation required/);
+  assert.doesNotMatch(revoked, /Glad to be here|Welcome to Friday Watch/);
+});
+
 function browser(origin) {
   let cookie = '';
   let csrf;

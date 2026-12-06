@@ -11,13 +11,13 @@ const defaults = {
   coverKind: 'none',
 };
 
-export function readClubAppearance(store) {
-  return store.get(namespace, clubPath) ?? defaults;
+export function readClubAppearance(store, path = clubPath, title = defaults.title) {
+  return store.get(namespace, path) ?? { ...defaults, title };
 }
 
-export function clubCover(appearance) {
+export function clubCover(appearance, path = clubPath) {
   if (appearance.coverKind === 'upload') {
-    return { src: `${clubPath}/cover.jpg?v=${appearance.cover.version}`, alt: appearance.cover.alt };
+    return { src: `${path}/cover.jpg?v=${appearance.cover.version}`, alt: appearance.cover.alt };
   }
   return null;
 }
@@ -63,8 +63,8 @@ export async function normalizeClubImage(file, width, height) {
     .jpeg({ quality: 84 }).toBuffer();
 }
 
-export async function saveClubAppearance(store, form) {
-  const stored = store.get(namespace, clubPath);
+export async function saveClubAppearance(store, form, path = clubPath) {
+  const stored = store.get(namespace, path);
   const current = stored ?? defaults;
   const revision = form.get('revision');
   const stale = { code: 409, error: 'Someone already updated this page. Review the latest version and try again.' };
@@ -96,7 +96,7 @@ export async function saveClubAppearance(store, form) {
     cover = { ...cover, alt };
   }
 
-  const saved = store.setIfRevision(namespace, clubPath, stored ? revision : undefined, {
+  const saved = store.setIfRevision(namespace, path, stored ? revision : undefined, {
     title, invitation, revision: randomUUID(), coverKind, cover,
   });
   return saved ? { code: 200 } : stale;

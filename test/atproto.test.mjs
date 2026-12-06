@@ -67,6 +67,26 @@ test('the club OAuth client scopes member and host access to the one Space', asy
   assert.equal(await matchesBrowserState('other-client-nonce', 'browser-id'), false);
 });
 
+test('a hosted club OAuth client is restricted to its Space and uses separate callback state', async t => {
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const key = await JoseKey.generate(['ES256'], 'test-key');
+  const origin = 'https://pilot.example.com';
+  const path = '/clubs/c-12345678901234567890123456789012';
+  const at = await buildAtproto({ origin, privateJwk: JSON.stringify(key.privateJwk), store, clubAuthority: TEST_DID,
+    hostedClub: { path, key: 'club-12345678901234567890123456789012' } });
+  assert.equal(at.clientMetadata.client_id, origin + path + '/oauth-client-metadata.json');
+  assert.deepEqual(at.clientMetadata.redirect_uris, [origin + path + '/oauth/callback']);
+  for (const [scope, authority, manage] of [[at.hostScope, 'self', ['create', 'update']], [at.memberScope, TEST_DID, []]]) {
+    const grant = new URLSearchParams(scope.split('?')[1]);
+    assert.equal(grant.get('skey'), 'club-12345678901234567890123456789012');
+    assert.equal(grant.get('authority'), authority);
+    assert.deepEqual(grant.getAll('manage'), manage);
+  }
+  store.set('club-oauth-state', 'other-club-nonce', { appState: 'browser-id' });
+  assert.equal(await at.matchesBrowserState('other-club-nonce', 'browser-id'), false);
+});
+
 test('club Space requires current access before displaying topic records or writing', async () => {
   const author = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
   let denial;

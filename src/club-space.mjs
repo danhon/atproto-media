@@ -125,9 +125,9 @@ async function memberDid(identifier, signal) {
   return did;
 }
 
-export function createClubSpace({ authority, oauth, openSpace = SpaceClient.openSpace }) {
+export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpace = SpaceClient.openSpace }) {
   if (!isActorDid(authority)) throw new Error('TV_CLUB_AUTHORITY_DID must be an ATProto DID');
-  const ref = schema.spaceRefFor(authority, clubSpaceKey);
+  const ref = schema.spaceRefFor(authority, key);
   async function open(viewer) {
     if (!isActorDid(viewer)) throw new Error('Club account required');
     const session = await oauth.client.restore(viewer);
@@ -181,7 +181,7 @@ export function createClubSpace({ authority, oauth, openSpace = SpaceClient.open
         if (!(error instanceof XrpcResponseError) || error.error !== 'SpaceNotFound') throw error;
         try {
           const space = await SpaceClient.createSpace(host.agent, schema, {
-            skey: clubSpaceKey, policy: memberspace.policy.$build({ publicRead: false, publicWrite: false, publishMembers: false }),
+            skey: key, policy: memberspace.policy.$build({ publicRead: false, publicWrite: false, publishMembers: false }),
           }, { signal: host.signal, fetch: publicRepoFetch });
           if (space.uri !== ref.toString()) throw new Error('Space created at an unexpected address');
         } catch (createError) {

@@ -30,6 +30,10 @@ The sign-in and member controls search public Bluesky accounts as you type a nam
 
 Check with two accounts on Spaces-capable PDSes. Confirm that the guest and a signed-in uninvited account have no club messages. Invite the second account, have it post a throwaway message in the kickoff discussion, and verify that the host can read it from the other account’s Space repo. Revoke access and retest from a new request. Keep the original public schedule readable throughout. [Moderating Spaces](https://atproto.com/guides/moderating-spaces)
 
+### Start a rehearsal club
+
+On the TV Club site, the designated test account can choose **Start a Neuromancer club**, sign in, and enter a public club name. **Create club** creates and verifies an invitation-only Space under that account and opens the new page. If creation is interrupted, return to **Start a Neuromancer club** to resume. After creation, use **Invite member** and copy the club link. Ask the invitee to sign in with the account you invited and reply in **Introductions**. Each rehearsal club has its own link, access, and conversations.
+
 ## Edit the club page
 
 After host sign-in, select **Edit club page**. Set your **Club name** and invitation, preview the changes, then choose **Publish changes**. The name is public and appears in link previews. You can rename the club and keep using the same link. Discussion messages still require an invitation and current Space access.
