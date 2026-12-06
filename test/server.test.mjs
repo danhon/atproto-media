@@ -7,7 +7,7 @@ import { TokenRefreshError } from '@atproto/oauth-client-node';
 import { openStore } from '../src/store.mjs';
 import { createEpisodeServer } from '../src/server.mjs';
 import { buildBackfillRecords, resolveEpisodeLink } from '../src/media.mjs';
-import { catalogEpisodeEvents, clubEpisodeEvents, eventCollection } from '../src/episode-events.mjs';
+import { catalogEpisodeEvents, clubEpisodeEvents, clubPath, eventCollection } from '../src/episode-events.mjs';
 import { mediaCollections } from '../src/record-contract.mjs';
 import { createBlueskyMentionDiscovery } from '../src/mention-discovery.mjs';
 import { clubTopic } from '../src/club-topics.mjs';
@@ -642,6 +642,141 @@ test('one TV Club account can manage one club and join another with isolated gra
   assert.equal(resumed.status, 200);
   const resumedCookie = resumed.headers.getSetCookie().find(item => item.startsWith('tvclub_account=')).split(';', 1)[0];
   assert.match(await (await fetch(origin + pilotClubPath + '/manage', { headers: { Cookie: resumedCookie } })).text(), /Manage the Space/);
+});
+
+test('TV Club rejects old legacy consent during sign-in or after sign-out and still accepts fresh consent', async t => {
+  const viewer = 'did:plc:' + 'a'.repeat(24);
+  const authority = 'did:plc:' + 'b'.repeat(24);
+  const legacy = 'e'.repeat(64);
+  const attempts = new Map([['old', legacy]]);
+  const installed = [];
+  let accountAttempt;
+  const clubAccountOAuth = {
+    async matchesBrowserState(nonce, id) { return nonce === 'account' && id === accountAttempt; },
+    async completeAccountCallback() { return { state: accountAttempt, did: viewer }; },
+    client: { async authorize(identifier, { state, scope }) {
+      assert.equal(identifier, viewer);
+      assert.equal(scope, 'atproto');
+      accountAttempt = state;
+      return new URL('https://login.example/account');
+    } },
+  };
+  const oauth = {
+    memberScope: 'member',
+    async matchesBrowserState(nonce, id) { return attempts.get(nonce) === id; },
+    async completeClubCallback(params, { commit }) {
+      const result = { state: attempts.get(params.get('state')), session: { did: viewer } };
+      const accepted = commit(result, () => installed.push(viewer));
+      return accepted ? result : undefined;
+    },
+    client: { async authorize(identifier, { state, scope }) {
+      assert.equal(identifier, viewer);
+      assert.equal(scope, 'member');
+      attempts.set('fresh', state);
+      return new URL('https://login.example/consent');
+    } },
+  };
+  const { origin, store } = await pilot(t, { clubAccountOAuth, clubSpace: { authority, oauth }, clubHandleFor: async () => 'viewer.example' });
+  store.set('club-browser', legacy, { id: legacy, hostLogin: false });
+  const post = (path, cookie, fields) => fetch(origin + path, { method: 'POST', redirect: 'manual',
+    headers: { Cookie: cookie, Origin: origin }, body: new URLSearchParams(fields) });
+  const cookieFrom = response => response.headers.getSetCookie()[0].split(';', 1)[0];
+  const csrfFor = cookie => store.get('tvclub-account-browser', cookie.split('=')[1]).csrf;
+  const callback = (nonce, site, club) => fetch(`${origin}${clubPath}/oauth/callback?state=${nonce}`,
+    { headers: { Cookie: `${site}; ${club}` }, redirect: 'manual' });
+  const oldCookie = `media_club=${legacy}`;
+  const startAccount = siteCookie => post('/account/login', siteCookie, { _csrf: csrfFor(siteCookie), handle: viewer });
+  const completeAccount = pendingCookie => fetch(`${origin}/account/oauth/callback?state=account`,
+    { headers: { Cookie: pendingCookie }, redirect: 'manual' });
+  const firstSite = await fetch(`${origin}/account`);
+  const firstLogin = await startAccount(cookieFrom(firstSite));
+  assert.equal(firstLogin.status, 303);
+  const pendingCookie = cookieFrom(firstLogin);
+  assert.equal((await callback('old', pendingCookie, oldCookie)).status, 400);
+  assert.deepEqual(installed, []);
+  const firstSignIn = await completeAccount(pendingCookie);
+  assert.equal(firstSignIn.status, 303);
+  const firstAccount = cookieFrom(firstSignIn);
+  const signedOut = await post('/account/logout', firstAccount, { _csrf: csrfFor(firstAccount) });
+  assert.equal(signedOut.status, 303);
+  const siteCookie = cookieFrom(signedOut);
+  assert.equal((await callback('old', siteCookie, oldCookie)).status, 400);
+  assert.deepEqual(installed, []);
+
+  const signingIn = await startAccount(siteCookie);
+  assert.equal(signingIn.status, 303);
+  const signedIn = await completeAccount(cookieFrom(signingIn));
+  assert.equal(signedIn.status, 303);
+  const signedInCookie = cookieFrom(signedIn);
+  assert.equal((await callback('old', signedInCookie, oldCookie)).status, 400);
+  assert.deepEqual(installed, []);
+
+  const signedOutAgain = await post('/account/logout', signedInCookie, { _csrf: csrfFor(signedInCookie) });
+  assert.equal(signedOutAgain.status, 303);
+  const newSiteCookie = cookieFrom(signedOutAgain);
+  const message = 'a'.repeat(32);
+  const started = await post(`${clubPath}/login`, newSiteCookie, {
+    _csrf: csrfFor(newSiteCookie), handle: viewer, topic: 'episode-1', thread: message, message, sort: 'oldest', page: '2',
+  });
+  assert.equal(started.status, 303);
+  const accepted = await callback('fresh', newSiteCookie, cookieFrom(started));
+  assert.equal(accepted.status, 303);
+  assert.equal(accepted.headers.get('location'), `${clubPath}/episodes/1?thread=${message}&message=${message}&sort=oldest&page=2#message-${message}`);
+  assert.deepEqual(installed, [viewer]);
+});
+
+test('a completed tracked grant supersedes a concurrent unbound legacy callback', async t => {
+  const viewer = 'did:plc:' + 'a'.repeat(24);
+  const authority = 'did:plc:' + 'b'.repeat(24);
+  const account = 'c'.repeat(64);
+  const csrf = 'd'.repeat(64);
+  const legacy = 'e'.repeat(64);
+  const oldMatched = Promise.withResolvers();
+  const resumeOld = Promise.withResolvers();
+  const installed = [];
+  let tracked;
+  const oauth = {
+    async matchesBrowserState(nonce, id) {
+      if (nonce === 'old' && id === legacy) {
+        oldMatched.resolve();
+        await resumeOld.promise;
+        return true;
+      }
+      return nonce === 'new' && id === tracked;
+    },
+    async completeClubCallback(params, { commit }) {
+      const nonce = params.get('state');
+      const result = { state: nonce === 'new' ? tracked : legacy, session: { did: viewer } };
+      const accepted = commit(result, () => installed.push(nonce));
+      return accepted ? result : undefined;
+    },
+    client: { async authorize(identifier, { state }) {
+      assert.equal(identifier, viewer);
+      tracked = state;
+      return new URL('https://login.example/consent');
+    } },
+  };
+  const { origin, store } = await pilot(t, { clubAccountOAuth: {}, clubSpace: { authority, oauth } });
+  store.set('tvclub-account-browser', account, { id: account, csrf, viewer: { did: viewer } });
+  store.set('club-browser', legacy, { id: legacy, hostLogin: false });
+  const siteCookie = `tvclub_account=${account}`;
+  const callback = (nonce, cookie) => fetch(`${origin}${clubPath}/oauth/callback?state=${nonce}`, {
+    headers: { Cookie: `${siteCookie}; ${cookie}` }, redirect: 'manual', signal: AbortSignal.timeout(5000),
+  });
+  const oldCallback = callback('old', `media_club=${legacy}`);
+  try {
+    await Promise.race([oldMatched.promise, oldCallback.then(() => assert.fail('The old callback never reached state matching'))]);
+    const started = await fetch(`${origin}${pilotClubPath}/login`, { method: 'POST', redirect: 'manual',
+      headers: { Cookie: siteCookie, Origin: origin }, body: new URLSearchParams({ _csrf: csrf }) });
+    assert.equal(started.status, 303);
+    const clubCookie = started.headers.getSetCookie()[0].split(';', 1)[0];
+    const accepted = await callback('new', clubCookie);
+    assert.equal(accepted.status, 303);
+    assert.equal(accepted.headers.get('location'), pilotClubPath);
+  } finally { resumeOld.resolve(); }
+  const rejected = await oldCallback;
+  assert.equal(rejected.status, 400);
+  assert.deepEqual(installed, ['new']);
 });
 
 test('pattern reference uses shared app styles and a local account picker fixture', async t => {
@@ -1673,6 +1808,132 @@ test('an approved external post disappears as soon as its public eligibility is 
   assert.ok((await guest.page()).html.includes(url));
   eligible = false;
   assert.ok(!(await guest.page()).html.includes(url));
+});
+
+test('public listing omits an entry removed while another post is being checked', async t => {
+  const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const entry = name => ({ key: `at://${did}/app.bsky.feed.post/${name}`,
+    url: `https://bsky.app/profile/${did}/post/${name}`, status: 'listed' });
+  const removed = entry('removed-during-listing');
+  const remaining = entry('remaining');
+  const checking = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const { origin, store } = await pilot(t, {
+    async inspector(url) {
+      const post = url === removed.url ? removed : remaining;
+      if (post === remaining) {
+        checking.resolve();
+        await release.promise;
+      }
+      return { status: 'eligible', post: { uri: post.key, url } };
+    },
+  });
+  const moderator = browser(origin);
+  await moderator.page();
+  await moderator.post('/login', { handle: 'moderator.example' });
+  await moderator.page();
+  for (const post of [removed, remaining]) store.set('mentions:73-yards', post.key, post);
+
+  const listing = fetch(`${origin}/api/episodes/73-yards`, { signal: AbortSignal.timeout(5000) }).then(response => response.json());
+  try {
+    await Promise.race([checking.promise, listing.then(() => assert.fail('The listing did not inspect the held post'))]);
+    const decision = await moderator.post('/episode/moderate', { key: removed.key, action: 'remove' });
+    assert.match(decision.headers.get('location'), /notice=moderated/);
+  } finally {
+    release.resolve();
+  }
+  assert.deepEqual((await listing).discussions.map(({ uri }) => uri), [remaining.key]);
+});
+
+test('Directory review starts after watch availability and omits a pending entry removed before rendering', async t => {
+  const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const id = 'b'.repeat(64);
+  const csrf = 'c'.repeat(64);
+  const url = `https://bsky.app/profile/${did}/post/pending-post`;
+  const key = `at://${did}/app.bsky.feed.post/pending-post`;
+  const inspected = Promise.withResolvers();
+  const checkingAvailability = Promise.withResolvers();
+  const availability = Promise.withResolvers();
+  const checkingWatch = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  let inspections = 0;
+  const { origin, store } = await pilot(t, {
+    at: { watchSupport: { async get() { checkingWatch.resolve(); return release.promise; } } },
+    moderators: [did], pilotTester: { did },
+    async pilotKem() { checkingAvailability.resolve(); return availability.promise; },
+    async inspector() {
+      inspections++;
+      inspected.resolve();
+      return { status: 'eligible', post: { uri: key, url } };
+    },
+  });
+  store.set('browser', id, { id, csrf, viewer: { did } });
+  store.set('mentions:73-yards', key, { key, url, status: 'pending' });
+  const cookie = `media_pilot=${id}`;
+  const page = fetch(`${origin}/episodes/73-yards`, { headers: { Cookie: cookie }, signal: AbortSignal.timeout(5000) })
+    .then(response => {
+      assert.equal(response.status, 200);
+      return response.text();
+    });
+  try {
+    const earlyPage = page.then(() => assert.fail('The page finished before the review and watch checks ran'));
+    await Promise.race([checkingAvailability.promise, earlyPage]);
+    assert.equal(inspections, 0, 'The review starts after watch availability is known');
+    availability.resolve({ hasKem: true });
+    await Promise.race([Promise.all([inspected.promise, checkingWatch.promise]), earlyPage]);
+    const decision = await fetch(`${origin}/episode/moderate`, { method: 'POST', redirect: 'manual',
+      headers: { Cookie: cookie, Origin: origin }, body: new URLSearchParams({ _csrf: csrf, key, action: 'remove' }) });
+    assert.match(decision.headers.get('location'), /notice=moderated/);
+  } finally {
+    availability.resolve({ hasKem: true });
+    release.resolve(false);
+  }
+  assert.ok(!(await page).includes(url));
+});
+
+test('signed-out HTML omits a removed Directory entry after the last native reply lookup', async t => {
+  const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const post = { uri: `at://${did}/app.bsky.feed.post/directory-post`,
+    url: `https://bsky.app/profile/${did}/post/directory-post` };
+  const inspected = Promise.withResolvers();
+  const checkingReply = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const { origin, store } = await pilot(t, {
+    catalogDid: did,
+    async inspector(url) {
+      assert.equal(url, post.url);
+      inspected.resolve();
+      return { status: 'eligible', post };
+    },
+    async fetchImpl(url) {
+      assert.equal(new URL(url).pathname, '/xrpc/com.bad-example.identity.resolveMiniDoc');
+      checkingReply.resolve();
+      await release.promise;
+      return new Response(null, { status: 404 });
+    },
+  });
+  const moderator = browser(origin);
+  await moderator.page();
+  await moderator.post('/login', { handle: 'moderator.example' });
+  await moderator.page();
+  store.set('mentions:73-yards', post.uri, { key: post.uri, url: post.url, status: 'listed' });
+  const replyKey = '3knkx2ignmi2h';
+  store.set('replies:73-yards', replyKey, { key: replyKey, did, status: 'listed',
+    uri: `at://${did}/${mediaCollections.reply}/${replyKey}` });
+
+  const page = fetch(`${origin}/episodes/73-yards`, { signal: AbortSignal.timeout(5000) }).then(async response => {
+    assert.equal(response.status, 200);
+    return response.text();
+  });
+  try {
+    await Promise.race([Promise.all([inspected.promise, checkingReply.promise]),
+      page.then(() => assert.fail('The page finished before both source checks ran'))]);
+    const decision = await moderator.post('/episode/moderate', { key: post.uri, action: 'remove' });
+    assert.match(decision.headers.get('location'), /notice=moderated/);
+  } finally {
+    release.resolve();
+  }
+  assert.ok(!(await page).includes(post.url));
 });
 
 test('public episode HTML and API share approved replies and independently visible roots', async t => {

@@ -23,9 +23,7 @@ export function createClubInvites({ store, fetchImpl, resolveAccount }) {
     return { status: 'ready', actors: [{ did, displayName, handle, avatar }] };
   }
 
-  function confirmedAccounts(form, scope) {
-    const dids = form.getAll('did');
-    const proofs = form.getAll('proof');
+  function confirmedAccounts(dids, proofs, scope) {
     if (!dids.length || dids.length > clubInviteLimit || dids.length !== proofs.length) return null;
     for (const [index, did] of dids.entries()) {
       const proof = proofs[index];
@@ -35,8 +33,16 @@ export function createClubInvites({ store, fetchImpl, resolveAccount }) {
     return [...new Set(dids)];
   }
 
-  return {
-    async preview({ scope, authority, viewer, space, account, source, following }) {
+  function forClub({ browserId, origin, clubPath, viewer, space, isCurrent }) {
+    const scope = [browserId, origin, clubPath];
+
+    async function withCurrentBrowser(run) {
+      if (!isCurrent()) return { status: 'expired' };
+      const result = await run();
+      return isCurrent() ? result : { status: 'expired' };
+    }
+
+    async function preview({ account, source, following }) {
       const input = (account ?? source)?.trim();
       if ([account, source, following].filter(value => value != null).length !== 1
         || (!following && !input) || (account != null && input.length > 253)) {
@@ -53,19 +59,18 @@ export function createClubInvites({ store, fetchImpl, resolveAccount }) {
       if (candidates.status !== 'ready') return candidates;
       const roster = await space.inviteRoster(viewer);
       return { ...candidates, actors: candidates.actors.map(actor => {
-        if (actor.did === authority) return { ...actor, status: 'host' };
+        if (actor.did === space.authority) return { ...actor, status: 'host' };
         const entry = roster.get(actor.did);
         if (entry) return { ...actor, status: entry.read ? 'existing' : 'restricted' };
         return { ...actor, status: 'eligible', proof: proofFor(scope, actor.did) };
       }) };
-    },
+    }
 
-    async confirm(form, scope, write) {
-      const dids = confirmedAccounts(form, scope);
-      const operation = form.get('operation');
-      if (!dids || !operationIdPattern.test(operation)) return { status: 'invalid-selection' };
+    async function confirm({ operation, dids, proofs }) {
+      const selected = confirmedAccounts(dids, proofs, scope);
+      if (!selected || !operationIdPattern.test(operation)) return { status: 'invalid-selection' };
       const key = JSON.stringify([scope, operation]);
-      const selection = JSON.stringify([...dids].sort());
+      const selection = JSON.stringify(selected.toSorted());
       const expires = Date.now() + receiptLifetime;
       if (!store.insert(receiptStore, key, { selection }, expires)) {
         const previous = store.get(receiptStore, key);
@@ -73,10 +78,17 @@ export function createClubInvites({ store, fetchImpl, resolveAccount }) {
         return previous.result ? { ...previous.result, replayed: true } : { status: 'pending' };
       }
       let result;
-      try { result = { status: 'ready', ...await write(dids) }; }
+      try { result = { status: 'ready', ...await space.inviteMembers(viewer, selected, isCurrent) }; }
       catch { result = { status: 'uncertain' }; }
       store.set(receiptStore, key, { selection, result }, expires);
       return result;
-    },
-  };
+    }
+
+    return {
+      preview: input => withCurrentBrowser(() => preview(input)),
+      confirm: input => withCurrentBrowser(() => confirm(input)),
+    };
+  }
+
+  return { forClub };
 }
