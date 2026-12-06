@@ -1081,6 +1081,7 @@ test('guests can discover the versioned public specification and download each c
   }
   const discovery = await fetch(`${origin}/llms.txt`).then(result => result.text());
   const resources = [
+    ['/docs/project-aims.md', 'text/markdown'],
     ['/docs/agents.md', 'text/markdown'],
     ['/docs/evolution.md', 'text/markdown'],
     ['/docs/conformance/agents.md', 'text/markdown'],
@@ -1114,7 +1115,7 @@ test('guests can discover the versioned public specification and download each c
 test('public Markdown guides have rendered pages, section links, and source downloads', async t => {
   const { origin } = await pilot(t, { docsOnly: true, store: null, catalogDid: '' });
   const guides = [
-    '/docs/agents', '/docs/evolution', '/docs/club', '/docs/events',
+    '/docs/project-aims', '/docs/agents', '/docs/evolution', '/docs/club', '/docs/events',
     '/docs/conformance/agents', '/docs/conformance/research', '/docs/conformance/periodic-review',
     '/docs/sdk/spec-and-roadmap', '/docs/skills/atproto-media/SKILL',
   ];

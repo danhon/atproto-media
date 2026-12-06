@@ -1,0 +1,59 @@
+# Project aims
+
+Help people find conversations about a TV episode and watch a show together. The public catalog gives a show or episode a stable reference people can share wherever they already talk. TV Club gives an invited group a place to start a conversation, watch on their own schedules, and come back to an older episode discussion.
+
+TV Club also gives us a real place to test what an app can build with media records and AT Protocol Spaces. Use what we learn from the club to decide which conventions belong in the interface, which data other apps need to understand, and which access decisions belong to the Space. [Neuromancer TV Club](https://tvclub.verylittlegravitas.com/clubs/neuromancer) · [Roadmap](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/ROADMAP.md)
+
+## How the pieces fit
+
+```text
+PUBLIC MEDIA
+
+Public publisher PDSes
+  ├── catalog records ──► Search and resolver ──► Episode pages
+  └── release events ───► Calendar apps
+
+Public Bluesky links ── review ──► Episode discussion directory
+
+Catalog episode reference ┄┄┄┄┄┄► Club topic
+
+INVITATION-ONLY TV CLUB
+
+Club authority’s PDS ── grants access ──┐
+                                       ▼
+Members’ PDSes ◄── read and write ─── TV Club service
+Store authors’ Space posts               ├──► Website
+                                         └┄┄► PWA and iPhone app
+```
+
+The dotted lines mark proposed work. The pilot associates club topics with episodes in app configuration. A portable reference would let other clients interpret that association. Calendar apps read the same public release records, and an authorized club client reads each author’s posts from their Space repository. [Public event records](https://media.experiments.verylittlegravitas.com/docs/events#independent-event-apps) · [TV Club candidate contracts](https://media.experiments.verylittlegravitas.com/docs/club#candidate-contracts) · [AT Protocol Space sync](https://atproto.com/guides/space-sync)
+
+The catalog search and resolver play the role of an AppView for television data. The pilot reads selected publishers’ repositories directly. A public Relay could feed a broader catalog index as more publishers participate. Club conversations use the separate Spaces access and sync model. [Bluesky PBC’s architecture diagram](https://bsky.social/about/bluesky-and-the-at-protocol-usable-decentralized-social-media-martin-kleppmann.pdf#page=4) · [The AT Stack](https://atproto.com/guides/the-at-stack) · [The Spaces model](https://atproto.com/guides/spaces)
+
+| Piece | Responsibility |
+| --- | --- |
+| **Media Lexicons** | `series`, `season`, and `episode` describe catalog records. `mapping` describes a publisher’s claim about an external URL or identifier. An episode’s DID-based AT URI can remain stable when a title, numbering scheme, or browse path changes. |
+| **Media catalog and resolver** | Read published records, surface provenance, and help people and apps find the right episode. Browse by franchise, production, and season. Resolve a known episode URL to its AT URI and share page. The resolver reports ambiguity when trusted mappings point to different episodes. |
+| **TV Club and its Space** | The `clubspace` and `clubpost` Lexicons describe the club’s Space and posts. The authority grants access. Authors keep posts in their own Space repositories. TV Club presents topics, threads, and spoiler guidance. |
+| **Clients** | The website is the pilot. The PWA extends the same web app. A future native iPhone client will have its own repo and use the same club and conversation with the member’s authorization. Shared API contracts belong with the service that implements them. |
+
+[Catalog Lexicon reference](https://media.experiments.verylittlegravitas.com/docs/reference) · [Resolver example](https://media.experiments.verylittlegravitas.com/docs#try-it) · [Episode URLs and browse routes](https://media.experiments.verylittlegravitas.com/docs/episode-urls) · [Spaces visual guide](https://atproto.com/guides/spaces)
+
+## Interoperability to demonstrate
+
+| Path | What we have and what to check next |
+| --- | --- |
+| **Outside discussion into the episode directory** | A public Bluesky post can link to the episode page. The directory can put that post in the review queue and show approved sources that still pass signed-out visibility checks. The same episode reference gives another app a way to connect a conversation back to the episode. |
+| **Release event out to another app** | The release calendar and compatible event apps can read the same `community.lexicon.calendar.event` record. The event references the episode page and includes an episode AT URI when available. Check that different readers preserve the release identity, source, and timing basis. |
+| **A club conversation in a second client** | The web pilot has verified invitation, posting, and revocation with two accounts. The next check is to read a thread and reply through an independently authorized client, then verify that a revoked account loses fresh access. |
+| **A catalog record used without a club** | The public catalog and resolver can serve an episode picker or a watch log. Test that a separate app can find a special, choose the right production when titles repeat, and preserve the episode’s identity when it shares the result. |
+
+[Discussion visibility](https://media.experiments.verylittlegravitas.com/docs#discussions) · [Event app examples](https://media.experiments.verylittlegravitas.com/docs/events#check-external-views) · [Recorded club acceptance test](https://github.com/danhon/atproto-media/issues/33#issuecomment-7445276888) · [Independent implementation guide](https://media.experiments.verylittlegravitas.com/docs/conformance/agents)
+
+## What belongs at each layer
+
+- **Keep interface choices in the app.** A spoiler warning, the default sort order, and how the club presents an older thread can evolve with what members need.
+- **Put a convention in a Lexicon when independent apps need to exchange it.** Start with the exact question two clients need to answer, such as which episode a club topic refers to. Test both clients against the same records before treating the change as proven. Preserve working record addresses through compatible evolution and rehearse migrations when a new address is needed.
+- **Use the Space for access.** Invite people to the conversation and check their current authorization when serving posts. Public schedules and episode directories can circulate independently. A second authorized client can apply its own presentation rules within that access boundary.
+
+[Lexicon evolution and migrations](https://media.experiments.verylittlegravitas.com/docs/evolution) · [Periodic conformance review](https://media.experiments.verylittlegravitas.com/docs/conformance/periodic-review)

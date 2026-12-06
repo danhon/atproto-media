@@ -1,6 +1,7 @@
 const navigation = [
   ['Start here', [
     ['/docs', 'Overview'],
+    ['/docs/project-aims', 'Project aims'],
     ['/docs/reference', 'Lexicon reference'],
     ['/docs/examples', 'Client design examples'],
   ]],

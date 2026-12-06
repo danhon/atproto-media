@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.30
+
+- Publish the project aims and architecture diagram for the media catalog, TV Club, and interoperability.
+
 ## 0.1.0-alpha.29
 
 - Show names and avatars on TV Club threads and posts.

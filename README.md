@@ -2,6 +2,8 @@
 
 Find conversations about a TV episode, share a link to it, or join a club watching a show together. The pilot pairs public episode discussions with portable catalog records and AT Protocol participation.
 
+See the [project aims and architecture](public/docs/project-aims.md) for the roles of the catalog, resolver, TV Club, and other Atmosphere apps.
+
 ## Run locally
 
 Install Node.js 22.13 or later, then run:
