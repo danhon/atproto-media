@@ -51,6 +51,10 @@ Verify the browser can retrieve `/oauth-client-metadata.json` and `/.well-known/
 
 Verify `/account/oauth-client-metadata.json` on the TV Club origin declares only `atproto` and a callback on that origin. Keep the original per-club client IDs and callbacks. Rehearse with an account that hosts one club and belongs to a second. Check that each club’s grant stays scoped, the host tools appear only for the club they host, and a thread link returns to that thread after consent. Revoke the second club’s invitation and verify the same TV Club session loses discussion access there. [Sign-in and host tools](../public/docs/club.md)
 
+### Bulk club invitations
+
+Use local fictional accounts to add people from three successive searches. Preview a Bluesky list and starter pack, select some of the accounts, remove one from the draft, and confirm the exact remainder. Use a desktop viewport and a narrow phone viewport. Verify that previews and draft changes never write membership, the same DID appears only once, and a confirmation only affects the selected Space. Simulate a failed confirmation and retry the remaining selection. Check the single-account invitation and revocation form separately. [Host invite guide](../public/docs/club.md#invite-several-people)
+
 Run `npm run oauth:key --silent` in a trusted environment to generate the OAuth key. Capture its output in a secure deployment secret and keep it out of logs and Git. `npm run catalog:manifest --silent` prints the catalog’s record keys and values for the configured `AT_CATALOG_DID` and `PUBLIC_URL`. The running app exposes the same manifest at `/api/catalog`. The publisher can use those record keys to publish or update the records on their PDS.
 
 The Docker image runs the live app as a non-root user. Provide the live settings and persist `/data` between runs. Publish the Lexicons through a domain and repo under the namespace authority before treating private Spaces and third-party schema resolution as verified. [Lexicon resolution](https://atproto.com/specs/lexicon)

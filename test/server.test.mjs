@@ -32,6 +32,142 @@ async function pilot(t, options = {}) {
   return { origin, store };
 }
 
+test('club invite previews and confirmations require the current host, session and Space', async t => {
+  const host = 'did:plc:' + 'a'.repeat(24);
+  const kai = 'did:plc:' + 'b'.repeat(24);
+  const morgan = 'did:plc:' + 'c'.repeat(24);
+  const sam = 'did:plc:' + 'd'.repeat(24);
+  const otherClub = '/clubs/c-' + 'b'.repeat(32);
+  const hostSession = 'e'.repeat(64);
+  const memberSession = 'f'.repeat(64);
+  const csrf = '1'.repeat(64);
+  const members = new Map([[pilotClubPath, new Set([morgan])], [otherClub, new Set()]]);
+  const writes = [];
+  const singles = [];
+  let grant = 'host';
+  let lookups = 0;
+  let beforeWrite;
+  const oauth = { async clubGrant(viewer) { return viewer === host ? grant : 'member'; } };
+  const space = path => ({
+    authority: host, oauth,
+    async read() { return { state: 'ready' }; },
+    async inviteRoster(viewer) {
+      assert.equal(viewer, host);
+      return new Map([...members.get(path)].map(did => [did, { read: did !== sam, write: false }]));
+    },
+    async inviteMembers(viewer, dids, isCurrent) {
+      assert.equal(viewer, host);
+      await beforeWrite?.();
+      const invited = [], existing = [], unconfirmed = [];
+      for (const did of dids) {
+        if (!isCurrent()) unconfirmed.push(did);
+        else if (members.get(path).has(did)) existing.push(did);
+        else {
+          invited.push(did);
+          members.get(path).add(did);
+          writes.push([path, did]);
+        }
+      }
+      return { invited, existing, unconfirmed };
+    },
+    async member(viewer, identifier, invite) {
+      singles.push([path, viewer, identifier, invite]);
+      if (!invite && identifier === 'kai.example') members.get(path).delete(kai);
+    },
+  });
+  const source = `https://bsky.app/profile/${host}/lists/example`;
+  const profile = (did, handle, displayName) => ({ did, handle, displayName, labels: [] });
+  const actors = [
+    profile(host, 'host.example', 'Host'),
+    profile(kai, 'kai.example', 'Kai Ortiz'),
+    profile(morgan, 'morgan.example', 'Morgan Chen'),
+    profile(sam, 'sam.example', 'Sam Nash'),
+  ];
+  members.get(pilotClubPath).add(sam);
+  const { origin, store } = await pilot(t, {
+    clubAccountOAuth: {},
+    clubSpace: space(pilotClubPath),
+    async hostedClubSpace(club) { return space(club.path); },
+    async clubInviteAccount(handle) { return actors.find(actor => actor.handle === handle)?.did; },
+    async fetchImpl(url) {
+      lookups++;
+      if (url.pathname === '/xrpc/app.bsky.actor.getProfile') return Response.json(actors.find(actor => actor.did === url.searchParams.get('actor')));
+      if (url.pathname === '/xrpc/app.bsky.graph.getFollows') {
+        assert.equal(url.searchParams.get('actor'), host);
+        return Response.json({ subject: actors[0], follows: actors.slice(1) });
+      }
+      assert.equal(url.pathname, '/xrpc/app.bsky.graph.getList');
+      return Response.json({
+        list: { uri: `at://${host}/app.bsky.graph.list/example`, name: 'Watch group', creator: actors[0], purpose: 'app.bsky.graph.defs#curatelist' },
+        items: actors.map(subject => ({ subject })),
+      });
+    },
+  });
+  store.set('hosted-club', otherClub, { path: otherClub, title: 'Second club', key: 'second-club', authority: host, status: 'ready' });
+  const browser = (id, did) => store.set('tvclub-account-browser', id, { id, csrf, viewer: { did } });
+  browser(hostSession, host);
+  browser(memberSession, kai);
+  const request = (path, key, fields, { session = hostSession, token = csrf, requestOrigin = origin } = {}) =>
+    fetch(origin + path + '/' + key, {
+      method: 'POST', redirect: 'manual', headers: { origin: requestOrigin, cookie: 'tvclub_account=' + session },
+      body: new URLSearchParams([['_csrf', token], ...fields]),
+    });
+  const manage = await fetch(origin + pilotClubPath + '/manage', { headers: { cookie: 'tvclub_account=' + hostSession } });
+  assert.match(await manage.text(), /Search people[\s\S]*Following[\s\S]*Import from Bluesky[\s\S]*Selected people/);
+  assert.equal((await request(pilotClubPath, 'invite-preview', [['source', source]], { session: memberSession })).status, 403);
+  assert.equal((await request(pilotClubPath, 'invite-preview', [['following', '1']], { session: memberSession })).status, 403);
+  assert.equal((await request(pilotClubPath, 'invite-preview', [['source', source]], { requestOrigin: 'https://another.example' })).status, 403);
+  assert.equal((await request(pilotClubPath, 'invite-preview', [['source', source]], { token: 'invalid' })).status, 403);
+  grant = 'member';
+  assert.equal((await request(pilotClubPath, 'invite-preview', [['source', source]])).status, 403);
+  assert.equal(lookups, 0);
+  grant = 'host';
+  const response = await request(pilotClubPath, 'invite-preview', [['source', source]]);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  const preview = await response.json();
+  assert.deepEqual(preview.actors.map(actor => [actor.did, actor.status, Boolean(actor.proof)]),
+    [[host, 'host', false], [kai, 'eligible', true], [morgan, 'existing', false], [sam, 'restricted', false]]);
+  const exact = await (await request(pilotClubPath, 'invite-preview', [['account', '@kai.example']])).json();
+  assert.equal(exact.actors[0].proof, preview.actors[1].proof);
+  const following = await request(pilotClubPath, 'invite-preview', [['following', '1'], ['query', 'kai'], ['actor', morgan]]);
+  assert.equal(following.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(await following.json(), {
+    status: 'ready', source: 'following', actors: [preview.actors[1]],
+  });
+  assert.equal((await request(pilotClubPath, 'invite-preview', [['following', '1'], ['source', source]])).status, 400);
+  assert.equal(writes.length, 0);
+  const person = [['did', kai], ['proof', exact.actors[0].proof]];
+  const op = index => ['operation', '00000000-0000-4000-8000-00000000000' + index];
+  const selection = [op(1), ...person];
+  assert.equal((await request(otherClub, 'invite-members', selection)).status, 400);
+  assert.equal((await request(pilotClubPath, 'invite-members', [op(1), ['did', morgan], ['proof', exact.actors[0].proof]])).status, 400);
+  assert.equal((await request(pilotClubPath, 'invite-members', selection, { session: memberSession })).status, 403);
+  assert.equal(writes.length, 0);
+  const writeStarted = Promise.withResolvers();
+  const finishWrite = Promise.withResolvers();
+  beforeWrite = () => { writeStarted.resolve(); return finishWrite.promise; };
+  const first = request(pilotClubPath, 'invite-members', [...selection, ...person]);
+  await writeStarted.promise;
+  const inProgress = await request(pilotClubPath, 'invite-members', selection);
+  assert.equal(inProgress.status, 409);
+  assert.deepEqual(await inProgress.json(), { status: 'pending' });
+  finishWrite.resolve();
+  beforeWrite = undefined;
+  const result = await (await first).json();
+  assert.deepEqual(result, { status: 'ready', invited: [kai], existing: [], unconfirmed: [] });
+  const repeated = await (await request(pilotClubPath, 'invite-members', selection)).json();
+  assert.deepEqual(repeated, { ...result, replayed: true });
+  assert.deepEqual(writes, [[pilotClubPath, kai]]);
+  assert.equal((await request(pilotClubPath, 'member', [['member', 'kai.example'], ['action', 'revoke']])).status, 303);
+  assert.deepEqual(singles, [[pilotClubPath, host, 'kai.example', false]]);
+  assert.deepEqual(await (await request(pilotClubPath, 'invite-members', selection)).json(), { ...result, replayed: true });
+  assert.equal(members.get(pilotClubPath).has(kai), false);
+
+  beforeWrite = () => { store.delete('tvclub-account-browser', hostSession); };
+  assert.equal((await request(pilotClubPath, 'invite-members', [op(2), ...person])).status, 403);
+  assert.deepEqual(writes, [[pilotClubPath, kai]]);
+});
+
 test('the rehearsal host creates and shares a separate invitation-only Neuromancer club', async t => {
   const did = 'did:plc:dddddddddddddddddddddddd';
   const other = 'did:plc:eeeeeeeeeeeeeeeeeeeeeeee';

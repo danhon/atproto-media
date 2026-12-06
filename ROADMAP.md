@@ -42,6 +42,8 @@ PWA work can start while the club access model is being proved. The TestFlight t
 
 [Self-serve club creation](https://github.com/danhon/atproto-media/issues/58) · [PWA launch work](https://github.com/danhon/atproto-media/issues/59) · [TestFlight stretch](https://github.com/danhon/atproto-media/issues/60) · [Review fixes](https://github.com/danhon/atproto-media/issues/45) · [First-time host and invitee observations](https://github.com/danhon/atproto-media/issues/56)
 
+Hosts can assemble an invite batch from account search, people they follow, a Bluesky list, or a starter pack. Use the self-serve rehearsal to verify the basic invite and revoke flow on a second host's Space. The broader invite picker is part of the launch milestone, and Bluesky DM delivery is a separate follow-up. [Host invite picker](https://github.com/danhon/atproto-media/issues/68)
+
 ### Design sprints and milestones
 
 Design around one complete journey. A host starts a Neuromancer club, an invitee joins the right Space, and both can find the conversation again for the next episode. Use the existing patterns and test each design against the version people will use. [Launch design track](https://github.com/danhon/atproto-media/issues/61) · [TV Club UX sprint](https://github.com/danhon/atproto-media/issues/35) · [Pattern library](https://media.experiments.verylittlegravitas.com/docs/patterns)

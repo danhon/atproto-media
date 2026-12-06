@@ -5,6 +5,9 @@ import { isActorDid, parsePublicRecordUri } from './record-contract.mjs';
 const appView = 'https://public.api.bsky.app';
 export const blueskyAvatarSource = 'https://cdn.bsky.app/img/avatar/plain/';
 const postCollection = 'app.bsky.feed.post';
+const listCollection = 'app.bsky.graph.list';
+const starterPackCollection = 'app.bsky.graph.starterpack';
+const invitationListPurposes = new Set(['app.bsky.graph.defs#curatelist', 'app.bsky.graph.defs#referencelist']);
 const handlePattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 const restrictedLabels = new Set(['!no-unauthenticated', '!hide', '!takedown', '!warn', 'porn', 'sexual', 'graphic-media', 'nudity']);
 
@@ -50,6 +53,15 @@ function publicAvatar(source, did) {
   return source;
 }
 
+function publicActor(profile) {
+  if (!isPublicProfile(profile, profile?.handle) || profile.handle.toLowerCase() === 'handle.invalid') return null;
+  const { did } = profile;
+  const handle = profile.handle.toLowerCase();
+  const displayName = typeof profile.displayName === 'string' ? profile.displayName.trim().slice(0, 128) : '';
+  const avatar = publicAvatar(profile.avatar, did);
+  return { did, handle, displayName, ...(avatar && { avatar }) };
+}
+
 export async function readBlueskyProfile(did, { fetchImpl = fetch, signal = AbortSignal.timeout(2500) } = {}) {
   if (!isActorDid(did)) return null;
   const profile = await readAppView('app.bsky.actor.getProfile', { actor: did }, fetchImpl, signal);
@@ -69,14 +81,106 @@ export async function searchBlueskyActors(input, { fetchImpl = fetch, signal = A
   if (!Array.isArray(result?.actors)) throw new Error('Bluesky account search is unavailable');
   const matches = new Map();
   for (const profile of result.actors.slice(0, 8)) {
-    if (!isPublicProfile(profile, profile?.handle)) continue;
-    const handle = profile.handle.toLowerCase();
-    if (handle === 'handle.invalid' || matches.has(handle)) continue;
-    const displayName = typeof profile.displayName === 'string' ? profile.displayName.trim().slice(0, 128) : '';
-    const avatar = publicAvatar(profile.avatar, profile.did);
-    matches.set(handle, avatar ? { handle, displayName, avatar } : { handle, displayName });
+    const actor = publicActor(profile);
+    if (!actor || matches.has(actor.handle)) continue;
+    const { did, ...suggestion } = actor;
+    matches.set(suggestion.handle, suggestion);
   }
   return [...matches.values()];
+}
+
+export async function readBlueskyFollowing(did, { query = '', cursor = '', fetchImpl = fetch, signal = AbortSignal.timeout(6500) } = {}) {
+  const actors = new Map();
+  const q = query.trim().replace(/^@/, '').toLowerCase();
+  if (!isActorDid(did) || q.length > 253 || /[\p{Cc}]/u.test(q) || cursor.length > 2048) return { status: 'invalid' };
+  const seen = new Set([cursor]);
+  for (let page = 0; page < (q ? 3 : 1); page++) {
+    const response = await readAppView('app.bsky.graph.getFollows', { actor: did, limit: '50', ...(cursor && { cursor }) }, fetchImpl, signal);
+    if (!isPublicProfile(response?.subject, did) || !Array.isArray(response.follows) || response.follows.length > 50) {
+      return { status: 'unavailable' };
+    }
+    for (const profile of response.follows) {
+      const actor = publicActor(profile);
+      if (actor && (actor.handle.includes(q) || actor.displayName.toLowerCase().includes(q))) actors.set(actor.did, actor);
+    }
+    cursor = response.cursor;
+    if (!cursor) break;
+    if (typeof cursor !== 'string' || cursor.length > 2048 || seen.has(cursor)) return { status: 'unavailable' };
+    seen.add(cursor);
+    if (actors.size >= 20) break;
+  }
+  return { status: 'ready', source: 'following', actors: [...actors.values()], ...(cursor && { cursor }) };
+}
+
+function inviteSourceAddress(input) {
+  if (typeof input !== 'string' || input.length > 2048 || /[\\\p{Cc}]/u.test(input)) return null;
+  let url;
+  try { url = new URL(input); } catch { return null; }
+  if (url.username || url.password) return null;
+  if (url.origin === 'https://go.bsky.app') {
+    const code = /^\/([a-zA-Z0-9]{1,32})\/?$/.exec(url.pathname);
+    return code ? { code: code[1] } : null;
+  }
+  if (url.origin !== 'https://bsky.app') return null;
+  const short = /^\/starter-pack-short\/([a-zA-Z0-9]{1,32})\/?$/.exec(url.pathname);
+  if (short) return { code: short[1] };
+  const list = /^\/profile\/([^/]+)\/lists\/([^/]+)\/?$/.exec(url.pathname);
+  const pack = /^\/(?:starter-pack|start)\/([^/]+)\/([^/]+)\/?$/.exec(url.pathname);
+  if (!list && !pack) return null;
+  const [, actor, key] = list ?? pack;
+  if ((!isActorDid(actor) && !handlePattern.test(actor)) || !isStringFormat(key, 'record-key')) return null;
+  return { actor: isActorDid(actor) ? actor : actor.toLowerCase(), key, kind: list ? 'list' : 'starter-pack' };
+}
+
+export async function readBlueskyInviteSource(input, { resolveDid, fetchImpl = fetch, signal = AbortSignal.timeout(9000) }) {
+  let address = inviteSourceAddress(input);
+  if (!address) return { status: 'invalid' };
+  if (address.code) {
+    const shortUrl = new URL('/' + address.code, 'https://go.bsky.app');
+    const response = await fetchImpl(shortUrl, { cache: 'no-store', credentials: 'omit', redirect: 'error', signal,
+      headers: { Accept: 'application/json' } });
+    address = response.ok && inviteSourceAddress((await response.json()).url);
+    if (address?.kind !== 'starter-pack') return { status: 'unavailable' };
+  }
+  const { actor, key, kind } = address;
+  const did = isActorDid(actor) ? actor : await resolveDid(actor, signal);
+  if (!isActorDid(did)) return { status: 'unavailable' };
+  let listUri = `at://${did}/${listCollection}/${key}`;
+  let packName;
+  if (kind === 'starter-pack') {
+    const uri = `at://${did}/${starterPackCollection}/${key}`;
+    const pack = (await readAppView('app.bsky.graph.getStarterPack', { starterPack: uri }, fetchImpl, signal))?.starterPack;
+    if (pack?.uri !== uri || parsePublicRecordUri(pack.record?.list, listCollection)?.did !== did
+      || !isPublicProfile(pack.creator, did) || !hasPublicLabels(pack.labels ?? [])) return { status: 'unavailable' };
+    listUri = pack.record.list;
+    packName = pack.record.name;
+  }
+  const actors = new Map();
+  const cursors = new Set();
+  let cursor;
+  let count = 0;
+  let listName;
+  for (let page = 0; page < 5; page++) {
+    const response = await readAppView('app.bsky.graph.getList',
+      { list: listUri, limit: '100', ...(cursor && { cursor }) }, fetchImpl, signal);
+    const list = response?.list;
+    // Moderation lists describe accounts to mute or block. Starter packs may use reference lists.
+    if (list?.uri !== listUri || !isPublicProfile(list.creator, did) || !hasPublicLabels(list.labels ?? []) || !invitationListPurposes.has(list.purpose)
+      || !Array.isArray(response.items) || response.items.length > 100) return { status: 'unavailable' };
+    listName ??= list.name;
+    for (const item of response.items) {
+      const profile = publicActor(item?.subject);
+      count++;
+      if (profile) actors.set(profile.did, profile);
+    }
+    cursor = response.cursor;
+    if (!cursor) break;
+    if (typeof cursor !== 'string' || cursor.length > 2048 || cursors.has(cursor)) return { status: 'unavailable' };
+    cursors.add(cursor);
+  }
+  const label = packName ?? listName;
+  return { status: 'ready', source: kind, label: typeof label === 'string' ? label.trim().slice(0, 128) : '',
+    actors: [...actors.values()], skipped: count - actors.size, partial: Boolean(cursor) };
 }
 
 async function readPublicPost(uri, did, fetchImpl, signal) {

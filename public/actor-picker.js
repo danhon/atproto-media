@@ -21,6 +21,7 @@ for (const input of document.querySelectorAll('[data-actor-query]')) {
   const list = picker.querySelector('[role="listbox"]');
   const status = picker.querySelector('[role="status"]');
   const source = input.dataset.actorSource ?? '/api/actors/typeahead';
+  const optionsByActor = new WeakMap();
   let timer;
   let pending;
   let selected = -1;
@@ -51,6 +52,7 @@ for (const input of document.querySelectorAll('[data-actor-query]')) {
     input.value = option.dataset.handle;
     dismiss();
     input.focus();
+    input.dispatchEvent(new CustomEvent('actor-selected', { detail: optionsByActor.get(option) }));
   }
 
   function showMatches(actors) {
@@ -64,6 +66,7 @@ for (const input of document.querySelectorAll('[data-actor-query]')) {
       option.setAttribute('role', 'option');
       option.setAttribute('aria-selected', 'false');
       option.dataset.handle = handle;
+      optionsByActor.set(option, { handle, displayName, avatar });
       const details = document.createElement('div');
       details.className = 'actor-option-details';
       const primary = document.createElement('strong');
@@ -75,6 +78,12 @@ for (const input of document.querySelectorAll('[data-actor-query]')) {
         details.append(identifier);
       }
       option.append(actorAvatar(handle, displayName, avatar), details);
+      if (input.hasAttribute('data-actor-add')) {
+        const add = document.createElement('span');
+        add.className = 'actor-option-add';
+        add.textContent = 'Add';
+        option.append(add);
+      }
       return option;
     });
     list.replaceChildren(...options);

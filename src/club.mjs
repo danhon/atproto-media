@@ -277,7 +277,7 @@ export function renderClubRelease(date, releases) {
     `<span><a href="${escape(path)}">${escape(label)}</a> <a class="club-event-link" href="${escape(eventPath)}" aria-label="ATProto event for ${escape(label)}">Event</a></span>`).join('')}</div></li>`;
 }
 
-export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, managing, canManage = host, accountLink, manageLink, returnToDiscussion, today = new Date().toISOString().slice(0, 10) }) {
+export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, managing, canManage = host, canBulkInvite, accountLink, manageLink, returnToDiscussion, today = new Date().toISOString().slice(0, 10) }) {
   const episodes = pilotEpisodes.map(episode => clubTopic(episode.key, path));
   const prePremiereTopics = pilotPrePremiereTopics.map(item => clubTopic(item.key, path));
   const canonical = shareOrigin + sharePath + (topic?.path.slice(path.length) ?? '');
@@ -285,16 +285,46 @@ export function renderClub({ origin, shareOrigin = origin, topic, appearance, ca
   const inputs = `<input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="topic" value="${escape(topic?.key)}">`;
   const threadInputs = Object.entries(threadQuery).filter(([, value]) => value !== undefined)
     .map(([key, value]) => `<input type="hidden" name="${escape(key)}" value="${escape(value)}">`).join('');
-  const form = (action, contents) => `<form class="club-form" method="post" action="${path}/${action}">${inputs}${action === 'login' ? threadInputs : ''}${contents}</form>`;
+  const form = (action, contents, attribute = '') => `<form class="club-form" method="post" action="${path}/${action}" ${attribute}>${inputs}${action === 'login' ? threadInputs : ''}${contents}</form>`;
   const button = label => `<button class="ui-button" type="submit">${label}</button>`;
   const account = accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path, accountMode });
   const showHostTools = canManage && !topic && (!accountMode || managing) && access?.state !== 'reauthorize';
   const readyToInvite = showHostTools && access?.state === 'ready';
+  const singleInvite = () => form('member', `${renderActorPicker({ id: 'club-member', name: 'member', label: 'Member account', allowDid: true })}
+    <button class="ui-button" name="action" value="invite">Invite member</button><button class="ui-button ui-button--quiet" name="action" value="revoke">Revoke access</button>`);
+  const bulkInvite = () => `<div class="club-invites" data-club-invites hidden>
+    ${form('invite-preview', `${renderActorPicker({ id: 'club-invite-account', name: 'account', label: 'Search people', allowDid: true, add: true })}
+      <button class="ui-button ui-button--quiet" type="submit">Add account</button>`, 'data-invite-search')}
+    <details class="club-invite-import" data-invite-following><summary>Following</summary>
+      ${form('invite-preview', `<label>Filter people you follow
+        <input class="ui-input" name="query" type="search" maxlength="253" placeholder="Name or handle"></label>
+        <button class="ui-button ui-button--quiet" type="submit">Filter</button>`, 'data-invite-following-search')}
+      <p data-invite-following-status aria-live="polite"></p>
+      <ul class="club-invite-people club-invite-source-people" data-invite-following-options aria-label="People you follow"></ul>
+      <button class="ui-button ui-button--quiet" type="button" data-invite-following-more hidden>Show more people</button>
+    </details>
+    <details class="club-invite-import"><summary>Import from Bluesky</summary>
+      ${form('invite-preview', `<label>Bluesky list or starter pack link
+        <input class="ui-input" name="source" type="url" required maxlength="2048" placeholder="https://bsky.app/…"></label>
+        <button class="ui-button ui-button--quiet" type="submit">Preview people</button>`, 'data-invite-source')}
+      <div data-invite-preview hidden>
+        <p data-invite-source-label></p>
+        <label class="club-invite-all"><input type="checkbox" data-invite-all> Select all eligible accounts</label>
+        <ul class="club-invite-people club-invite-source-people" data-invite-options aria-label="Accounts from Bluesky"></ul>
+      </div>
+    </details>
+    <section aria-labelledby="club-invite-selection">
+      <h4 id="club-invite-selection">Selected people</h4>
+      <p data-invite-empty>No one selected.</p>
+      <ul class="club-invite-people" data-invite-selected></ul>
+      ${form('invite-members', '<button class="ui-button" type="submit" disabled>Invite people</button>', 'data-invite-confirm')}
+    </section>
+    <p class="ui-notice" role="status" aria-atomic="true" data-invite-status hidden></p>
+  </div>`;
   const hostTools = showHostTools ? `<section class="results"><h2>Manage the Space</h2>
     ${form('create', button('Create or verify Space'))}
     ${readyToInvite ? `<h3>Invite people</h3><p>Grant access first, then send them the club link.</p>
-      ${form('member', `${renderActorPicker({ id: 'club-member', name: 'member', label: 'Member account', allowDid: true })}
-        <button class="ui-button" name="action" value="invite">Invite member</button><button class="ui-button ui-button--quiet" name="action" value="revoke">Revoke access</button>`)}
+      ${canBulkInvite ? `${bulkInvite()}<details><summary>Invite or revoke one account</summary>${singleInvite()}</details>` : singleInvite()}
       <label class="club-share">Club link <input class="ui-input" type="url" value="${escape(shareOrigin + sharePath)}" readonly></label>` : ''}
     </section>` : '';
   const management = managing ? `<div class="shell catalog-body"><a href="${escape(returnToDiscussion ?? path)}">${returnToDiscussion ? 'Back to discussion' : 'Back to the club'}</a><h1>${escape(title)}</h1>
@@ -347,6 +377,7 @@ export function renderClub({ origin, shareOrigin = origin, topic, appearance, ca
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)}</title><link rel="canonical" href="${escape(canonical)}"><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
 ${(canSignIn && !viewer) || readyToInvite ? '<link rel="stylesheet" href="/actor-picker.css"><script src="/actor-picker.js" defer></script>' : ''}
+${readyToInvite && canBulkInvite ? '<script src="/club-invites.js" defer></script>' : ''}
 ${resumePath ? `<script src="/club-resume.js" data-resume-path="${escape(resumePath)}"></script>` : ''}
 ${posts ? '<script src="/club-avatar.js" defer></script>' : ''}
 <meta property="og:type" content="website"><meta property="og:title" content="${escape(title)}"><meta property="og:url" content="${escape(canonical)}">

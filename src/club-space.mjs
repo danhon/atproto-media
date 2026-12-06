@@ -22,6 +22,18 @@ const schema = l.space(spaceLexicon.defs.main.key, clubSpaceType, [record]);
 const unavailableRepositories = new Set(['RepoNotFound', 'RepoDeactivated', 'RepoSuspended', 'RepoTakendown']);
 const maxTopicPosts = 2000;
 const writerRecord = 'com.atproto.space.defs#repoWrite';
+const rosterChanges = new Map();
+const maxMemberWrite = 100;
+
+// The same Space can be served from either origin and reopened for each request.
+function changeRoster(uri, change) {
+  const previous = rosterChanges.get(uri) ?? Promise.resolve();
+  const current = previous.catch(() => {}).then(change);
+  rosterChanges.set(uri, current);
+  return current.finally(() => {
+    if (rosterChanges.get(uri) === current) rosterChanges.delete(uri);
+  });
+}
 
 export function isClubText(text) {
   return textSchema.matches(text) && text.trim() !== '';
@@ -72,7 +84,7 @@ async function readPages(fetchPage, maxPages, signal) {
   const items = [];
   const seen = new Set();
   let cursor;
-  for (let index = 0; index < maxPages; index++) {
+  for (let index = 0; index < maxPages && !signal.aborted; index++) {
     let page;
     try { page = await fetchPage(cursor); }
     catch (error) {
@@ -130,6 +142,14 @@ async function memberDid(identifier, signal) {
   return did;
 }
 
+export async function verifiedInviteAccount(identifier, signal) {
+  if (isActorDid(identifier)) {
+    await resolvePublisher(identifier, publicRepoFetch, signal);
+    return identifier;
+  }
+  return memberDid(identifier, signal);
+}
+
 export async function verifiedClubHandle(did, signal) {
   const { aliases } = await resolvePublisher(did, publicRepoFetch, signal);
   const handle = Array.isArray(aliases) ? aliases.find(alias => typeof alias === 'string' && alias.startsWith('at://'))?.slice(5) : undefined;
@@ -164,6 +184,25 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
     return current.policy;
   }
 
+  async function readRoster(roster, signal) {
+    return readPages(async cursor => {
+      const page = await roster.listMembers({ limit: 200, cursor, signal });
+      return { items: page.members, cursor: page.cursor };
+    }, Infinity, signal);
+  }
+
+  async function membership(viewer) {
+    const host = await manager(viewer);
+    const policy = await verifyPolicy(host.manager, host.signal);
+    return { roster: new MemberspacePolicyManager(host.agent, ref, policy), signal: host.signal };
+  }
+
+  async function verifiedRoster(roster, signal) {
+    const { items, partial } = await readRoster(roster, signal);
+    if (partial) throw new Error('The current member list could not be verified');
+    return new Map(items.map(member => [member.did, member]));
+  }
+
   async function checkClubAccess(viewer, write = false) {
     if (!isActorDid(viewer)) return { state: 'invitation' };
     try {
@@ -171,10 +210,7 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
       const policy = await verifyPolicy(host.manager, host.signal);
       if (viewer === authority) return { state: 'ready', host };
       const roster = new MemberspacePolicyManager(host.agent, ref, policy);
-      const { items, partial } = await readPages(async cursor => {
-        const page = await roster.listMembers({ limit: 200, cursor, signal: host.signal });
-        return { items: page.members, cursor: page.cursor };
-      }, 5, host.signal);
+      const { items, partial } = await readRoster(roster, host.signal);
       const member = items.find(member => member.did === viewer);
       if (member) return { state: member.read && (!write || member.write) ? 'ready' : 'invitation' };
       return { state: partial ? 'unavailable' : 'invitation' };
@@ -202,14 +238,63 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
         await verifyPolicy(host.manager, host.signal);
       }
     },
-    async member(viewer, identifier, invite) {
-      const host = await manager(viewer);
-      const did = await memberDid(identifier, host.signal);
-      if (did === authority) throw new Error('The host is already the authority');
-      const policy = await verifyPolicy(host.manager, host.signal);
-      const members = new MemberspacePolicyManager(host.agent, ref, policy);
-      if (invite) await members.putMembers([memberspace.defs.member.$build({ did, read: true, write: true })], { signal: host.signal });
-      else await members.removeMembers([did], { signal: host.signal });
+    member(viewer, identifier, invite, isCurrent = () => true) {
+      return changeRoster(ref.toString(), async () => {
+        const did = await memberDid(identifier, AbortSignal.timeout(5000));
+        if (did === authority) throw new Error('The host is already the authority');
+        const { roster, signal } = await membership(viewer);
+        if (!isCurrent()) throw new Error('Club sign-in changed');
+        if (invite) await roster.putMembers([memberspace.defs.member.$build({ did, read: true, write: true })], { signal });
+        else await roster.removeMembers([did], { signal });
+      });
+    },
+    async inviteRoster(viewer) {
+      const { roster, signal } = await membership(viewer);
+      return verifiedRoster(roster, signal);
+    },
+    inviteMembers(viewer, dids, isCurrent) {
+      return changeRoster(ref.toString(), async () => {
+        if (viewer !== authority || !dids.every(isActorDid)) throw new Error('Invalid Space invitation');
+        const selected = [...new Set(dids)].filter(did => did !== authority);
+        const invited = [];
+        const existing = [];
+        const restricted = [];
+        const unconfirmed = [];
+        for (let index = 0; index < selected.length; index += maxMemberWrite) {
+          const batch = selected.slice(index, index + maxMemberWrite);
+          try {
+            // Check current policy and rights for each write so an invite never intentionally upgrades a member.
+            const { roster, signal } = await membership(viewer);
+            const current = await verifiedRoster(roster, signal);
+            const candidates = batch.filter(did => !current.has(did));
+            for (const did of batch) {
+              const entry = current.get(did);
+              if (entry) (entry.read ? existing : restricted).push(did);
+            }
+            if (!isCurrent()) {
+              unconfirmed.push(...candidates, ...selected.slice(index + maxMemberWrite));
+              break;
+            }
+            if (!candidates.length) continue;
+            try {
+              await roster.putMembers(candidates.map(did => memberspace.defs.member.$build({ did, read: true, write: true })), { signal });
+              invited.push(...candidates);
+            } catch {
+              // A lost response can follow a committed update. Confirm actual rights before offering a retry.
+              const { roster, signal } = await membership(viewer);
+              const { items, partial } = await readRoster(roster, signal);
+              const confirmed = new Set(partial ? [] : items.filter(member => member.read && member.write).map(member => member.did));
+              invited.push(...candidates.filter(did => confirmed.has(did)));
+              unconfirmed.push(...candidates.filter(did => !confirmed.has(did)), ...selected.slice(index + maxMemberWrite));
+              break;
+            }
+          } catch {
+            unconfirmed.push(...batch.filter(did => !existing.includes(did) && !restricted.includes(did)), ...selected.slice(index + maxMemberWrite));
+            break;
+          }
+        }
+        return { invited, existing, restricted, unconfirmed };
+      });
     },
     async canReadClubProfiles(viewer) {
       return (await checkClubAccess(viewer)).state === 'ready';

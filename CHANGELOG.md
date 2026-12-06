@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.39
+
+- Let hosts review and invite several accounts from search, their public Bluesky follows, a list, or a starter pack.
+- Keep the invite draft scoped to the current host session and club, and show which accounts gained access or need a retry.
+
 ## 0.1.0-alpha.38
 
 - Remember one Atmosphere account across TV Club and ask for Space access as each club needs it.

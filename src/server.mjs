@@ -26,7 +26,8 @@ import { clubCalendar, clubPath, renderClub, renderClubAppearance, renderClubPro
 import { clubTopic, clubTopicAt, isEpisodeTopic } from './club-topics.mjs';
 import { clubPostKey, clubThreadKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
 import { readClubAppearance, readClubAppearanceForm, saveClubAppearance } from './club-appearance.mjs';
-import { createClubSpace, isClubSubject, isClubText, verifiedClubHandle } from './club-space.mjs';
+import { createClubSpace, isClubSubject, isClubText, verifiedClubHandle, verifiedInviteAccount } from './club-space.mjs';
+import { clubInviteFormBytes, createClubInvites } from './club-invites.mjs';
 import { clubAvatarLimit, createClubProfiles } from './club-profile.mjs';
 import { catalogEpisodeEvents, clubEpisodeEvents } from './episode-events.mjs';
 import { createEventDirectory } from './event-directory.mjs';
@@ -66,12 +67,13 @@ const assets = new Map([
   ['/club-appearance.js', 'text/javascript; charset=utf-8'],
   ['/club-avatar.js', 'text/javascript; charset=utf-8'],
   ['/club-resume.js', 'text/javascript; charset=utf-8'],
+  ['/club-invites.js', 'text/javascript; charset=utf-8'],
   ['/tvclub-home.css', 'text/css; charset=utf-8'],
   ['/og/73-yards.png', 'image/png'],
   ['/og/episode.png', 'image/png'],
 ]);
 const mutationPaths = new Set(['/login', '/logout', '/episode/reply', '/episode/mention', '/episode/watch', '/episode/moderate']);
-const clubActions = new Set(['login', 'logout', 'create', 'member', 'post', 'manage']);
+const clubActions = new Set(['login', 'logout', 'create', 'member', 'post', 'manage', 'invite-preview', 'invite-members']);
 const clubNotices = new Map([
   ['created', 'The invitation-only Space is ready.'], ['invited', 'Member access granted. Share the club link so they can sign in.'],
   ['revoked', 'Member access revoked.'], ['posted', 'Posted in the club Space.'],
@@ -233,9 +235,10 @@ async function visibleSelections(entries, check) {
 export function createEpisodeServer({ origin, store, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
   inspector = inspectBlueskyPost, staticInspector = inspectStaticDiscussion, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
   pilotKem = resolvePublisher, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, hostedClubSpace, clubHandleFor = verifiedClubHandle, clubAccountOAuth,
-  episodeCatalog, eventDirectory, mentionDiscovery }) {
+  episodeCatalog, eventDirectory, mentionDiscovery, clubInviteAccount = verifiedInviteAccount }) {
   const live = Boolean(at);
   const clubProfiles = createClubProfiles(store, fetchImpl);
+  const clubInvites = createClubInvites({ store, fetchImpl, resolveAccount: clubInviteAccount });
   const allMedia = docsOnly ? [] : listEpisodes({ catalogDid, publicOrigin: origin });
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
   const bySubject = new Map(allMedia.map(view => [view.episode.uri ?? view.episode.id, view]));
@@ -518,6 +521,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     const grant = accountMode && viewer ? await oauth?.clubGrant?.(viewer) : undefined;
     const canDiscuss = Boolean(viewer && (!accountMode || grant));
     const canManage = host && (!accountMode || grant === 'host');
+    const canBulkInvite = canManage && Boolean(space.inviteRoster && space.inviteMembers);
     const formBrowser = account ?? (replacedAccount ? undefined : browser);
     const pageSession = () => {
       if (!accountMode) return browser ?? (oauth && newBrowser(store, res, live, null, browserScope));
@@ -824,12 +828,13 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         path: root, sharePath: permanentPath, startClub: !hosted && rehearsal ? new URL(clubStart, clubOrigin ?? origin).href : undefined,
         resumePath: !hosted && root === pilotClubPath && oauth && !viewer && mayAdoptLegacy
             && browser?.hostLogin === undefined ? clubResumePath : undefined,
-        canSignIn: Boolean(oauth), canEditProfile, csrf: state?.csrf, viewer, host, access, accountMode, managing, canManage, accountLink,
+        canSignIn: Boolean(oauth), canEditProfile, csrf: state?.csrf, viewer, host, access, accountMode, managing, canManage, canBulkInvite, accountLink,
         manageLink: manageLink(discussionLink), returnToDiscussion,
         spaceUri: posts && space.uri, event: clubEventsByPath.get(clubPath + pathname.slice(root.length)), status, threadQuery, threadView, profiles }), 'text/html; charset=utf-8');
     }
     if (!oauth || req.method !== 'POST' || !clubActions.has(action) || (action === 'manage' && !accountMode)) return send(res, 404, 'Not found');
-    const form = await readForm(req, action === 'post' ? 64_000 : undefined);
+    const limit = action === 'invite-members' ? clubInviteFormBytes : action === 'post' ? 64_000 : undefined;
+    const form = await readForm(req, limit);
     if (req.headers.origin !== appOrigin || !validCsrf(form?.get('_csrf'), formBrowser) || !browserIsCurrent()) return send(res, 403, 'Club form expired.');
     const topic = clubTopic(form.get('topic'), root);
     const episodeTopic = isEpisodeTopic(topic);
@@ -907,6 +912,25 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     }
     if (action === 'post' && !canDiscuss) return send(res, 403, 'Authorize access to this club before posting.');
     if (action !== 'post' && !canManage) return send(res, 403, 'Host permissions are required to manage this Space.');
+    if (action === 'invite-preview' || action === 'invite-members') {
+      if (!canBulkInvite) return json(res, 503, { status: 'unavailable' });
+      const scope = [formBrowser.id, appOrigin, permanentPath];
+      try {
+        if (action === 'invite-preview') {
+          const result = await clubInvites.preview({ scope, authority: space.authority, viewer, space,
+            account: form.get('account'), source: form.get('source'), following: form.get('following') === '1'
+              ? { query: form.get('query') ?? '', cursor: form.get('cursor') ?? '' } : undefined });
+          if (!browserIsCurrent()) return json(res, 403, { status: 'expired' });
+          return json(res, result.status === 'ready' ? 200 : 400, result);
+        }
+        const result = await clubInvites.confirm(form, scope, dids => space.inviteMembers(viewer, dids, browserIsCurrent));
+        if (!browserIsCurrent()) return json(res, 403, { status: 'expired' });
+        const status = { ready: 200, 'invalid-selection': 400, pending: 409, uncertain: 503 }[result.status];
+        return json(res, status, result);
+      } catch {
+        return json(res, 503, { status: 'unavailable' });
+      }
+    }
     let replyThread;
     try {
       if (action === 'post') {
@@ -934,7 +958,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       }
       const change = form.get('action');
       if (!['invite', 'revoke'].includes(change)) return send(res, 400, 'Choose an access change.');
-      await space.member(viewer, form.get('member')?.trim().replace(/^@/, '').toLowerCase(), change === 'invite');
+      await space.member(viewer, form.get('member')?.trim().replace(/^@/, '').toLowerCase(), change === 'invite', browserIsCurrent);
       return back(change === 'invite' ? 'invited' : 'revoked');
     } catch {
       if (replyThread) return redirect(res, clubThreadLink(topic.path, { thread: replyThread, notice: 'post-failed' }));

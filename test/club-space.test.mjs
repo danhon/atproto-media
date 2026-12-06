@@ -16,16 +16,85 @@ const spaceUri = `at:space/${authority}/com.verylittlegravitas.media.clubspace/n
 
 function clubOauth({ getSpace = () => Response.json({ space: spaceUri, policy: privatePolicy }),
   listMembers = () => Response.json({ members: [invitedMember] }),
+  putMembers,
 } = {}) {
-  return { client: { restore: async did => ({ did, async fetchHandler(path) {
+  return { client: { restore: async did => ({ did, async fetchHandler(path, options) {
     assert.equal(did, authority);
     const { pathname, searchParams } = new URL(path, 'https://host.example');
+    if (pathname === '/xrpc/com.atproto.memberspace.putMembers') {
+      const body = JSON.parse(options.body);
+      assert.equal(body.space, spaceUri);
+      return putMembers(body.members);
+    }
     assert.equal(searchParams.get('space'), spaceUri);
     if (pathname === '/xrpc/com.atproto.space.getSpace') return getSpace();
     if (pathname === '/xrpc/com.atproto.memberspace.listMembers') return listMembers(searchParams.get('cursor'));
     assert.fail(`Unexpected authority request ${pathname}`);
   } }) } };
 }
+
+test('batch invites preserve existing rights, apply at most 100 per write, and confirm retries', async () => {
+  const existing = { ...invitedMember, write: false };
+  const state = new Map([[existing.did, existing]]);
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz234567';
+  const candidates = Array.from({ length: 102 }, (_, index) =>
+    'did:plc:' + 'z'.repeat(22) + alphabet[Math.floor(index / 32)] + alphabet[index % 32]);
+  const changes = [];
+  let failing = true;
+  let loseResponse;
+  let authorized = true;
+  const service = createClubSpace({ authority,
+    oauth: clubOauth({
+      listMembers: () => Response.json({ members: [...state.values()] }),
+      putMembers(members) {
+        changes.push(members);
+        if (failing && changes.length === 2) return Response.json({ error: 'Unavailable' }, { status: 503 });
+        for (const entry of members) state.set(entry.did, entry);
+        if (loseResponse) throw new Error('Lost acknowledgement');
+        return new Response(null);
+      },
+    }),
+    openSpace() { return {}; },
+  });
+  const selected = [existing.did, authority, candidates[0], ...candidates];
+  const first = await service.inviteMembers(authority, selected, () => authorized);
+  assert.deepEqual(changes.map(change => change.length), [99, 3]);
+  assert.deepEqual(first, { invited: candidates.slice(0, 99), existing: [existing.did], restricted: [], unconfirmed: candidates.slice(99) });
+  assert.equal(state.get(existing.did).write, false);
+  assert.equal(state.has(authority), false);
+
+  failing = false;
+  loseResponse = true;
+  assert.deepEqual(await service.inviteMembers(authority, first.unconfirmed, () => authorized),
+    { invited: candidates.slice(99), existing: [], restricted: [], unconfirmed: [] });
+  assert.deepEqual(await service.inviteMembers(authority, selected, () => authorized),
+    { invited: [], existing: [existing.did, ...candidates], restricted: [], unconfirmed: [] });
+  assert.equal(changes.length, 3);
+  state.set(existing.did, { ...existing, read: false });
+  assert.deepEqual(await service.inviteMembers(authority, [existing.did], () => authorized),
+    { invited: [], existing: [], restricted: [existing.did], unconfirmed: [] });
+  assert.equal(state.get(existing.did).read, false);
+
+  authorized = false;
+  const outsider = 'did:plc:' + 'x'.repeat(24);
+  assert.deepEqual(await service.inviteMembers(authority, [outsider], () => authorized),
+    { invited: [], existing: [], restricted: [], unconfirmed: [outsider] });
+  assert.equal(changes.length, 3);
+  await assert.rejects(service.inviteMembers(member, [outsider], () => true), /Invalid Space invitation/);
+});
+
+test('the invite roster follows a large Space to the end and refuses a repeated cursor', async () => {
+  let repeated = false;
+  const service = createClubSpace({ authority, oauth: clubOauth({ listMembers(cursor) {
+    const page = Number(cursor ?? 0);
+    if (page === 7) return Response.json({ members: [], ...(repeated && { cursor }) });
+    return Response.json({ members: page === 6 ? [invitedMember] : [], cursor: String(page + 1) });
+  } }) });
+  assert.deepEqual(await service.inviteRoster(authority), new Map([[member, invitedMember]]));
+  assert.equal(await service.canReadClubProfiles(member), true);
+  repeated = true;
+  await assert.rejects(service.inviteRoster(authority), /member list could not be verified/);
+});
 
 test('club discussion and profile access require the verified invitation-only policy on each request', async () => {
   let current = { space: spaceUri, policy: privatePolicy };

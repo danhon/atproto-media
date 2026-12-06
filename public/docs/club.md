@@ -30,6 +30,16 @@ Discussion and club profile access require an active host authorization on each 
 
 The sign-in and member controls search public Bluesky accounts as you type a name or handle. Exact ATProto handles and DIDs also work. The club verifies a handle before using it to grant or revoke access.
 
+### Invite several people
+
+In **Manage club**, search for people and choose each matching account to add it to **Selected people**. You can also enter a full Atmosphere handle or DID and choose **Add account**. Open **Following** to browse or filter accounts that your signed-in account publicly follows on Bluesky. Choose people there to add them to the same selection. Public follows require no additional authorization.
+
+To choose from a public Bluesky list or starter pack, paste its link under **Import from Bluesky**, preview the accounts, then choose individual accounts or **Select all eligible accounts**. Starter packs bring in recommended accounts. The preview skips restricted accounts and excludes moderation lists.
+
+Review the selected accounts and remove anyone you do not want to invite. Choose **Invite _n_ people** to grant access to those accounts in this club. The review skips the host, duplicate accounts, and accounts with existing membership settings. Accounts whose reading access is disabled are marked so you can review them individually. After confirming, copy the club link and share it with the people you invited. If the Space could not confirm some additions, the remaining selection is available to retry. A list or starter pack is a one-time source for the selection. Later edits to that source leave the club’s access unchanged.
+
+For a single invitation or to remove someone, use **Invite or revoke one account**. [Bluesky lists](https://github.com/bluesky-social/atproto/blob/main/lexicons/app/bsky/graph/getList.json) · [Bluesky starter packs](https://bsky.social/about/blog/06-26-2024-starter-packs)
+
 Check with two accounts on Spaces-capable PDSes. Confirm that the guest and a signed-in uninvited account have no club messages. Invite the second account, have it post a throwaway message in the kickoff discussion, and verify that the host can read it from the other account’s Space repo. Revoke access and retest from a new request. Keep the original public schedule readable throughout. [Moderating Spaces](https://atproto.com/guides/moderating-spaces)
 
 ### Start a rehearsal club

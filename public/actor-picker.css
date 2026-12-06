@@ -35,6 +35,10 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
+.actor-picker [role="option"]:has(.actor-option-add) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.actor-option-add { color: var(--green); font-weight: 700; }
 .actor-picker [role="option"]:hover,
 .actor-picker [aria-selected="true"] { background: var(--tint); }
 .actor-picker [aria-selected="true"] {
