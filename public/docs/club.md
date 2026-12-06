@@ -14,6 +14,14 @@ The club works asynchronously. The main page highlights the current scheduled re
 
 TV Club remembers your Atmosphere account across clubs in the same browser. You can host one club and join another as a member. If you need the account your host invited, open **Account** and sign out, then return to the invitation and sign in with that account. When you open a thread before signing in, TV Club returns you to that thread after authorization.
 
+## Add TV Club to your iPhone Home Screen
+
+1. Open TV Club in Safari. [TV Club homepage](https://tvclub.verylittlegravitas.com/)
+2. In Safari, choose **Share**, then **Add to Home Screen**. Turn on **Open as Web App** where Safari offers it, then tap **Add**.
+3. Tap **TV Club** on your Home Screen to open the homepage. Sign in to return to the last club you visited. Invitation and discussion links go straight to the club or thread. If prompted, sign in with the Atmosphere account your host invited.
+
+Discussions, invitations, and account changes require a connection. If you open TV Club offline, reconnect and retry to continue at the page you opened. [Safari Home Screen instructions](https://support.apple.com/guide/iphone/bookmark-a-website-iph42ab2f3a7/ios)
+
 ## Your club profile
 
 Threads and replies show your display name and avatar from your club profile. Before you choose a club profile, the app can display your public Bluesky name and picture. Open **Edit club profile** and choose **Import from Bluesky** to review your name, bio, and avatar. Then save the details you want this club to see. You can keep the imported picture, upload a club-only photo, or use initials. To change your account-wide profile, use **Edit profile on Bluesky**. You can import the updated details later when you want them in a club.

@@ -3,6 +3,7 @@ import { renderActorPicker } from './actor-picker.mjs';
 import { clubEpisodeTopics as pilotEpisodes, clubTopic, isEpisodeTopic, prePremiereTopics as pilotPrePremiereTopics } from './club-topics.mjs';
 import { clubCover } from './club-appearance.mjs';
 import { clubPostKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
+import { clubPwaHead } from './club-pwa.mjs';
 
 export { clubPath };
 export const clubEpisodeSpoilers = 'Keep spoilers to this episode and earlier episodes. Keep book spoilers out.';
@@ -27,7 +28,7 @@ export function renderClubHero(appearance, { titleTag = 'h1', release = '', link
   </div>`;
 }
 
-export function renderClubAppearance({ appearance, csrf, error, draft, path = clubPath, aliases = [], aliasError, aliasSlug, aliasSaved }) {
+export function renderClubAppearance({ appearance, csrf, error, draft, path = clubPath, aliases = [], aliasError, aliasSlug, aliasSaved, installable }) {
   const field = (name, value, max) => {
     const input = draft?.get(name);
     return typeof input === 'string' ? input.slice(0, max) : value;
@@ -38,6 +39,7 @@ export function renderClubAppearance({ appearance, csrf, error, draft, path = cl
   const mode = field('coverMode', 'keep', 8);
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+${installable ? clubPwaHead() : ''}
 <title>Edit club page | Media Discussions</title><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
 <script src="/club-appearance.js" defer></script></head><body>
 <a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">Media Discussions</a></div></header>
@@ -152,7 +154,7 @@ function renderClubIdentity(did, profile, link = false, path = clubPath) {
     : `<span class="club-person">${avatar}${label}</span>`;
 }
 
-export function renderClubProfile({ viewer, member, profile, appearance, csrf, edit, importedAvatar = false, status = '', error = '', path = clubPath }) {
+export function renderClubProfile({ viewer, member, profile, appearance, csrf, edit, importedAvatar = false, status = '', error = '', path = clubPath, installable }) {
   const name = memberName(member, profile);
   const title = edit ? 'Edit club profile' : name;
   const back = `<a href="${path}">${escape(appearance.title)}</a>`;
@@ -161,6 +163,7 @@ export function renderClubProfile({ viewer, member, profile, appearance, csrf, e
   const avatarMode = profile.avatarMode ?? (importedAvatar ? 'bluesky' : 'keep');
   const selected = value => avatarMode === value ? ' selected' : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+${installable ? clubPwaHead() : ''}
 <title>${escape(title)} · ${escape(appearance.title)}</title><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
 <script src="/club-avatar.js" defer></script></head><body><a class="skip" href="#main">Skip to content</a>
 <header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">Media Discussions</a></div></header>
@@ -277,7 +280,7 @@ export function renderClubRelease(date, releases) {
     `<span><a href="${escape(path)}">${escape(label)}</a> <a class="club-event-link" href="${escape(eventPath)}" aria-label="ATProto event for ${escape(label)}">Event</a></span>`).join('')}</div></li>`;
 }
 
-export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, managing, canManage = host, canBulkInvite, accountLink, manageLink, returnToDiscussion, today = new Date().toISOString().slice(0, 10) }) {
+export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, installable, managing, canManage = host, canBulkInvite, accountLink, manageLink, returnToDiscussion, today = new Date().toISOString().slice(0, 10) }) {
   const episodes = pilotEpisodes.map(episode => clubTopic(episode.key, path));
   const prePremiereTopics = pilotPrePremiereTopics.map(item => clubTopic(item.key, path));
   const canonical = shareOrigin + sharePath + (topic?.path.slice(path.length) ?? '');
@@ -376,6 +379,7 @@ export function renderClub({ origin, shareOrigin = origin, topic, appearance, ca
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)}</title><link rel="canonical" href="${escape(canonical)}"><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
+${installable ? clubPwaHead() : ''}
 ${(canSignIn && !viewer) || readyToInvite ? '<link rel="stylesheet" href="/actor-picker.css"><script src="/actor-picker.js" defer></script>' : ''}
 ${readyToInvite && canBulkInvite ? '<script src="/club-invites.js" defer></script>' : ''}
 ${resumePath ? `<script src="/club-resume.js" data-resume-path="${escape(resumePath)}"></script>` : ''}

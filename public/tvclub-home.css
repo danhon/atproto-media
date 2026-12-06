@@ -46,6 +46,7 @@ html:has(.tv-home) { background: #111512; color-scheme: dark; }
 }
 
 .tv-home .tv-home-start { color: var(--paper); }
+.tv-home-recent { margin-block-end: 1rem; }
 .tv-home-test { margin-block-start: .55rem; font-size: .86rem; }
 
 .tv-home-feature {

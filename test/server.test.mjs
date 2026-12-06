@@ -32,6 +32,22 @@ async function pilot(t, options = {}) {
   return { origin, store };
 }
 
+function requestAtHost(origin, hostname, route, method = 'GET', cookie = '') {
+  return new Promise((resolve, reject) => {
+    const req = request(origin + route, { method, headers: { Host: hostname, Cookie: cookie } }, response => {
+      response.setEncoding('utf8');
+      let body = '';
+      response.on('data', chunk => { body += chunk; });
+      response.on('end', () => resolve({ status: response.statusCode, location: response.headers.location,
+        cookie: response.headers['set-cookie']?.[0].split(';')[0], cors: response.headers['access-control-allow-origin'],
+        headers: response.headers, body }));
+      response.on('error', reject);
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
 test('club invite previews and confirmations require the current host, session and Space', async t => {
   const host = 'did:plc:' + 'a'.repeat(24);
   const kai = 'did:plc:' + 'b'.repeat(24);
@@ -539,7 +555,10 @@ test('one TV Club account can manage one club and join another with isolated gra
   const countBeforeNewer = commitCount;
   assert.equal((await user.page(otherClub + '/oauth/callback?state=second', 'manual')).response.status, 303);
   olderContinues.resolve();
-  assert.equal((await olderCallback).response.status, 400);
+  const retry = await olderCallback;
+  assert.equal(retry.response.status, 400);
+  assert.match(retry.html, /Authorization incomplete/);
+  assert.equal(retry.response.headers.get('referrer-policy'), 'no-referrer');
   assert.equal(commitCount, countBeforeNewer + 1);
 
   await user.page(discussion);
@@ -900,6 +919,117 @@ test('Neuromancer club has a public calendar and ten scheduled episode discussio
   assert.doesNotMatch(topic, /Discussion prompt|Post to the Space/);
 });
 
+test('the dedicated TV Club host uses one install manifest across its homepage and clubs', async t => {
+  const clubOrigin = 'https://tvclub.example';
+  const hostedPath = '/clubs/c-' + 'b'.repeat(32);
+  const alias = '/@host.example/second';
+  const { origin, store } = await pilot(t, {
+    origin: 'https://media.example', clubOrigin, clubPreviewOrigin: 'https://preview.example',
+    hostedClubSpace: async () => undefined, clubAccountOAuth: {},
+    pilotTester: { did: 'did:plc:' + 'a'.repeat(24), handle: 'host.example' },
+  });
+  store.set('hosted-club', hostedPath, { path: hostedPath, key: 'second', title: 'Second Club', status: 'ready' });
+  assert.equal(store.claimClubAlias(hostedPath, alias), true);
+
+  const atHost = (path, host = 'tvclub.example') => requestAtHost(origin, host, path);
+  const setup = (await atHost('/clubs/start')).location;
+  for (const page of ['/', '/account', setup, pilotClubPath + '/episodes/1?thread=private', hostedPath]) {
+    const response = await atHost(page);
+    assert.equal(response.headers['cache-control'], 'private, no-store');
+    assert.match(response.headers['content-security-policy'], /manifest-src 'self'/);
+    const manifests = [...response.body.matchAll(/rel="manifest" href="([^"]+)"/g)].map(([, href]) => href);
+    assert.deepEqual(manifests, ['/manifest.webmanifest']);
+  }
+  const manifestResponse = await atHost('/manifest.webmanifest');
+  assert.equal(manifestResponse.status, 200);
+  assert.match(manifestResponse.headers['content-type'], /^application\/manifest\+json/);
+  assert.equal(manifestResponse.cookie, undefined);
+  const manifest = JSON.parse(manifestResponse.body);
+  assert.equal(manifest.id, '/');
+  assert.equal(manifest.scope, '/');
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.start_url, '/');
+  for (const size of ['192x192', '512x512']) {
+    const icon = manifest.icons.find(icon => icon.sizes === size);
+    const asset = await atHost(icon.src);
+    assert.equal(asset.headers['content-type'], 'image/png');
+  }
+
+  assert.equal((await atHost(alias)).location, clubOrigin + hostedPath);
+  assert.equal((await atHost('/clubs/neuromancer')).location, clubOrigin + pilotClubPath);
+  assert.equal((await atHost(hostedPath + '/manifest.webmanifest')).status, 404);
+  assert.equal((await atHost('/manifest.webmanifest?start_url=https://other.example')).status, 404);
+  assert.equal((await atHost('/manifest.webmanifest', 'media.example')).status, 404);
+  assert.equal((await atHost('/tvclub-worker.js', 'media.example')).status, 404);
+  assert.equal((await atHost('/tvclub-worker.js', 'preview.example')).status, 308);
+  assert.doesNotMatch((await atHost('/clubs/neuromancer', 'media.example')).body, /rel="manifest"/);
+  const schedule = await atHost(pilotClubPath + '/events.json');
+  assert.equal(schedule.headers['cache-control'], 'private, no-store');
+});
+
+test('an older club request cannot replace a newer homepage return link', async t => {
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const slowClub = '/clubs/c-' + 'a'.repeat(32);
+  const openedClub = '/clubs/c-' + 'b'.repeat(32);
+  const session = 'c'.repeat(64);
+  const did = 'did:plc:' + 'd'.repeat(24);
+  store.set('tvclub-account-browser', session, { id: session, viewer: { did } });
+  for (const path of [slowClub, openedClub]) store.set('hosted-club', path, { path, status: 'ready' });
+  let blockedRead;
+  const app = createEpisodeServer({ store, origin: 'https://media.example', clubOrigin: 'https://tvclub.example', clubAccountOAuth: {},
+    fetchImpl: async () => new Response(null, { status: 404 }),
+    async hostedClubSpace(club) {
+      return {
+        authority: did, uri: `at:space/${did}/test.example.club/${club.path.split('/').at(-1)}`,
+        oauth: { async clubGrant() { return 'host'; } },
+        async canReadClubProfiles() { return true; },
+        async read() {
+          if (club.path === slowClub) {
+            blockedRead.started.resolve();
+            await blockedRead.release.promise;
+          }
+          return { state: 'ready' };
+        },
+      };
+    },
+  });
+  const serve = app.listeners('request')[0];
+  function visit(path) {
+    const headers = new Map();
+    const response = { destroyed: false, headers, setHeader: (name, value) => headers.set(name, value),
+      writeHead() {}, end(body) { this.body = body; } };
+    const finished = serve({ method: 'GET', url: path, headers: { host: 'tvclub.example', cookie: `tvclub_account=${session}` } }, response);
+    return { response, finished };
+  }
+  for (const disconnected of [true, false]) {
+    blockedRead = { started: Promise.withResolvers(), release: Promise.withResolvers() };
+    const delayed = visit(slowClub);
+    await blockedRead.started.promise;
+    delayed.response.destroyed = disconnected;
+    await visit(openedClub).finished;
+    blockedRead.release.resolve();
+    await delayed.finished;
+
+    const home = visit('/');
+    await home.finished;
+    assert.ok(home.response.body.includes(`href="${openedClub}">Return to last club`));
+    assert.equal(Boolean(delayed.response.body), !disconnected);
+  }
+  for (const route of [`people/${encodeURIComponent(did)}`, 'profile', 'appearance']) {
+    await visit(openedClub).finished;
+    const editor = visit(`${slowClub}/${route}`);
+    await editor.finished;
+    assert.match(editor.response.headers.get('Content-Security-Policy'), /manifest-src 'self'/);
+    assert.match(editor.response.body, /rel="manifest" href="\/manifest.webmanifest"/);
+
+    const home = visit('/');
+    await home.finished;
+    const lastVerifiedClub = route === 'appearance' ? openedClub : slowClub;
+    assert.ok(home.response.body.includes(`href="${lastVerifiedClub}">Return to last club`));
+  }
+});
+
 test('TV Club public and preview hosts preserve the old OAuth client and published invite links', async t => {
   const clubOrigin = 'https://tvclub.example';
   const clubPreviewOrigin = 'https://tvclub.preview.example';
@@ -926,18 +1056,7 @@ test('TV Club public and preview hosts preserve the old OAuth client and publish
       client: { callback: async () => ({ state: oldTvAttempt, session: { did: authority } }) },
     } },
   });
-  const atHost = (hostname, route, method = 'GET', cookie = '') => new Promise((resolve, reject) => {
-    const req = request(origin + route, { method, headers: { Host: hostname, Cookie: cookie } }, response => {
-      response.setEncoding('utf8');
-      let body = '';
-      response.on('data', chunk => { body += chunk; });
-      response.on('end', () => resolve({ status: response.statusCode, location: response.headers.location,
-        cookie: response.headers['set-cookie']?.[0].split(';')[0], cors: response.headers['access-control-allow-origin'], body }));
-      response.on('error', reject);
-    });
-    req.on('error', reject);
-    req.end();
-  });
+  const atHost = (...args) => requestAtHost(origin, ...args);
   const invite = path + '/episodes/1?invite=true';
   const permanentEpisode = pilotClubPath + '/episodes/1';
   const permanentInvite = permanentEpisode + '?invite=true';

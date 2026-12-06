@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { escapeHtml } from './share-metadata.mjs';
+import { clubPwaHead } from './club-pwa.mjs';
 
 export const clubStart = '/clubs/start';
 export const hostedClubs = 'hosted-club';
@@ -15,12 +16,13 @@ export function hostedClubRoot(pathname) {
   return /^\/clubs\/c-[0-9a-f]{32}(?=\/|$)/.exec(pathname)?.[0];
 }
 
-export function renderClubSetup({ path, handle, signedIn, csrf, title, error, accountMode, hasViewer, canCreate = signedIn, accountLink }) {
+export function renderClubSetup({ path, handle, signedIn, csrf, title, error, accountMode, hasViewer, canCreate = signedIn, accountLink, installable }) {
   const account = escapeHtml(handle);
   const action = canCreate ? 'setup' : 'login';
   const changeAccount = accountMode && hasViewer;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${installable ? clubPwaHead() : ''}
 <title>Start a Neuromancer club | TV Club</title><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
 </head><body><a class="skip" href="#main">Skip to content</a>
 <header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">TV Club</a></div></header>
