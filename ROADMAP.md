@@ -42,6 +42,19 @@ PWA work can start while the club access model is being proved. The TestFlight t
 
 [Self-serve club creation](https://github.com/danhon/atproto-media/issues/58) · [PWA launch work](https://github.com/danhon/atproto-media/issues/59) · [TestFlight stretch](https://github.com/danhon/atproto-media/issues/60) · [Review fixes](https://github.com/danhon/atproto-media/issues/45) · [First-time host and invitee observations](https://github.com/danhon/atproto-media/issues/56)
 
+### Design sprints and milestones
+
+Design around one complete journey. A host starts a Neuromancer club, an invitee joins the right Space, and both can find the conversation again for the next episode. Use the existing patterns and test each design against the version people will use. [Launch design track](https://github.com/danhon/atproto-media/issues/61) · [TV Club UX sprint](https://github.com/danhon/atproto-media/issues/35) · [Pattern library](https://media.experiments.verylittlegravitas.com/docs/patterns)
+
+| Sprint | Design work | Milestone and evidence |
+| --- | --- | --- |
+| **Dec 7–11 · Start and join a club** | Prototype club creation, sharing, and invitation sign-in with two clubs. Make the current club, account, and next action clear in the host, invited, uninvited, wrong-account, and revoked states. | **Dec 11 · Flows ready to build.** A clickable or runnable prototype and a role-and-state map cover both journeys. Record the interaction and copy decisions for self-serve creation and the PWA. |
+| **Dec 14–18 · Install, post, and return** | Walk the working iPhone PWA from shared link to Home Screen, sign-in, first reply, and return to an older thread. Test offline and expired-session recovery. Check spoiler wording, the two premiere entries, narrow-screen layout, keyboard focus, and screen reader labels. | **Dec 18 · Candidate ready to rehearse.** Show the complete Safari and installed-app paths with test accounts. Capture the states and help text that still need work. |
+| **Dec 21–23 · Rehearse with first-time users** | Observe two hosts and their invitees creating and joining separate clubs on phones. Check that members return to the right conversation, understand what other people can see, and know whom to contact about a spoiler or conduct issue. | **Dec 23 · Launch fixes chosen.** Record where people struggled. Give each launch fix an owner and a retest. Keep participant evidence in [the existing usability issue](https://github.com/danhon/atproto-media/issues/56). |
+| **Dec 28 · Check the production experience** | Retest the rehearsal fixes on an iPhone. Walk club creation, invite links, public previews, the public schedule, discussion access, and host and member help on the deployed release. | **Dec 28 · Production UX verified.** Pass the [production launch checks](#working-back-from-premiere), including fresh revocation, cross-club isolation, and continued access to the original pilot. Record any open blockers and verify the fixes before opening club creation. |
+
+Use the same invitation and episode journey in the optional TestFlight client. During the pre-premiere weeks, observe whether hosts can run their own clubs and whether members come back to the right topic. [TestFlight stretch](https://github.com/danhon/atproto-media/issues/60)
+
 ### What we already have
 
 | Layer | Working now | Specified or still to prove |
