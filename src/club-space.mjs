@@ -5,7 +5,7 @@ import spaceLexicon from '../lexicons/clubspace.json' with { type: 'json' };
 import { clubTopic, isEpisodeTopic } from './club-topics.mjs';
 import { clubPostKey, compareClubPosts } from './club-threads.mjs';
 import { isActorDid } from './record-contract.mjs';
-import { publicRepoFetch, repoRequest, resolvePublisher } from './publisher-repo.mjs';
+import { publicRepoFetch, resolveHandleDid, resolvePublisher } from './publisher-repo.mjs';
 
 export const clubSpaceKey = 'neuromancer';
 export const clubSpaceType = spaceLexicon.id;
@@ -126,35 +126,26 @@ async function resolveThreadReferences(space, signal, writers, posts, topic, thr
   return [...roots, ...parents].some(uri => !posts.has(uri));
 }
 
-async function resolveHandleDid(identifier, signal) {
-  const { did } = await repoRequest(publicRepoFetch, 'https://public.api.bsky.app', 'com.atproto.identity.resolveHandle', {
-    query: { handle: identifier }, signal,
-  });
-  return did;
-}
-
-async function memberDid(identifier, signal) {
+async function memberDid(identifier, signal, fetcher) {
   if (isActorDid(identifier)) return identifier;
   if (!isStringFormat(identifier, 'handle')) throw new ClubOperationRefusal('rejected', 'A member handle or DID is required');
-  const did = await resolveHandleDid(identifier, signal);
-  const { aliases } = await resolvePublisher(did, publicRepoFetch, signal);
-  if (!aliases?.includes(`at://${identifier}`)) throw new ClubOperationRefusal('rejected', 'Club member handle does not match its DID');
+  const did = await resolveHandleDid(identifier, fetcher, signal);
+  const { claimedHandle } = await resolvePublisher(did, fetcher, signal);
+  if (claimedHandle !== identifier.toLowerCase()) throw new ClubOperationRefusal('rejected', 'Club member handle does not match its DID');
   return did;
 }
 
-export async function verifiedInviteAccount(identifier, signal) {
+export async function verifiedInviteAccount(identifier, signal, fetcher = publicRepoFetch) {
   if (isActorDid(identifier)) {
-    await resolvePublisher(identifier, publicRepoFetch, signal);
+    await resolvePublisher(identifier, fetcher, signal);
     return identifier;
   }
-  return memberDid(identifier, signal);
+  return memberDid(identifier, signal, fetcher);
 }
 
-export async function verifiedClubHandle(did, signal) {
-  const { aliases } = await resolvePublisher(did, publicRepoFetch, signal);
-  const handle = Array.isArray(aliases) ? aliases.find(alias => typeof alias === 'string' && alias.startsWith('at://'))?.slice(5) : undefined;
-  if (!handle || !isStringFormat(handle, 'handle') || (await resolveHandleDid(handle, signal)) !== did) return undefined;
-  return handle;
+export async function verifiedClubHandle(did, signal, fetcher = publicRepoFetch) {
+  const { claimedHandle } = await resolvePublisher(did, fetcher, signal);
+  if (claimedHandle && await resolveHandleDid(claimedHandle, fetcher, signal) === did) return claimedHandle;
 }
 
 class ClubOperationRefusal extends Error {
@@ -171,7 +162,7 @@ export function clubWriteFailure(error, attempted) {
   return attempted ? 'unconfirmed' : 'unavailable';
 }
 
-export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpace = SpaceClient.openSpace }) {
+export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpace = SpaceClient.openSpace, identityFetch = publicRepoFetch }) {
   if (!isActorDid(authority)) throw new Error('TV_CLUB_AUTHORITY_DID must be an ATProto DID');
   const ref = schema.spaceRefFor(authority, key);
   async function open(viewer) {
@@ -260,7 +251,7 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
     },
     member(viewer, identifier, invite, isCurrent = () => true, onWrite) {
       return changeRoster(ref.toString(), async () => {
-        const did = await memberDid(identifier, AbortSignal.timeout(5000));
+        const did = await memberDid(identifier, AbortSignal.timeout(5000), identityFetch);
         if (did === authority) throw new ClubOperationRefusal('rejected', 'The host is already the authority');
         const { roster, signal } = await membership(viewer);
         if (!isCurrent()) throw new ClubOperationRefusal('expired', 'Club sign-in changed');

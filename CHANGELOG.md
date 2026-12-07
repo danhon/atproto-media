@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.43
+
+- Limit the size of identity documents and OAuth provider responses read when signing in to TV Club with an Atmosphere account. Visitors can retry when their provider returns an oversized document.
+- Verify a member’s claimed handle and DID before accepting an invite by handle. Hosts can still use a DID directly.
+
 ## 0.1.0-alpha.42
 
 - Add level-filtered operational events for the media catalog and TV Club. The pilot selects DEBUG through launch. Operators can inspect safe outcomes in VictoriaLogs without collecting club identities, private links, OAuth material, or post contents in the application logs.

@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { isStringFormat } from '@atproto/lex';
 import { catalogLexicons, validateCatalogRecord } from './catalog-contract.mjs';
 import { buildBackfillRecords, buildCatalogRecords, catalogBackfillScopes } from './media.mjs';
-import { listRepositoryRecords, publicRepoFetch, readRepositoryHead, repoRequest, resolvePublisher } from './publisher-repo.mjs';
+import { listRepositoryRecords, publicRepoFetch, readRepositoryHead, repoRequest, resolveHandleDid, resolvePublisher } from './publisher-repo.mjs';
 import { lexiconCollection, mediaCollections, parsePublicRecordUri } from './record-contract.mjs';
 
 export { lexiconCollection } from './record-contract.mjs';
@@ -105,10 +105,9 @@ export async function publishCatalog({ did, handle, publicOrigin, expectedPds, a
   if (!isStringFormat(handle, 'handle') || authorityDid !== did) throw new Error('Catalog handle or Lexicon DNS authority did not match');
   const base = new URL(publicOrigin);
   if (base.protocol !== 'https:' || base.href !== `${base.origin}/`) throw new Error('PUBLIC_URL must be an HTTPS origin');
-  const { origin: pds, aliases } = await resolvePublisher(did, fetcher);
-  if (pds !== expectedPds || !Array.isArray(aliases) || !aliases.includes(`at://${handle}`)) throw new Error('Expected catalog handle and PDS differ from the DID document');
-  const resolution = await repoRequest(fetcher, 'https://public.api.bsky.app', 'com.atproto.identity.resolveHandle', { query: { handle } });
-  if (resolution.did !== did) throw new Error('Catalog handle did not resolve to the expected DID');
+  const { origin: pds, claimedHandle } = await resolvePublisher(did, fetcher);
+  if (pds !== expectedPds || claimedHandle !== handle.toLowerCase()) throw new Error('Expected catalog handle and PDS differ from the DID document');
+  if (await resolveHandleDid(claimedHandle, fetcher) !== did) throw new Error('Catalog handle did not resolve to the expected DID');
 
   const schemas = scope ? [] : catalogLexicons.map(schema => ({
     collection: lexiconCollection,

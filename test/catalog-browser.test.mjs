@@ -12,7 +12,7 @@ const pds = 'https://pds.example.com';
 const cid = 'bafyreifzcokgxt5t3bmpmjdpjkbo47m6govgyfz5oj23kqfpz6t7udkm3i';
 const rev = '3n3uh2gmnu32p';
 
-function publicRepo({ doctorWho = false, starTrek = false, revise } = {}) {
+function publicRepo({ doctorWho = false, starTrek = false, revise, didDocumentPadding = 0 } = {}) {
   const options = { catalogDid: did, publicOrigin: 'https://media.example.com' };
   const entries = [
     ...buildCatalogRecords(options),
@@ -35,7 +35,7 @@ function publicRepo({ doctorWho = false, starTrek = false, revise } = {}) {
       lookups.push(url.pathname);
       if (offline) return json({ error: 'Unavailable' }, 503);
       if (url.origin === 'https://plc.directory') return json({
-        id: did, alsoKnownAs: ['at://catalog.example.com'],
+        id: did, alsoKnownAs: ['at://catalog.example.com'], description: 'x'.repeat(didDocumentPadding),
         service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: pds }],
       });
       assert.equal(url.origin, pds);
@@ -55,6 +55,13 @@ function publicRepo({ doctorWho = false, starTrek = false, revise } = {}) {
   });
   return { browser, lookups, goOffline: () => { clock = 61_000; offline = true; } };
 }
+
+test('the public catalog reads a valid publisher DID document larger than the sign-in budget', async () => {
+  const { browser } = publicRepo({ didDocumentPadding: 65536 });
+  const snapshot = await browser.current();
+  assert.equal(snapshot?.handle, 'catalog.example.com');
+  assert.ok(snapshot.records.length > 0);
+});
 
 test('the public catalog groups expanded season and episode results by show', async t => {
   const repo = publicRepo({ doctorWho: true });

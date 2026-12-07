@@ -23,7 +23,8 @@ import { renderCatalogPage, renderCatalogRecord, renderCatalogUnavailable } from
 import { createFranchiseNavigation, episodeSharePath } from './franchise-navigation.mjs';
 import { bbcProgrammeLinks } from './bbc-programmes.mjs';
 import { checkPilotWatch, renderWatchCheck } from './watch-check.mjs';
-import { resolvePublisher } from './publisher-repo.mjs';
+import { publicRepoFetch, resolvePublisher } from './publisher-repo.mjs';
+import { boundedOAuthFetch } from './oauth-fetch.mjs';
 import { documentation, version } from './public-docs.mjs';
 import { clubCalendar, clubPath, renderClub, renderClubAppearance, renderClubProfile } from './club.mjs';
 import { clubTopic, clubTopicAt, isEpisodeTopic } from './club-topics.mjs';
@@ -244,6 +245,7 @@ async function visibleSelections(entries, check) {
 export function createEpisodeServer({ origin, store, log, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
   inspector, staticInspector = inspectStaticDiscussion, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
   pilotKem = resolvePublisher, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, hostedClubSpace, clubHandleFor = verifiedClubHandle, clubAccountOAuth,
+  clubIdentityFetch = publicRepoFetch,
   episodeCatalog, eventDirectory, mentionDiscovery, clubInviteAccount = verifiedInviteAccount }) {
   const live = Boolean(at);
   function oauthResult(flow, stage, outcome) {
@@ -268,7 +270,9 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
   const clubProfiles = createClubProfiles(store, fetchImpl);
   const rehearsal = !docsOnly && hostedClubSpace && pilotTester ? rehearsalClub(pilotTester) : null;
   const publication = createClubPublication({ store, hosting: Boolean(hostedClubSpace), log, rehearsal, draftTtl: BROWSER_TTL });
-  const clubConsent = createClubConsent({ store, publication, accountOAuth: clubAccountOAuth, handleFor: clubHandleFor,
+  const profileFetch = boundedOAuthFetch(clubIdentityFetch);
+  const clubConsent = createClubConsent({ store, publication, accountOAuth: clubAccountOAuth,
+    handleFor: (did, signal) => clubHandleFor(did, signal, profileFetch),
     persistBrowser: (viewer, scope, fields) => persistBrowser(store, viewer, scope, fields), browserTtl: BROWSER_TTL });
   const clubInvites = createClubInvites({ store, log, fetchImpl, resolveAccount: clubInviteAccount });
   const allMedia = docsOnly ? [] : listEpisodes({ catalogDid, publicOrigin: origin });
@@ -602,7 +606,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         const slug = clubSlug(form.get('slug'));
         if (!slug) return edit(400, { aliasError: 'Enter a slug of up to 64 letters, numbers, and single hyphens.' });
         let handle;
-        try { handle = await clubHandleFor(viewer, AbortSignal.timeout(5000)); }
+        try { handle = await clubHandleFor(viewer, AbortSignal.timeout(5000), clubIdentityFetch); }
         catch { /* Return the same message as an unverified handle. */ }
         const alias = clubAlias(handle, slug);
         if (!alias) return edit(503, { aliasError: 'Your current Atmosphere handle could not be verified. Try again.', aliasSlug: slug });
@@ -824,7 +828,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       }
       const change = form.get('action');
       if (!['invite', 'revoke'].includes(change)) return send(res, 400, 'Choose an access change.');
-      await space.member(viewer, form.get('member')?.trim().replace(/^@/, '').toLowerCase(), change === 'invite', browserIsCurrent, onWrite);
+      await space.member(viewer, form.get('member')?.trim().replace(/^@/, ''), change === 'invite', browserIsCurrent, onWrite);
       clubResult('member-change', change === 'invite' ? 'invited' : 'revoked');
       return back(change === 'invite' ? 'invited' : 'revoked');
     } catch (error) {

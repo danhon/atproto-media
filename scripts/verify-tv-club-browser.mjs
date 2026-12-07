@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
 import test from 'node:test';
 import { chromium, expect } from 'playwright/test';
 import { clubPostKey } from '../src/club-threads.mjs';
@@ -95,6 +97,24 @@ function confirmations(page, origin, space) {
 
 async function checkNoHorizontalScroll(page) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Page scrolls horizontally');
+}
+
+async function readFromCalendar(t, browser, feedUrl) {
+  // A second loopback origin lets Chromium enforce CORS as an independent event app.
+  const server = createServer((req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<title>Fixture calendar</title>'));
+  server.listen(0, '127.0.0.1');
+  t.after(() => server[Symbol.asyncDispose]());
+  await once(server, 'listening');
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const page = await browser.newPage();
+  await page.goto(origin);
+  const body = await page.evaluate(async url => {
+    const response = await fetch(url, { credentials: 'omit' });
+    if (!response.ok || response.type !== 'cors') throw new Error('Public event feed unavailable to calendar');
+    return response.text();
+  }, feedUrl);
+  await page.close();
+  return { origin, body };
 }
 
 async function rehearseAccountRoles(t, browser, viewport) {
@@ -309,6 +329,32 @@ test('the TV Club worker preserves private OAuth return and stores only the publ
 
   const threadKey = clubPostKey(second.post.uri);
   const discussion = `${origin}${second.path}/episodes/1?thread=${threadKey}&message=${threadKey}#message-${threadKey}`;
+  const feedUrl = origin + second.path + '/events.json';
+  const calendar = await readFromCalendar(t, browser, feedUrl);
+  assert.ok(JSON.parse(calendar.body).events.some(event => event.episodePage === origin + second.path + '/episodes/1'));
+  for (const privateValue of [second.post.text, second.post.uri, second.post.subject, host.handle, host.did]) {
+    assert.equal(calendar.body.includes(privateValue), false, 'Public release feed contains fixture member data');
+  }
+
+  async function checkClubResponses(invited) {
+    // Use the current browser session's cookies and ask with the external calendar's Origin.
+    const options = { headers: { Origin: calendar.origin } };
+    const eventFeed = await context.request.get(feedUrl, options);
+    assert.equal(eventFeed.status(), 200);
+    assert.equal(eventFeed.headers()['access-control-allow-origin'], '*');
+    assert.equal(eventFeed.headers()['access-control-allow-credentials'], undefined);
+    assert.equal(eventFeed.headers()['set-cookie'], undefined);
+    assert.equal(eventFeed.headers()['cache-control'], 'private, no-store');
+    assert.equal(await eventFeed.text(), calendar.body, 'Feed varies with club membership');
+    const thread = await context.request.get(discussion, options);
+    assert.equal(thread.status(), 200);
+    assert.equal(thread.headers()['access-control-allow-origin'], undefined);
+    assert.equal(thread.headers()['access-control-allow-credentials'], undefined);
+    assert.equal(thread.headers()['cache-control'], 'private, no-store');
+    assert.equal((await thread.text()).includes(second.post.text), invited, 'Discussion body disagrees with membership');
+  }
+
+  await checkClubResponses(false);
   await page.goto(discussion);
   await expect(page.getByText(second.post.text, { exact: true })).toHaveCount(0);
   await page.getByRole('combobox', { name: 'Atmosphere account' }).fill(host.handle);
@@ -323,8 +369,13 @@ test('the TV Club worker preserves private OAuth return and stores only the publ
   await link(installedPage, 'Return to last club').click();
   await expect(installedPage).toHaveURL(origin + second.path);
 
-  const eventPolicy = await page.evaluate(async path => (await fetch(path + '/events.json')).headers.get('cache-control'), second.path);
-  assert.equal(eventPolicy, 'private, no-store');
+  await checkClubResponses(true);
+  const pwaFeed = await page.evaluate(async url => {
+    if (!navigator.serviceWorker.controller) throw new Error('Expected the club worker to control the member page');
+    const response = await fetch(url);
+    return { status: response.status, cacheControl: response.headers.get('cache-control'), body: await response.text() };
+  }, feedUrl);
+  assert.deepEqual(pwaFeed, { status: 200, cacheControl: 'private, no-store', body: calendar.body });
   await context.setOffline(true);
   const offlinePage = await context.newPage();
   for (const destination of [origin + '/', origin + pilot.path, discussion]) {
@@ -349,10 +400,26 @@ test('the TV Club worker preserves private OAuth return and stores only the publ
   await button(offlinePage, 'Try again').click();
   await expect(offlinePage).toHaveURL(discussion);
   await expect(offlinePage.getByText(second.post.text, { exact: true })).toBeVisible();
-  second.roster.delete(host.did);
+
+  await context.setOffline(true);
   await offlinePage.reload();
+  await expect(heading(offlinePage, 'You’re offline')).toBeVisible();
+  assert.equal(second.roster.delete(host.did), true);
+  await context.setOffline(false);
+  const [firstReturn] = await Promise.all([
+    offlinePage.waitForResponse(response => response.request().isNavigationRequest()),
+    button(offlinePage, 'Try again').click(),
+  ]);
+  assert.equal(firstReturn.url(), discussion.split('#')[0]);
+  assert.equal(firstReturn.status(), 200);
+  const firstBody = await firstReturn.text();
+  assert.match(firstBody, /Invitation required/);
+  for (const privateValue of [second.post.text, second.post.subject, second.post.uri]) {
+    assert.equal(firstBody.includes(privateValue), false, 'First document after reconnect contains private discussion data');
+  }
   await expect(heading(offlinePage, 'Invitation required')).toBeVisible();
   await expect(offlinePage.getByText(second.post.text, { exact: true })).toHaveCount(0);
+  await checkClubResponses(false);
   await offlinePage.goto(origin);
   await link(offlinePage, 'Return to last club').click();
   await expect(heading(offlinePage, 'Invitation required')).toBeVisible();

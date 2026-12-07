@@ -25,6 +25,22 @@ export async function repoRequest(fetcher, origin, method, { query, body, token,
   return response.json();
 }
 
+export async function resolveHandleDid(handle, fetcher = publicRepoFetch, signal) {
+  const { did } = await repoRequest(fetcher, 'https://public.api.bsky.app', 'com.atproto.identity.resolveHandle', {
+    query: { handle: handle.toLowerCase() }, signal,
+  });
+  return did;
+}
+
+function claimedHandle(aliases) {
+  if (!Array.isArray(aliases) || !aliases.every(alias => typeof alias === 'string')) return undefined;
+  for (const alias of aliases) {
+    if (!alias.startsWith('at://')) continue;
+    const handle = alias.slice(5);
+    if (isStringFormat(handle, 'handle')) return handle.toLowerCase();
+  }
+}
+
 export async function resolvePublisher(did, fetcher = publicRepoFetch, signal) {
   if (!isActorDid(did)) throw new TypeError('An AT Protocol publisher DID is required');
   const url = did.startsWith('did:plc:') ? `https://plc.directory/${did}` : `https://${did.slice(8)}/.well-known/did.json`;
@@ -40,7 +56,7 @@ export async function resolvePublisher(did, fetcher = publicRepoFetch, signal) {
   const hasKem = Array.isArray(document.verificationMethod) && document.verificationMethod.some(key => (
     (key?.id === `${did}#atproto_kem` || key?.id === '#atproto_kem') && typeof key.publicKeyMultibase === 'string' && key.publicKeyMultibase.length > 0
   ));
-  return { origin: pds.origin, aliases: document.alsoKnownAs ?? [], hasKem };
+  return { origin: pds.origin, claimedHandle: claimedHandle(document.alsoKnownAs), hasKem };
 }
 
 export async function readRepositoryHead(did, origin, fetcher = publicRepoFetch, signal) {

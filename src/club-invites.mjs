@@ -14,12 +14,14 @@ export function createClubInvites({ store, fetchImpl, resolveAccount, log }) {
   const proofFor = (scope, did) => createHmac('sha256', secret).update(JSON.stringify([scope, did])).digest('hex');
 
   async function lookupAccount(input) {
-    const identifier = input.replace(/^@/, '').toLowerCase();
-    if (!isActorDid(identifier) && !isStringFormat(identifier, 'handle')) return { status: 'invalid-account' };
-    const did = await resolveAccount(identifier, AbortSignal.timeout(5500));
+    const actor = input.replace(/^@/, '');
+    const selectedHandle = isStringFormat(actor, 'handle') ? actor.toLowerCase() : undefined;
+    if (!selectedHandle && !isActorDid(actor)) return { status: 'invalid-account' };
+    const did = await resolveAccount(selectedHandle ?? actor, AbortSignal.timeout(5500));
     if (!isActorDid(did)) return { status: 'unresolved-account' };
     const profile = await readBlueskyProfile(did, { fetchImpl }).catch(() => null);
-    const { displayName, handle, avatar } = profile ?? (isActorDid(identifier) ? {} : { handle: identifier });
+    const { displayName, avatar } = profile ?? {};
+    const handle = selectedHandle ?? profile?.handle;
     return { status: 'ready', actors: [{ did, displayName, handle, avatar }] };
   }
 

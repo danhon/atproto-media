@@ -64,7 +64,11 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
   listener.listen(0, '127.0.0.1');
   t.after(async () => {
     try {
-      await new Promise((resolve, reject) => listener.close(error => error ? reject(error) : resolve()));
+      await new Promise((resolve, reject) => {
+        listener.close(error => error ? reject(error) : resolve());
+        // Chromium can leave a preconnected socket open until its later context cleanup.
+        listener.closeAllConnections();
+      });
     } finally {
       store.close();
     }

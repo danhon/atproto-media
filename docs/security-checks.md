@@ -67,6 +67,20 @@ An earlier, broader hosted browser rehearsal reported one medium and nine inform
 
 ## Neuromancer launch triage
 
+### Release follow-up for 0.1.0-alpha.43
+
+The release addresses the two production findings from the December 6 review. TV Club sign-in caps each identity and OAuth provider response at 64 KiB as bytes arrive, including the response to a pushed authorization request. Authenticated PDS operations and ordinary catalogue queries retain their existing response policies. The media pilot’s separate watch-eligibility check reads the configured test account’s Spaces key using the existing repository transport. Invites by handle require the first valid claimed handle and exact forward DID to agree. A directly entered DID remains usable without a claimed handle. [Release revision](https://github.com/danhon/atproto-media/tree/v0.1.0-alpha.43) · [Launch evidence](https://github.com/danhon/atproto-media/issues/80)
+
+| Regression | Release-candidate verification |
+| --- | --- |
+| OAuth discovery | The SDK reaches the consent URL with ordinary DID, protected-resource and authorization-server documents. All three document types are rejected on an over-limit declaration or an over-limit stream. A subsequent response exactly at the limit succeeds. [SDK fixtures](../test/oauth-discovery.test.mjs) |
+| Invitation identity | A mixed-case match selects the intended DID. Missing or malformed aliases and a match found only after the claimed handle cannot grant access by handle. An explicit DID can still be invited. [Space tests](../test/club-space.test.mjs) |
+| Discussion privacy | In Chromium, the public event feed has the same body across three membership states. Only the invited member gets the private post. The PWA can reconnect while invited. If membership ends while offline, its first discussion response after reconnect denies access. [Browser rehearsal](../scripts/verify-tv-club-browser.mjs) |
+
+The release-candidate fixtures passed all ten SDK over-limit cases (three discovery documents, pushed authorization and token exchange, each with and without a declared length), the invitation identity cases, and the three-state discussion and calendar checks. The worker-controlled member page also read the public feed and retained only the three public offline assets. These checks use fictional accounts. Physical iPhone installation and real-provider consent have their own acceptance checks. The Mac run and December 6 triage describe the earlier revision. [Device and live acceptance](LIVE-ACCEPTANCE.md)
+
+### December 6 assessment
+
 Decisions below apply to the December 6 pilot revision above. The release owner should revisit them before the December 30 launch target, or sooner if sign-in, account resolution, rendering, cross-origin access, or the dependency tree changes. GitHub’s evidence here comes from the Actions jobs. Dependabot alerts were disabled and the workflow retained only the CodeQL summary. [Launch security acceptance checks](https://github.com/danhon/atproto-media/issues/80) · [Launch tracker](https://github.com/danhon/atproto-media/issues/57)
 
 ### Dependency findings

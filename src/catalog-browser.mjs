@@ -1,5 +1,4 @@
 import { refreshObserver } from './runtime-log.mjs';
-import { isStringFormat } from '@atproto/lex';
 import { catalogKinds, validateCatalogRecord } from './catalog-contract.mjs';
 import { isActorDid, lexiconCollection, mediaCollections } from './record-contract.mjs';
 import { listRepositoryRecords, publicRepoFetch, readRepositoryHead, resolvePublisher } from './publisher-repo.mjs';
@@ -21,7 +20,7 @@ export function createCatalogBrowser(did, { fetcher = publicRepoFetch, log, now 
     let snapshot = null;
     try {
       const signal = AbortSignal.timeout(15000);
-      const { origin, aliases } = await resolvePublisher(did, fetcher, signal);
+      const { origin, claimedHandle } = await resolvePublisher(did, fetcher, signal);
       const before = await readRepositoryHead(did, origin, fetcher, signal);
       if (lastHead && (before.rev < lastHead.rev || (before.rev === lastHead.rev && before.cid !== lastHead.cid))) {
         throw new Error('Catalog returned an older or inconsistent repository head');
@@ -41,9 +40,7 @@ export function createCatalogBrowser(did, { fetcher = publicRepoFetch, log, now 
       const after = await readRepositoryHead(did, origin, fetcher, signal);
       if (before.cid !== after.cid || before.rev !== after.rev) throw new Error('Catalog changed while loading');
       lastHead = after;
-      const handles = Array.isArray(aliases) ? aliases.map(alias => /^at:\/\/([^/]+)$/.exec(alias)?.[1]).filter(Boolean) : [];
-      const handle = handles.find(alias => isStringFormat(alias, 'handle')) ?? null;
-      snapshot = { did, origin, handle, records: groups.flat(), revision: after.rev };
+      snapshot = { did, origin, handle: claimedHandle ?? null, records: groups.flat(), revision: after.rev };
     } catch {
       // An interrupted or incomplete read must not look like an empty catalog.
     }

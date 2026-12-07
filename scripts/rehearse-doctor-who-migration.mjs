@@ -9,7 +9,7 @@ import { LexiconIterableIndexer, LexiconSchemaBuilder } from '@atproto/lex-docum
 import { createCatalogBrowser } from '../src/catalog-browser.mjs';
 import { catalogLexicons, validateCatalogGraph, validateCatalogRecord } from '../src/catalog-contract.mjs';
 import { createMappingDirectory } from '../src/mapping-directory.mjs';
-import { readRepositoryHead, repoRequest, resolvePublisher } from '../src/publisher-repo.mjs';
+import { readRepositoryHead, repoRequest, resolveHandleDid, resolvePublisher } from '../src/publisher-repo.mjs';
 import { isCalendarDate, lexiconCollection, mediaCollections, parsePublicRecordUri } from '../src/record-contract.mjs';
 import { createEpisodeServer } from '../src/server.mjs';
 import { openStore } from '../src/store.mjs';
@@ -95,8 +95,9 @@ async function getRecord(fetcher, origin, uri, allowMissing = false) {
 }
 
 async function readLive() {
-  const { origin, aliases } = await resolvePublisher(publisher, publicGet);
-  assert.ok(aliases.includes('at://media.verylittlegravitas.com'));
+  const { origin, claimedHandle } = await resolvePublisher(publisher, publicGet);
+  assert.equal(claimedHandle, 'media.verylittlegravitas.com');
+  assert.equal(await resolveHandleDid(claimedHandle, publicGet), publisher);
   const head = await readRepositoryHead(publisher, origin, publicGet);
   const [legacy, targets, draftSchema] = await Promise.all([
     Promise.all(legacyUris.map(uri => getRecord(publicGet, origin, uri))),

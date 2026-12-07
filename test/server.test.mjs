@@ -209,9 +209,19 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
       async callback() { return { state: browserId, session: { did: signedIn } }; },
     },
   };
+  const hostIdentityFetch = async url => {
+    if (url === 'https://plc.directory/' + did) {
+      const document = { id: did, alsoKnownAs: ['at://' + handle],
+        service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.example.com' }] };
+      // A public host alias can use a publisher document larger than the sign-in budget.
+      return new Response(JSON.stringify(document).padEnd(65537), { headers: { 'content-type': 'application/json' } });
+    }
+    assert.equal(url, 'https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=' + handle);
+    return Response.json({ did });
+  };
   const { origin, store } = await pilot(t, {
     pilotTester: { did, handle: 'dev.example' },
-    clubHandleFor: async account => { assert.equal(account, did); return handle; },
+    clubIdentityFetch: hostIdentityFetch,
     fetchImpl: async () => new Response(null, { status: 404 }),
     async hostedClubSpace({ authority, key }) {
       assert.equal(authority, did);
@@ -376,6 +386,43 @@ function browser(origin) {
     },
   };
 }
+
+test('a verified callback keeps the DID when optional profile discovery exceeds its byte budget', async t => {
+  const did = 'did:web:identity.example.com';
+  const handle = 'reader.example.com';
+  const didUrl = 'https://identity.example.com/.well-known/did.json';
+  const handleUrl = 'https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=' + handle;
+  let oversized;
+  let attempt;
+  const reads = [];
+  const identityFetch = async url => {
+    reads.push(url);
+    const document = url === didUrl
+      ? { id: did, alsoKnownAs: ['at://' + handle], service: [
+        { id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.example.com' },
+      ] } : { did };
+    const body = JSON.stringify(document);
+    return new Response(url === oversized ? body.padEnd(65537) : body, { headers: { 'content-type': 'application/json' } });
+  };
+  const { origin } = await pilot(t, {
+    clubAccountOAuth: {
+      client: { async authorize(_did, { state }) { attempt = state; return new URL('https://provider.example.com/consent'); } },
+      matchesBrowserState: async (nonce, id) => nonce === 'fixture' && id === attempt,
+      completeAccountCallback: async () => ({ state: attempt, did }),
+    },
+    clubIdentityFetch: identityFetch,
+  });
+  for (oversized of [didUrl, handleUrl, undefined]) {
+    reads.length = 0;
+    const visitor = browser(origin);
+    await visitor.page('/account');
+    assert.equal((await visitor.post('/account/login', { handle: did })).status, 303);
+    assert.equal((await visitor.page('/account/oauth/callback?state=fixture', 'manual')).response.status, 303);
+    const { html } = await visitor.page('/account');
+    assert.ok(html.includes('Signed in as <strong>' + (oversized ? did : '@' + handle) + '</strong>'));
+    assert.deepEqual(reads, oversized === didUrl ? [didUrl] : [didUrl, handleUrl]);
+  }
+});
 
 test('one TV Club account can manage one club and join another with isolated grants', async t => {
   const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';

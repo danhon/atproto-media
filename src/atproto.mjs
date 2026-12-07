@@ -1,4 +1,5 @@
 import { Keyset, JoseKey, NodeOAuthClient, requestLocalLock } from '@atproto/oauth-client-node';
+import { createOAuthClientFetch } from './oauth-fetch.mjs';
 import { mediaCollections } from './record-contract.mjs';
 import { clubPath } from './club.mjs';
 import { clubPostCollection, clubSpaceKey, clubSpaceType } from './club-space.mjs';
@@ -108,6 +109,7 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport, wa
   const sessionStore = clubAccount ? isolatedSessionStore() : sdkStore(store, sessionNamespace);
   const options = {
     clientMetadata,
+    fetch: clubAccount || hasClubGrant ? createOAuthClientFetch(fetch) : undefined,
     keyset: new Keyset([key]),
     requestLock: requestLocalLock,
     stateStore,

@@ -8,12 +8,11 @@ const kai = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
 const morgan = 'did:plc:cccccccccccccccccccccccc';
 const operation = '00000000-0000-4000-8000-000000000001';
 
-function fixture(t, { isCurrent = () => true, inviteMembers }) {
+function fixture(t, { isCurrent = () => true, inviteMembers, resolveAccount = async did => did,
+  fetchImpl = async () => new Response(null, { status: 404 }) }) {
   const store = openStore(':memory:');
   t.after(() => store.close());
-  const invites = createClubInvites({ store, resolveAccount: async did => did,
-    fetchImpl: async () => new Response(null, { status: 404 }),
-  });
+  const invites = createClubInvites({ store, resolveAccount, fetchImpl });
   const space = { authority: host, inviteRoster: async () => new Map(), inviteMembers };
   return overrides => invites.forClub({ browserId: 'browser-one', origin: 'https://club.example', clubPath: '/clubs/first',
     viewer: host, space, isCurrent, ...overrides });
@@ -25,6 +24,22 @@ async function reviewedSelection(invites, did) {
   assert.equal(result.actors[0].status, 'eligible');
   return { operation, dids: [did], proofs: [result.actors[0].proof] };
 }
+
+test('an invitation preview preserves account identifiers without case-folding a DID', async t => {
+  const invites = fixture(t, {})();
+  assert.equal((await invites.preview({ account: kai })).actors[0].did, kai);
+  assert.equal((await invites.preview({ account: kai.toUpperCase() })).status, 'invalid-account');
+});
+
+test('an invitation preview shows the verified handle when the profile still lists a prior handle', async t => {
+  const invites = fixture(t, {
+    resolveAccount: async handle => { assert.equal(handle, 'kai.example'); return kai; },
+    fetchImpl: async () => Response.json({ did: kai, handle: 'previous.example', displayName: 'Kai', labels: [] }),
+  })();
+  const result = await invites.preview({ account: '@Kai.Example' });
+  assert.equal(result.actors[0].handle, 'kai.example');
+  assert.equal(result.actors[0].displayName, 'Kai');
+});
 
 test('the invitation receipt rejects a different reviewed selection and replays an uncertain result', async t => {
   const started = Promise.withResolvers();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { XrpcResponseError } from '@atproto/lex';
-import { clubPostCollection, createClubSpace } from '../src/club-space.mjs';
+import { clubPostCollection, createClubSpace, verifiedClubHandle, verifiedInviteAccount } from '../src/club-space.mjs';
 import { clubPostKey, clubThreadPage, clubThreads, clubThreadView } from '../src/club-threads.mjs';
 import { clubTopic } from '../src/club-topics.mjs';
 
@@ -32,6 +32,57 @@ function clubOauth({ getSpace = () => Response.json({ space: spaceUri, policy: p
     assert.fail(`Unexpected authority request ${pathname}`);
   } }) } };
 }
+
+test('host invites by handle require the first valid claim and the same DID in both directions', async () => {
+  const handle = 'member.example.com';
+  const claim = 'at://Member.Example.COM';
+  const writes = [];
+  let forwardDid = member;
+  let aliases = ['https://profile.example/', 'at://invalid', 'at://other.example.com/path', claim];
+  let docDid = member;
+  const identityFetch = async raw => {
+    const url = new URL(raw);
+    if (url.origin === 'https://public.api.bsky.app') {
+      assert.equal(url.pathname, '/xrpc/com.atproto.identity.resolveHandle');
+      assert.equal(url.searchParams.get('handle'), handle);
+      return Response.json({ did: forwardDid });
+    }
+    assert.equal(url.href, `https://plc.directory/${member}`);
+    return Response.json({ id: docDid, alsoKnownAs: aliases,
+      service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://member-pds.example.com' }] });
+  };
+  const service = createClubSpace({ authority, identityFetch, openSpace() { return {}; },
+    oauth: clubOauth({ putMembers(members) { writes.push(members); return new Response(null); } }),
+  });
+  const signal = AbortSignal.timeout(5000);
+  assert.equal(await verifiedInviteAccount(handle.toUpperCase(), signal, identityFetch), member);
+  assert.equal(await verifiedClubHandle(member, signal, identityFetch), handle);
+  await service.member(authority, handle.toUpperCase(), true);
+  assert.deepEqual(writes, [[invitedMember]]);
+
+  for (aliases of [
+    ['at://previous.example.com', claim],
+    [`at://${handle}/episode`],
+    [null, claim],
+    `at://${handle}`,
+    undefined,
+  ]) {
+    await assert.rejects(verifiedInviteAccount(handle, signal, identityFetch), /does not match/);
+    await assert.rejects(service.member(authority, handle, true), /does not match/);
+  }
+  assert.equal(await verifiedClubHandle(member, signal, identityFetch), undefined);
+  assert.equal(await verifiedInviteAccount(member, signal, identityFetch), member);
+  await service.member(authority, member, true);
+  assert.deepEqual(writes, [[invitedMember], [invitedMember]]);
+
+  aliases = [claim];
+  forwardDid = authority;
+  assert.equal(await verifiedClubHandle(member, signal, identityFetch), undefined);
+  forwardDid = member;
+  docDid = authority;
+  await assert.rejects(service.member(authority, handle, true), /DID did not match/);
+  assert.equal(writes.length, 2);
+});
 
 test('batch invites preserve existing rights, apply at most 100 per write, and confirm retries', async () => {
   const existing = { ...invitedMember, write: false };

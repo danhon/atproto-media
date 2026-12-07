@@ -186,9 +186,14 @@ test('catalog publication checks DNS authority, publisher DID, both handle claim
   await assert.rejects(authority.dryRun({ authorityDid: anotherDid }), /authority did not match/);
   assert.deepEqual(authority.calls, []);
 
+  const mixedCase = publicationFixture();
+  mixedCase.state.document.alsoKnownAs = ['at://missing-host', 'at://Catalog.Example.COM'];
+  await mixedCase.dryRun({ handle: handle.toUpperCase() });
+
   for (const arrange of [
     state => { state.document.id = anotherDid; },
     state => { state.document.alsoKnownAs = ['at://somebody-else.example.com']; },
+    state => { state.document.alsoKnownAs = ['at://somebody-else.example.com', `at://${handle}`]; },
     state => { state.document.alsoKnownAs = `https://other.example/?alias=at://${handle}`; },
     state => { state.document.service[0].serviceEndpoint = 'https://other-pds.example.com'; },
     state => { state.handleDid = anotherDid; },
