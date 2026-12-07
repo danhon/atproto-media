@@ -1,0 +1,108 @@
+name: TV Club security
+
+on:
+  pull_request:
+    branches: [pilot/episode-directory]
+  push:
+    branches: [pilot/episode-directory]
+    tags: ['v*']
+  schedule:
+    - cron: '41 9 * * *'
+  workflow_dispatch:
+    inputs:
+      passive_fixture:
+        description: Run the synthetic passive browser fixture on this revision
+        type: boolean
+        default: false
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    outputs:
+      revision: ${{ steps.checkout.outputs.commit }}
+    steps:
+      # Scheduled workflows load from main. The application is on the pilot branch.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        id: checkout
+        with:
+          ref: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) && 'refs/heads/pilot/episode-directory' || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Record inspected revision
+        env:
+          REVISION: ${{ steps.checkout.outputs.commit }}
+        run: echo "Inspected commit \`$REVISION\`" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check registry advisories for the locked npm tree
+        run: python3 -I scripts/security-source-summary.py audit | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Generate release inventory
+        if: ${{ !cancelled() && (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') }}
+        run: npm sbom --package-lock-only --ignore-scripts --sbom-format=cyclonedx > "$RUNNER_TEMP/bom.cdx.json"
+        id: inventory
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() && steps.inventory.outcome == 'success' }}
+        with:
+          name: cyclonedx-${{ steps.checkout.outputs.commit }}
+          path: ${{ runner.temp }}/bom.cdx.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Initialize JavaScript source analysis
+        if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'branch')) }}
+        id: codeql
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+      - name: Analyze JavaScript
+        if: ${{ !cancelled() && steps.codeql.outcome == 'success' }}
+        id: analysis
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          upload: never
+          upload-database: false
+          output: ${{ runner.temp }}/codeql-results
+      - name: Summarize JavaScript findings
+        if: ${{ !cancelled() && steps.analysis.outcome == 'success' }}
+        run: python3 -I scripts/security-source-summary.py codeql "$RUNNER_TEMP/codeql-results" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Mark an incomplete inspection
+        if: failure()
+        run: echo 'Inspection incomplete. A required step failed.' | tee -a "$GITHUB_STEP_SUMMARY"
+
+  passive-fixture:
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.passive_fixture && needs.inspect.outputs.revision != '' }}
+    needs: inspect
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.inspect.outputs.revision }}
+          persist-credentials: false
+      - name: Rehearse passive fixture and record its approved summary
+        env:
+          REVISION: ${{ needs.inspect.outputs.revision }}
+        run: |
+          run_dir="$(mktemp -d)"
+          result="$run_dir/summary.json"
+          status=0
+          bash scripts/security-passive.sh "$result" 2>/dev/null |
+            LC_ALL=C awk '/^TVCLUB_PASSIVE_STAGE (image-build|scanner-start|fixture-start|observer-ready|signed-out|invited|revoked|journey|passive-drain|passive-control|report)$/ { stage=$0 }
+                         END { if (stage) print stage }' > "$run_dir/stage" || status=$?
+          if (( status != 0 )); then
+            tee -a "$GITHUB_STEP_SUMMARY" < "$run_dir/stage"
+          fi
+          python3 -I scripts/mac-security-passive.py summary "$result" "$REVISION" 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Mark an incomplete rehearsal
+        if: failure()
+        run: echo 'Passive fixture incomplete.' | tee -a "$GITHUB_STEP_SUMMARY"
