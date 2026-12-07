@@ -282,32 +282,14 @@ async function rehearseLostResponse(t, browser, viewport) {
   await expect(memberPage.getByText(pilot.post.text, { exact: true })).toHaveCount(0);
 }
 
-test('the TV Club worker preserves private OAuth return and stores only the public offline screen', { timeout: process.env.TV_CLUB_PASSIVE_FIXTURE === '1' ? 240_000 : 45_000 }, async t => {
-  let browser;
-  t.after(() => browser?.close());
-  const observing = process.env.TV_CLUB_PASSIVE_FIXTURE === '1';
-  if (observing) await markPassiveStage('fixture-initialize');
-  const { origin, pilot, second, secondClubAlias, pwaRequests, accounts: { host } } =
-    await startTvClubFixture(t, { passiveControl: observing });
-  const observer = observing ? await startPassiveObserver(t, origin) : undefined;
-  if (observing) await markPassiveStage('browser-start');
-  try {
-    browser = await chromium.launch(observer?.launchOptions);
-  } catch (error) {
-    if (observing && /shared librar|missing dependencies|error while loading/i.test(error.message)) {
-      await markPassiveStage('browser-libraries');
-    }
-    throw error;
-  }
-  if (observing) await markPassiveStage('journey');
+test('the TV Club worker preserves private OAuth return and stores only the public offline screen', { timeout: 45_000 }, async t => {
+  const browser = await chromium.launch();
+  // Close the worker's connections before the fixture closes its listener.
+  t.after(() => browser.close());
+  const { origin, pilot, second, secondClubAlias, pwaRequests, accounts: { host } } = await startTvClubFixture(t);
   const context = await browser.newContext(viewports[0]);
   await context.addCookies([{ name: 'pwa_fixture', value: 'present', url: origin }]);
   const page = await context.newPage();
-  if (observer) {
-    await page.goto(origin + '/fixture-passive-control');
-    await observer.witness('signedOut', origin, () => page.goto(origin));
-    await expect(link(page, 'Sign in')).toBeVisible();
-  }
   await page.goto(origin + secondClubAlias);
   await expect(page).toHaveURL(origin + second.path);
   const cdp = await context.newCDPSession(page);
@@ -334,11 +316,6 @@ test('the TV Club worker preserves private OAuth return and stores only the publ
   await approve(page, host, 'second:member');
   await expect(page).toHaveURL(discussion);
   await expect(page.getByText(second.post.text, { exact: true })).toBeVisible();
-
-  if (observer) {
-    await observer.witness('invited', discussion, () => page.reload());
-    await expect(page.getByText(second.post.text, { exact: true })).toBeVisible();
-  }
 
   const { page: installedPage } = await openBrowser(t, browser, viewports[0], origin);
   await signIn(installedPage, origin, host);
@@ -373,17 +350,58 @@ test('the TV Club worker preserves private OAuth return and stores only the publ
   await expect(offlinePage).toHaveURL(discussion);
   await expect(offlinePage.getByText(second.post.text, { exact: true })).toBeVisible();
   second.roster.delete(host.did);
-  if (observer) await observer.witness('revoked', discussion, () => offlinePage.reload());
-  else await offlinePage.reload();
+  await offlinePage.reload();
   await expect(heading(offlinePage, 'Invitation required')).toBeVisible();
   await expect(offlinePage.getByText(second.post.text, { exact: true })).toHaveCount(0);
   await offlinePage.goto(origin);
   await link(offlinePage, 'Return to last club').click();
   await expect(heading(offlinePage, 'Invitation required')).toBeVisible();
-  if (observer) {
-    await browser.close();
-    await observer.finish();
+});
+
+test('TV Club passive membership journey', {
+  skip: process.env.TV_CLUB_PASSIVE_FIXTURE !== '1', timeout: 240_000,
+}, async t => {
+  let browser;
+  t.after(() => browser?.close());
+  await markPassiveStage('fixture-initialize');
+  const { origin, second, accounts: { host }, authorizations } = await startTvClubFixture(t, { passiveControl: true });
+  const observer = await startPassiveObserver(t, origin);
+  await markPassiveStage('browser-start');
+  try {
+    browser = await chromium.launch(observer.launchOptions);
+  } catch (error) {
+    if (/shared librar|missing dependencies|error while loading/i.test(error.message)) {
+      await markPassiveStage('browser-libraries');
+    }
+    throw error;
   }
+  const { page } = await openBrowser(t, browser, viewports[1], origin);
+  await markPassiveStage('passive-control');
+  assert.equal((await page.goto(origin + '/fixture-passive-control')).status(), 200);
+  await observer.witness('signedOut', origin, () => page.goto(origin));
+  await expect(link(page, 'Sign in')).toBeVisible();
+
+  await markPassiveStage('invited');
+  const threadKey = clubPostKey(second.post.uri);
+  const discussion = `${origin}${second.path}/episodes/1?thread=${threadKey}&message=${threadKey}#message-${threadKey}`;
+  const post = page.getByText(second.post.text, { exact: true });
+  await page.goto(discussion);
+  await expect(post).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Atmosphere account' }).fill(host.handle);
+  await button(page, 'Sign in').click();
+  await approve(page, host, 'second:member');
+  await expect(page).toHaveURL(discussion);
+  assert.deepEqual(authorizations, [{ scope: 'second:member', did: host.did }]);
+  await observer.witness('invited', discussion, () => page.reload());
+  await expect(post).toBeVisible();
+
+  await markPassiveStage('revoked');
+  assert.equal(second.roster.delete(host.did), true);
+  await observer.witness('revoked', discussion, () => page.reload());
+  await expect(heading(page, 'Invitation required')).toBeVisible();
+  await expect(post).toHaveCount(0);
+  await browser.close();
+  await observer.finish();
 });
 
 test('TV Club browser rehearsal', async t => {

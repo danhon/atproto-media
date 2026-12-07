@@ -32,7 +32,7 @@ checkout_snapshot() {
 }
 
 run_tests() {
-  local review_test_command='npm ci --no-audit --no-fund && npm test'
+  local review_test_command='npm ci --no-audit --no-fund && npm test && python3 -B scripts/mac-security-passive-test.py && python3 -B scripts/security/passive-resources-test.py'
   if [[ "$(hostname -s)" == ubuntuplex ]]; then
     "$HOME/dev/reverse-proxy/scripts/box-gate" -- nice -n 19 bash -e -c "$review_test_command"
   else
@@ -47,9 +47,10 @@ if ! in_review_checkout run_tests > "$review_workspace/tests.log" 2>&1; then
   exit 1
 fi
 
-review_counts=$(awk '/^# (tests|pass|fail|cancelled|skipped) [0-9]+$/' "$review_workspace/tests.log")
-if [[ -z "$review_counts" ]]; then
-  echo 'The test command passed but produced no test counts.' >&2
+review_counts=$(awk '/^# (tests|pass|fail|cancelled|skipped) [0-9]+$|^Ran [0-9]+ tests? in /' "$review_workspace/tests.log")
+if ! grep -Eq '^# tests [1-9][0-9]*$' <<< "$review_counts" ||
+   [[ $(awk '/^Ran [1-9][0-9]* tests? in / {n++} END {print n+0}' <<< "$review_counts") != 2 ]]; then
+  echo 'Expected counts for the Node suite and both Python security suites.' >&2
   exit 1
 fi
 
@@ -71,7 +72,7 @@ Read snapshot files with: git show $review_tree:<path>
 This is a private review checkout of the staged files.
 
 Verification of this exact tree completed in this private checkout.
-Commands: npm ci --no-audit --no-fund && npm test
+Commands: npm ci --no-audit --no-fund && npm test && python3 -B scripts/mac-security-passive-test.py && python3 -B scripts/security/passive-resources-test.py
 $review_counts
 
 Use this run as evidence for the standard suite. The review sandbox can deny

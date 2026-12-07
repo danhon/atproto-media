@@ -43,10 +43,14 @@ Read the latest result without running the browser again:
 python3 -I "$HOME/Library/Application Support/atproto-media-passive/mac-security-passive.py" status
 ```
 
-A completed run has a revision, a scanner version, evidence for all three journeys, and the findings summary. A skipped attempt indicates why work was deferred. Treat an incomplete run or a last completion more than 36 hours old as missing coverage. The Mac keeps the five most recent inspections, the latest attempt (including a deferred run), and the last completion in its private state directory. [Scheduler](../scripts/mac-security-passive.py)
+A completed run has a revision, a scanner version, evidence for all three journeys, and the findings summary. A skipped attempt indicates why work was deferred. Treat an incomplete run or a last completion more than 36 hours old as missing coverage. The Mac keeps its Docker ownership token in the same private application-support directory. Preserve it while the runner has Docker resources. A runner removes only resources bearing its own token. Check the owner before manually removing artifacts left by a pre-ownership test build. The Mac keeps the five most recent inspections, the latest attempt (including a deferred run), and the last completion in its private state directory. [Scheduler](../scripts/mac-security-passive.py)
 
 ## Reviewing findings
 
 The browser signs in with fictional accounts against a disposable TV Club. The observer and browser run in disposable containers sharing a loopback-only network. The fixture build uses the committed files and pinned image references. The passive observer inspects ordinary fixture traffic while the browser assertions check membership and revocation. A control response verifies that the scanner really inspects traffic. The shareable output contains journey evidence, rule identifiers and counts. Raw traffic can include cookies, OAuth parameters, and private page contents. Do not attach it to issues or CI artifacts.
 
 For a new finding, record the revision, rule or advisory ID, affected source area or fixture journey, and an owner and follow-up date. Check the relevant code or dependency before deciding whether it affects the deployed app. A failed scanner or missing journey calls for a rerun and investigation of the check itself. [Research and rationale](research/tv-club-owasp-scans.md)
+
+## Verification
+
+The first completed hosted rehearsal observed one signed-out homepage visit, one invited member reading a discussion, and one revoked member returning to it. ZAP 2.17.0 reported one medium and nine informational observations. The source run reported two high CodeQL results. npm reported 21 high and four moderate dependency entries across three advisories. The inventory downloaded from GitHub contained 162 components. To verify the installation and first run on a particular Mac, use its local status command and compare the revision and journey counts. [Completed rehearsal](https://github.com/danhon/atproto-media/actions/runs/47747238193) · [First source and dependency run](https://github.com/danhon/atproto-media/actions/runs/47745819258)

@@ -208,11 +208,15 @@ class NightlyTests(unittest.TestCase):
         self.assertEqual([args[1] for args in calls], ['print', 'enable', 'bootstrap', 'kickstart'])
 
     def test_fetches_detached_pilot_ref_without_touching_local_edits(self):
+        config = patch.dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1')
+        config.start()
+        self.addCleanup(config.stop)
         repo = self.root / 'source'
         repo.mkdir()
 
         def git(*args):
             return subprocess.check_output(['git', '-c', 'user.email=test@example.invalid', '-c', 'user.name=Fixture',
+                                            '-c', 'commit.gpgSign=false', '-c', 'core.hooksPath=/dev/null',
                                             '-C', str(repo), *args], text=True).strip()
 
         git('init', '-q', '-b', 'main')

@@ -157,7 +157,6 @@ export async function startPassiveObserver(t, origin) {
       assert.equal(target.origin, origin);
       const readMessages = () => allRows('core', 'messages', origin + target.pathname);
       journeys[name] = await witnessNavigation(target.href, navigate, readMessages);
-      await markPassiveStage('journey');
     },
     async finish() {
       // The caller has closed Chromium. Allow an in-flight worker to finish dequeuing.

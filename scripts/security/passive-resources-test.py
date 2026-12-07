@@ -13,6 +13,23 @@ spec.loader.exec_module(resources)
 
 
 class ResourcesTest(unittest.TestCase):
+    def test_adopts_existing_identity_and_preserves_it_after_cache_removal(self):
+        with tempfile.TemporaryDirectory() as home, patch.object(Path, 'home', return_value=Path(home)), patch.dict(os.environ):
+            legacy = Path(home) / '.cache/tvclub-passive/docker.lock'
+            legacy.parent.mkdir(parents=True)
+            token = 'c' * 32
+            legacy.write_text(token)
+            def verify_handoff(*args):
+                self.assertEqual(resources.require_lock(), token)
+                if legacy.exists():
+                    with legacy.open() as other:
+                        with self.assertRaises(BlockingIOError):
+                            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with patch.object(os, 'execv', side_effect=verify_handoff):
+                resources.run_locked('fixture.sh', 'result.json')
+                legacy.unlink()
+                resources.run_locked('fixture.sh', 'result.json')
+
     def test_owns_only_marked_browser_observer_and_fixture_tag(self):
         owner = 'b' * 32
         owner_filter = 'label=' + resources.OWNER + '=' + owner

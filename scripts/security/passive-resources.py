@@ -34,16 +34,18 @@ def reconcile(owner, run):
 
 
 def lock_path():
-    return Path.home() / '.cache' / 'tvclub-passive' / 'docker.lock'
+    state = (Path.home() / 'Library' / 'Application Support' if sys.platform == 'darwin'
+             else Path.home() / '.local' / 'state')
+    return state / 'atproto-media-passive' / 'docker.lock'
 
 
-def owner_token(lock):
+def owner_token(lock, previous=None):
     # The kernel lock and the random identity live in the same inode. Persist the
     # identity before creating resources so a restarted runner can reclaim them.
     lock.seek(0)
     token = lock.read(33)
     if not token:
-        token = uuid.uuid4().hex
+        token = previous or uuid.uuid4().hex
         lock.write(token)
         lock.flush()
         os.fsync(lock.fileno())
@@ -66,9 +68,21 @@ def require_lock():
 def run_locked(script, summary):
     path = lock_path()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with path.open('a+') as lock:
+    legacy = Path.home() / '.cache' / 'tvclub-passive' / 'docker.lock'
+    legacy.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with path.open('a+') as lock, legacy.open('a+') as old:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        os.environ['TVCLUB_FIXTURE_OWNER'] = owner_token(lock)
+        # Older runners use a cache file. Share their flock during the transition,
+        # even when state and cache live on different filesystems.
+        previous = None
+        if not os.path.samestat(os.fstat(old.fileno()), os.fstat(lock.fileno())):
+            fcntl.flock(old, fcntl.LOCK_EX)
+            existing = os.pread(lock.fileno(), 33, 0).decode('ascii')
+            if existing and not re.fullmatch('[a-f0-9]{32}', existing):
+                raise RuntimeError('Invalid fixture lock identity')
+            previous = owner_token(old, existing)
+            os.set_inheritable(old.fileno(), True)
+        os.environ['TVCLUB_FIXTURE_OWNER'] = owner_token(lock, previous)
         os.set_inheritable(lock.fileno(), True)
         os.environ['TVCLUB_FIXTURE_LOCK_FD'] = str(lock.fileno())
         # exec retains the lock across the whole shell, including its EXIT trap.
