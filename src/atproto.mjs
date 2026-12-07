@@ -5,6 +5,20 @@ import { clubPostCollection, clubSpaceKey, clubSpaceType } from './club-space.mj
 
 export class ClubAccountMismatch extends Error {}
 
+// The OAuth SDK wraps a storage failure with cleanup failures, then wraps that aggregate for the callback.
+export function isClubAccountMismatch(error) {
+  const cause = error?.cause;
+  return error instanceof ClubAccountMismatch || cause instanceof ClubAccountMismatch
+    || (cause instanceof AggregateError && cause.errors.some(item => item instanceof ClubAccountMismatch));
+}
+
+export class PdsRequestError extends Error {
+  constructor(status) {
+    super('The PDS rejected the request.');
+    this.status = status;
+  }
+}
+
 export const REPLY_COLLECTION = mediaCollections.reply;
 export const WATCH_COLLECTION = mediaCollections.watch;
 export const WATCH_SPACE = mediaCollections.watchspace;
@@ -168,6 +182,6 @@ export async function xrpc(session, method, body) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!response.ok) throw new Error(`PDS request ${method} failed (${response.status})`);
+  if (!response.ok) throw new PdsRequestError(response.status);
   return response.json();
 }

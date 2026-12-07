@@ -1,4 +1,4 @@
-import { ClubAccountMismatch } from './atproto.mjs';
+import { ClubAccountMismatch, isClubAccountMismatch } from './atproto.mjs';
 import { clubAccountLink, clubAccountReturn } from './club-account.mjs';
 import { clubTopic, clubTopicAt, isEpisodeTopic } from './club-topics.mjs';
 import { clubThreadKey, clubThreadLink } from './club-threads.mjs';
@@ -262,7 +262,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
           if (!result || (!guarded && !commit(result))) return { status: 'changed', retry };
           return { status: 'accepted', location: callbackReturn(attempt), browser: signedIn };
         } catch (error) {
-          if (error instanceof ClubAccountMismatch || error?.cause instanceof ClubAccountMismatch) return { status: 'wrong-account', retry };
+          if (isClubAccountMismatch(error)) return { status: 'wrong-account', retry };
           if (accountMode && params.get('error') === 'access_denied') {
             const declined = store.transaction(() => {
               if (!attemptIsCurrent()) return false;

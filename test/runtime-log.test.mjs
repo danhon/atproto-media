@@ -10,6 +10,7 @@ import { createBlueskyDirectory } from '../src/bluesky-directory.mjs';
 import { clubWriteFailure, createClubSpace } from '../src/club-space.mjs';
 import { ClubAccountMismatch } from '../src/atproto.mjs';
 import { createMappingDirectory } from '../src/mapping-directory.mjs';
+import { personalWatch } from '../src/watch.mjs';
 import { createAppLog } from '../src/app-log.mjs';
 import { pilotClubPath } from '../src/club-address.mjs';
 import { createEpisodeServer } from '../src/server.mjs';
@@ -103,6 +104,7 @@ test('keeps OAuth, Space access and repeated invite evidence free of account, me
   const handle = 'secret-invitee.example';
   const operation = '00000000-0000-4000-8000-000000000001';
   let access = { state: 'invitation' };
+  let readStarted;
   let writes = 0;
   let writing = Promise.withResolvers();
   let release = Promise.withResolvers();
@@ -111,7 +113,7 @@ test('keeps OAuth, Space access and repeated invite evidence free of account, me
     clubHandleFor: async () => handle, clubInviteAccount: async () => guest,
     fetchImpl: async () => Response.json({ did: guest, handle, displayName: 'private-profile-sentinel' }),
     clubSpace: {
-      authority: host, oauth: { clubGrant: async () => 'host' }, read: async () => access,
+      authority: host, oauth: { clubGrant: async () => 'host' }, read: async () => { readStarted?.resolve(); return access; },
       inviteRoster: async () => new Map(),
       async inviteMembers() { writes++; writing.resolve(); await release.promise; return { invited: [guest], unconfirmed: [] }; },
     },
@@ -132,6 +134,18 @@ test('keeps OAuth, Space access and repeated invite evidence free of account, me
   await view();
   access = { state: 'ready', posts: [], partial: true };
   await view();
+  readStarted = Promise.withResolvers();
+  const readResult = Promise.withResolvers();
+  access = readResult.promise;
+  const disconnected = Promise.withResolvers();
+  site.server.once('request', (_req, res) => res.once('close', disconnected.resolve));
+  const abandoned = request(site.address + pilotClubPath, { headers: { cookie } });
+  abandoned.on('error', () => {});
+  abandoned.end();
+  await readStarted.promise;
+  abandoned.destroy();
+  await disconnected.promise;
+  readResult.resolve({ state: 'ready' });
   const post = (action, fields) => fetch(site.address + pilotClubPath + '/' + action, {
     method: 'POST', headers: { origin: site.origin, cookie }, body: new URLSearchParams({ _csrf: csrf, ...fields }),
   }).then(res => res.json());
@@ -198,12 +212,17 @@ test('reaction preflight failure, lost write response and signed-out visibility 
   const csrf = 'f'.repeat(64);
   const privateText = 'private-reaction-sentinel';
   let restoreFailed = true;
+  let refused = false;
   let writes = 0;
   const site = await fixture(t, { catalogDid: did, staticInspector: async () => false,
     fetchImpl: async () => Response.json({}, { status: 404 }),
     at: { client: { async restore() {
       if (restoreFailed) throw new Error(privateText);
-      return { async fetchHandler() { writes++; throw new Error(privateText); } };
+      return { async fetchHandler() {
+        writes++;
+        if (refused) return Response.json({ error: privateText }, { status: 403 });
+        throw new Error(privateText);
+      } };
     } } },
   });
   site.store.set('browser', id, { id, csrf, viewer: { did } });
@@ -213,7 +232,9 @@ test('reaction preflight failure, lost write response and signed-out visibility 
   assert.equal((await post()).status, 502);
   restoreFailed = false;
   assert.equal((await post()).status, 502);
-  assert.equal(writes, 1);
+  refused = true;
+  assert.equal((await post()).status, 502);
+  assert.equal(writes, 2);
   const canon = await fetch(site.address + '/shows/doctor-who-2023/episodes/73-yards', { method: 'HEAD' });
   assert.equal(canon.status, 200);
   const unavailable = { status: 'listed', uri: 'at://' + did + '/com.verylittlegravitas.media.alpha.reply/test', did };
@@ -222,7 +243,7 @@ test('reaction preflight failure, lost write response and signed-out visibility 
   assert.equal(page.status, 200);
   await page.arrayBuffer();
   const rows = await site.capture([did, csrf, privateText]);
-  assert.deepEqual(rows.filter(row => row.operation === 'reaction').map(row => row.outcome), ['unavailable', 'unconfirmed']);
+  assert.deepEqual(rows.filter(row => row.operation === 'reaction').map(row => row.outcome), ['unavailable', 'unconfirmed', 'denied']);
   assert.equal(rows.filter(row => row.event === 'http.completed' && row.method === 'HEAD')[0].route, 'episode');
   assert.deepEqual(rows.filter(row => row.operation === 'visibility').map(row => row.outcome), ['withheld']);
 });
@@ -232,7 +253,7 @@ test('club callback distinguishes a different account from provider failure with
   const id = 'a'.repeat(64);
   const site = await fixture(t, {
     clubSpace: { authority: host, oauth: { matchesBrowserState: async () => true,
-      completeClubCallback: async () => { throw new Error('SDK wrapper', { cause: new ClubAccountMismatch() }); },
+      completeClubCallback: async () => { throw new Error('SDK wrapper', { cause: new AggregateError([new ClubAccountMismatch(), new Error('cleanup')]) }); },
     } },
   });
   site.store.set('club-browser', id, { id, hostLogin: true });
@@ -247,15 +268,108 @@ test('a refused club post has no indeterminate upstream write', async () => {
   const authority = 'did:plc:' + 'a'.repeat(24);
   const did = 'did:plc:' + 'b'.repeat(24);
   let service;
-  const oauth = { client: { restore: async () => ({ did: authority, async fetchHandler(path) {
+  let mutations = 0;
+  let rosterReads = 0;
+  const oauth = { client: { restore: async requested => ({ did: requested, async fetchHandler(path) {
     if (path.includes('getSpace')) return Response.json({ space: service.uri, policy: {
       $type: 'com.atproto.memberspace.policy', publicRead: false, publicWrite: false, publishMembers: false,
     } });
+    assert.match(path, /listMembers/);
+    rosterReads++;
     return Response.json({ members: [{ $type: 'com.atproto.memberspace.defs#member', did, read: true, write: false }] });
   } }) } };
-  service = createClubSpace({ authority, oauth });
+  service = createClubSpace({ authority, oauth, openSpace: () => ({
+    uri: service?.uri, async listWriters() { return { writers: [] }; },
+    async create() { mutations++; throw new Error('Unexpected write'); },
+  }) });
   let attempted = false;
   await assert.rejects(service.post(did, 'episode-1', 'private-post-sentinel', {}, () => { attempted = true; }),
     error => clubWriteFailure(error, attempted) === 'denied');
   assert.equal(attempted, false);
+  assert.equal(mutations, 0);
+  assert.equal(rosterReads, 1);
+});
+
+test('a native reaction removed during the private watch lookup stays hidden at render time', async t => {
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const id = 'c'.repeat(64);
+  const did = 'did:plc:' + 'a'.repeat(24);
+  const text = 'withheld-reaction-sentinel';
+  const site = await fixture(t, { staticInspector: async () => true, catalogDid: did,
+    at: { watchSupport: { async get() { started.resolve(); return release.promise; } } },
+  });
+  const reply = { key: 'reply', author: 'fictional', text, createdAt: new Date().toISOString(), status: 'listed' };
+  site.store.set('browser', id, { id, csrf: 'a'.repeat(64), viewer: { did } });
+  site.store.set('replies:73-yards', reply.key, reply);
+  const page = fetch(site.address + '/episodes/73-yards', { headers: { cookie: 'media_pilot=' + id }, signal: AbortSignal.timeout(4000) });
+  try {
+    await Promise.race([started.promise, page.then(() => assert.fail('watch lookup was skipped'))]);
+    site.store.set('replies:73-yards', reply.key, { ...reply, status: 'removed' });
+  } finally { release.resolve(false); }
+  const response = await page;
+  assert.equal(response.status, 200);
+  assert.equal((await response.text()).includes(text), false);
+  const rows = await site.capture([did, id, text]);
+  assert.deepEqual(rows.filter(row => row.operation === 'visibility').map(row => row.outcome), ['withheld']);
+});
+
+test('a validated watch consent decline and preflight lookup errors retain their respective dispositions', async t => {
+  const did = 'did:plc:' + 'a'.repeat(24);
+  const id = 'a'.repeat(64);
+  const csrf = 'b'.repeat(64);
+  const site = await fixture(t, { catalogDid: did, pilotTester: { did }, pilotKem: async () => ({ hasKem: true }),
+    watchCheck: { matchesBrowserState: async () => true, client: { callback: async () => { throw new Error('callback refused'); } } },
+    at: { watchSupport: personalWatch, client: { restore: async () => { throw new Error('session unavailable'); } } },
+  });
+  site.store.set('watch-check-browser', id, { id, csrf });
+  site.store.set('browser', id, { id, csrf, viewer: { did } });
+  const decline = await fetch(site.address + '/watch-check/oauth/callback?state=private-state&error=access_denied',
+    { redirect: 'manual', headers: { cookie: 'media_watch_check=' + id } });
+  assert.equal(decline.status, 303);
+  assert.equal(decline.headers.get('location'), '/watch-check');
+  const watch = await fetch(site.address + '/episode/watch', { method: 'POST', redirect: 'manual',
+    headers: { origin: site.origin, cookie: 'media_pilot=' + id }, body: new URLSearchParams({ _csrf: csrf, watched: 'true' }),
+  });
+  assert.equal(watch.status, 303);
+  const rows = await site.capture([did, id, csrf, 'private-state']);
+  assert.equal(rows.find(row => row.flow === 'watch').outcome, 'declined');
+  assert.ok(rows.every(row => row.level !== 'ERROR'));
+  assert.equal(rows.find(row => row.operation === 'watch').outcome, 'unavailable');
+});
+
+test('a removed directory entry resubmits with its original notice and a known outcome', async t => {
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const records = [];
+  const media = { episode: { id: 'fictional' }, episodeAvailable: true };
+  const post = { uri: 'fixture-uri', url: 'fixture-url' };
+  const directory = createBlueskyDirectory({ store, discovery: { forEpisode: async () => media },
+    log: { emit(event, fields) { records.push({ event, ...fields }); } }, inspector: async () => ({ status: 'eligible', post }),
+  });
+  assert.equal(await directory.submit(media, post.url), 'mention-added');
+  store.set('mentions:fictional', post.uri, { ...post, status: 'removed' });
+  assert.equal(await directory.submit(media, post.url), 'mention-added');
+  assert.equal(store.get('mentions:fictional', post.uri).status, 'removed');
+  assert.deepEqual(records.map(record => record.outcome), ['saved', 'known']);
+});
+
+test('Space setup distinguishes an existing Space, a newly created Space, and a competing creation', async () => {
+  const authority = 'did:plc:' + 'd'.repeat(24);
+  const policy = { $type: 'com.atproto.memberspace.policy', publicRead: false, publicWrite: false, publishMembers: false };
+  for (const scenario of ['existing', 'created', 'competing']) {
+    let present = scenario === 'existing';
+    let mutations = 0;
+    const service = createClubSpace({ authority, oauth: { client: { restore: async did => ({ did, async fetchHandler(path) {
+      if (path.includes('getSpace')) return present ? Response.json({ space: service.uri, policy })
+        : Response.json({ error: 'SpaceNotFound' }, { status: 400 });
+      assert.match(path, /createSpace/);
+      present = true;
+      mutations++;
+      return scenario === 'created' ? Response.json({ space: service.uri })
+        : Response.json({ error: 'SpaceAlreadyExists' }, { status: 400 });
+    } }) } } });
+    assert.equal(await service.create(authority), scenario === 'created' ? 'created' : 'verified');
+    assert.equal(mutations, scenario === 'existing' ? 0 : 1);
+  }
 });

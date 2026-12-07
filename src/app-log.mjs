@@ -18,10 +18,10 @@ const registry = {
   'club.publish': ['DEBUG', 'Club publication processed', { outcome: outcomes('reserved published replayed conflict renew unconfirmed expired rejected') }],
   'invite.preview': ['DEBUG', 'Invitation preview completed', { outcome: invites }],
   'invite.confirm': ['DEBUG', 'Invitation operation completed', { outcome: invites }],
-  'club.operation': ['DEBUG', 'Club operation completed', { operation: outcomes('read post member-change profile appearance watch reaction setup'), outcome: outcomes('ready saved invited revoked partial unavailable denied conflict expired unconfirmed rejected') }],
+  'club.operation': ['DEBUG', 'Club operation completed', { operation: outcomes('read post member-change profile appearance watch reaction setup'), outcome: outcomes('ready verified saved invited revoked partial unavailable denied conflict expired unconfirmed rejected') }],
   'catalog.refresh': ['DEBUG', 'Directory refresh processed', { reader: outcomes('catalog mapping events'), outcome: outcomes('ready partial unavailable recovered cached coalesced') }],
   'catalog.resolve': ['DEBUG', 'Catalog resolution completed', { outcome: outcomes('matched unresolved ambiguous unavailable') }],
-  'directory.review': ['DEBUG', 'Directory decision completed', { operation: outcomes('visibility submit moderate discover'), outcome: outcomes('ready withheld saved conflict rejected unavailable') }],
+  'directory.review': ['DEBUG', 'Directory decision completed', { operation: outcomes('visibility submit moderate discover'), outcome: outcomes('ready withheld saved known conflict rejected unavailable') }],
   'logging.invalid_level': ['WARNING', 'Invalid log level; using INFO', {}],
   'logging.file_failed': ['ERROR', 'Structured log file unavailable', {}],
   'logging.file_resumed': ['INFO', 'Structured log delivery resumed', { count }],
@@ -42,7 +42,6 @@ export function createAppLog({ level, file, build = 'dev', stdout = process.stdo
   const revision = typeof build === 'string' && /^[a-f0-9]{7,40}$/.test(build) ? build.slice(0, 12) : 'dev';
   const warnings = new Set();
   const errors = new Set();
-  const failingRoutes = new Set();
   let windowStart = clock().getTime();
   let debugRecords = 0;
   let suppressed = 0;
@@ -113,17 +112,15 @@ export function createAppLog({ level, file, build = 'dev', stdout = process.stdo
       debugRecords = 0;
       summary(date);
     }
-    if (event === 'http.completed' && data.outcome === 'finished') {
-      if (data.status >= 500) failingRoutes.add(data.route);
-      if (data.status >= 200 && data.status < 400 && failingRoutes.delete(data.route)) {
-        emit('http.recovered', { route: data.route, status: data.status });
-      }
-    }
     if (levels.indexOf(logLevel) < levels.indexOf(threshold)) return;
     if (logLevel === 'DEBUG' && ++debugRecords > 600) { suppressed++; return; }
     if (logLevel === 'ERROR' && (event === 'http.completed' || event === 'service.failed')) {
       const key = [event, data.route, data.status, data.reason].join(':');
-      if (errors.has(key)) { repeatedErrors++; return; }
+      if (errors.has(key)) {
+        if (event === 'http.completed') repeatedErrors++;
+        else suppressed++;
+        return;
+      }
       errors.add(key);
     }
     if (logLevel === 'WARNING') {

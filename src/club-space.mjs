@@ -239,18 +239,22 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
       const host = await manager(viewer);
       try {
         await verifyPolicy(host.manager, host.signal);
+        return 'verified';
       } catch (error) {
         if (!(error instanceof XrpcResponseError) || error.error !== 'SpaceNotFound') throw error;
+        let created = false;
         try {
           onWrite?.();
           const space = await SpaceClient.createSpace(host.agent, schema, {
             skey: key, policy: memberspace.policy.$build({ publicRead: false, publicWrite: false, publishMembers: false }),
           }, { signal: host.signal, fetch: publicRepoFetch });
           if (space.uri !== ref.toString()) throw new Error('Space created at an unexpected address');
+          created = true;
         } catch (createError) {
           if (!(createError instanceof XrpcResponseError) || createError.error !== 'SpaceAlreadyExists') throw createError;
         }
         await verifyPolicy(host.manager, host.signal);
+        return created ? 'created' : 'verified';
       }
     },
     member(viewer, identifier, invite, isCurrent = () => true, onWrite) {

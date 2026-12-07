@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { EventEmitter } from 'node:events';
 import { Writable } from 'node:stream';
 import { createAppLog } from '../src/app-log.mjs';
+import { createRequestObserver } from '../src/runtime-log.mjs';
 
 async function setup(t) {
   const dir = await mkdtemp(join(tmpdir(), 'tvclub-log-'));
@@ -74,16 +75,24 @@ test('a busy debug stream is capped and the file survives console backpressure',
   assert.ok(written.some(r => r.event === 'invite.preview'));
 });
 
-test('repeated server errors report an exact count and the first observed recovery', async t => {
+test('repeated responses count once and quiet probes still record a recovery', async t => {
   const { file, stdout, rows } = await setup(t);
   const log = createAppLog({ file, stdout });
-  const visit = status => log.emit('http.completed', { method: 'GET', route: 'catalog', status, duration_ms: 1, outcome: 'finished' });
+  const observer = createRequestObserver(log);
+  function visit(status) {
+    const res = Object.assign(new EventEmitter(), { headersSent: true, writableFinished: true, statusCode: status });
+    observer.observe({ method: 'GET' }, res)('health');
+    if (status === 503) log.emit('service.failed', { reason: 'request' });
+    res.emit('finish');
+  }
   for (let i = 0; i < 10; i++) visit(503);
   visit(200);
   visit(200);
+  observer.close();
   await log.close();
   assert.deepEqual((await rows()).map(r => [r.event, r.status ?? r.count]), [
-    ['http.completed', 503], ['http.recovered', 200], ['logging.errors_suppressed', 9],
+    ['service.failed', undefined], ['http.completed', 503], ['http.recovered', 200],
+    ['logging.errors_suppressed', 9], ['logging.suppressed', 9],
   ]);
 });
 

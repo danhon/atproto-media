@@ -19,6 +19,7 @@ export function routeFamily(path, asset) {
 
 export function createRequestObserver(log) {
   let suppressed = 0;
+  const failingRoutes = new Set();
   function flush() {
     if (suppressed) log.emit('http.suppressed', { count: suppressed });
     suppressed = 0;
@@ -36,6 +37,12 @@ export function createRequestObserver(log) {
         const outcome = res.writableFinished ? 'finished' : 'aborted';
         // Before headers, zero means no HTTP status was sent to the peer.
         const status = res.headersSent ? res.statusCode : 0;
+        if (outcome === 'finished') {
+          if (status >= 500) failingRoutes.add(route);
+          if (status >= 200 && status < 400 && failingRoutes.delete(route)) {
+            log.emit('http.recovered', { route, status });
+          }
+        }
         const routine = ['health', 'asset', 'picker'].includes(route) && (method === 'GET' || method === 'HEAD');
         if (routine && outcome === 'finished' && status >= 200 && status < 400) {
           suppressed = Math.min(suppressed + 1, 2_147_483_647);

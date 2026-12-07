@@ -52,12 +52,13 @@ async function confirmWatchSpace({ space, agent, signal }) {
   }
 }
 
-async function confirmOrInitializeWatchSpace(watch, watched) {
+async function confirmOrInitializeWatchSpace(watch, watched, onWrite) {
   try {
     await confirmWatchSpace(watch);
   } catch (err) {
     if (!watched || !(err instanceof WatchSpaceUnconfirmedError)) throw err;
     try {
+      onWrite?.();
       const created = await SpaceClient.createSpace(watch.agent, watchSpace, {
         policy: personalspace.policy.$build({}),
       }, { signal: watch.signal });
@@ -89,17 +90,19 @@ export const personalWatch = {
     return readWatchRecord(watch);
   },
 
-  async set(viewer, media, watched, client) {
+  async set(viewer, media, watched, client, onWrite) {
     const watch = await openWatchSpace(viewer, media, client);
-    await confirmOrInitializeWatchSpace(watch, watched);
+    await confirmOrInitializeWatchSpace(watch, watched, onWrite);
     const { space, rkey, recordUri, episode, signal } = watch;
     if (!watched) {
       await readWatchRecord(watch);
+      onWrite?.();
       await space.delete(WATCH_COLLECTION, { rkey, signal });
       return;
     }
     const record = watchRecord.build({ episode, watchedAt: new Date().toISOString() });
     try {
+      onWrite?.();
       const created = await space.create(record, { rkey, signal });
       if (created.uri !== recordUri) throw new Error('Watch history record address did not match the request');
     } catch (err) {

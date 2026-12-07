@@ -9,7 +9,7 @@ import { blueskyAvatarSource, searchBlueskyActors } from './bluesky.mjs';
 import { createBlueskyDirectory } from './bluesky-directory.mjs';
 import { inspectStaticDiscussion } from './discussion-visibility.mjs';
 import { renderEpisodePage } from './view.mjs';
-import { buildAtproto, REPLY_COLLECTION, xrpc } from './atproto.mjs';
+import { buildAtproto, PdsRequestError, REPLY_COLLECTION, xrpc } from './atproto.mjs';
 import { openStore } from './store.mjs';
 import { personalWatch, WatchSpaceUnconfirmedError } from './watch.mjs';
 import { isPublicReaction, isPublicReactionText, readPublicReaction } from './public-reaction.mjs';
@@ -339,7 +339,16 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           oauthResult('watch', 'callback', 'expired');
           return send(res, 400, 'Watch check sign-in expired.');
         }
-        const result = await providerCall('watch', 'callback', () => watchCheck.client.callback(path.searchParams));
+        let result;
+        try { result = await watchCheck.client.callback(path.searchParams); }
+        catch (error) {
+          if (path.searchParams.get('error') === 'access_denied') {
+            oauthResult('watch', 'callback', 'declined');
+            return redirect(res, '/watch-check');
+          }
+          oauthResult('watch', 'callback', 'unavailable');
+          throw error;
+        }
         if (result.state !== browser.id || result.session.did !== pilotTester.did) {
           oauthResult('watch', 'callback', result.state !== browser.id ? 'expired' : 'wrong-account');
           return send(res, 403, 'The pilot test account is required.');
@@ -807,8 +816,8 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         return back('posted');
       }
       if (action === 'create') {
-        await space.create(viewer, onWrite);
-        clubResult('setup', 'saved');
+        const result = await space.create(viewer, onWrite);
+        clubResult('setup', result === 'created' ? 'saved' : 'verified');
         return back('created');
       }
       const change = form.get('action');
@@ -1129,7 +1138,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         const viewer = browser.viewer;
         const moderator = viewer && (!live || modAccounts.has(viewer.did));
         const nativeCandidates = store.list(repliesFor(episode.id), 25, 'listed');
-        const [listing, { replies, watching, watchAvailable, review }] = await Promise.all([
+        const [listing, { replies: verifiedReplies, watching, watchAvailable, review }] = await Promise.all([
           blueskyDirectory.prepareListing(media),
           (async () => {
             const watchAvailable = !live || Boolean(viewer && at.watchSupport && await pilotCanWatch());
@@ -1143,6 +1152,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
             return { replies, watching, watchAvailable, review: queue };
           })(),
         ]);
+        const replies = verifiedReplies.filter(reply => store.get(repliesFor(episode.id), reply.key)?.status === 'listed');
         const mentions = listing.current({ checked: base.discussions.length + nativeCandidates.length, shown: discussions.length + replies.length });
         const queue = review?.current();
         const notice = path.searchParams.get('notice');
@@ -1219,7 +1229,10 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           const result = await xrpc(session, 'com.atproto.repo.putRecord', {
             repo: viewer.did, collection: REPLY_COLLECTION, rkey: key, record,
           }).catch(error => {
-            clubResult('reaction', 'unconfirmed');
+            const status = error instanceof PdsRequestError ? error.status : 0;
+            const outcome = status === 401 || status === 403 ? 'denied'
+              : status >= 400 && status < 500 && status !== 408 ? 'rejected' : 'unconfirmed';
+            clubResult('reaction', outcome);
             throw error;
           });
           const expectedUri = `at://${viewer.did}/${REPLY_COLLECTION}/${key}`;
@@ -1234,10 +1247,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         return back('reply-added');
       }
       if (path.pathname === '/episode/mention') {
-        const result = await blueskyDirectory.submit(media, form.get('url'));
-        const outcome = result === 'mention-added' ? 'saved' : result === 'episode-unavailable' ? 'unavailable' : 'rejected';
-        log?.emit('directory.review', { operation: 'submit', outcome });
-        return back(result);
+        return back(await blueskyDirectory.submit(media, form.get('url')));
       }
       if (path.pathname === '/episode/moderate') {
         if (live && !modAccounts.has(viewer.did)) return send(res, 403, 'Directory moderator access required.');
@@ -1269,8 +1279,10 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
             clubResult('watch', 'unavailable');
             return send(res, 503, 'Private Spaces are unavailable.');
           }
-          try { await at.watchSupport.set(viewer, media, watched, at.client); } catch {
-            clubResult('watch', 'unconfirmed');
+          let attempted = false;
+          try { await at.watchSupport.set(viewer, media, watched, at.client, () => { attempted = true; }); }
+          catch (error) {
+            clubResult('watch', clubWriteFailure(error, attempted));
             return back('watch-unavailable');
           }
         } else store.set(watchedBy(viewer), id, { watched });

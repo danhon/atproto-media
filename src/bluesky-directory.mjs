@@ -98,14 +98,18 @@ export function createBlueskyDirectory({ store, origin, log, discovery, episodeS
     },
 
     async submit(base, url) {
-      if (!url || url.length > 2048) return 'invalid-mention';
+      function finish(notice, outcome) {
+        log?.emit('directory.review', { operation: 'submit', outcome });
+        return notice;
+      }
+      if (!url || url.length > 2048) return finish('invalid-mention', 'rejected');
       const media = await discovery.forEpisode(base);
-      if (!media.episodeAvailable) return 'episode-unavailable';
+      if (!media.episodeAvailable) return finish('episode-unavailable', 'unavailable');
       const post = await eligiblePost(media, url);
-      if (!post) return 'invalid-mention';
+      if (!post) return finish('invalid-mention', 'rejected');
       const bucket = mentionsFor(media.episode.id);
-      if (!store.get(bucket, post.uri)) store.insert(bucket, post.uri, { key: post.uri, url: post.url, status: 'pending' });
-      return 'mention-added';
+      const inserted = store.insert(bucket, post.uri, { key: post.uri, url: post.url, status: 'pending' });
+      return finish('mention-added', inserted ? 'saved' : 'known');
     },
 
     async moderate(base, key, action) {
