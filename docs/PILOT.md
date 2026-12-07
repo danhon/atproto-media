@@ -50,6 +50,12 @@ Use `make deploy-verified` on ubuntuplex for a release. To repeat just the signe
 
 ## Live setup
 
+### Operational logging and security checks
+
+Set `LOG_LEVEL` to `DEBUG`, `INFO`, `WARNING` or `ERROR`. The application defaults to INFO; the pilot explicitly uses DEBUG through launch. Set `LOG_FILE` to an app-writable path on a mounted directory to enable structured file output alongside readable stdout. The fleet operator configures the mount, collector and retention. [Logging specification and release checks](tv-club-logging.md)
+
+The [recurring security-check proposal](research/tv-club-owasp-scans.md) compares the nightly ss-auction Mac job, GitHub-hosted CI and local synthetic TV Club rehearsals.
+
 | Setting | Purpose |
 | --- | --- |
 | `PUBLIC_URL` | `https://media.experiments.verylittlegravitas.com` for the public pilot. |

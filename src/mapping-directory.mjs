@@ -1,3 +1,4 @@
+import { refreshObserver } from './runtime-log.mjs';
 import { verifiedMappingClaim } from './mappings.mjs';
 import { listRepositoryRecords, publicRepoFetch, readRepositoryHead, resolvePublisher } from './publisher-repo.mjs';
 import { isActorDid, mediaCollections } from './record-contract.mjs';
@@ -13,7 +14,7 @@ async function readMappingClaims(did, origin, fetcher, signal) {
   return records.map(record => verifiedMappingClaim(record, did)).filter(Boolean);
 }
 
-export function createMappingDirectory(publisherDids = [], { fetcher = publicRepoFetch, now = Date.now, ttl = MAX_AGE_MS } = {}) {
+export function createMappingDirectory(publisherDids = [], { fetcher = publicRepoFetch, log, now = Date.now, ttl = MAX_AGE_MS } = {}) {
   const publishers = [...new Set(publisherDids)];
   if (publishers.length > MAX_PUBLISHERS || publishers.some(did => !isActorDid(did))) {
     throw new TypeError('Configure up to four valid mapping publisher DIDs');
@@ -22,6 +23,7 @@ export function createMappingDirectory(publisherDids = [], { fetcher = publicRep
   const maxAge = Math.min(ttl, MAX_AGE_MS);
   const observedHeads = new Map();
   const fetchFresh = (url, options) => fetcher(url, { ...options, cache: 'no-store', credentials: 'omit' });
+  const observe = refreshObserver(log, 'mapping');
   let cached;
   let pending;
 
@@ -52,6 +54,7 @@ export function createMappingDirectory(publisherDids = [], { fetcher = publicRep
     const snapshot = results.some(result => result.status === 'rejected')
       ? unavailable
       : Object.freeze({ available: true, claims: Object.freeze(results.flatMap(result => result.value)) });
+    observe(snapshot.available ? 'ready' : 'unavailable');
     cached = { checkedAt, snapshot };
     return snapshot;
   }
@@ -62,8 +65,12 @@ export function createMappingDirectory(publisherDids = [], { fetcher = publicRep
       if (cached) {
         const age = checkedAt - cached.checkedAt;
         const freshness = cached.snapshot.available ? maxAge : Math.min(maxAge, RETRY_DELAY_MS);
-        if (age >= 0 && age < freshness) return cached.snapshot;
+        if (age >= 0 && age < freshness) {
+          observe('cached');
+          return cached.snapshot;
+        }
       }
+      if (pending) observe('coalesced');
       pending ??= refresh(checkedAt).finally(() => { pending = undefined; });
       return pending;
     },

@@ -9,7 +9,7 @@ const receiptLifetime = 7 * 24 * 60 * 60 * 1000;
 const receiptStore = 'club-invite-operation';
 const operationIdPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 
-export function createClubInvites({ store, fetchImpl, resolveAccount }) {
+export function createClubInvites({ store, fetchImpl, resolveAccount, log }) {
   const secret = randomBytes(32);
   const proofFor = (scope, did) => createHmac('sha256', secret).update(JSON.stringify([scope, did])).digest('hex');
 
@@ -66,27 +66,38 @@ export function createClubInvites({ store, fetchImpl, resolveAccount }) {
       }) };
     }
 
+    function reportConfirmation(result) {
+      const outcome = result.replayed ? 'replayed' : result.unconfirmed?.length || result.status === 'uncertain' ? 'unconfirmed'
+        : ['ready', 'pending', 'expired'].includes(result.status) ? result.status : 'rejected';
+      log?.emit('invite.confirm', { outcome });
+      return result;
+    }
+
     async function confirm({ operation, dids, proofs }) {
       const selected = confirmedAccounts(dids, proofs, scope);
-      if (!selected || !operationIdPattern.test(operation)) return { status: 'invalid-selection' };
+      if (!selected || !operationIdPattern.test(operation)) return reportConfirmation({ status: 'invalid-selection' });
       const key = JSON.stringify([scope, operation]);
       const selection = JSON.stringify(selected.toSorted());
       const expires = Date.now() + receiptLifetime;
       if (!store.insert(receiptStore, key, { selection }, expires)) {
         const previous = store.get(receiptStore, key);
-        if (previous?.selection !== selection) return { status: 'invalid-selection' };
-        return previous.result ? { ...previous.result, replayed: true } : { status: 'pending' };
+        if (previous?.selection !== selection) return reportConfirmation({ status: 'invalid-selection' });
+        return reportConfirmation(previous.result ? { ...previous.result, replayed: true } : { status: 'pending' });
       }
       let result;
       try { result = { status: 'ready', ...await space.inviteMembers(viewer, selected, isCurrent) }; }
       catch { result = { status: 'uncertain' }; }
       store.set(receiptStore, key, { selection, result }, expires);
-      return result;
+      return reportConfirmation(result);
     }
 
     return {
       preview: input => withCurrentBrowser(() => preview(input)),
-      confirm: input => withCurrentBrowser(() => confirm(input)),
+      async confirm(input) {
+        if (!isCurrent()) return reportConfirmation({ status: 'expired' });
+        const result = await confirm(input);
+        return isCurrent() ? result : reportConfirmation({ status: 'expired' });
+      },
     };
   }
 

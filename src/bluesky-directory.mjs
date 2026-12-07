@@ -17,7 +17,7 @@ function publicEntry(post) {
   };
 }
 
-export function createBlueskyDirectory({ store, origin, discovery, episodeSharePaths, mentionDiscovery,
+export function createBlueskyDirectory({ store, origin, log, discovery, episodeSharePaths, mentionDiscovery,
   fetchImpl = fetch, inspector = inspectBlueskyPost }) {
   async function eligiblePost(media, url) {
     const { status, post } = await inspector(url, { media, fetchImpl });
@@ -48,26 +48,36 @@ export function createBlueskyDirectory({ store, origin, discovery, episodeShareP
       ...episodeSharePaths(media.episode).map(path => new URL(path, origin).href),
       ...media.mappings.filter(({ url }) => media.resolveLink(url)).map(({ url }) => url),
     ];
-    const candidates = await mentionDiscovery(targets).catch(() => []);
+    const candidates = await mentionDiscovery(targets).catch(() => {
+      log?.emit('directory.review', { operation: 'discover', outcome: 'unavailable' });
+      return [];
+    });
     const unreviewed = candidates.filter(({ uri }) => !store.get(bucket, uri)).slice(0, candidateLimit)
       .map(({ uri, url }) => ({ key: uri, url }));
     const fresh = await inspectEntries(media, unreviewed);
     const slots = reviewLimit - existing.length;
     const added = fresh.slice(0, slots).map(({ post }) => ({ key: post.uri, url: post.url, status: 'pending' }))
       .filter(entry => store.insert(bucket, entry.key, entry, Date.now() + automaticReviewLifetime));
+    if (added.length) log?.emit('directory.review', { operation: 'discover', outcome: 'saved' });
     return { entries: [...added, ...existing], unavailable };
   }
 
   return {
     async prepareListing(media) {
       const bucket = mentionsFor(media.episode.id);
-      const verified = media.episodeAvailable ? await inspectEntries(media, store.list(bucket, reviewLimit, 'listed')) : [];
+      const entries = media.episodeAvailable ? store.list(bucket, reviewLimit, 'listed') : [];
+      const verified = await inspectEntries(media, entries);
 
       return {
-        current() {
+        current({ checked = 0, shown = 0 } = {}) {
           // Recheck status when the response is ready, after the other lookups finish.
-          return verified.filter(({ entry }) => store.get(bucket, entry.key)?.status === 'listed')
+          const visible = verified.filter(({ entry }) => store.get(bucket, entry.key)?.status === 'listed')
             .map(({ post }) => publicEntry(post));
+          if (checked || entries.length || !media.episodeAvailable) {
+            const outcome = !media.episodeAvailable || shown < checked || visible.length < entries.length ? 'withheld' : 'ready';
+            log?.emit('directory.review', { operation: 'visibility', outcome });
+          }
+          return visible;
         },
       };
     },

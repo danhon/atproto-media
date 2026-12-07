@@ -135,10 +135,10 @@ async function resolveHandleDid(identifier, signal) {
 
 async function memberDid(identifier, signal) {
   if (isActorDid(identifier)) return identifier;
-  if (!isStringFormat(identifier, 'handle')) throw new Error('A member handle or DID is required');
+  if (!isStringFormat(identifier, 'handle')) throw new ClubOperationRefusal('rejected', 'A member handle or DID is required');
   const did = await resolveHandleDid(identifier, signal);
   const { aliases } = await resolvePublisher(did, publicRepoFetch, signal);
-  if (!aliases?.includes(`at://${identifier}`)) throw new Error('Club member handle does not match its DID');
+  if (!aliases?.includes(`at://${identifier}`)) throw new ClubOperationRefusal('rejected', 'Club member handle does not match its DID');
   return did;
 }
 
@@ -157,20 +157,34 @@ export async function verifiedClubHandle(did, signal) {
   return handle;
 }
 
+class ClubOperationRefusal extends Error {
+  constructor(outcome, message) {
+    super(message);
+    this.outcome = outcome;
+  }
+}
+
+export function clubWriteFailure(error, attempted) {
+  if (error instanceof ClubOperationRefusal) return error.outcome;
+  if (error instanceof XrpcResponseError && [401, 403].includes(error.status)) return 'denied';
+  if (error instanceof XrpcResponseError && [400, 404, 422].includes(error.status)) return 'rejected';
+  return attempted ? 'unconfirmed' : 'unavailable';
+}
+
 export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpace = SpaceClient.openSpace }) {
   if (!isActorDid(authority)) throw new Error('TV_CLUB_AUTHORITY_DID must be an ATProto DID');
   const ref = schema.spaceRefFor(authority, key);
   async function open(viewer) {
-    if (!isActorDid(viewer)) throw new Error('Club account required');
+    if (!isActorDid(viewer)) throw new ClubOperationRefusal('denied', 'Club account required');
     const session = await oauth.client.restore(viewer);
-    if (session.did !== viewer) throw new Error('Club session owner changed');
+    if (session.did !== viewer) throw new ClubOperationRefusal('denied', 'Club session owner changed');
     const agent = { did: viewer, fetchHandler: (path, init) => session.fetchHandler(path, { ...init, redirect: 'error' }) };
     const space = openSpace(schema, ref, { agent, fetch: publicRepoFetch });
     return { agent, space, signal: AbortSignal.timeout(12000) };
   }
 
   async function manager(viewer) {
-    if (viewer !== authority) throw new Error('Club authority required');
+    if (viewer !== authority) throw new ClubOperationRefusal('denied', 'Club authority required');
     const host = await open(viewer);
     return { ...host, manager: new SpaceManager(host.agent, ref) };
   }
@@ -221,13 +235,14 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
 
   return {
     authority, oauth, uri: ref.toString(),
-    async create(viewer) {
+    async create(viewer, onWrite) {
       const host = await manager(viewer);
       try {
         await verifyPolicy(host.manager, host.signal);
       } catch (error) {
         if (!(error instanceof XrpcResponseError) || error.error !== 'SpaceNotFound') throw error;
         try {
+          onWrite?.();
           const space = await SpaceClient.createSpace(host.agent, schema, {
             skey: key, policy: memberspace.policy.$build({ publicRead: false, publicWrite: false, publishMembers: false }),
           }, { signal: host.signal, fetch: publicRepoFetch });
@@ -238,12 +253,13 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
         await verifyPolicy(host.manager, host.signal);
       }
     },
-    member(viewer, identifier, invite, isCurrent = () => true) {
+    member(viewer, identifier, invite, isCurrent = () => true, onWrite) {
       return changeRoster(ref.toString(), async () => {
         const did = await memberDid(identifier, AbortSignal.timeout(5000));
-        if (did === authority) throw new Error('The host is already the authority');
+        if (did === authority) throw new ClubOperationRefusal('rejected', 'The host is already the authority');
         const { roster, signal } = await membership(viewer);
-        if (!isCurrent()) throw new Error('Club sign-in changed');
+        if (!isCurrent()) throw new ClubOperationRefusal('expired', 'Club sign-in changed');
+        onWrite?.();
         if (invite) await roster.putMembers([memberspace.defs.member.$build({ did, read: true, write: true })], { signal });
         else await roster.removeMembers([did], { signal });
       });
@@ -360,31 +376,33 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
       if (!isEpisodeTopic(clubTopic(topic))) return { state: 'ready', posts: history.slice(-50), partial: partial || history.length > 50 };
       return { state: 'ready', posts: history, partial };
     },
-    async post(viewer, topic, text, { root, parent, subject } = {}) {
+    async post(viewer, topic, text, { root, parent, subject } = {}, onWrite) {
       const discussion = clubTopic(topic);
-      if (!discussion || !isClubText(text)) throw new Error('Invalid club post');
-      if ((subject !== undefined || root !== undefined || parent !== undefined) && !isEpisodeTopic(discussion)) throw new Error('Only episodes support threads');
-      if (subject !== undefined && !isClubSubject(subject)) throw new Error('Invalid thread subject');
+      if (!discussion || !isClubText(text)) throw new ClubOperationRefusal('rejected', 'Invalid club post');
+      if ((subject !== undefined || root !== undefined || parent !== undefined) && !isEpisodeTopic(discussion)) throw new ClubOperationRefusal('rejected', 'Only episodes support threads');
+      if (subject !== undefined && !isClubSubject(subject)) throw new ClubOperationRefusal('rejected', 'Invalid thread subject');
       const check = await checkClubAccess(viewer, true);
-      if (check.state === 'invitation') throw new Error('Club invitation with read and write access required');
+      if (check.state === 'invitation' || check.state === 'reauthorize') throw new ClubOperationRefusal('denied', 'Club invitation with read and write access required');
       if (check.state !== 'ready') throw new Error('Club discussion access could not be verified');
       const { space, signal } = check.host ?? await open(viewer);
       await space.listWriters({ limit: 1, signal });
       if (root !== undefined || parent !== undefined) {
         const rootAddress = postAddress(space.uri, root);
         const parentAddress = postAddress(space.uri, parent);
-        if (!rootAddress || !parentAddress || subject !== undefined) throw new Error('Invalid reply target');
+        if (!rootAddress || !parentAddress || subject !== undefined) throw new ClubOperationRefusal('rejected', 'Invalid reply target');
         const read = address => space.get(clubPostCollection, { ...address, signal });
         const rootRecord = await read(rootAddress);
-        if (rootRecord.value.topic !== topic || rootRecord.value.root || rootRecord.value.parent) throw new Error('Reply root does not belong to this thread');
+        if (rootRecord.value.topic !== topic || rootRecord.value.root || rootRecord.value.parent) throw new ClubOperationRefusal('rejected', 'Reply root does not belong to this thread');
         if (parent !== root) {
           const target = await read(parentAddress);
-          if (target.value.topic !== topic || target.value.root !== root || !postAddress(space.uri, target.value.parent)) throw new Error('Reply target does not belong to this thread');
+          if (target.value.topic !== topic || target.value.root !== root || !postAddress(space.uri, target.value.parent)) throw new ClubOperationRefusal('rejected', 'Reply target does not belong to this thread');
         }
       }
-      const created = await space.create(record.build({ topic, text: text.trim(), createdAt: new Date().toISOString(),
+      const value = record.build({ topic, text: text.trim(), createdAt: new Date().toISOString(),
         ...(subject === undefined ? {} : { subject: subject.trim() }), ...(root === undefined ? {} : { root, parent }),
-      }), { signal });
+      });
+      onWrite?.();
+      const created = await space.create(value, { signal });
       if (postAddress(space.uri, created.uri)?.repo !== viewer) throw new Error('Club post returned an unexpected address');
       return created.uri;
     },

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.42
+
+- Add level-filtered operational events for the media catalog and TV Club. The pilot selects DEBUG through launch. Operators can inspect safe outcomes in VictoriaLogs without collecting club identities, private links, OAuth material, or post contents in the application logs.
+
 ## 0.1.0-alpha.41
 
 - Give hosted club setup, publication and recovery one set of rules. A host can retry an interrupted setup with the same Space and choose its initial name until publication succeeds.

@@ -11,7 +11,7 @@ const linkPaths = [
 ];
 
 export function createBlueskyMentionDiscovery(origin = 'https://constellation.microcosm.blue', {
-  fetcher = publicRepoFetch, now = Date.now,
+  fetcher = publicRepoFetch, now = Date.now, log,
 } = {}) {
   const service = new URL(origin);
   if (service.protocol !== 'https:' || service.href !== service.origin + '/') {
@@ -32,15 +32,20 @@ export function createBlueskyMentionDiscovery(origin = 'https://constellation.mi
       repoRequest(fetchIndex, service, 'blue.microcosm.links.getBacklinks', {
         query: { subject: target, source: `${collection}:${path}`, limit: '8', reverse: 'true' }, signal,
       })));
-    return groups.flatMap(result => result.status === 'fulfilled' && Array.isArray(result.value?.records)
-      ? result.value.records.slice(0, 8) : []);
+    return {
+      incomplete: groups.some(result => result.status === 'rejected'),
+      records: groups.flatMap(result => result.status === 'fulfilled' && Array.isArray(result.value?.records)
+        ? result.value.records.slice(0, 8) : []),
+    };
   }
 
   async function find(targets) {
     const signal = AbortSignal.timeout(4_500);
     const results = await Promise.allSettled(targets.map(target => forTarget(target, signal)));
     const candidates = new Map();
-    for (const record of results.flatMap(result => result.status === 'fulfilled' ? result.value : [])) {
+    const incomplete = results.some(result => result.status === 'rejected' || result.value.incomplete);
+    log?.emit('directory.review', { operation: 'discover', outcome: incomplete ? 'unavailable' : 'ready' });
+    for (const record of results.flatMap(result => result.status === 'fulfilled' ? result.value.records : [])) {
       if (record?.collection !== collection) continue;
       const uri = `at://${record.did}/${collection}/${record.rkey}`;
       const address = parsePublicRecordUri(uri, collection);

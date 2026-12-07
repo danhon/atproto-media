@@ -1,3 +1,4 @@
+import { refreshObserver } from './runtime-log.mjs';
 import { isStringFormat } from '@atproto/lex';
 import { catalogKinds, validateCatalogRecord } from './catalog-contract.mjs';
 import { isActorDid, lexiconCollection, mediaCollections } from './record-contract.mjs';
@@ -9,9 +10,10 @@ const collections = Object.freeze(Object.fromEntries([
 const publicSchemas = new Set(catalogKinds.map(kind => mediaCollections[kind]));
 export const catalogBrowserKinds = Object.freeze(Object.keys(collections));
 
-export function createCatalogBrowser(did, { fetcher = publicRepoFetch, now = Date.now } = {}) {
+export function createCatalogBrowser(did, { fetcher = publicRepoFetch, log, now = Date.now } = {}) {
   if (!isActorDid(did)) throw new TypeError('PUBLIC_CATALOG_DID must be a publisher DID');
   let lastHead;
+  const observe = refreshObserver(log, 'catalog');
   let cached;
   let pending;
 
@@ -45,6 +47,7 @@ export function createCatalogBrowser(did, { fetcher = publicRepoFetch, now = Dat
     } catch {
       // An interrupted or incomplete read must not look like an empty catalog.
     }
+    observe(snapshot ? 'ready' : 'unavailable');
     cached = { checkedAt, snapshot };
     return snapshot;
   }
@@ -54,7 +57,11 @@ export function createCatalogBrowser(did, { fetcher = publicRepoFetch, now = Dat
     current() {
       const checkedAt = now();
       const age = checkedAt - (cached?.checkedAt ?? Infinity);
-      if (cached && age >= 0 && age < (cached.snapshot ? 60_000 : 5_000)) return Promise.resolve(cached.snapshot);
+      if (cached && age >= 0 && age < (cached.snapshot ? 60_000 : 5_000)) {
+        observe('cached');
+        return Promise.resolve(cached.snapshot);
+      }
+      if (pending) observe('coalesced');
       pending ??= refresh(checkedAt).finally(() => { pending = undefined; });
       return pending;
     },

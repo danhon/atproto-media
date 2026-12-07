@@ -1,14 +1,16 @@
+import { refreshObserver } from './runtime-log.mjs';
 import { isStringFormat } from '@atproto/lex';
 import { eventCollection } from './episode-events.mjs';
 import { isActorDid } from './record-contract.mjs';
 import { listRepositoryRecords, publicRepoFetch, readRepositoryHead, resolvePublisher } from './publisher-repo.mjs';
 
-export function createEventDirectory(dids, { fetcher = publicRepoFetch, now = Date.now } = {}) {
+export function createEventDirectory(dids, { fetcher = publicRepoFetch, log, now = Date.now } = {}) {
   const publishers = [...new Set(dids)];
   if (publishers.length > 4 || publishers.some(did => !isActorDid(did))) {
     throw new TypeError('EVENT_PUBLISHER_DIDS accepts up to four publisher DIDs');
   }
   const heads = new Map();
+  const observe = refreshObserver(log, 'events');
   let cached;
   let pending;
 
@@ -37,13 +39,18 @@ export function createEventDirectory(dids, { fetcher = publicRepoFetch, now = Da
       unavailable: results.filter(result => result.status === 'rejected').length,
       records: results.flatMap(result => result.status === 'fulfilled' ? result.value : []),
     };
+    observe(!snapshot.unavailable ? 'ready' : snapshot.unavailable === publishers.length ? 'unavailable' : 'partial');
     cached = { snapshot, expires: now() + (snapshot.unavailable ? 5_000 : 60_000) };
     return snapshot;
   }
 
   return {
     current() {
-      if (cached && now() < cached.expires) return Promise.resolve(cached.snapshot);
+      if (cached && now() < cached.expires) {
+        observe('cached');
+        return Promise.resolve(cached.snapshot);
+      }
+      if (pending) observe('coalesced');
       pending ??= refresh().finally(() => { pending = undefined; });
       return pending;
     },

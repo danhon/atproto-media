@@ -5,6 +5,8 @@ services:
       args:
         GIT_SHA: ${GIT_SHA:-dev}
     environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FILE: ${LOG_FILE:-}
       PUBLIC_URL: ${PUBLIC_URL:-}
       DOCS_ONLY: ${DOCS_ONLY:-1}
       AT_CATALOG_DID: ${AT_CATALOG_DID:-}

@@ -3,6 +3,8 @@ import { mediaCollections } from './record-contract.mjs';
 import { clubPath } from './club.mjs';
 import { clubPostCollection, clubSpaceKey, clubSpaceType } from './club-space.mjs';
 
+export class ClubAccountMismatch extends Error {}
+
 export const REPLY_COLLECTION = mediaCollections.reply;
 export const WATCH_COLLECTION = mediaCollections.watch;
 export const WATCH_SPACE = mediaCollections.watchspace;
@@ -21,7 +23,7 @@ function isolatedSessionStore(expectedDid, session) {
     async del(did) { if (did === expectedDid) session = undefined; },
     async set(did, value) {
       expectedDid ??= did;
-      if (did !== expectedDid) throw new Error('Club authorization returned a different account');
+      if (did !== expectedDid) throw new ClubAccountMismatch('Club authorization returned a different account');
       session = value;
     },
   };
@@ -122,7 +124,8 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport, wa
         let accepted;
         try {
           const grant = clubGrantFromToken(token, did, clubAuthority, clubKey);
-          if ((expectedDid && did !== expectedDid) || !grant || (intent === 'host' && grant !== 'host')) {
+          if (expectedDid && did !== expectedDid) throw new ClubAccountMismatch('Club authorization returned a different account');
+          if (!grant || (intent === 'host' && grant !== 'host')) {
             throw new Error('Club authorization did not grant the required permissions');
           }
           // Serialize replacement with the SDK's refresh of this subject. The caller checks

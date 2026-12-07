@@ -1,3 +1,4 @@
+import { ClubAccountMismatch } from './atproto.mjs';
 import { clubAccountLink, clubAccountReturn } from './club-account.mjs';
 import { clubTopic, clubTopicAt, isEpisodeTopic } from './club-topics.mjs';
 import { clubThreadKey, clubThreadLink } from './club-threads.mjs';
@@ -241,9 +242,8 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
           let signedIn;
           const commit = (result, install) => store.transaction(() => {
             const did = result.session.did;
-            if (result.state !== attempt.id || !isActorDid(did) || (expected && did !== expected)) {
-              throw new Error('Club authorization returned a different account');
-            }
+            if (result.state !== attempt.id) throw new Error('Club authorization state changed');
+            if (!isActorDid(did) || (expected && did !== expected)) throw new ClubAccountMismatch('Club authorization returned a different account');
             if (!attemptIsCurrent() || (promote && !accountSession.isCurrent())) return undefined;
             const previous = install?.();
             if (promote) {
@@ -261,7 +261,8 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
           }) : await oauth.client.callback(params);
           if (!result || (!guarded && !commit(result))) return { status: 'changed', retry };
           return { status: 'accepted', location: callbackReturn(attempt), browser: signedIn };
-        } catch {
+        } catch (error) {
+          if (error instanceof ClubAccountMismatch || error?.cause instanceof ClubAccountMismatch) return { status: 'wrong-account', retry };
           if (accountMode && params.get('error') === 'access_denied') {
             const declined = store.transaction(() => {
               if (!attemptIsCurrent()) return false;

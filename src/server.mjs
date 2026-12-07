@@ -1,3 +1,5 @@
+import { createAppLog } from './app-log.mjs';
+import { createRequestObserver, routeFamily } from './runtime-log.mjs';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -26,7 +28,7 @@ import { clubCalendar, clubPath, renderClub, renderClubAppearance, renderClubPro
 import { clubTopic, clubTopicAt, isEpisodeTopic } from './club-topics.mjs';
 import { clubPostKey, clubThreadKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
 import { readClubAppearance, readClubAppearanceForm, saveClubAppearance } from './club-appearance.mjs';
-import { createClubSpace, isClubSubject, isClubText, verifiedClubHandle, verifiedInviteAccount } from './club-space.mjs';
+import { createClubSpace, clubWriteFailure, isClubSubject, isClubText, verifiedClubHandle, verifiedInviteAccount } from './club-space.mjs';
 import { clubInviteFormBytes, createClubInvites } from './club-invites.mjs';
 import { clubAvatarLimit, createClubProfiles } from './club-profile.mjs';
 import { catalogEpisodeEvents, clubEpisodeEvents } from './episode-events.mjs';
@@ -238,17 +240,36 @@ async function visibleSelections(entries, check) {
   return checks.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []);
 }
 
-export function createEpisodeServer({ origin, store, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
+export function createEpisodeServer({ origin, store, log, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
   inspector, staticInspector = inspectStaticDiscussion, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
   pilotKem = resolvePublisher, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, hostedClubSpace, clubHandleFor = verifiedClubHandle, clubAccountOAuth,
   episodeCatalog, eventDirectory, mentionDiscovery, clubInviteAccount = verifiedInviteAccount }) {
   const live = Boolean(at);
+  function oauthResult(flow, stage, outcome) {
+    log?.emit('oauth.transition', { flow, stage, outcome });
+  }
+  function clubResult(operation, outcome) {
+    log?.emit('club.operation', { operation, outcome });
+  }
+  async function providerCall(flow, stage, run) {
+    try { return await run(); }
+    catch (error) {
+      oauthResult(flow, stage, 'unavailable');
+      throw error;
+    }
+  }
+  function consentResult(flow, stage, status) {
+    const outcome = { started: 'started', accepted: 'accepted', declined: 'declined', 'invalid-state': 'expired',
+      expired: 'expired', changed: 'superseded', 'wrong-account': 'wrong-account', 'wrong-host': 'wrong-account',
+      failed: 'unavailable', unverified: 'unavailable', redirect: 'reused' }[status] ?? 'rejected';
+    oauthResult(flow, stage, outcome);
+  }
   const clubProfiles = createClubProfiles(store, fetchImpl);
   const rehearsal = !docsOnly && hostedClubSpace && pilotTester ? rehearsalClub(pilotTester) : null;
-  const publication = createClubPublication({ store, hosting: Boolean(hostedClubSpace), rehearsal, draftTtl: BROWSER_TTL });
+  const publication = createClubPublication({ store, hosting: Boolean(hostedClubSpace), log, rehearsal, draftTtl: BROWSER_TTL });
   const clubConsent = createClubConsent({ store, publication, accountOAuth: clubAccountOAuth, handleFor: clubHandleFor,
     persistBrowser: (viewer, scope, fields) => persistBrowser(store, viewer, scope, fields), browserTtl: BROWSER_TTL });
-  const clubInvites = createClubInvites({ store, fetchImpl, resolveAccount: clubInviteAccount });
+  const clubInvites = createClubInvites({ store, log, fetchImpl, resolveAccount: clubInviteAccount });
   const allMedia = docsOnly ? [] : listEpisodes({ catalogDid, publicOrigin: origin });
   const byId = new Map(allMedia.map(view => [view.episode.id, view]));
   const bySubject = new Map(allMedia.map(view => [view.episode.uri ?? view.episode.id, view]));
@@ -289,7 +310,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     episodeCatalog: publishedEpisodeCatalog,
   });
   const blueskyDirectory = createBlueskyDirectory({
-    origin, store, discovery, episodeSharePaths: navigation.episodeSharePaths, mentionDiscovery, fetchImpl, inspector,
+    origin, store, log, discovery, episodeSharePaths: navigation.episodeSharePaths, mentionDiscovery, fetchImpl, inspector,
   });
   const episodeNavigation = allMedia.map(({ episode, series }) => ({
     slug: episode.id, title: episode.title, canonicalPath: episodeSharePath(episode), seriesKey: series.key,
@@ -315,12 +336,17 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       if (pathname === '/watch-check/oauth-client-metadata.json') return json(res, 200, watchCheck.clientMetadata, head);
       if (!head && pathname === '/watch-check/oauth/callback') {
         if (!browser || !await watchCheck.matchesBrowserState(path.searchParams.get('state'), browser.id)) {
+          oauthResult('watch', 'callback', 'expired');
           return send(res, 400, 'Watch check sign-in expired.');
         }
-        const result = await watchCheck.client.callback(path.searchParams);
-        if (result.state !== browser.id || result.session.did !== pilotTester.did) return send(res, 403, 'The pilot test account is required.');
+        const result = await providerCall('watch', 'callback', () => watchCheck.client.callback(path.searchParams));
+        if (result.state !== browser.id || result.session.did !== pilotTester.did) {
+          oauthResult('watch', 'callback', result.state !== browser.id ? 'expired' : 'wrong-account');
+          return send(res, 403, 'The pilot test account is required.');
+        }
         store.delete(checkBrowser.bucket, browser.id);
         newBrowser(store, res, true, { did: result.session.did }, checkBrowser);
+        oauthResult('watch', 'callback', 'accepted');
         return redirect(res, '/watch-check');
       }
       if (pathname !== '/watch-check') return send(res, 404, 'Not found', undefined, head);
@@ -337,7 +363,8 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     if (pathname === '/watch-check/login') {
       store.delete(checkBrowser.bucket, browser.id);
       const attempt = newBrowser(store, res, true, null, checkBrowser);
-      const url = await watchCheck.client.authorize(pilotTester.handle, { state: attempt.id, scope: watchCheck.scope });
+      const url = await providerCall('watch', 'start', () => watchCheck.client.authorize(pilotTester.handle, { state: attempt.id, scope: watchCheck.scope }));
+      oauthResult('watch', 'start', 'started');
       return redirect(res, url.href);
     }
     if (browser.viewer?.did !== pilotTester.did) return send(res, 403, 'The pilot test account is required.');
@@ -352,6 +379,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
   }
 
   function sendClubAccountStart(res, result, installable) {
+    consentResult('site', 'start', result.status);
     if (result.status === 'started') {
       setBrowser(res, result.browser.id, live, clubAccountBrowser);
       return redirect(res, result.location);
@@ -369,6 +397,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       if (pathname === '/account/oauth-client-metadata.json') return json(res, 200, clubAccountOAuth.clientMetadata, head);
       if (pathname === '/account/oauth/callback' && !head) {
         const result = await account.complete(searchParams);
+        consentResult('site', 'callback', result.status);
         const expired = 'TV Club sign-in expired. Start sign-in again.';
         if (result.status === 'invalid-state') return send(res, 400, expired);
         if (result.browser) {
@@ -533,6 +562,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       if (!form) return profilePage(400, 'Choose an avatar image up to 1 MB and submit again.');
       if (!validCsrf(form.get('_csrf'), formBrowser) || !browserIsCurrent()) return send(res, 403, 'Club form expired.');
       const result = await clubProfiles.save(profileScope, viewer, form, canUseClubProfiles);
+      clubResult('profile', !result.error ? 'saved' : result.code === 409 ? 'conflict' : result.code === 403 ? 'denied' : 'rejected');
       if (result.code === 403) return send(res, 403, result.error);
       if (result.error) return profilePage(result.code, result.error, result.code === 400 ? {
         displayName: String(form.get('displayName') ?? '').slice(0, 96), description: String(form.get('description') ?? '').slice(0, 384),
@@ -579,6 +609,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       if (!form) return edit(400, { error: 'Choose a cover up to 4 MB and submit the form again.' });
       if (!validCsrf(form.get('_csrf'), formBrowser) || !browserIsCurrent()) return send(res, 403, 'Club form expired.');
       const result = await saveClubAppearance(store, form, appearanceKey, browserIsCurrent);
+      clubResult('appearance', !result.error ? 'saved' : result.code === 409 ? 'conflict' : result.code === 403 ? 'denied' : 'rejected');
       if (result.code === 403) return send(res, 403, result.error);
       if (result.error) return edit(result.code, { error: result.error, draft: result.code === 400 ? form : undefined });
       return redirect(res, `${root}?notice=appearance-saved`);
@@ -606,6 +637,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       if (oauth && (hosted || root === clubPath) && action === 'oauth-client-metadata.json') return json(res, 200, oauth.clientMetadata, head);
       if (oauth && (hosted || root === clubPath) && action === 'oauth/callback' && !head) {
         const result = await consent.complete(path.searchParams);
+        consentResult('club', 'callback', result.status);
         if (result.status === 'invalid-state') return send(res, 400, 'Club sign-in expired.');
         if (result.status === 'accepted') {
           if (accountMode) {
@@ -657,7 +689,15 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       if (canEditProfile) {
         for (const [did, profile] of profiles) profiles.set(did, clubProfiles.clubView(profileScope, did, profile));
       }
-      if (!allowClubView(access?.state === 'ready')) return;
+      if (!allowClubView(access?.state === 'ready')) {
+        if (access && !res.destroyed) clubResult('read', 'expired');
+        return;
+      }
+      if (access) {
+        const outcome = access.state === 'ready' ? (access.partial ? 'partial' : 'ready')
+          : access.state === 'unavailable' ? 'unavailable' : 'denied';
+        clubResult('read', outcome);
+      }
       if ((oauth && !viewer) || (host && !topic && access?.state === 'ready') || posts) {
         headers(res, live, { blueskyAvatars: true, clubAvatars: canEditProfile, installable: separateHost });
       }
@@ -687,6 +727,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       const result = await consent.start({ entered, as: form.get('as'), managing, topic, returnTo: form.get('next'),
         thread: form.get('thread'), message: form.get('message'), sort: form.get('sort'), page: form.get('page'), grant });
       if (result.status === 'account') return sendClubAccountStart(res, result.result, separateHost);
+      consentResult('club', 'start', result.status);
       if (result.status === 'redirect') return redirect(res, result.location);
       if (result.status === 'missing-account') return send(res, 400, 'Enter your Atmosphere handle or DID.');
       if (result.status === 'wrong-host') return send(res, 403, 'Use the rehearsal account to host this club.');
@@ -714,7 +755,11 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     if (action === 'post' && !canDiscuss) return send(res, 403, 'Authorize access to this club before posting.');
     if (action !== 'post' && !canManage) return send(res, 403, 'Host permissions are required to manage this Space.');
     if (action === 'invite-preview' || action === 'invite-members') {
-      if (!canBulkInvite) return json(res, 503, { status: 'unavailable' });
+      const event = action === 'invite-preview' ? 'invite.preview' : 'invite.confirm';
+      if (!canBulkInvite) {
+        log?.emit(event, { outcome: 'unavailable' });
+        return json(res, 503, { status: 'unavailable' });
+      }
       try {
         const invites = clubInvites.forClub({ browserId: formBrowser.id, origin: appOrigin, clubPath: permanentPath,
           viewer, space, isCurrent: browserIsCurrent });
@@ -722,14 +767,24 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           ? await invites.preview({ account: form.get('account'), source: form.get('source'), following: form.get('following') === '1'
             ? { query: form.get('query') ?? '', cursor: form.get('cursor') ?? '' } : undefined })
           : await invites.confirm({ operation: form.get('operation'), dids: form.getAll('did'), proofs: form.getAll('proof') });
-        if (!browserIsCurrent()) return json(res, 403, { status: 'expired' });
+        if (!browserIsCurrent()) {
+          if (result.status !== 'expired' || action === 'invite-preview') log?.emit(event, { outcome: 'expired' });
+          return json(res, 403, { status: 'expired' });
+        }
+        if (action === 'invite-preview') {
+          const outcome = ['ready', 'expired', 'unavailable'].includes(result.status) ? result.status : 'rejected';
+          log?.emit(event, { outcome });
+        }
         const status = { ready: 200, expired: 403, pending: 409, uncertain: 503 }[result.status] ?? 400;
         return json(res, status, result);
       } catch {
+        log?.emit(event, { outcome: 'unavailable' });
         return json(res, 503, { status: 'unavailable' });
       }
     }
     let replyThread;
+    let attempted = false;
+    const onWrite = () => { attempted = true; };
     try {
       if (action === 'post') {
         const text = form.get('text');
@@ -742,7 +797,8 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           return send(res, 400, 'Check the reply target.');
         }
         if (episodeTopic && root && parent) replyThread = clubPostKey(root);
-        const uri = await space.post(viewer, topic.key, text, { subject, root, parent });
+        const uri = await space.post(viewer, topic.key, text, { subject, root, parent }, onWrite);
+        clubResult('post', 'saved');
         if (episodeTopic && uri) {
           const thread = replyThread ?? clubPostKey(uri);
           if (!root) store.insert('club-thread-link', threadAddressKey(topic.key, thread), { uri });
@@ -751,14 +807,17 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         return back('posted');
       }
       if (action === 'create') {
-        await space.create(viewer);
+        await space.create(viewer, onWrite);
+        clubResult('setup', 'saved');
         return back('created');
       }
       const change = form.get('action');
       if (!['invite', 'revoke'].includes(change)) return send(res, 400, 'Choose an access change.');
-      await space.member(viewer, form.get('member')?.trim().replace(/^@/, '').toLowerCase(), change === 'invite', browserIsCurrent);
+      await space.member(viewer, form.get('member')?.trim().replace(/^@/, '').toLowerCase(), change === 'invite', browserIsCurrent, onWrite);
+      clubResult('member-change', change === 'invite' ? 'invited' : 'revoked');
       return back(change === 'invite' ? 'invited' : 'revoked');
-    } catch {
+    } catch (error) {
+      clubResult(action === 'post' ? 'post' : action === 'create' ? 'setup' : 'member-change', clubWriteFailure(error, attempted));
       if (replyThread) return redirect(res, clubThreadLink(topic.path, { thread: replyThread, notice: 'post-failed' }));
       return back(`${action}-failed`);
     }
@@ -771,13 +830,16 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     return renderCatalogRecord({ snapshot, record, episodeUrl: episode && episodeSharePath(episode), programmeLinks, paths });
   }
 
-  return createServer(async (req, res) => {
+  const requests = createRequestObserver(log);
+  const server = createServer(async (req, res) => {
+    const setRoute = requests.observe(req, res);
     const requestHost = req.headers.host?.toLowerCase();
     const onClubHost = tvClubHost && requestHost === tvClubHost;
     headers(res, live, { installable: !docsOnly && onClubHost });
     const head = req.method === 'HEAD';
     try {
       const path = new URL(req.url, origin);
+      setRoute?.(routeFamily(path.pathname, assets.has(path.pathname) || path.pathname === '/catalog.css' || clubPwaAssets.has(path.pathname) || path.pathname === clubManifestPath));
       if (path.origin !== origin) return send(res, 400, 'Invalid request', undefined, head);
       const safeRead = req.method === 'GET' || head;
       const clubRoute = path.pathname === clubPath || path.pathname.startsWith(`${clubPath}/`);
@@ -987,15 +1049,26 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         }
         if (path.pathname === '/oauth/callback' && at && !head) {
           const browser = readBrowser(req, store);
-          if (!browser) return send(res, 400, 'OAuth session expired. Please sign in again.');
+          if (!browser) {
+            oauthResult('media', 'callback', 'expired');
+            return send(res, 400, 'OAuth session expired. Please sign in again.');
+          }
           try {
             const result = await at.client.callback(path.searchParams);
-            if (result.state !== browser.id || result.session.did === undefined) return send(res, 400, 'OAuth session mismatch.');
-            if (pilotTester && result.session.did !== pilotTester.did) return send(res, 403, 'The pilot test account is required.');
+            if (result.state !== browser.id || result.session.did === undefined) {
+              oauthResult('media', 'callback', 'expired');
+              return send(res, 400, 'OAuth session mismatch.');
+            }
+            if (pilotTester && result.session.did !== pilotTester.did) {
+              oauthResult('media', 'callback', 'wrong-account');
+              return send(res, 403, 'The pilot test account is required.');
+            }
             store.delete('browser', browser.id);
             newBrowser(store, res, live, { did: result.session.did });
+            oauthResult('media', 'callback', 'accepted');
             return redirect(res, episodePath(browser.episodeId ?? DEFAULT_EPISODE, 'signed-in'));
           } catch {
+            oauthResult('media', 'callback', path.searchParams.get('error') === 'access_denied' ? 'declined' : 'unavailable');
             return send(res, 400, 'The PDS could not finish sign-in. Return to the episode and try again.');
           }
         }
@@ -1012,6 +1085,8 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           const supplied = path.searchParams.get('url');
           const input = supplied && supplied.length <= 2000 ? supplied : null;
           const { status, mapping, episode } = await discovery.resolve(input);
+          const outcome = ['matched', 'unresolved', 'ambiguous'].includes(status) ? status : 'unavailable';
+          log?.emit('catalog.resolve', { outcome });
           if (status === 'matched') return publicJson(res, 200, { mapping, episode: withShareUrl(episode) }, head);
           const code = status === 'unresolved' ? 404 : status === 'ambiguous' ? 409 : 503;
           return publicJson(res, code, { status }, head);
@@ -1042,7 +1117,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         const { episode, series } = media;
         if (api) {
           const listing = await blueskyDirectory.prepareListing(media);
-          return publicJson(res, 200, summarizeMedia({ ...media, episode: withShareUrl(episode), discussions: [...discussions, ...listing.current()] },
+          return publicJson(res, 200, summarizeMedia({ ...media, episode: withShareUrl(episode), discussions: [...discussions, ...listing.current({ checked: base.discussions.length, shown: discussions.length })] },
             catalogEpisodeEvents(media, { origin, catalogDid })));
         }
         const events = publishedEvents ? publishedEvents.events.filter(event => event.episode.path === canonicalPath)
@@ -1053,12 +1128,13 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         const browser = readBrowser(req, store) ?? newBrowser(store, res, live);
         const viewer = browser.viewer;
         const moderator = viewer && (!live || modAccounts.has(viewer.did));
+        const nativeCandidates = store.list(repliesFor(episode.id), 25, 'listed');
         const [listing, { replies, watching, watchAvailable, review }] = await Promise.all([
           blueskyDirectory.prepareListing(media),
           (async () => {
             const watchAvailable = !live || Boolean(viewer && at.watchSupport && await pilotCanWatch());
             const [replies, watching, queue] = await Promise.all([
-              visibleSelections(store.list(repliesFor(episode.id), 25, 'listed'), entry => nativeReply(entry, episode, fetchImpl)),
+              visibleSelections(nativeCandidates, entry => nativeReply(entry, episode, fetchImpl)),
               viewer && (live && watchAvailable ? at.watchSupport.get(viewer, media, at.client)
                 .catch(error => error instanceof WatchSpaceUnconfirmedError ? 'unconfirmed' : null)
                 : !live && Boolean(store.get(watchedBy(viewer), episode.id)?.watched)),
@@ -1067,7 +1143,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
             return { replies, watching, watchAvailable, review: queue };
           })(),
         ]);
-        const mentions = listing.current();
+        const mentions = listing.current({ checked: base.discussions.length + nativeCandidates.length, shown: discussions.length + replies.length });
         const queue = review?.current();
         const notice = path.searchParams.get('notice');
         if (live && !viewer) headers(res, live, { blueskyAvatars: true });
@@ -1110,7 +1186,9 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           const attempt = newBrowser(store, res, live);
           store.set('browser', attempt.id, { ...attempt, episodeId: id }, Date.now() + BROWSER_TTL);
           const scope = await pilotCanWatch() ? at.scope : at.scope.split(' ').filter(permission => !permission.startsWith('space:')).join(' ');
-          return redirect(res, (await at.client.authorize(handle, { state: attempt.id, scope })).href);
+          const location = await providerCall('media', 'start', () => at.client.authorize(handle, { state: attempt.id, scope }));
+          oauthResult('media', 'start', 'started');
+          return redirect(res, location.href);
         }
         store.delete('browser', browser.id);
         newBrowser(store, res, false, { handle, did: `demo:${handle}` });
@@ -1134,19 +1212,32 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         if (at) {
           const record = { $type: REPLY_COLLECTION, episode: episode.uri, text, createdAt };
           if (!isPublicReaction(record, episode.uri)) return back('invalid-reply');
-          const session = await at.client.restore(viewer.did);
+          const session = await at.client.restore(viewer.did).catch(error => {
+            clubResult('reaction', 'unavailable');
+            throw error;
+          });
           const result = await xrpc(session, 'com.atproto.repo.putRecord', {
             repo: viewer.did, collection: REPLY_COLLECTION, rkey: key, record,
+          }).catch(error => {
+            clubResult('reaction', 'unconfirmed');
+            throw error;
           });
           const expectedUri = `at://${viewer.did}/${REPLY_COLLECTION}/${key}`;
-          if (result.uri !== expectedUri) return back('action-failed');
+          if (result.uri !== expectedUri) {
+            clubResult('reaction', 'unconfirmed');
+            return back('action-failed');
+          }
           Object.assign(entry, { uri: expectedUri, did: viewer.did });
         } else entry.text = text;
         store.set(repliesFor(id), key, entry);
+        clubResult('reaction', 'saved');
         return back('reply-added');
       }
       if (path.pathname === '/episode/mention') {
-        return back(await blueskyDirectory.submit(media, form.get('url')));
+        const result = await blueskyDirectory.submit(media, form.get('url'));
+        const outcome = result === 'mention-added' ? 'saved' : result === 'episode-unavailable' ? 'unavailable' : 'rejected';
+        log?.emit('directory.review', { operation: 'submit', outcome });
+        return back(result);
       }
       if (path.pathname === '/episode/moderate') {
         if (live && !modAccounts.has(viewer.did)) return send(res, 403, 'Directory moderator access required.');
@@ -1157,32 +1248,58 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           const reply = key && store.get(bucket, key);
           if (reply && action === 'remove') {
             store.set(bucket, key, { ...reply, status: 'removed' });
+            log?.emit('directory.review', { operation: 'moderate', outcome: 'saved' });
             return back('moderated');
           }
         } else {
           const decision = await blueskyDirectory.moderate(media, key, action);
-          if (decision !== 'unknown-decision') return back(decision);
+          if (decision !== 'unknown-decision') {
+            const outcome = { moderated: 'saved', 'moderation-changed': 'conflict', 'episode-unavailable': 'unavailable' }[decision] ?? 'rejected';
+            log?.emit('directory.review', { operation: 'moderate', outcome });
+            return back(decision);
+          }
         }
+        log?.emit('directory.review', { operation: 'moderate', outcome: 'rejected' });
         return send(res, 400, 'Unknown directory entry or decision.');
       }
       if (path.pathname === '/episode/watch') {
         const watched = form.get('watched') === 'true';
         if (at) {
-          if (!at.watchSupport || !await pilotCanWatch()) return send(res, 503, 'Private Spaces are unavailable.');
-          try { await at.watchSupport.set(viewer, media, watched, at.client); } catch { return back('watch-unavailable'); }
+          if (!at.watchSupport || !await pilotCanWatch()) {
+            clubResult('watch', 'unavailable');
+            return send(res, 503, 'Private Spaces are unavailable.');
+          }
+          try { await at.watchSupport.set(viewer, media, watched, at.client); } catch {
+            clubResult('watch', 'unconfirmed');
+            return back('watch-unavailable');
+          }
         } else store.set(watchedBy(viewer), id, { watched });
+        clubResult('watch', 'saved');
         return back('watch-saved');
       }
-    } catch (err) {
-      console.error('Request failed:', err.name);
+    } catch {
+      log?.emit('service.failed', { reason: 'request' });
       if (!res.headersSent) return send(res, 502, 'This request could not be completed. Please try again.', undefined, head);
       res.end();
     }
   });
+  server.once('close', () => requests.close());
+  return server;
 }
 
 export async function start(env = process.env) {
   process.umask(0o077);
+  const log = createAppLog({ level: env.LOG_LEVEL, file: env.LOG_FILE, build: process.env.GIT_SHA ?? 'dev' });
+  try {
+    return await startServer(env, log);
+  } catch (error) {
+    log.emit('service.failed', { reason: error?.syscall === 'listen' ? 'listen' : 'startup' });
+    await log.close();
+    throw error;
+  }
+}
+
+async function startServer(env, log) {
   const port = Number(env.PORT || 3000);
   const live = Boolean(env.PUBLIC_URL);
   const docsOnly = env.DOCS_ONLY === '1';
@@ -1217,26 +1334,52 @@ export async function start(env = process.env) {
   }));
   const mappingPublisherDids = live && !docsOnly
     ? (env.MAPPING_PUBLISHER_DIDS ?? env.AT_CATALOG_DID).split(',').map(did => did.trim()).filter(Boolean) : [];
-  const mappingDirectory = mappingPublisherDids.length ? createMappingDirectory(mappingPublisherDids) : undefined;
+  const mappingDirectory = mappingPublisherDids.length ? createMappingDirectory(mappingPublisherDids, { log }) : undefined;
   const publicCatalogDid = env.PUBLIC_CATALOG_DID || (!docsOnly ? env.AT_CATALOG_DID : undefined);
-  const catalogBrowser = publicCatalogDid ? createCatalogBrowser(publicCatalogDid) : undefined;
+  const catalogBrowser = publicCatalogDid ? createCatalogBrowser(publicCatalogDid, { log }) : undefined;
   const episodeCatalog = !docsOnly && env.AT_CATALOG_DID && publicCatalogDid !== env.AT_CATALOG_DID
-    ? createCatalogBrowser(env.AT_CATALOG_DID) : undefined;
+    ? createCatalogBrowser(env.AT_CATALOG_DID, { log }) : undefined;
   const eventDids = docsOnly ? [] : (env.EVENT_PUBLISHER_DIDS || env.AT_CATALOG_DID || '')
     .split(',').map(did => did.trim()).filter(Boolean);
-  const eventDirectory = eventDids.length ? createEventDirectory(eventDids) : undefined;
+  const eventDirectory = eventDids.length ? createEventDirectory(eventDids, { log }) : undefined;
   const mentionDiscovery = live && !docsOnly && env.MENTION_INDEX_URL !== 'off'
-    ? createBlueskyMentionDiscovery(env.MENTION_INDEX_URL || undefined) : undefined;
-  const server = createEpisodeServer({ origin, store, at, docsOnly, catalogDid: env.AT_CATALOG_DID || undefined,
+    ? createBlueskyMentionDiscovery(env.MENTION_INDEX_URL || undefined, { log }) : undefined;
+  const server = createEpisodeServer({ origin, store, log, at, docsOnly, catalogDid: env.AT_CATALOG_DID || undefined,
     moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()), mappingDirectory, mappingPublisherDids, catalogBrowser,
     pilotTester, watchCheck, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, hostedClubSpace, clubAccountOAuth,
     episodeCatalog, eventDirectory, mentionDiscovery });
-  server.on('close', () => store?.close());
+  server.once('close', () => {
+    store?.close();
+    log.emit('service.stopped', {});
+    void log.close();
+  });
   const mode = docsOnly ? 'docs' : live ? 'live' : 'demo';
-  server.listen(port, host, () => console.log(`Media Discussions ${version} ${mode} listening at ${origin}`));
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, host, () => {
+      server.off('error', reject);
+      resolve();
+    });
+  }).catch(error => {
+    store?.close();
+    throw error;
+  });
+  log.emit('service.started', { mode, threshold: log.level });
   return server;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await start();
+  try {
+    const server = await start();
+    function stop() {
+      server.close();
+      const deadline = setTimeout(() => server.closeAllConnections(), 5_000).unref();
+      server.once('close', () => clearTimeout(deadline));
+    }
+    process.once('SIGTERM', stop);
+    process.once('SIGINT', stop);
+  } catch {
+    // Startup logged a finite reason. Raw provider errors may contain credentials.
+    process.exitCode = 1;
+  }
 }

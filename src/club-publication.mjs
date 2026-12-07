@@ -11,7 +11,7 @@ function grantDenied(error) {
     || error instanceof TokenInvalidError || error instanceof TokenRevokedError || error instanceof TokenRefreshError;
 }
 
-export function createClubPublication({ store, hosting, rehearsal, draftTtl }) {
+export function createClubPublication({ store, hosting, rehearsal, draftTtl, log }) {
   function lookup(path, action) {
     if (path === pilotClubPath) return { kind: 'pilot' };
     if (!hosting || !path) return undefined;
@@ -39,9 +39,14 @@ export function createClubPublication({ store, hosting, rehearsal, draftTtl }) {
   }
 
   async function publish({ path, title: input, viewer, accountId, isCurrent, space }) {
+    function completed(outcome) {
+      const rejected = outcome === 'invalid-title' || outcome === 'unauthorized';
+      log?.emit('club.publish', { outcome: rejected ? 'rejected' : outcome });
+      return outcome === 'replayed' || outcome === 'published' ? 'ready' : outcome;
+    }
     const title = input?.trim();
-    if (!title || title.length > 80) return 'invalid-title';
-    const resume = club => club.title === title ? 'ready' : 'conflict';
+    if (!title || title.length > 80) return completed('invalid-title');
+    const resume = club => club.title === title ? 'replayed' : 'conflict';
 
     const initial = store.transaction(() => {
       if (!isCurrent()) return 'expired';
@@ -49,9 +54,10 @@ export function createClubPublication({ store, hosting, rehearsal, draftTtl }) {
       if (!viewer || target?.club?.authority !== viewer) return 'unauthorized';
       if (target.kind === 'ready') return resume(target.club);
       if (draft(path, accountId)?.renew) return 'unauthorized';
-      store.insert(hostedClubs, path, { ...target.club, title, status: 'pending' });
+      return store.insert(hostedClubs, path, { ...target.club, title, status: 'pending' }) ? 'reserved' : 'pending';
     });
-    if (initial) return initial;
+    if (initial === 'reserved') log?.emit('club.publish', { outcome: 'reserved' });
+    else if (initial !== 'pending') return completed(initial);
 
     // The PDS can commit before its response is lost. Retrying create verifies the same Space.
     let verified = false;
@@ -61,7 +67,7 @@ export function createClubPublication({ store, hosting, rehearsal, draftTtl }) {
       verified = true;
     } catch (error) { denied = grantDenied(error); }
 
-    return store.transaction(() => {
+    const result = store.transaction(() => {
       if (!isCurrent()) return 'expired';
       const current = store.get(hostedClubs, path);
       if (current?.authority !== viewer) return 'conflict';
@@ -74,8 +80,9 @@ export function createClubPublication({ store, hosting, rehearsal, draftTtl }) {
       }
       if (!store.setIfStatus(hostedClubs, path, 'pending', { ...current, title, status: 'ready' })) return 'conflict';
       if (accountId) store.delete(setupDrafts, `${accountId}:${path}`);
-      return 'ready';
+      return 'published';
     });
+    return completed(result);
   }
 
   return { lookup, draft, hostGrantRenewed, publish };
