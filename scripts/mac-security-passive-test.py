@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -65,11 +66,11 @@ class NightlyTests(unittest.TestCase):
         self.assertEqual(nightly.read_status()['lastAttempt']['reason'], 'auction-lock')
         lock.rmdir()
 
-        def fail(data):
+        def fail(data, owner):
             nightly.record(data, state='incomplete', reason='docker-unavailable')
             return 1
 
-        def complete(data):
+        def complete(data, owner):
             nightly.record(data, **report())
             return 0
 
@@ -82,6 +83,47 @@ class NightlyTests(unittest.TestCase):
             self.assertEqual(nightly.tick(), 0)
             self.assertEqual(worker.call_count, 1)
         self.assertEqual(nightly.read_status()['lastRequest'], 'first')
+
+    def test_interrupted_owner_relinquishes_only_tv_club_lock(self):
+        child = os.fork()
+        if child == 0:
+            with nightly.auction_lock() as acquired:
+                os._exit(0 if acquired else 1)  # skip the owner's finally block
+        self.assertEqual(os.waitpid(child, 0)[1], 0)
+        lock = nightly.AUCTION / 'lock'
+        abandoned = lock.readlink()
+        # A reboot can reassign the old PID to a live, unrelated process.
+        (abandoned / 'pid').write_text(str(os.getpid()))
+        with nightly.auction_lock() as acquired:
+            self.assertFalse(acquired)  # give any auction takeover this tick
+        self.assertFalse(lock.is_symlink())
+        self.assertFalse(abandoned.exists())
+        with nightly.auction_lock() as acquired:
+            self.assertTrue(acquired)
+
+        external = self.root / 'pid-elsewhere'
+        external.mkdir()
+        (external / 'pid').write_text('99999999')
+        lock.symlink_to(external)
+        with nightly.auction_lock() as acquired:
+            self.assertFalse(acquired)
+        self.assertEqual(lock.readlink(), external)
+
+    def test_workload_inherits_kernel_lock_and_publishes_its_own_pid(self):
+        with nightly.auction_lock() as owner:
+            pid_file = nightly.AUCTION / 'lock/pid'
+            check = (
+                'import fcntl, os, pathlib, sys, time\n'
+                'pid = pathlib.Path(sys.argv[1])\n'
+                'for _ in range(100):\n'
+                '    if int(pid.read_text()) == os.getpid(): break\n'
+                '    time.sleep(0.01)\n'
+                'else: sys.exit(1)\n'
+                'fcntl.flock(int(sys.argv[2]), fcntl.LOCK_EX | fcntl.LOCK_NB)\n'
+            )
+            self.assertTrue(nightly.command([sys.executable, '-Ic', check, str(pid_file), str(owner.fileno())],
+                                           owner=owner))
+            self.assertEqual(int(pid_file.read_text()), os.getpid())
 
     def test_safe_aggregate_and_missing_coverage(self):
         path = self.root / 'summary.json'
@@ -128,7 +170,7 @@ class NightlyTests(unittest.TestCase):
                 self.assertEqual(nightly.tick(), 0)
             return True
 
-        def complete(data):
+        def complete(data, owner):
             nightly.record(data, **report())
             return 0
 

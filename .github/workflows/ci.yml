@@ -15,7 +15,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
+      - run: |
+          npm test
+          python3 -IB scripts/mac-security-passive-test.py
   tv-club-browser:
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

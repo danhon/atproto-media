@@ -30,6 +30,10 @@ JOURNEYS = {'signedOut', 'invited', 'revoked'}
 INCOMPLETE_REASONS = {
     'image-build', 'scanner-start', 'fixture-start', 'observer-ready', 'signed-out',
     'invited', 'revoked', 'journey', 'passive-drain', 'passive-control', 'report',
+    'fixture-process', 'fixture-import', 'fixture-module-missing', 'fixture-native-library',
+    'fixture-data-missing', 'fixture-permissions', 'fixture-initialize', 'fixture-oom',
+    'observer-connect', 'observer-version', 'observer-mode', 'browser-start', 'browser-libraries',
+    'scanner-exit', 'scanner-oom',
 }
 LIMIT_SECONDS = 3600
 
@@ -101,31 +105,78 @@ def show_status():
     return int(bool(stale) or data['lastAttempt']['state'] == 'incomplete')
 
 
+def release_abandoned_link(lock):
+    """Called while the TV Club tick mutex excludes other TV Club acquisitions."""
+    try:
+        target = Path(os.readlink(lock))
+    except OSError:
+        return  # The auction owns a real directory.
+    if target.parent != STATE or not re.fullmatch(r'pid-[a-z0-9_]+', target.name):
+        return
+    try:
+        owner = (target / 'owner').open('rb')
+    except FileNotFoundError:
+        # The original runner published only its PID and held no flock.
+        try:
+            pid = int((target / 'pid').read_text())
+            if pid <= 0:
+                return
+            os.kill(pid, 0)
+            return
+        except (FileNotFoundError, ProcessLookupError):
+            pass
+        except (PermissionError, ValueError):
+            return
+    else:
+        with owner:
+            try:
+                fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return
+    # unlink cannot remove the auction's directory if it claimed the path
+    # meanwhile. Let any stale-PID cleanup already in progress finish before
+    # publishing a new link at the next scheduled retry.
+    try:
+        lock.unlink()
+    except (FileNotFoundError, IsADirectoryError, PermissionError):
+        pass
+    if target.is_dir():
+        shutil.rmtree(target)
+
+
 @contextmanager
 def auction_lock():
     # Publish a PID and the lock together. ss-auction treats a lock with no PID
-    # as abandoned. Leave existing locks (even a dead holder) to their owner.
+    # as abandoned. The private flock also identifies our owner across reboots.
     AUCTION.mkdir(parents=True, exist_ok=True)
     lock = AUCTION / 'lock'
-    with tempfile.TemporaryDirectory(prefix='pid-', dir=STATE) as directory:
+    with tempfile.TemporaryDirectory(prefix='pid-', dir=STATE) as directory, (Path(directory) / 'owner').open('xb') as owner:
+        fcntl.flock(owner, fcntl.LOCK_EX)
         (Path(directory) / 'pid').write_text(str(os.getpid()) + '\n')
         try:
             lock.symlink_to(directory)
         except FileExistsError:
+            release_abandoned_link(lock)
             yield False
             return
         try:
-            yield True
+            yield owner
         finally:
             if lock.is_symlink() and os.readlink(lock) == directory:
                 lock.unlink()
 
 
-def command(args, cwd=None, timeout=180):
+def command(args, cwd=None, timeout=180, owner=None):
     # Aggregate output is read from the fixture's file. Discard process output,
     # including Git errors, Docker diagnostics, request paths and browser traces.
     with subprocess.Popen(args, cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                          stdin=subprocess.DEVNULL, start_new_session=True) as process:
+                          stdin=subprocess.DEVNULL, start_new_session=True,
+                          pass_fds=(owner.fileno(),) if owner else ()) as process:
+        # If launchd kills the scheduler, a surviving fixture still owns both
+        # the kernel lock and the PID the auction checks. A reboot clears both.
+        if owner:
+            pid_file = Path(owner.name).with_name('pid')
+            replace(pid_file, f'{process.pid}\n'.encode())
         try:
             return process.wait(timeout=timeout) == 0
         except subprocess.TimeoutExpired:
@@ -135,9 +186,12 @@ def command(args, cwd=None, timeout=180):
             except subprocess.TimeoutExpired:
                 os.killpg(process.pid, signal.SIGKILL)
             return False
+        finally:
+            if owner:
+                replace(pid_file, f'{os.getpid()}\n'.encode())
 
 
-def fixture(data):
+def fixture(data, owner=None):
     if not command(['docker', 'info'], timeout=20):
         record(data, state='incomplete', reason='docker-unavailable')
         return 1
@@ -153,7 +207,7 @@ def fixture(data):
             return 1
         revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip()
         path = Path(directory) / 'summary.json'
-        success = command(['/bin/bash', 'scripts/security-passive.sh', str(path)], repo, LIMIT_SECONDS)
+        success = command(['/bin/bash', 'scripts/security-passive.sh', str(path)], repo, LIMIT_SECONDS, owner)
         try:
             report = aggregate(path, revision)
         except (OSError, ValueError, KeyError, TypeError):
@@ -201,8 +255,8 @@ def tick():
             if local - datetime.fromisoformat(grace) < timedelta(minutes=45):
                 record(data, state='skipped', reason='auction-wake-grace')
                 return 0
-        with auction_lock() as acquired:
-            if not acquired:
+        with auction_lock() as owner:
+            if not owner:
                 record(data, state='skipped', reason='auction-lock')
                 return 0
             # Remove private remnants from interruptions only after obtaining
@@ -210,7 +264,7 @@ def tick():
             for old in STATE.glob('run-*'):
                 shutil.rmtree(old)
             try:
-                result = fixture(data)
+                result = fixture(data, owner)
                 if result == 0 and requested:
                     request.unlink()
                 return result

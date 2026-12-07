@@ -1,6 +1,6 @@
 # TV Club security checks
 
-The source check answers whether the JavaScript or its locked dependencies have known findings. The browser check exercises what a signed-out visitor, an invited member, and a revoked member can actually see. The release inventory identifies which packages shipped in a particular revision.
+The source check answers whether the JavaScript or its locked dependencies have known findings. The browser check exercises what a signed-out visitor, an invited member, and a revoked member can actually see. The CycloneDX inventory describes the full lockfile for a release revision, including development dependencies and optional packages for other platforms. Check the production image before concluding that a listed package shipped.
 
 ## GitHub
 
@@ -10,7 +10,7 @@ Open **Actions → TV Club security**. Each run records the full Git revision it
 | --- | --- |
 | Pull request targeting the pilot or push to the pilot | JavaScript CodeQL analysis and npm advisories for the locked dependency tree |
 | Daily at 09:41 UTC | Fresh npm advisory results even when the lockfile is unchanged |
-| Version tag | npm advisory check and downloadable CycloneDX inventory identified by commit |
+| Version tag | npm advisory check and downloadable full-lockfile CycloneDX inventory identified by commit |
 | **Run workflow** on `main` | Source, dependency, and inventory checks for the current pilot. Select the passive fixture option to rehearse the Mac workload on a GitHub-hosted runner. |
 
 For a manual rehearsal from a checkout, run:

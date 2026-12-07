@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 const zap = 'http://127.0.0.1:8080';
 const controlPath = '/fixture-passive-control';
 const stages = { signedOut: 'signed-out', invited: 'invited', revoked: 'revoked' };
-const stage = name => writeFile('/tmp/passive-stage', name, { mode: 0o600 });
+export const markPassiveStage = name => writeFile('/tmp/passive-stage', name, { mode: 0o600 });
 const severities = ['Informational', 'Low', 'Medium', 'High'];
 
 async function view(component, name, params = {}) {
@@ -23,10 +23,11 @@ async function view(component, name, params = {}) {
   return value;
 }
 
-async function allRows(component, name, baseurl) {
+export async function allRows(component, name, baseurl, readPage = view) {
   const rows = [];
-  for (let start = 0; start < 5_000; start += 32) {
-    const page = await view(component, name, { baseurl, start, count: 32 });
+  // The pinned ZAP APIs number records starting at one.
+  for (let start = 1; start < 5_000; start += 32) {
+    const page = await readPage(component, name, { baseurl, start, count: 32 });
     assert.ok(Array.isArray(page) && page.length <= 32);
     rows.push(...page);
     if (page.length < 32) return rows;
@@ -72,10 +73,31 @@ export function matchDocuments(messages, response, afterId) {
   });
 }
 
+export async function witnessNavigation(expectedUrl, navigate, readMessages, retryDelay = () => delay(200)) {
+  const before = await readMessages();
+  const afterId = Math.max(0, ...before.map(row => Number(row.id)));
+  const document = await navigate();
+  const url = new URL(document.url());
+  url.hash = '';
+  assert.equal(url.href, expectedUrl);
+  const response = { url: url.href, status: document.status(), body: await document.text() };
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const matches = matchDocuments(await readMessages(), response, afterId);
+    if (matches.length) return matches.length;
+    await retryDelay();
+  }
+  throw new Error('Browser document missing from passive observer history');
+}
+
 export function summarize(journeys, alerts, origin) {
   let controlObserved = false;
   const rules = new Map();
+  const seenAlerts = new Set();
   for (const alert of alerts) {
+    const alertId = String(alert.id);
+    assert.match(alertId, /^\d+$/);
+    if (seenAlerts.has(alertId)) continue;
+    seenAlerts.add(alertId);
     const url = new URL(alert.url);
     assert.equal(url.origin, origin, 'Unexpected alert origin');
     const id = String(alert.pluginId);
@@ -100,57 +122,46 @@ export async function startPassiveObserver(t, origin) {
   assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
   const revision = process.env.FIXTURE_REVISION;
   assert.match(revision, /^[0-9a-f]{40}$/);
-  await stage('observer-ready');
-  let scannerVersion;
-  for (let attempt = 0; attempt < 90; attempt++) {
+  await markPassiveStage('observer-connect');
+  let versionResponse;
+  for (let attempt = 0; attempt < 120; attempt++) {
     try {
-      scannerVersion = await view('core', 'version');
+      versionResponse = await fetch(new URL('/JSON/core/view/version/', zap), {
+        headers: { 'X-ZAP-API-Key': process.env.ZAP_API_KEY },
+        signal: AbortSignal.timeout(5_000),
+      });
       break;
     } catch {
       await delay(500);
     }
   }
-  assert.equal(scannerVersion, '2.17.0', 'Pinned observer failed to start');
-  const setMode = await fetch(new URL('/JSON/core/action/setMode/', zap), {
-    method: 'POST',
-    headers: { 'X-ZAP-API-Key': process.env.ZAP_API_KEY },
-    body: new URLSearchParams({ mode: 'safe' }),
-    signal: AbortSignal.timeout(5_000),
-  });
-  assert.equal(setMode.status, 200);
+  assert.ok(versionResponse, 'Observer did not accept a loopback connection');
+  await markPassiveStage('observer-version');
+  assert.equal(versionResponse.status, 200);
+  const { version: scannerVersion } = await versionResponse.json();
+  assert.equal(scannerVersion, '2.17.0', 'Unexpected observer version');
+  await markPassiveStage('observer-mode');
   assert.equal(await view('core', 'mode'), 'safe');
   const journeys = { signedOut: 0, invited: 0, revoked: 0 };
   let result = { state: 'incomplete', rules: [] };
   // Keep partial counts even when an assertion interrupts the browser journey.
   t.after(() => writeFile('/tmp/passive-summary.json', JSON.stringify({ revision, scannerVersion, journeys, ...result }),
     { mode: 0o600 }));
-  let afterId = 0;
-  await stage('journey');
+  await markPassiveStage('journey');
   return {
     launchOptions: await fixtureOnlyProxy(t, origin),
-    async witness(name, document) {
-      await stage(stages[name]);
-      const url = new URL(document.url());
-      url.hash = '';
-      assert.equal(url.origin, origin);
-      const response = { url: url.href, status: document.status(), body: await document.text() };
-      // ZAP may still be committing this message when Chromium finishes displaying it.
-      for (let attempt = 0; attempt < 10; attempt++) {
-        const rows = await allRows('core', 'messages', origin + url.pathname);
-        const matches = matchDocuments(rows, response, afterId);
-        if (matches.length) {
-          journeys[name] = matches.length;
-          afterId = Math.max(...matches.map(row => Number(row.id)));
-          await stage('journey');
-          return;
-        }
-        await delay(200);
-      }
-      throw new Error('Browser document missing from passive observer history');
+    async witness(name, expectedUrl, navigate) {
+      await markPassiveStage(stages[name]);
+      const target = new URL(expectedUrl);
+      target.hash = '';
+      assert.equal(target.origin, origin);
+      const readMessages = () => allRows('core', 'messages', origin + target.pathname);
+      journeys[name] = await witnessNavigation(target.href, navigate, readMessages);
+      await markPassiveStage('journey');
     },
     async finish() {
       // The caller has closed Chromium. Allow an in-flight worker to finish dequeuing.
-      await stage('passive-drain');
+      await markPassiveStage('passive-drain');
       let idleSamples = 0;
       for (let i = 0; i < 120 && idleSamples < 2; i++) {
         await delay(500);
@@ -162,10 +173,10 @@ export async function startPassiveObserver(t, origin) {
       assert.equal(idleSamples, 2, 'Passive inspection timed out');
       const sites = await view('core', 'sites');
       assert.deepEqual(sites, [origin], 'Proxy observed unexpected traffic');
-      await stage('passive-control');
+      await markPassiveStage('passive-control');
       result = summarize(journeys, await allRows('alert', 'alerts', origin), origin);
       assert.notEqual(result.state, 'incomplete', 'Missing journey or passive control');
-      await stage('report');
+      await markPassiveStage('report');
     },
   };
 }

@@ -4,4 +4,4 @@ COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 ENV TV_CLUB_PASSIVE_FIXTURE=1
 USER pwuser
-CMD ["node", "--test", "--test-name-pattern=^the TV Club worker", "scripts/verify-tv-club-browser.mjs"]
+CMD ["node", "--test", "--test-name-pattern=^the TV Club worker", "scripts/security/passive-bootstrap.mjs"]
