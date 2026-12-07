@@ -27,7 +27,7 @@ const registry = {
   'logging.file_resumed': ['INFO', 'Structured log delivery resumed', { count }],
   'logging.console_failed': ['ERROR', 'Console log delivery failed', {}],
   'logging.suppressed': ['INFO', 'Repeated or excess records suppressed', { count }],
-  'logging.errors_suppressed': ['ERROR', 'Repeated server errors suppressed', { count }],
+  'logging.errors_suppressed': ['ERROR', 'Repeated errors suppressed', { kind: outcomes('response service'), count }],
 };
 
 function severity(event, base, fields) {
@@ -46,6 +46,7 @@ export function createAppLog({ level, file, build = 'dev', stdout = process.stdo
   let debugRecords = 0;
   let suppressed = 0;
   let repeatedErrors = 0;
+  let repeatedServiceFailures = 0;
   let closed = false;
   let consoleFailed = false;
 
@@ -85,8 +86,12 @@ export function createAppLog({ level, file, build = 'dev', stdout = process.stdo
   }
   function summary(date) {
     if (repeatedErrors) {
-      write(record('logging.errors_suppressed', { count: repeatedErrors }, 'ERROR', date));
+      write(record('logging.errors_suppressed', { kind: 'response', count: repeatedErrors }, 'ERROR', date));
       repeatedErrors = 0;
+    }
+    if (repeatedServiceFailures) {
+      write(record('logging.errors_suppressed', { kind: 'service', count: repeatedServiceFailures }, 'ERROR', date));
+      repeatedServiceFailures = 0;
     }
     if (!suppressed) return;
     const total = suppressed;
@@ -118,7 +123,7 @@ export function createAppLog({ level, file, build = 'dev', stdout = process.stdo
       const key = [event, data.route, data.status, data.reason].join(':');
       if (errors.has(key)) {
         if (event === 'http.completed') repeatedErrors++;
-        else suppressed++;
+        else repeatedServiceFailures++;
         return;
       }
       errors.add(key);

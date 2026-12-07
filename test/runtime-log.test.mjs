@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { OAuthCallbackError } from '@atproto/oauth-client-node';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { request } from 'node:http';
@@ -318,23 +319,29 @@ test('a validated watch consent decline and preflight lookup errors retain their
   const did = 'did:plc:' + 'a'.repeat(24);
   const id = 'a'.repeat(64);
   const csrf = 'b'.repeat(64);
+  let stateStorageFailed = false;
   const site = await fixture(t, { catalogDid: did, pilotTester: { did }, pilotKem: async () => ({ hasKem: true }),
-    watchCheck: { matchesBrowserState: async () => true, client: { callback: async () => { throw new Error('callback refused'); } } },
+    watchCheck: { matchesBrowserState: async () => true, client: { callback: async params => {
+      if (stateStorageFailed) throw new Error('Could not consume callback state');
+      throw new OAuthCallbackError(params, undefined, id);
+    } } },
     at: { watchSupport: personalWatch, client: { restore: async () => { throw new Error('session unavailable'); } } },
   });
   site.store.set('watch-check-browser', id, { id, csrf });
   site.store.set('browser', id, { id, csrf, viewer: { did } });
-  const decline = await fetch(site.address + '/watch-check/oauth/callback?state=private-state&error=access_denied',
+  const callback = () => fetch(site.address + '/watch-check/oauth/callback?state=private-state&error=access_denied',
     { redirect: 'manual', headers: { cookie: 'media_watch_check=' + id } });
+  const decline = await callback();
   assert.equal(decline.status, 303);
   assert.equal(decline.headers.get('location'), '/watch-check');
+  stateStorageFailed = true;
+  assert.equal((await callback()).status, 502);
   const watch = await fetch(site.address + '/episode/watch', { method: 'POST', redirect: 'manual',
     headers: { origin: site.origin, cookie: 'media_pilot=' + id }, body: new URLSearchParams({ _csrf: csrf, watched: 'true' }),
   });
   assert.equal(watch.status, 303);
   const rows = await site.capture([did, id, csrf, 'private-state']);
-  assert.equal(rows.find(row => row.flow === 'watch').outcome, 'declined');
-  assert.ok(rows.every(row => row.level !== 'ERROR'));
+  assert.deepEqual(rows.filter(row => row.flow === 'watch').map(row => row.outcome), ['declined', 'unavailable']);
   assert.equal(rows.find(row => row.operation === 'watch').outcome, 'unavailable');
 });
 
@@ -351,7 +358,11 @@ test('a removed directory entry resubmits with its original notice and a known o
   store.set('mentions:fictional', post.uri, { ...post, status: 'removed' });
   assert.equal(await directory.submit(media, post.url), 'mention-added');
   assert.equal(store.get('mentions:fictional', post.uri).status, 'removed');
-  assert.deepEqual(records.map(record => record.outcome), ['saved', 'known']);
+  store.set('mentions:fictional', post.uri, { ...post, status: 'pending' }, Date.now() - 1000);
+  assert.equal(store.list('mentions:fictional', 30, 'pending').length, 0);
+  assert.equal(await directory.submit(media, post.url), 'mention-added');
+  assert.equal(store.list('mentions:fictional', 30, 'pending').length, 1);
+  assert.deepEqual(records.map(record => record.outcome), ['saved', 'known', 'saved']);
 });
 
 test('Space setup distinguishes an existing Space, a newly created Space, and a competing creation', async () => {
@@ -372,4 +383,24 @@ test('Space setup distinguishes an existing Space, a newly created Space, and a 
     assert.equal(await service.create(authority), scenario === 'created' ? 'created' : 'verified');
     assert.equal(mutations, scenario === 'existing' ? 0 : 1);
   }
+});
+
+test('a PDS throttle raises a reaction warning while a validation refusal remains expected', async t => {
+  const did = 'did:plc:' + 'd'.repeat(24);
+  const id = 'e'.repeat(64);
+  const csrf = 'f'.repeat(64);
+  let status = 429;
+  const site = await fixture(t, { catalogDid: did, at: { client: {
+    restore: async () => ({ fetchHandler: async () => Response.json({ error: 'private-sentinel' }, { status }) }),
+  } } });
+  site.store.set('browser', id, { id, csrf, viewer: { did } });
+  const post = () => fetch(site.address + '/episode/reply', { method: 'POST', redirect: 'manual',
+    headers: { origin: site.origin, cookie: 'media_pilot=' + id }, body: new URLSearchParams({ _csrf: csrf, text: 'test reaction' }),
+  });
+  assert.equal((await post()).status, 502);
+  status = 400;
+  assert.equal((await post()).status, 502);
+  const rows = await site.capture([id, did, csrf, 'private-sentinel']);
+  assert.deepEqual(rows.filter(row => row.operation === 'reaction').map(row => [row.level, row.outcome]),
+    [['WARNING', 'unavailable'], ['DEBUG', 'rejected']]);
 });

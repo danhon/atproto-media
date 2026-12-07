@@ -140,8 +140,10 @@ test('watch rechecks the policy after another client wins Space creation', async
     }
     assert.fail(`Unexpected request ${method}`);
   });
-  await assert.rejects(personalWatch.set(viewer, media, true, client), /Personal Space policy/);
+  const pending = [];
+  await assert.rejects(personalWatch.set(viewer, media, true, client, value => pending.push(value)), /Personal Space policy/);
   assert.deepEqual(methods, ['getSpace', 'createSpace', 'getSpace']);
+  assert.deepEqual(pending, [true, false]);
 });
 
 test('watch reads and clears reject a record with the wrong identity or payload', async () => {

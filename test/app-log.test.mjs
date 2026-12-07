@@ -90,9 +90,9 @@ test('repeated responses count once and quiet probes still record a recovery', a
   visit(200);
   observer.close();
   await log.close();
-  assert.deepEqual((await rows()).map(r => [r.event, r.status ?? r.count]), [
-    ['service.failed', undefined], ['http.completed', 503], ['http.recovered', 200],
-    ['logging.errors_suppressed', 9], ['logging.suppressed', 9],
+  assert.deepEqual((await rows()).map(r => [r.event, r.kind ?? null, r.status ?? r.count]), [
+    ['service.failed', null, undefined], ['http.completed', null, 503], ['http.recovered', null, 200],
+    ['logging.errors_suppressed', 'response', 9], ['logging.errors_suppressed', 'service', 9],
   ]);
 });
 

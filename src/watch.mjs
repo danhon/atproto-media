@@ -58,7 +58,7 @@ async function confirmOrInitializeWatchSpace(watch, watched, onWrite) {
   } catch (err) {
     if (!watched || !(err instanceof WatchSpaceUnconfirmedError)) throw err;
     try {
-      onWrite?.();
+      onWrite?.(true);
       const created = await SpaceClient.createSpace(watch.agent, watchSpace, {
         policy: personalspace.policy.$build({}),
       }, { signal: watch.signal });
@@ -66,6 +66,7 @@ async function confirmOrInitializeWatchSpace(watch, watched, onWrite) {
     } catch (creationError) {
       if (!hasProviderError(creationError, 'SpaceAlreadyExists')) throw creationError;
     }
+    onWrite?.(false);
     await confirmWatchSpace(watch);
   }
 }
@@ -96,17 +97,18 @@ export const personalWatch = {
     const { space, rkey, recordUri, episode, signal } = watch;
     if (!watched) {
       await readWatchRecord(watch);
-      onWrite?.();
+      onWrite?.(true);
       await space.delete(WATCH_COLLECTION, { rkey, signal });
       return;
     }
     const record = watchRecord.build({ episode, watchedAt: new Date().toISOString() });
     try {
-      onWrite?.();
+      onWrite?.(true);
       const created = await space.create(record, { rkey, signal });
       if (created.uri !== recordUri) throw new Error('Watch history record address did not match the request');
     } catch (err) {
       if (!hasProviderError(err, 'RecordAlreadyExists')) throw err;
+      onWrite?.(false);
       await confirmWatchSpace(watch);
       if (!await readWatchRecord(watch)) throw new Error('Watch history changed while marking the episode');
     }

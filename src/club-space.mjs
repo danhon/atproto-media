@@ -253,6 +253,7 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
         } catch (createError) {
           if (!(createError instanceof XrpcResponseError) || createError.error !== 'SpaceAlreadyExists') throw createError;
         }
+        onWrite?.(false);
         await verifyPolicy(host.manager, host.signal);
         return created ? 'created' : 'verified';
       }

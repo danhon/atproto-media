@@ -1,3 +1,4 @@
+import { OAuthCallbackError } from '@atproto/oauth-client-node';
 import { createAppLog } from './app-log.mjs';
 import { createRequestObserver, routeFamily } from './runtime-log.mjs';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -342,7 +343,8 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         let result;
         try { result = await watchCheck.client.callback(path.searchParams); }
         catch (error) {
-          if (path.searchParams.get('error') === 'access_denied') {
+          if (error instanceof OAuthCallbackError && error.state === browser.id && error.params === path.searchParams
+            && error.params.get('error') === 'access_denied') {
             oauthResult('watch', 'callback', 'declined');
             return redirect(res, '/watch-check');
           }
@@ -793,7 +795,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     }
     let replyThread;
     let attempted = false;
-    const onWrite = () => { attempted = true; };
+    const onWrite = (pending = true) => { attempted = pending; };
     try {
       if (action === 'post') {
         const text = form.get('text');
@@ -1230,7 +1232,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
             repo: viewer.did, collection: REPLY_COLLECTION, rkey: key, record,
           }).catch(error => {
             const status = error instanceof PdsRequestError ? error.status : 0;
-            const outcome = status === 401 || status === 403 ? 'denied'
+            const outcome = status === 401 || status === 403 ? 'denied' : status === 429 ? 'unavailable'
               : status >= 400 && status < 500 && status !== 408 ? 'rejected' : 'unconfirmed';
             clubResult('reaction', outcome);
             throw error;
@@ -1279,10 +1281,10 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
             clubResult('watch', 'unavailable');
             return send(res, 503, 'Private Spaces are unavailable.');
           }
-          let attempted = false;
-          try { await at.watchSupport.set(viewer, media, watched, at.client, () => { attempted = true; }); }
+          let writePending = false;
+          try { await at.watchSupport.set(viewer, media, watched, at.client, pending => { writePending = pending; }); }
           catch (error) {
-            clubResult('watch', clubWriteFailure(error, attempted));
+            clubResult('watch', clubWriteFailure(error, writePending));
             return back('watch-unavailable');
           }
         } else store.set(watchedBy(viewer), id, { watched });

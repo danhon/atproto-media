@@ -20,6 +20,12 @@ export function openStore(path) {
   const write = db.prepare(`INSERT INTO kv VALUES (?, ?, ?, ?) ON CONFLICT(namespace, key)
     DO UPDATE SET value = excluded.value, expires = excluded.expires`);
   const insert = db.prepare('INSERT INTO kv VALUES (?, ?, ?, ?) ON CONFLICT(namespace, key) DO NOTHING');
+  // Expiration makes a row absent to readers. Reinsert it at the end of the queue
+  // while atomically retaining every live row, including a moderator's removal.
+  const insertLive = db.prepare(`INSERT OR REPLACE INTO kv(namespace,key,value,expires)
+    SELECT ?, ?, ?, ? WHERE NOT EXISTS (
+      SELECT 1 FROM kv WHERE namespace = ? AND key = ? AND (expires IS NULL OR expires > ?)
+    )`);
   const updateRevision = db.prepare(`UPDATE kv SET value = ? WHERE namespace = ? AND key = ? AND expires IS NULL
     AND COALESCE(json_extract(value, '$.revision'), '') = ?`);
   const updateStatus = db.prepare(`UPDATE kv SET value = ?, expires = NULL WHERE namespace = ? AND key = ?
@@ -42,7 +48,7 @@ export function openStore(path) {
     },
     insert(namespace, key, value, expires = null) {
       if (expires !== null) prune.run(Date.now());
-      return insert.run(namespace, key, JSON.stringify(value), expires).changes === 1;
+      return insertLive.run(namespace, key, JSON.stringify(value), expires, namespace, key, Date.now()).changes === 1;
     },
     setIfRevision(namespace, key, revision, value) {
       const encoded = JSON.stringify(value);
