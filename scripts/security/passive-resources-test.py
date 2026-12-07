@@ -29,6 +29,9 @@ class ResourcesTest(unittest.TestCase):
                 resources.run_locked('fixture.sh', 'result.json')
                 legacy.unlink()
                 resources.run_locked('fixture.sh', 'result.json')
+                legacy.write_text('d' * 32)
+                with self.assertRaisesRegex(RuntimeError, 'Conflicting local fixture owners'):
+                    resources.run_locked('fixture.sh', 'result.json')
 
     def test_owns_only_marked_browser_observer_and_fixture_tag(self):
         owner = 'b' * 32

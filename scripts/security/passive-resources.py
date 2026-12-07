@@ -81,6 +81,8 @@ def run_locked(script, summary):
             if existing and not re.fullmatch('[a-f0-9]{32}', existing):
                 raise RuntimeError('Invalid fixture lock identity')
             previous = owner_token(old, existing)
+            if existing and previous != existing:
+                raise RuntimeError('Conflicting local fixture owners; inspect their Docker resources before retrying')
             os.set_inheritable(old.fileno(), True)
         os.environ['TVCLUB_FIXTURE_OWNER'] = owner_token(lock, previous)
         os.set_inheritable(lock.fileno(), True)
