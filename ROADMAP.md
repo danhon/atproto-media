@@ -2,11 +2,11 @@
 
 Help fans find discussions about a TV show or episode and participate wherever they already post. Keep episode references, watch history, and published curation usable by independent apps. The active product scope is TV discussions and clubs.
 
-## Neuromancer launch
+## Neuromancer alpha launch
 
 **Launch target Wednesday, December 30, 2026. Deadline Friday, January 1, 2027.** Apple lists Friday, January 22 for the two-episode premiere. January 1 is three calendar weeks before it. Launch an installable TV Club web app where people can start their own Neuromancer club, invite members, and open spoiler-free pre-premiere discussions. An iPhone beta in TestFlight is a stretch goal with its own distribution schedule. Dates use Pacific time. [Launch tracker](https://github.com/danhon/atproto-media/issues/57) · [Launch milestone](https://github.com/danhon/atproto-media/milestone/5) · [Apple’s premiere announcement](https://www.apple.com/tv-pr/news/2026/07/apple-tvs-highly-anticipated-cyberpunk-series-neuromancer-hacks-into-san-diego-comic-con-with-first-ever-teaser/)
 
-Each host names their club, gets a shareable link, and controls invitations to its Space. The name is public at launch and appears on the club page and in link previews. Clubs can use the same public Neuromancer schedule and episode references. Each has its own membership, threads, and replies. Two hosts should be able to create clubs independently, and an invitation to one club grants access to that club alone.
+Each host names their club, gets a shareable link, and controls invitations to its Space. The name is public at launch and appears on the club page and in link previews. Clubs can use the same public Neuromancer schedule and episode references. Each has its own membership, threads, and replies. Two hosts should be able to create clubs independently, and an invitation to one club grants access to that club alone. [Alpha tester guide](public/docs/alpha.md) · [Native iPhone and TestFlight setup](https://github.com/danhon/atproto-media/milestone/6)
 
 ### Selected work for the December 11 milestone
 

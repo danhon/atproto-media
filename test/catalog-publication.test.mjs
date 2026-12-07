@@ -103,7 +103,7 @@ function publicationFixture() {
     if (method === 'com.atproto.repo.getRecord') {
       assert.equal(url.searchParams.get('repo'), did);
       const path = `${url.searchParams.get('collection')}/${url.searchParams.get('rkey')}`;
-      assert.ok(manifest.some(entry => pathOf(entry) === path));
+      assert.ok(manifest.some(entry => pathOf(entry) === path) || state.additionalPaths?.has(path));
       state.beforeRead?.(path);
       return records.has(path) ? Response.json(records.get(path)) : missingRecord();
     }
@@ -129,6 +129,23 @@ test('catalog publication dry run reports the intended public records without cr
   assert.equal(calls.filter(method => method === 'com.atproto.repo.getRecord').length, 42);
   assert.ok(!calls.some(method => /createSession|applyWrites/.test(method)));
   assert.equal(records.size, 0);
+});
+
+test('event publication verifies records using the selected catalog origin', async () => {
+  const eventCatalogOrigin = 'https://events.example';
+  const options = { catalogDid: did, publicOrigin, eventCatalogOrigin };
+  const events = buildBackfillRecords('episode-events', options);
+  const targets = new Set(events.flatMap(entry => entry.record.uris.map(link => link.uri)));
+  const episodes = [...catalog, ...buildBackfillRecords('doctor-who', options)]
+    .filter(entry => targets.has(`at://${did}/${pathOf(entry)}`));
+  const entries = [...events, ...episodes];
+  const { records, state, dryRun } = publicationFixture();
+  state.additionalPaths = new Set(entries.map(pathOf));
+  for (const entry of entries) records.set(pathOf(entry), responseRecord(entry));
+  const result = await dryRun({ scope: 'episode-events', eventCatalogOrigin });
+  assert.equal(result.missing, 0);
+  await assert.rejects(dryRun({ scope: 'episode-events' }), /disagrees with the manifest/);
+  await assert.rejects(dryRun({ scope: 'episode-events', eventCatalogOrigin: eventCatalogOrigin + '/path' }), /EVENT_CATALOG_ORIGIN/);
 });
 
 test('catalog publication creates only missing records in one swapped transaction, verifies them and is idempotent', async () => {

@@ -1,7 +1,11 @@
 import { TokenInvalidError, TokenRefreshError, TokenRevokedError } from '@atproto/oauth-client-node';
 import { pilotClubPath } from './club-address.mjs';
+import { clubForSpace, rehearsalClub } from './club-onboarding.mjs';
+import { clubSpaceRef } from './club-space.mjs';
+import { hasLegacyHostedClubOAuth } from './atproto.mjs';
 
 const hostedClubs = 'hosted-club';
+const registeredPaths = 'hosted-club-space-path';
 const setupDrafts = 'club-setup-drafts';
 const setupActions = new Set(['setup', 'login', 'logout', 'oauth-client-metadata.json', 'oauth/callback']);
 
@@ -11,14 +15,48 @@ function grantDenied(error) {
     || error instanceof TokenInvalidError || error instanceof TokenRevokedError || error instanceof TokenRefreshError;
 }
 
-export function createClubPublication({ store, hosting, rehearsal, draftTtl, log }) {
+function registerRehearsal(store, legacy, designated) {
+  const launch = clubForSpace(legacy.authority, legacy.key);
+  return store.transaction(() => {
+    const path = store.get(registeredPaths, launch.spaceUri);
+    if (path) return path === legacy.path ? legacy : launch;
+    const old = store.get(hostedClubs, legacy.path);
+    const usedLegacy = old?.authority === legacy.authority && old.key === legacy.key;
+    const keepLegacy = usedLegacy || (!store.get(hostedClubs, launch.path)
+      && (designated || hasLegacyHostedClubOAuth(store, legacy.key)));
+    const club = keepLegacy ? legacy : launch;
+    store.set(registeredPaths, launch.spaceUri, club.path);
+    return club;
+  });
+}
+
+export function createClubPublication({ store, hosting, rehearsal, hostDids = [], draftTtl, log }) {
+  const hosts = new Map();
+  if (hosting) {
+    for (const did of new Set([...(rehearsal ? [rehearsal.authority] : []), ...hostDids])) {
+      const legacy = did === rehearsal?.authority ? rehearsal : rehearsalClub({ did });
+      hosts.set(did, registerRehearsal(store, legacy, did === rehearsal?.authority));
+    }
+  }
+  const byPath = new Map([...hosts.values()].map(club => [club.path, club]));
+  const singleTester = hosts.size === 1 && hosts.has(rehearsal?.authority);
+
+  function start(viewer) {
+    if (!hosts.size) return { kind: 'disabled' };
+    if (!viewer && !singleTester) return { kind: 'sign-in' };
+    const club = hosts.get(singleTester ? rehearsal.authority : viewer);
+    return club ? { kind: 'setup', path: club.path + '/setup' } : { kind: 'not-enrolled' };
+  }
+
   function lookup(path, action) {
     if (path === pilotClubPath) return { kind: 'pilot' };
     if (!hosting || !path) return undefined;
     const club = store.get(hostedClubs, path);
     if (club?.status === 'ready') return { kind: 'ready', club };
-    if (rehearsal?.path === path && setupActions.has(action)) {
-      return { kind: 'setup', club: club ?? rehearsal };
+    const candidate = byPath.get(path);
+    if (candidate && setupActions.has(action)
+      && (!club || (club.authority === candidate.authority && club.key === candidate.key))) {
+      return { kind: 'setup', club: club ?? candidate };
     }
   }
 
@@ -52,6 +90,7 @@ export function createClubPublication({ store, hosting, rehearsal, draftTtl, log
       if (!isCurrent()) return 'expired';
       const target = lookup(path, 'setup');
       if (!viewer || target?.club?.authority !== viewer) return 'unauthorized';
+      if (clubSpaceRef(viewer, target.club.key).toString() !== space?.uri) return 'conflict';
       if (target.kind === 'ready') return resume(target.club);
       if (draft(path, accountId)?.renew) return 'unauthorized';
       return store.insert(hostedClubs, path, { ...target.club, title, status: 'pending' }) ? 'reserved' : 'pending';
@@ -70,7 +109,7 @@ export function createClubPublication({ store, hosting, rehearsal, draftTtl, log
     const result = store.transaction(() => {
       if (!isCurrent()) return 'expired';
       const current = store.get(hostedClubs, path);
-      if (current?.authority !== viewer) return 'conflict';
+      if (current?.authority !== viewer || clubSpaceRef(viewer, current.key).toString() !== space?.uri) return 'conflict';
       if (current.status === 'ready') return resume(current);
       if (current.status !== 'pending') return 'conflict';
       if (!verified) {
@@ -85,5 +124,5 @@ export function createClubPublication({ store, hosting, rehearsal, draftTtl, log
     return completed(result);
   }
 
-  return { lookup, draft, hostGrantRenewed, publish };
+  return { hasRehearsals: hosts.size > 0, start, lookup, draft, hostGrantRenewed, publish };
 }

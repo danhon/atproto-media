@@ -1,6 +1,6 @@
 import { renderActorPicker } from './actor-picker.mjs';
 import { escapeHtml as escape } from './share-metadata.mjs';
-import { hostedClubRoot } from './club-onboarding.mjs';
+import { clubStart, hostedClubRoot } from './club-onboarding.mjs';
 import { clubPath } from './episode-events.mjs';
 import { clubTopicAt } from './club-topics.mjs';
 import { clubPwaHead } from './club-pwa.mjs';
@@ -12,6 +12,7 @@ export function clubAccountReturn(input) {
   if (!url || url.origin !== base) return '/';
   const { pathname, search, hash } = url;
   const root = hostedClubRoot(pathname) ?? clubPath;
+  if (pathname === clubStart) return clubStart;
   if (pathname === '/' || pathname === root || pathname === root + '/setup' || pathname === root + '/manage' || clubTopicAt(pathname, root)) {
     return pathname + search + hash;
   }
@@ -31,7 +32,7 @@ ${installable ? clubPwaHead() : ''}
 </main></body></html>`;
 }
 
-export function renderClubAccount({ viewer, next, csrf, error, installable }) {
+export function renderClubAccount({ viewer, next, returnLink = next, csrf, error, installable }) {
   const title = viewer ? 'Your TV Club account' : 'Sign in to TV Club';
   const inputs = `<input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="next" value="${escape(next)}">`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -45,7 +46,7 @@ ${viewer ? '' : '<link rel="stylesheet" href="/actor-picker.css"><script src="/a
 <h1>${title}</h1>
 ${error ? `<p class="ui-notice ui-notice--error" role="alert">${escape(error)}</p>` : ''}
 ${viewer ? `<p>Signed in as <strong>${escape(viewer.handle ? '@' + viewer.handle : viewer.did)}</strong>.</p>
-<div class="ui-actions"><a href="${escape(next)}">${next === '/' ? 'Back to TV Club' : 'Return to your club'}</a>
+<div class="ui-actions"><a href="${escape(returnLink)}">${returnLink === '/' ? 'Back to TV Club' : 'Return to your club'}</a>
 <form method="post" action="/account/logout">${inputs}<button class="ui-button ui-button--quiet" type="submit">Sign out of TV Club</button></form></div>`
   : `<p>Use your Atmosphere account across TV Club. You can authorize individual clubs when you visit them.</p>
 <form class="club-form" method="post" action="/account/login">${inputs}

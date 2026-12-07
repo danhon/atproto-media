@@ -1,4 +1,4 @@
-import { clubEpisodeEvents, clubPath, neuromancerSource, neuromancerWatch } from './episode-events.mjs';
+import { clubEpisodeEvents, clubPath, neuromancerReleaseAtPilotPath, neuromancerSource, neuromancerWatch } from './episode-events.mjs';
 import { renderActorPicker } from './actor-picker.mjs';
 import { clubEpisodeTopics as pilotEpisodes, clubTopic, isEpisodeTopic, prePremiereTopics as pilotPrePremiereTopics } from './club-topics.mjs';
 import { clubCover } from './club-appearance.mjs';
@@ -84,19 +84,20 @@ ${installable ? clubPwaHead() : ''}
 </main></body></html>`;
 }
 
-export function clubCalendar(origin, catalogDid, uidOrigin = origin, root = clubPath) {
-  const host = new URL(uidOrigin).host;
+export function clubCalendar(origin, catalogDid) {
+  const host = new URL(origin).host;
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Media Discussions//Neuromancer TV Club//EN',
     'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Neuromancer TV Club'];
   const events = new Map(clubEpisodeEvents({ origin, catalogDid }).map(event => [event.episodePage, event]));
-  for (const [index, episode] of pilotEpisodes.entries()) {
+  for (const episode of pilotEpisodes) {
     if (!episode.date) continue;
     // Keep the original release UIDs. Episode 2 is the new entry split from the premiere.
-    const release = episode.number === 2 ? 'episode-2' : `release-${Math.max(1, index)}`;
-    const episodePage = origin + root + episode.path.slice(clubPath.length);
-    const eventUri = events.get(origin + episode.path)?.uri;
-    lines.push('BEGIN:VEVENT', `UID:neuromancer-${release}@${host}`, 'DTSTAMP:20261205T010806Z',
-      `SEQUENCE:${episode.number === 1 ? 1 : 0}`, `DTSTART;VALUE=DATE:${episode.date.replaceAll('-', '')}`,
+    const { slot, sharePath } = neuromancerReleaseAtPilotPath(episode.path);
+    const release = slot === 2 ? 'episode-2' : `release-${Math.max(1, slot - 1)}`;
+    const episodePage = new URL(sharePath, origin).href;
+    const eventUri = events.get(episodePage)?.uri;
+    lines.push('BEGIN:VEVENT', `UID:neuromancer-${release}@${host}`, 'DTSTAMP:20261207T080000Z',
+      `SEQUENCE:${slot === 1 ? 2 : 1}`, `DTSTART;VALUE=DATE:${episode.date.replaceAll('-', '')}`,
       `SUMMARY:Neuromancer - ${episode.label}`, `URL:${episodePage}`, 'TRANSP:TRANSPARENT',
       ...(eventUri ? [`X-ATPROTO-URI:${eventUri}`] : []), 'END:VEVENT');
   }

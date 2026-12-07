@@ -154,8 +154,8 @@ async function clubRedirect(origin, path, destinationOrigin = origin) {
   const location = response.headers.get('location');
   requireCheck(getRedirects.has(response.status) && location, `Expected a club redirect at ${path}`);
   const dest = new URL(location, origin + path);
-  requireCheck(dest.href === destinationOrigin + dest.pathname, `Unexpected club destination from ${path}`);
-  return dest.pathname;
+  requireCheck(dest.href === destinationOrigin + dest.pathname + dest.search, `Unexpected club destination from ${path}`);
+  return dest.pathname + dest.search;
 }
 
 async function pageDocument(html, url) {
@@ -174,8 +174,28 @@ async function checkLanding(origin, root) {
   return doc;
 }
 
-export async function checkClub(mediaOrigin, origin, root, expectedState) {
+function checkLoginForm(doc, loginUrl, returnPath) {
+  const login = [...doc.forms].find(form => form.action === loginUrl && !form.closest('[hidden], [inert]'));
+  requireCheck(login, 'Signed-out setup lacks its club sign-in form');
+  const fields = new doc.defaultView.FormData(login);
+  const canSubmit = [...login.elements].some(control => control.type === 'submit' && !control.matches(':disabled')
+    && !control.closest('[hidden], [inert]')
+    && (control.getAttribute('formenctype') ?? login.enctype).toLowerCase() === 'application/x-www-form-urlencoded'
+    && (control.getAttribute('formmethod') ?? login.method).toLowerCase() === 'post'
+    && new URL(control.getAttribute('formaction') ?? login.action, doc.baseURI).href === loginUrl);
+  requireCheck(/^[a-f0-9]{64}$/.test(fields.get('_csrf') ?? '') && canSubmit, 'Signed-out setup lacks its sign-in controls');
+  if (returnPath) {
+    requireCheck(fields.get('next') === returnPath, 'Account form lost its club creation return link');
+    const handle = login.elements.namedItem('handle');
+    requireCheck(handle instanceof doc.defaultView.HTMLInputElement && handle.name === 'handle'
+      && ['text', 'search'].includes(handle.type) && !handle.readOnly && !handle.matches(':disabled')
+      && !handle.closest('[hidden], [inert]'), 'Account sign-in form lacks an editable Atmosphere account field');
+  }
+}
+
+export async function checkClub(mediaOrigin, origin, root, expectedState, expectedStart) {
   requireCheck(expectedState === undefined || ['published', 'pending'].includes(expectedState), 'Expected rehearsal state must be pending or published');
+  requireCheck(expectedStart === undefined || expectedStart === 'account', 'Expected club start mode must be account');
   requireCheck(root && hostedClubRoot(root) === root && root !== pilotClubPath, 'Expected a distinct permanent rehearsal club path');
   const mediaPilot = await clubRedirect(mediaOrigin, '/clubs/neuromancer', origin);
   requireCheck(mediaPilot === pilotClubPath, 'The media club link opened a different club');
@@ -184,32 +204,35 @@ export async function checkClub(mediaOrigin, origin, root, expectedState) {
   const landing = await checkLanding(origin, pilot);
   const start = entryLink(landing, origin + clubStart);
   requireCheck(start, 'The original club page lacks its rehearsal entry link');
-  const setup = await clubRedirect(origin, new URL(start.getAttribute('href'), origin + pilot).pathname);
-  requireCheck(setup === root + '/setup', 'Start did not open the designated rehearsal setup');
+  const startDestination = await clubRedirect(origin, clubStart);
+  const accountStart = '/account?' + new URLSearchParams({ next: clubStart });
+  const choosesAccount = startDestination === accountStart;
+  if (choosesAccount) {
+    const login = await get(origin + accountStart, 'text/html');
+    const account = await pageDocument(await login.text(), origin + accountStart);
+    checkLoginForm(account, origin + '/account/login', clubStart);
+  } else {
+    requireCheck(expectedStart !== 'account', 'Start did not open the account choice for enrolled hosts');
+    requireCheck(startDestination === root + '/setup', 'Start did not open the designated rehearsal setup');
+  }
+  const setup = root + '/setup';
   const response = await request(origin + setup);
   if (getRedirects.has(response.status)) {
     requireCheck(expectedState !== 'pending', 'Expected a pending rehearsal');
     const location = response.headers.get('location');
     requireCheck(location && new URL(location, origin + setup).href === origin + root, 'Published setup opened a different club');
     await checkLanding(origin, root);
-    return 'Original club and published rehearsal club open signed out';
+    return choosesAccount ? 'Account choice and previously published rehearsal club open signed out'
+      : 'Original club and published rehearsal club open signed out';
   }
   requireCheck(expectedState !== 'published', 'Previously published rehearsal did not reopen');
   requireCheck(response.status === 200 && mediaType(response) === 'text/html', 'Expected the rehearsal setup page');
   const doc = await pageDocument(await response.text(), origin + setup);
   // Distinguish setup from the discussion page, which posts to the same login route.
   requireCheck(doc.querySelector('h1')?.textContent.trim() === 'Start a Neuromancer club', 'Expected the Neuromancer creation screen');
-  const loginUrl = origin + root + '/login';
-  const login = [...doc.forms].find(form => form.action === loginUrl && !form.closest('[hidden], [inert]'));
-  requireCheck(login, 'Signed-out setup lacks its club sign-in form');
-  const csrf = new doc.defaultView.FormData(login).get('_csrf');
-  const canSubmit = [...login.elements].some(control => control.type === 'submit' && !control.matches(':disabled')
-    && !control.closest('[hidden], [inert]')
-    && (control.getAttribute('formenctype') ?? login.enctype).toLowerCase() === 'application/x-www-form-urlencoded'
-    && (control.getAttribute('formmethod') ?? login.method).toLowerCase() === 'post'
-    && new URL(control.getAttribute('formaction') ?? login.action, doc.baseURI).href === loginUrl);
-  requireCheck(/^[a-f0-9]{64}$/.test(csrf ?? '') && canSubmit, 'Signed-out setup lacks its sign-in controls');
-  return 'Original club and rehearsal sign-in form open signed out';
+  checkLoginForm(doc, origin + root + '/login');
+  return choosesAccount ? 'Account choice and designated rehearsal form open signed out'
+    : 'Original club and rehearsal sign-in form open signed out';
 }
 
 const usage = 'Usage: node scripts/check-live-episode.mjs [media-origin [club-origin]]';
@@ -231,7 +254,8 @@ async function main() {
       checks.push(['TV Club build', Promise.all([mediaHealth, checkHealth(clubOrigin, process.env.EXPECTED_GIT_SHA, true)]).then(([media, club]) => {
         requireCheck(club.version === media.version && sameRevision(club.sha, media.sha), 'TV Club and media report different builds');
         return buildLabel(club);
-      })], ['Signed-out TV Club links', checkClub(origin, clubOrigin, process.env.EXPECTED_CLUB_PATH ?? rehearsalPath, process.env.EXPECTED_CLUB_STATE)]);
+      })], ['Signed-out TV Club links', checkClub(origin, clubOrigin, process.env.EXPECTED_CLUB_PATH ?? rehearsalPath,
+        process.env.EXPECTED_CLUB_STATE, process.env.EXPECTED_CLUB_START)]);
     }
     const results = await Promise.allSettled(checks.map(([, check]) => check));
     results.forEach((result, index) => {

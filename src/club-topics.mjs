@@ -6,8 +6,8 @@ export const prePremiereTopics = [
   { kind: 'pre-premiere', key: 'expectations', label: 'Expectations', path: `${clubPath}/expectations` },
 ];
 
-export const clubEpisodeTopics = neuromancerReleases.map(({ date, number, path }) => ({
-  kind: 'episode', key: `episode-${number}`, label: `Episode ${number}`, date, number, path,
+export const clubEpisodeTopics = neuromancerReleases.map(({ date, number, slot, path }) => ({
+  kind: 'episode', key: `episode-${slot}`, label: `Episode ${number}`, date, number, path,
 }));
 const topics = [...prePremiereTopics, ...clubEpisodeTopics];
 

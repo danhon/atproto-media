@@ -162,9 +162,13 @@ export function clubWriteFailure(error, attempted) {
   return attempted ? 'unconfirmed' : 'unavailable';
 }
 
-export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpace = SpaceClient.openSpace, identityFetch = publicRepoFetch }) {
+export function clubSpaceRef(authority, key) {
   if (!isActorDid(authority)) throw new Error('TV_CLUB_AUTHORITY_DID must be an ATProto DID');
-  const ref = schema.spaceRefFor(authority, key);
+  return schema.spaceRefFor(authority, key);
+}
+
+export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpace = SpaceClient.openSpace, identityFetch = publicRepoFetch }) {
+  const ref = clubSpaceRef(authority, key);
   async function open(viewer) {
     if (!isActorDid(viewer)) throw new ClubOperationRefusal('denied', 'Club account required');
     const session = await oauth.client.restore(viewer);

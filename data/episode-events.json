@@ -2,57 +2,71 @@
   "createdAt": "2026-12-05T01:08:06.577Z",
   "neuromancer": {
     "provider": "Apple TV",
+    "publisher": {
+      "did": "did:plc:3hadxdhrffrhzzbgki2tqty5",
+      "origin": "https://media.experiments.verylittlegravitas.com"
+    },
     "sourceUrl": "https://www.apple.com/tv-pr/news/2026/07/apple-tvs-highly-anticipated-cyberpunk-series-neuromancer-hacks-into-san-diego-comic-con-with-first-ever-teaser/",
     "watchUrl": "https://tv.apple.com/us/show/neuromancer/umc.cmc.ym2z4w07kwsi1wywwxtyckr",
     "releases": [
       {
         "rkey": "3n3v4k34hvc6b",
         "number": 1,
+        "sharePath": "/shows/neuromancer/episodes/episode-1",
         "date": "2027-01-22"
       },
       {
         "rkey": "3n3v4k34hvd6b",
         "number": 2,
+        "sharePath": "/shows/neuromancer/episodes/episode-2",
         "date": "2027-01-22"
       },
       {
         "rkey": "3n3v4k34hve6b",
         "number": 3,
+        "sharePath": "/shows/neuromancer/episodes/episode-3",
         "date": "2027-01-29"
       },
       {
         "rkey": "3n3v4k34hvf6b",
         "number": 4,
+        "sharePath": "/shows/neuromancer/episodes/episode-4",
         "date": "2027-02-05"
       },
       {
         "rkey": "3n3v4k34hvg6b",
         "number": 5,
+        "sharePath": "/shows/neuromancer/episodes/episode-5",
         "date": "2027-02-12"
       },
       {
         "rkey": "3n3v4k34hvh6b",
         "number": 6,
+        "sharePath": "/shows/neuromancer/episodes/episode-6",
         "date": "2027-02-19"
       },
       {
         "rkey": "3n3v4k34hvi6b",
         "number": 7,
+        "sharePath": "/shows/neuromancer/episodes/episode-7",
         "date": "2027-02-26"
       },
       {
         "rkey": "3n3v4k34hvj6b",
         "number": 8,
+        "sharePath": "/shows/neuromancer/episodes/episode-8",
         "date": "2027-03-05"
       },
       {
         "rkey": "3n3v4k34hvk6b",
         "number": 9,
+        "sharePath": "/shows/neuromancer/episodes/episode-9",
         "date": "2027-03-12"
       },
       {
         "rkey": "3n3v4k34hvl6b",
         "number": 10,
+        "sharePath": "/shows/neuromancer/episodes/episode-10",
         "date": "2027-03-19"
       }
     ]

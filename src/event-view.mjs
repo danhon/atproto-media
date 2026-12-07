@@ -1,15 +1,14 @@
 import { isStringFormat } from '@atproto/lex';
-import { clubPath, eventCollection } from './episode-events.mjs';
+import { eventCollection, neuromancerPublicationOrigin, neuromancerReleaseForEventKey, neuromancerShowPath } from './episode-events.mjs';
 import { mediaCollections, parsePublicRecordUri } from './record-contract.mjs';
 import { episodeSharePath } from './franchise-navigation.mjs';
-import { pilotClubPath } from './club-address.mjs';
 
 const subjectUri = input => parsePublicRecordUri(input, mediaCollections.episode);
 const dateTime = value => isStringFormat(value, 'datetime') && Number.isFinite(Date.parse(value));
 const dayFormat = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });
 const escapeHtml = value => String(value).replace(/[&<>"']/g, ch =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
-const club = { path: clubPath, key: 'neuromancer', name: 'Neuromancer' };
+const neuromancer = { path: neuromancerShowPath, key: 'neuromancer', name: 'Neuromancer' };
 const eventStatuses = new Map([
   [`${eventCollection}#cancelled`, 'Cancelled'],
   [`${eventCollection}#postponed`, 'Postponed'],
@@ -21,21 +20,30 @@ function httpsUrl(value) {
   return url?.protocol === 'https:' && !url.username && !url.password ? url : null;
 }
 
-export function projectEpisodeEvents(records, { catalog, catalogDid, bySubject, navigation, hints, clubOrigin }) {
-  const catalogRecords = new Map(catalog?.did === catalogDid ? catalog.records.map(record => [record.uri, record]) : []);
+export function projectEpisodeEvents(records, { catalog, catalogDid, bySubject, navigation, hints, origin, eventCatalogOrigin }) {
+  const catalogRecords = new Map(catalog && catalog.did === catalogDid ? catalog.records.map(record => [record.uri, record]) : []);
+  const publisherOrigin = neuromancerPublicationOrigin(catalogDid, origin, eventCatalogOrigin);
   return records.flatMap(({ uri, pds, value }) => {
     const address = parsePublicRecordUri(uri, eventCollection);
     const pdsOrigin = httpsUrl(pds);
     if (!address || !pdsOrigin || !isStringFormat(address.rkey, 'tid') || value?.$type !== eventCollection
       || typeof value.name !== 'string' || !value.name.trim() || !dateTime(value.createdAt)
       || (value.startsAt !== undefined && !dateTime(value.startsAt))) return [];
-    const uris = Array.isArray(value.uris) ? value.uris.map(link => link?.uri).filter(Boolean) : [];
+    const links = Array.isArray(value.uris) ? value.uris : [];
+    const uris = links.map(link => link?.uri).filter(Boolean);
     const episodeRefs = [...new Set(uris.filter(subjectUri))];
     const hint = address.did === catalogDid ? hints.get(uri) : undefined;
     const hasSource = hint && uris.includes(hint.sourceUrl);
     const hasDay = !value.startsAt && hasSource && typeof value.description === 'string' && value.description.includes(hint.date);
     const inferred = hasSource && hint.startTimeBasis === 'inferred' && value.startsAt === hint.record.startsAt
       && value.description === hint.record.description;
+    const release = hint && neuromancerReleaseForEventKey(address.rkey);
+    if (release) {
+      const episodeLinks = links.filter(link => link?.name === 'Episode page');
+      const verifiedLink = episodeLinks.length === 1
+        && [release.path, release.sharePath].some(path => new URL(path, publisherOrigin).href === episodeLinks[0].uri);
+      if (!hasSource || !verifiedLink) return [];
+    }
     let show, episode;
     if (episodeRefs.length === 1) {
       const media = bySubject.get(episodeRefs[0]);
@@ -45,13 +53,13 @@ export function projectEpisodeEvents(records, { catalog, catalogDid, bySubject, 
       const path = navigation.catalogPaths.get(media.series.uri);
       const link = navigation.episodeLinks(media.episode.id).find(item => item.url === path);
       if (!link) return [];
+      const episodePath = episodeSharePath(media.episode);
+      if (release && episodePath !== release.sharePath) return [];
       show = { path, key: path.split('/').at(-1), name: link.label };
-      episode = { path: episodeSharePath(media.episode), name: published.value.title };
-    } else if (!episodeRefs.length && hasSource && !hint.episodeUri) {
-      const path = new URL(hint.episodePage).pathname;
-      if (!uris.includes(hint.episodePage) && !uris.some(link => httpsUrl(link)?.pathname === path)) return [];
-      show = clubOrigin ? { ...club, path: new URL(pilotClubPath, clubOrigin).href } : club;
-      episode = { path: clubOrigin ? new URL(pilotClubPath + path.slice(clubPath.length), clubOrigin).href : path, name: `Episode ${path.split('/').at(-1)}` };
+      episode = { path: episodePath, name: published.value.title };
+    } else if (!episodeRefs.length && release) {
+      show = neuromancer;
+      episode = { path: release.sharePath, name: `Episode ${release.number}` };
     } else {
       return [];
     }
@@ -80,7 +88,7 @@ function renderEvent(event) {
   const time = startsAt?.match(/T(\d{2}:\d{2})(?::\d{2})?(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/i);
   const clock = inferred ? 'Midnight Eastern' : time ? `${time[1]} UTC${time[2].toUpperCase() === 'Z' ? '' : time[2]}` : startsAt;
   const day = date && dayFormat.format(new Date(`${date}T00:00:00Z`));
-  return `<li class="event-row">
+  return `<li class="event-row" id="${escapeHtml(uri)}">
     <div class="event-date">${day ? `<time datetime="${escapeHtml(startsAt ?? date)}">${escapeHtml(day)}${clock ? `<br>${escapeHtml(clock)}` : ''}</time>` : ''}
       <span>${status ? `${escapeHtml(status)} · ` : ''}${inferred ? 'Inferred start' : startsAt ? 'Scheduled time' : day ? 'Release day' : 'Date not provided'}</span></div>
     <article>

@@ -331,7 +331,8 @@ test('the TV Club worker preserves private OAuth return and stores only the publ
   const discussion = `${origin}${second.path}/episodes/1?thread=${threadKey}&message=${threadKey}#message-${threadKey}`;
   const feedUrl = origin + second.path + '/events.json';
   const calendar = await readFromCalendar(t, browser, feedUrl);
-  assert.ok(JSON.parse(calendar.body).events.some(event => event.episodePage === origin + second.path + '/episodes/1'));
+  assert.ok(JSON.parse(calendar.body).events.some(event =>
+    event.episodePage === 'https://media.example/shows/neuromancer/episodes/episode-1'));
   for (const privateValue of [second.post.text, second.post.uri, second.post.subject, host.handle, host.did]) {
     assert.equal(calendar.body.includes(privateValue), false, 'Public release feed contains fixture member data');
   }

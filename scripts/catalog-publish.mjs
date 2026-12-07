@@ -65,7 +65,10 @@ try {
   if (!did || !handle || !expectedPds || !publicOrigin) throw new Error('Set AT_CATALOG_DID, AT_CATALOG_HANDLE, AT_CATALOG_PDS, and PUBLIC_URL');
   const authorityDid = await lexiconAuthority();
   const appPassword = apply ? await catalogPassword() : undefined;
-  const result = await publishCatalog({ did, handle, expectedPds, publicOrigin, authorityDid, appPassword, scope, maxCreates });
+  const result = await publishCatalog({
+    did, handle, expectedPds, publicOrigin, eventCatalogOrigin: process.env.EVENT_CATALOG_ORIGIN,
+    authorityDid, appPassword, scope, maxCreates,
+  });
   console.log(JSON.stringify(result, null, 2));
 } catch (error) {
   console.error(error.message);

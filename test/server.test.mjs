@@ -294,7 +294,7 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
   assert.ok(home.html.includes(`value="${origin}${club}"`));
   const events = await (await fetch(origin + club + '/events.json')).json();
   const premiere = await (await fetch(origin + club + '/episodes/1/event.json')).json();
-  assert.equal(premiere.episodePage, origin + club + '/episodes/1');
+  assert.equal(premiere.episodePage, origin + '/shows/neuromancer/episodes/episode-1');
   assert.deepEqual(premiere, events.events[0]);
   assert.doesNotMatch((await host.page('/clubs/neuromancer')).html, /Friday Watch/);
   await host.page(club + '/appearance');
@@ -506,7 +506,7 @@ test('one TV Club account can manage one club and join another with isolated gra
       async member(viewer) { assert.equal(viewer, did); managed++; },
     },
     async hostedClubSpace(club) {
-      if (club.authority === did) return { authority: did, oauth: rehearsalOAuth,
+      if (club.authority === did) return { authority: did, oauth: rehearsalOAuth, uri: `at:space/${did}/com.verylittlegravitas.media.clubspace/${club.key}`,
         async create() {
           if (!setupDenials++) throw new TokenRefreshError(did, 'Provider denied access');
         },
@@ -1137,8 +1137,9 @@ test('TV Club public and preview hosts preserve the old OAuth client and publish
   assert.equal((await atHost('tvclub.example', path + '/releases.ics')).location, clubOrigin + pilotClubPath + '/releases.ics');
   const calendar = await atHost('tvclub.example', pilotClubPath + '/releases.ics');
   assert.match(calendar.body, /UID:neuromancer-release-1@media.example/);
-  assert.ok(calendar.body.replaceAll('\r\n ', '').includes(`URL:${clubOrigin}${permanentEpisode}`));
-  assert.equal(JSON.parse((await atHost('tvclub.example', permanentEpisode + '/event.json')).body).episodePage, clubOrigin + permanentEpisode);
+  assert.ok(calendar.body.replaceAll('\r\n ', '').includes('URL:https://media.example/shows/neuromancer/episodes/episode-1'));
+  assert.equal(JSON.parse((await atHost('tvclub.example', permanentEpisode + '/event.json')).body).episodePage,
+    'https://media.example/shows/neuromancer/episodes/episode-1');
   for (const suffix of ['/events.json', '/episodes/1/event.json']) {
     const legacyFeed = await atHost('tvclub.example', path + suffix);
     assert.equal(legacyFeed.location, clubOrigin + pilotClubPath + suffix);
@@ -1222,7 +1223,7 @@ test('calendar events describe individual episodes and preserve the precision of
   assert.equal(new Set(premiere.map(entry => entry.uri)).size, 2);
   for (const [index, event] of premiere.entries()) {
     assert.equal(event.kind, 'availability');
-    assert.equal(event.episodePage, `${origin}${pilotClubPath}/episodes/${index + 1}`);
+    assert.equal(event.episodePage, `${origin}/shows/neuromancer/episodes/episode-${index + 1}`);
     assert.equal(event.episodeUri, null);
     assert.equal(event.record.$type, calendarType);
     assert.equal(event.record.rsvpExpected, false);
@@ -1231,7 +1232,7 @@ test('calendar events describe individual episodes and preserve the precision of
     assert.match(event.record.description, /Inferred start for calendar apps/);
     assert.equal(Object.hasOwn(event.record, 'endsAt'), false);
     assert.match(event.atmoRsvpUrl, /^https:\/\/atmo\.rsvp\/p\//);
-    assert.deepEqual(await fetch(`${event.episodePage}/event.json`).then(response => response.json()), event);
+    assert.deepEqual(await fetch(`${origin}${pilotClubPath}/episodes/${index + 1}/event.json`).then(response => response.json()), event);
   }
   assert.equal(club.events.at(-2).record.startsAt, '2027-03-12T00:00:00-05:00');
   assert.equal(club.events.at(-1).record.startsAt, '2027-03-19T00:00:00-04:00');
@@ -1550,7 +1551,7 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.doesNotMatch(topic.html, /Apple TV release <time|All pre-premiere discussions/);
   const undatedCalendar = await fetch(`${origin}${path}/releases.ics`).then(response => response.text());
   assert.equal(undatedCalendar.match(/BEGIN:VEVENT/g)?.length, 9);
-  assert.ok(undatedCalendar.replaceAll('\r\n ', '').includes(`${pilotClubPath}/episodes/2\r\n`));
+  assert.ok(undatedCalendar.replaceAll('\r\n ', '').includes('/shows/neuromancer/episodes/episode-2\r\n'));
   assert.match(topic.html, /<summary>Start a thread<\/summary><form[^>]*>[\s\S]*?Keep book spoilers out\.[\s\S]*?aria-describedby="start-thread-spoilers"[\s\S]*?<\/form>/);
   assert.match(topic.html, /Oldest threads/);
   assert.match(topic.html, /Our original episode message/);

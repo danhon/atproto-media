@@ -4,13 +4,38 @@ import { isCalendarDate, mediaCollections, parsePublicRecordUri } from './record
 
 export const eventCollection = 'community.lexicon.calendar.event';
 export const clubPath = '/clubs/neuromancer';
+export const neuromancerShowPath = '/shows/neuromancer';
 const { createdAt, neuromancer, catalog } = JSON.parse(readFileSync(new URL('../data/episode-events.json', import.meta.url), 'utf8'));
 export const neuromancerSource = neuromancer.sourceUrl;
 export const neuromancerWatch = neuromancer.watchUrl;
-export const neuromancerReleases = neuromancer.releases.map(({ number, ...release }) => ({
-  ...release, number, path: `${clubPath}/episodes/${number}`, kind: 'availability', premiere: true, name: `Neuromancer — Episode ${number}`,
-  provider: neuromancer.provider, sourceUrl: neuromancerSource, watchUrl: neuromancerWatch, region: 'global',
-}));
+export const neuromancerEventPublisher = neuromancer.publisher;
+export const neuromancerReleases = neuromancer.releases.map(({ number, ...release }) => {
+  const slot = Number(/^\/shows\/neuromancer\/episodes\/episode-([1-9]\d*)$/.exec(release.sharePath)?.[1]);
+  if (!Number.isSafeInteger(slot)) throw new Error(`Invalid Neuromancer share path at ${release.rkey}`);
+  return {
+    ...release, number, slot, path: `${clubPath}/episodes/${slot}`, kind: 'availability', premiere: true,
+    name: `Neuromancer — Episode ${number}`, provider: neuromancer.provider,
+    sourceUrl: neuromancerSource, watchUrl: neuromancerWatch, region: 'global',
+  };
+});
+const releasesByPilotPath = new Map(neuromancerReleases.map(release => [release.path, release]));
+const releasesByEventKey = new Map(neuromancerReleases.map(release => [release.rkey, release]));
+if (releasesByPilotPath.size !== neuromancerReleases.length || releasesByEventKey.size !== neuromancerReleases.length) {
+  throw new Error('Duplicate Neuromancer share path or event key');
+}
+export const neuromancerReleaseAtPilotPath = path => releasesByPilotPath.get(path);
+export const neuromancerReleaseForEventKey = rkey => releasesByEventKey.get(rkey);
+export const neuromancerPublicationOrigin = (catalogDid, origin, eventCatalogOrigin) =>
+  catalogDid === neuromancerEventPublisher.did ? neuromancerEventPublisher.origin : eventCatalogOrigin ?? origin;
+
+export function configuredEventCatalogOrigin(value) {
+  if (!value) return undefined;
+  const url = URL.parse(value);
+  if (url?.protocol !== 'https:' || url.href !== url.origin + '/') {
+    throw new Error('EVENT_CATALOG_ORIGIN must be an HTTPS origin with no path, credentials, query or fragment');
+  }
+  return url.origin;
+}
 
 // The fields this publisher emits from the community calendar.event schema.
 const link = l.object({ uri: l.string({ format: 'uri' }), name: l.string() });
@@ -21,9 +46,14 @@ const calendarEvent = l.record('tid', eventCollection, l.object({
   status: l.string(), mode: l.optional(l.string()), uris: l.array(link), rsvpExpected: l.boolean(),
 }));
 
-function eventView(release, { origin, catalogDid, episode, series }) {
+function eventView(release, { origin, catalogDid, eventCatalogOrigin, episode, series }) {
   const { rkey, kind, date, endsAt, provider, region, sourceUrl, watchUrl, timeSourceUrl } = release;
-  const episodePage = new URL(episode?.path ?? release.path, origin).href;
+  const episodePage = new URL(episode?.path ?? release.sharePath, origin).href;
+  // The already-published Neuromancer record keeps its original link. The media host redirects it.
+  const sharedLinkPublished = Array.isArray(release.publishSharedLinkFor) && release.publishSharedLinkFor.includes(catalogDid);
+  const recordPage = catalogDid && release.sharePath
+    ? new URL(sharedLinkPublished ? release.sharePath : release.path, neuromancerPublicationOrigin(catalogDid, origin, eventCatalogOrigin)).href
+    : episodePage;
   const episodeUri = parsePublicRecordUri(episode?.uri, mediaCollections.episode) ? episode.uri : null;
   const location = { GB: 'United Kingdom', US: 'United States', global: 'global release' }[region];
   const inferred = kind === 'availability' && release.premiere === true && !release.startsAt;
@@ -50,7 +80,7 @@ function eventView(release, { origin, catalogDid, episode, series }) {
     status: `${eventCollection}#scheduled`,
     rsvpExpected: false,
     uris: [
-      { name: 'Episode page', uri: episodePage },
+      { name: 'Episode page', uri: recordPage },
       ...(episodeUri ? [{ name: 'Catalog episode', uri: episodeUri }] : []),
       { name: 'Release source', uri: sourceUrl },
       ...(timeSourceUrl ? [{ name: 'Start time source', uri: timeSourceUrl }] : []),
@@ -76,13 +106,13 @@ export function catalogEpisodeEvents({ episode, series }, options) {
   return catalog.filter(event => event.episodeId === episode.id).map(event => eventView(event, { ...options, episode, series }));
 }
 
-export function buildEpisodeEventRecords({ origin, catalogDid, mediaByEpisodeId }) {
+export function buildEpisodeEventRecords({ origin, catalogDid, eventCatalogOrigin, mediaByEpisodeId }) {
   const eventRows = catalog.map(row => {
     const media = mediaByEpisodeId(row.episodeId);
     if (!media?.episode.uri) throw new Error(`Missing catalog episode for event ${row.rkey}`);
     return eventView(row, { origin, catalogDid, episode: media.episode, series: media.series });
   });
-  return [...eventRows, ...clubEpisodeEvents({ origin, catalogDid })].map(({ uri, record }) => ({
+  return [...eventRows, ...clubEpisodeEvents({ origin, catalogDid, eventCatalogOrigin })].map(({ uri, record }) => ({
     collection: eventCollection, rkey: parsePublicRecordUri(uri, eventCollection).rkey, record,
   }));
 }

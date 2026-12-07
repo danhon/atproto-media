@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { mediaCollections, parsePublicRecordUri } from './record-contract.mjs';
-import { clubPath } from './club.mjs';
+import { clubPath, eventCollection, neuromancerReleases, neuromancerShowPath, neuromancerSource, neuromancerWatch } from './episode-events.mjs';
 import { escapeHtml, shareMetadata } from './share-metadata.mjs';
 
 const { films } = JSON.parse(readFileSync(new URL('../data/star-trek/films.json', import.meta.url), 'utf8'));
@@ -21,6 +21,8 @@ const franchises = new Map([
 ]);
 const whoSeries = new Set(['doctor-who-1963', 'doctor-who-2005', 'doctor-who-2024']);
 const seriesRoute = /^(?:\/franchises\/(?<franchise>[a-z0-9-]+))?\/series\/(?<slug>[a-z0-9-]+)(?:\/seasons\/(?<number>0|[1-9]\d*)(?:\/episodes\/(?<installment>[a-z0-9-]+))?|\/seasons\/key\/(?<seasonKey>[A-Za-z0-9._~:-]+)|\/specials\/(?<special>[a-z0-9-]+))?$/;
+const neuromancerShow = { label: 'Neuromancer', url: neuromancerShowPath };
+const releaseDate = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });
 
 function franchiseFor(key) {
   if (whoSeries.has(key)) return 'whoniverse';
@@ -93,6 +95,42 @@ function officialUrl(sources) {
   return (sources.find(source => source.name === 'StarTrek.com') ?? sources[0]).url;
 }
 
+function announcedEpisodes() {
+  return section('Announced episodes', neuromancerReleases.map(({ number, sharePath, date }) =>
+    ({ label: `Episode ${number}`, url: sharePath, date })));
+}
+
+function announcedNeuromancerPage(pathname, origin, catalogDid, show) {
+  const showPage = pathname === neuromancerShow.url;
+  const episode = neuromancerReleases.find(release => release.sharePath === pathname);
+  if (!showPage && !episode) return null;
+  const title = episode?.name ?? neuromancerShow.label;
+  const parents = [{ label: 'Shows', url: '/shows' }];
+  const sections = [];
+  let description = 'Browse the announced Apple TV releases for Neuromancer.';
+  if (episode) {
+    parents.push(neuromancerShow);
+    description = `Apple TV release information for ${title}.`;
+    if (episode.date) {
+      const date = releaseDate.format(new Date(`${episode.date}T00:00:00Z`));
+      sections.push(`<p>Scheduled for <time datetime="${escapeHtml(episode.date)}">${escapeHtml(date)}</time> on Apple TV.</p>`);
+    }
+  } else {
+    sections.push(announcedEpisodes());
+    if (show) sections.push(section('Seasons', seasonLinks(show)), episodeSection('Other catalog episodes', show.specials));
+  }
+  const calendar = '/events?show=neuromancer';
+  const eventUri = episode && catalogDid && `at://${catalogDid}/${eventCollection}/${episode.rkey}`;
+  sections.push(section('Release information', [
+    { label: 'Neuromancer on Apple TV', url: neuromancerWatch },
+    { label: 'Apple’s release announcement', url: neuromancerSource },
+    { label: 'Release calendar', url: eventUri ? `${calendar}#${encodeURIComponent(eventUri)}` : calendar },
+  ]));
+  return { html: page(title, parents, sections, origin && shareMetadata({
+    canonical: new URL(pathname, origin).href, title, description,
+  })) };
+}
+
 function inventorySections() {
   return [
     section('Films', films.map(film => ({ label: film.title, url: officialUrl(film.sources), date: film.released }))),
@@ -129,6 +167,16 @@ function seasonPath(show, group) {
   const numbered = Number.isSafeInteger(group.number) && group.number >= 0
     && getSingle([...show.seasons.values()], season => season.number === group.number);
   return `${seriesPath(show)}/seasons/${numbered ? group.number : `key/${group.key}`}`;
+}
+
+function seasonLinks(show) {
+  const seasons = [...show.seasons.values()];
+  return seasons
+    .sort((left, right) => (left.number ?? Infinity) - (right.number ?? Infinity) || left.key.localeCompare(right.key))
+    .map(group => ({
+      label: seasons.filter(season => season.label === group.label).length > 1 ? `${group.label} · ${group.key}` : group.label,
+      url: seasonPath(show, group),
+    }));
 }
 
 export function createFranchiseNavigation(allMedia, { origin, showCatalog = false, catalogDid = null, clubUrl = clubPath } = {}) {
@@ -173,6 +221,11 @@ export function createFranchiseNavigation(allMedia, { origin, showCatalog = fals
   }
 
   const orderedShows = [...shows.values()].sort((left, right) => left.label.localeCompare(right.label, 'en'));
+  const showLinks = orderedShows.map(show => ({ label: show.label, url: seriesPath(show) }));
+  if (!shows.has('neuromancer')) {
+    showLinks.push(neuromancerShow);
+    showLinks.sort((left, right) => left.label.localeCompare(right.label, 'en'));
+  }
   const catalogPaths = new Map();
   for (const show of orderedShows) {
     const path = seriesPath(show);
@@ -223,7 +276,9 @@ export function createFranchiseNavigation(allMedia, { origin, showCatalog = fals
     const owned = firstPartyPath(pathname);
     if (owned) return episodeSharePath(owned) === pathname ? null : { episodePath: episodeSharePath(owned) };
     const path = pathname.replace(/\/$/, '');
-    if (pinnedPaths.has(path) || shareKeys.has(path)) return { retiredEpisode: true };
+    if (pinnedPaths.has(path) || shareKeys.has(path) && !neuromancerReleases.some(release => release.sharePath === path)) {
+      return { retiredEpisode: true };
+    }
     if (pathname === '/') {
       const recent = orderedShows.filter(show => show.latestRelease).sort((left, right) =>
         right.latestRelease.localeCompare(left.latestRelease)).slice(0, 4);
@@ -237,7 +292,7 @@ export function createFranchiseNavigation(allMedia, { origin, showCatalog = fals
       ]) };
     }
     if (pathname === '/shows') return { html: page('TV shows', [], [
-      linkList(orderedShows.map(show => ({ label: show.label, url: seriesPath(show) }))),
+      linkList(showLinks),
     ]) };
     if (pathname === '/franchises' || pathname === '/catalog/franchises') return { html: page('Franchises', [], [
       linkList([...franchises.keys()].map(franchiseLink)),
@@ -252,6 +307,9 @@ export function createFranchiseNavigation(allMedia, { origin, showCatalog = fals
       ...(franchise === 'star-trek' && pathname.startsWith('/catalog/') ? inventorySections() : []),
     ]) };
 
+    if (pathname === neuromancerShow.url || pathname.startsWith(neuromancerShow.url + '/episodes/')) {
+      return announcedNeuromancerPage(pathname, origin, catalogDid, shows.get('neuromancer'));
+    }
     const route = matchSeries(pathname);
     if (!route) return null;
     if (route.installment || route.special) return null;
@@ -269,19 +327,13 @@ export function createFranchiseNavigation(allMedia, { origin, showCatalog = fals
       ]),
     };
 
-    const seasonLinks = seasons
-      .sort((left, right) => (left.number ?? Infinity) - (right.number ?? Infinity) || left.key.localeCompare(right.key))
-      .map(group => ({
-        label: seasons.filter(season => season.label === group.label).length > 1 ? `${group.label} · ${group.key}` : group.label,
-        url: seasonPath(show, group),
-      }));
     return {
       recordUri: show.uri,
       html: page(show.label, parents, [
         showCatalog ? linkList([{ label: 'Published show record', url: `/catalog/series/${encodeURIComponent(show.key)}` }]) : '',
         section('BBC programme links', show.bbcProgrammes),
         section('Programme sources', show.programmeSources),
-        section('Seasons', seasonLinks),
+        section('Seasons', seasonLinks(show)),
         episodeSection(seasons.length ? 'Specials and other releases' : 'Installments', show.specials),
       ], origin && shareMetadata({ canonical: new URL(url, origin).href,
         title: show.label, description: `Browse episodes and find discussions for ${show.label}.` })),

@@ -266,9 +266,9 @@ export function buildDoctorWhoRecords(options) {
   return buildBackfillRecords('doctor-who', options);
 }
 
-export function buildBackfillRecords(scope, { catalogDid, publicOrigin } = {}) {
+export function buildBackfillRecords(scope, { catalogDid, publicOrigin, eventCatalogOrigin } = {}) {
   if (scope === 'bbc') return buildBbcMappings({ catalogDid, publicOrigin });
-  if (scope === 'episode-events') return buildEpisodeEventRecords({ origin: publicOrigin, catalogDid,
+  if (scope === 'episode-events') return buildEpisodeEventRecords({ origin: publicOrigin, catalogDid, eventCatalogOrigin,
     mediaByEpisodeId: episodeId => createPilotMedia({ catalogDid, publicOrigin, episodeId }),
   });
   const catalog = backfills.get(scope);

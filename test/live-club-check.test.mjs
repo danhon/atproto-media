@@ -11,6 +11,8 @@ test('the signed-out check distinguishes pending setup, its published club and a
   let startAttrs = '';
   let heading = 'Start a Neuromancer club';
   let setupDest = root + '/setup';
+  let accountReturn = '/clubs/start';
+  let accountInput = '<input name="handle" required>';
   let loginForm = `<form method="post" action="${root}/login"><input type="hidden" name="_csrf" value="${'1'.repeat(64)}"><button>Sign in</button></form>`;
   const visited = [];
   const redirect = (location, status = 303) => new Response(null, { status, headers: { location } });
@@ -26,6 +28,9 @@ test('the signed-out check distinguishes pending setup, its published club and a
     switch (target.pathname) {
       case '/clubs/neuromancer': return redirect(pilotClubPath);
       case '/clubs/start': return redirect(setupDest);
+      case '/account':
+        assert.equal(target.searchParams.get('next'), '/clubs/start');
+        return html(`<form method="post" action="/account/login"><input name="next" value="${accountReturn}" type="hidden"><input name="_csrf" value="${'1'.repeat(64)}" type="hidden">${accountInput}<button>Sign in</button></form>`);
       case root + '/setup': return resume ? redirect(resume, 302) : html(`<h1>${heading}</h1>${loginForm}`);
       case pilotClubPath: return html(`<a href="${pilotClubPath}/events.json">Events</a><a ${startAttrs} href="${origin}/clubs/start">Start</a>`);
       case root: return html(`<a href="${target.pathname}/events.json">Events</a>`);
@@ -68,4 +73,17 @@ test('the signed-out check distinguishes pending setup, its published club and a
   resume = pilotClubPath;
   await assert.rejects(checkClub(media, origin, root), /opened a different club/);
   assert.equal(visited.at(-1), root + '/setup');
+
+  resume = undefined;
+  loginForm = fullForm;
+  await assert.rejects(checkClub(media, origin, root, 'pending', 'account'), /account choice/);
+  setupDest = '/account?next=%2Fclubs%2Fstart';
+  assert.match(await checkClub(media, origin, root, 'pending', 'account'), /Account choice/);
+  for (accountInput of ['', '<input type="hidden" name="handle">', '<input name="handle" readonly>',
+    '<fieldset disabled><input name="handle"></fieldset>', '<input name="handle" form="elsewhere">']) {
+    await assert.rejects(checkClub(media, origin, root, 'pending', 'account'), /editable Atmosphere account field/);
+  }
+  accountInput = '<input name="handle" required>';
+  accountReturn = root;
+  await assert.rejects(checkClub(media, origin, root, 'pending', 'account'), /lost its club creation return link/);
 });

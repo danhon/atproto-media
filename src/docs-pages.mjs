@@ -11,6 +11,7 @@ const navigation = [
     ['/docs/episode-urls', 'Episode and TV club URLs'],
     ['/docs/events', 'Episode release events'],
     ['/docs/club', 'TV club and Spaces'],
+    ['/docs/alpha', 'TV Club alpha guide'],
     ['/docs/patterns', 'TV Club pattern library'],
   ]],
   ['Implementation', [
