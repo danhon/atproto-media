@@ -11,7 +11,7 @@ const profile = (letter, handle, displayName) => ({
   did: 'did:plc:' + letter.repeat(24), handle: handle + '.example', displayName, labels: [],
 });
 
-export async function startTvClubFixture(t, { unconfirmedOnce } = {}) {
+export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = false } = {}) {
   const accounts = {
     host: profile('a', 'host', 'Host Account'),
     kai: profile('b', 'kai', 'Kai Ortiz'),
@@ -38,6 +38,11 @@ export async function startTvClubFixture(t, { unconfirmedOnce } = {}) {
 
   // Bind before constructing the app so its configured origin uses the port actually reserved by this listener.
   const listener = createServer((req, res) => {
+    if (passiveControl && req.url === '/fixture-passive-control') {
+      // Intentionally omit X-Content-Type-Options on this synthetic response.
+      return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        .end('<!doctype html><title>Fixture observation control</title>');
+    }
     if (/^\/tvclub\/v1\/[a-z0-9.-]+$/.test(req.url)) {
       pwaRequests.push({ path: req.url, destination: req.headers['sec-fetch-dest'], hasCookie: Boolean(req.headers.cookie) });
     }

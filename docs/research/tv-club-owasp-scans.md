@@ -1,6 +1,6 @@
 # Where TV Club should run recurring security checks
 
-Use GitHub-hosted CI for fast checks against a proposed change and the Mac for a nightly inspection of normal browser traffic against a disposable TV Club. A developer can replay the same journeys locally. This is a proposal. The investigation inspected repository definitions and upstream documentation. It did not verify the Mac’s last successful run, install a scheduler, or scan a service.
+Use GitHub-hosted CI for fast checks against a proposed change and the Mac for a nightly inspection of normal browser traffic against a disposable TV Club. A developer can replay the same journeys locally. This research informed the [security checks runbook](../security-checks.md). The investigation described here examined repository definitions and upstream documentation. The runbook covers installation, execution, and interpreting first-run evidence.
 
 ## What ss-auction actually does
 

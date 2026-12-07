@@ -54,7 +54,7 @@ Use `make deploy-verified` on ubuntuplex for a release. To repeat just the signe
 
 Set `LOG_LEVEL` to `DEBUG`, `INFO`, `WARNING` or `ERROR`. The application defaults to INFO; the pilot explicitly uses DEBUG through launch. Set `LOG_FILE` to an app-writable path on a mounted directory to enable structured file output alongside readable stdout. The fleet operator configures the mount, collector and retention. [Logging specification and release checks](tv-club-logging.md)
 
-The [recurring security-check proposal](research/tv-club-owasp-scans.md) compares the nightly ss-auction Mac job, GitHub-hosted CI and local synthetic TV Club rehearsals.
+For source analysis, dependency advisories, release inventories, and the nightly browser inspection on the Mac, see the [security checks runbook](security-checks.md).
 
 | Setting | Purpose |
 | --- | --- |
