@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { allRows, matchDocuments, summarize, witnessNavigation } from '../scripts/security/passive-observer.mjs';
 
 const origin = 'http://127.0.0.1:9876';
@@ -60,9 +58,4 @@ test('one-based ZAP pagination returns each of 65 results once', async () => {
   });
   assert.deepEqual(starts, [1, 33, 65]);
   assert.deepEqual(rows, records);
-});
-
-test('Docker reconciliation removes only owned resources and surfaces cleanup failure', () => {
-  const checks = fileURLToPath(new URL('../scripts/security/passive-resources-test.py', import.meta.url));
-  execFileSync('python3', ['-B', checks], { stdio: 'pipe' });
 });

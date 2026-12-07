@@ -14,6 +14,8 @@ spec.loader.exec_module(resources)
 
 class ResourcesTest(unittest.TestCase):
     def test_owns_only_marked_browser_observer_and_fixture_tag(self):
+        owner = 'b' * 32
+        owner_filter = 'label=' + resources.OWNER + '=' + owner
         run = 'a' * 32
         tag = 'tvclub-passive-fixture:' + run
         for scope in ('all', run):
@@ -22,13 +24,13 @@ class ResourcesTest(unittest.TestCase):
                 with patch.object(resources, 'docker', side_effect=[
                     ['browser'], [], ['observer'], [], [tag, 'some-other-project:release'], [],
                 ]) as docker:
-                    resources.reconcile(scope)
+                    resources.reconcile(owner, scope)
                 self.assertEqual([c.args for c in docker.call_args_list], [
-                    ('container', 'ls', '-aq', '--filter', run_filter, '--filter', 'label=' + resources.ROLE + '=browser'),
+                    ('container', 'ls', '-aq', '--filter', owner_filter, '--filter', run_filter, '--filter', 'label=' + resources.ROLE + '=browser'),
                     ('container', 'rm', '-fv', 'browser'),
-                    ('container', 'ls', '-aq', '--filter', run_filter, '--filter', 'label=' + resources.ROLE + '=observer'),
+                    ('container', 'ls', '-aq', '--filter', owner_filter, '--filter', run_filter, '--filter', 'label=' + resources.ROLE + '=observer'),
                     ('container', 'rm', '-fv', 'observer'),
-                    ('image', 'ls', '--filter', run_filter, '--format', '{{.Repository}}:{{.Tag}}'),
+                    ('image', 'ls', '--filter', owner_filter, '--filter', run_filter, '--format', '{{.Repository}}:{{.Tag}}'),
                     ('image', 'rm', tag),
                 ])
 
@@ -36,21 +38,35 @@ class ResourcesTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'docker.lock'
             foreign = Path(directory) / 'other.lock'
-            with patch.object(resources, 'lock_path', return_value=path), path.open('a') as owner:
+            with patch.object(resources, 'lock_path', return_value=path), path.open('a+') as owner:
                 fcntl.flock(owner.fileno(), fcntl.LOCK_EX)
+                token = resources.owner_token(owner)
                 with foreign.open('a') as other, patch.dict(os.environ, TVCLUB_FIXTURE_LOCK_FD=str(other.fileno())):
                     with self.assertRaises(RuntimeError):
                         resources.require_lock()
                 with path.open('a') as waiting, patch.dict(os.environ, TVCLUB_FIXTURE_LOCK_FD=str(waiting.fileno())):
                     with self.assertRaises(BlockingIOError):
                         resources.require_lock()
-                with patch.dict(os.environ, TVCLUB_FIXTURE_LOCK_FD=str(owner.fileno())):
-                    resources.require_lock()
+                with patch.dict(os.environ, TVCLUB_FIXTURE_LOCK_FD=str(owner.fileno()), TVCLUB_FIXTURE_OWNER=token):
+                    self.assertEqual(resources.require_lock(), token)
+                    with patch.dict(os.environ, TVCLUB_FIXTURE_OWNER='different'):
+                        with self.assertRaises(RuntimeError):
+                            resources.require_lock()
+
+    def test_lock_identity_survives_reopening_and_is_unique_per_lock(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'first.lock'
+            with path.open('a+') as lock:
+                token = resources.owner_token(lock)
+            with path.open('a+') as lock:
+                self.assertEqual(resources.owner_token(lock), token)
+            with (Path(directory) / 'other.lock').open('a+') as lock:
+                self.assertNotEqual(resources.owner_token(lock), token)
 
     def test_failed_removal_propagates_for_an_incomplete_result(self):
         with patch.object(resources, 'docker', side_effect=[['browser'], subprocess.CalledProcessError(1, 'docker')]):
             with self.assertRaises(subprocess.CalledProcessError):
-                resources.reconcile('all')
+                resources.reconcile('a' * 32, 'all')
 
 
 if __name__ == '__main__':

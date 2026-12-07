@@ -169,14 +169,21 @@ def auction_lock():
 def command(args, cwd=None, timeout=180, owner=None):
     # Aggregate output is read from the fixture's file. Discard process output,
     # including Git errors, Docker diagnostics, request paths and browser traces.
+    if owner:
+        # exec preserves the PID published below. A dead parent closes stdin
+        # without the acknowledgment, so the shell exits before any fixture work.
+        gate = 'IFS= read -r ready && [ "$ready" = ready ] || exit 1; exec "$@"'
+        args = ['/bin/sh', '-c', gate, 'fixture-handoff', *args]
     with subprocess.Popen(args, cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                          stdin=subprocess.DEVNULL, start_new_session=True,
+                          stdin=subprocess.PIPE if owner else subprocess.DEVNULL, start_new_session=True,
                           pass_fds=(owner.fileno(),) if owner else ()) as process:
         # If launchd kills the scheduler, a surviving fixture still owns both
         # the kernel lock and the PID the auction checks. A reboot clears both.
         if owner:
             pid_file = Path(owner.name).with_name('pid')
             replace(pid_file, f'{process.pid}\n'.encode())
+            with process.stdin:
+                process.stdin.write(b'ready\n')
         try:
             return process.wait(timeout=timeout) == 0
         except subprocess.TimeoutExpired:

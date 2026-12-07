@@ -11,6 +11,7 @@ if [[ $# != 3 || $1 != --under-lock || ! $2 =~ ^[a-f0-9]{32}$ || $3 != /* || -e 
 fi
 run_id=$2
 summary=$3
+owner_label="com.verylittlegravitas.tvclub.passive.owner=$TVCLUB_FIXTURE_OWNER"
 run_label="com.verylittlegravitas.tvclub.passive.run=$run_id"
 role_label=com.verylittlegravitas.tvclub.passive.role
 cd "$(git rev-parse --show-toplevel)"
@@ -63,15 +64,15 @@ owns_resources=1
 stage=image-build
 image="tvclub-passive-fixture:$run_id"
 git archive "$revision" package.json package-lock.json scripts/security/Dockerfile |
-  docker build -q --label "$run_label" -t "$image" -f scripts/security/Dockerfile - > /dev/null
+  docker build -q --label "$owner_label" --label "$run_label" -t "$image" -f scripts/security/Dockerfile - > /dev/null
 stage=scanner-start
 api_key=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
-zap_id=$(docker run -d --label "$run_label" --label "$role_label=observer" --network none --no-healthcheck --log-driver none --memory 1536m --cpus 2 \
+zap_id=$(docker run -d --label "$owner_label" --label "$run_label" --label "$role_label=observer" --network none --no-healthcheck --log-driver none --memory 1536m --cpus 2 \
   --tmpfs /tmp:rw,exec,size=512m "$scanner" zap.sh -Xmx512m -daemon -host 127.0.0.1 -port 8080 \
   -dir /tmp/fixture-zap -config view.mode=safe -config "api.key=$api_key" -config autoupdate.checkOnStart=false)
 stage=fixture-start
 export ZAP_API_KEY=$api_key
-browser_id=$(docker create --label "$run_label" --label "$role_label=browser" --network "container:$zap_id" --log-driver none --memory 1536m --cpus 2 \
+browser_id=$(docker create --label "$owner_label" --label "$run_label" --label "$role_label=browser" --network "container:$zap_id" --log-driver none --memory 1536m --cpus 2 \
   --shm-size 256m -e ZAP_API_KEY -e "FIXTURE_REVISION=$revision" "$image")
 git archive "$revision" src data lexicons public scripts | docker cp - "$browser_id:/fixture"
 docker start "$browser_id" >/dev/null

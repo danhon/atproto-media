@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -124,6 +125,28 @@ class NightlyTests(unittest.TestCase):
             self.assertTrue(nightly.command([sys.executable, '-Ic', check, str(pid_file), str(owner.fileno())],
                                            owner=owner))
             self.assertEqual(int(pid_file.read_text()), os.getpid())
+
+    def test_parent_dies_before_pid_publication_and_fixture_never_starts(self):
+        started = self.root / 'fixture-started'
+        parent = os.fork()
+        if parent == 0:
+            with nightly.auction_lock() as owner, patch.object(nightly, 'replace', side_effect=lambda *_: os._exit(9)):
+                nightly.command(['/usr/bin/touch', str(started)], owner=owner)
+            os._exit(1)
+        self.assertEqual(os.waitpid(parent, 0)[1], 9 << 8)
+        lock = nightly.AUCTION / 'lock'
+        self.assertEqual(int((lock / 'pid').read_text()), parent)
+        with (lock / 'owner').open('rb') as owner:
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                try:
+                    nightly.fcntl.flock(owner, nightly.fcntl.LOCK_EX | nightly.fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    time.sleep(0.01)
+            else:
+                self.fail('orphaned worker failed to release its inherited lock')
+        self.assertFalse(started.exists())
 
     def test_safe_aggregate_and_missing_coverage(self):
         path = self.root / 'summary.json'
