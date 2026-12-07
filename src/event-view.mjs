@@ -80,7 +80,7 @@ function renderEvent(event) {
   const time = startsAt?.match(/T(\d{2}:\d{2})(?::\d{2})?(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/i);
   const clock = inferred ? 'Midnight Eastern' : time ? `${time[1]} UTC${time[2].toUpperCase() === 'Z' ? '' : time[2]}` : startsAt;
   const day = date && dayFormat.format(new Date(`${date}T00:00:00Z`));
-  return `<li class="event-row">
+  return `<li class="event-row" id="${escapeHtml(uri)}">
     <div class="event-date">${day ? `<time datetime="${escapeHtml(startsAt ?? date)}">${escapeHtml(day)}${clock ? `<br>${escapeHtml(clock)}` : ''}</time>` : ''}
       <span>${status ? `${escapeHtml(status)} · ` : ''}${inferred ? 'Inferred start' : startsAt ? 'Scheduled time' : day ? 'Release day' : 'Date not provided'}</span></div>
     <article>

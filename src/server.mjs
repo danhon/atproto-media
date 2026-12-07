@@ -921,7 +921,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
             return res.end();
           }
         }
-        if (/^\/(?:shows|franchises)(?:\/.*)?\/$/.test(path.pathname)) {
+        if (!docsOnly && /^\/(?:shows|franchises)(?:\/.*)?\/$/.test(path.pathname)) {
           const clean = path.pathname.slice(0, -1);
           const route = navigation.get(clean);
           if (route?.html || route?.episodePath) {

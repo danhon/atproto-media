@@ -13,6 +13,7 @@ function docsLink(href, raw) {
   if (href.startsWith('#')) return href;
   const target = new URL(href, publicOrigin + raw);
   if (target.origin !== publicOrigin) return href;
+  if (href.startsWith(publicOrigin + '/') && !/^\/docs(?:\/|$)/.test(target.pathname)) return href;
   return (rawToPage.get(target.pathname) ?? target.pathname) + target.search + target.hash;
 }
 
