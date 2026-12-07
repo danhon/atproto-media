@@ -8,6 +8,16 @@ Help fans find discussions about a TV show or episode and participate wherever t
 
 Each host names their club, gets a shareable link, and controls invitations to its Space. The name is public at launch and appears on the club page and in link previews. Clubs can use the same public Neuromancer schedule and episode references. Each has its own membership, threads, and replies. Two hosts should be able to create clubs independently, and an invitation to one club grants access to that club alone.
 
+### Selected work for the December 11 milestone
+
+| Order | Work | Evidence to collect |
+| --- | --- | --- |
+| First | Use the club address decision in [#76](https://github.com/danhon/atproto-media/issues/76) to widen creation beyond the designated account in [#58](https://github.com/danhon/atproto-media/issues/58). [#75](https://github.com/danhon/atproto-media/issues/75) shipped retry-safe publication. | Two independent hosts each create *Friday Night Neuromancer*. Their links and Spaces differ. A rename keeps the original link. A member invited to just one can read and reply only there. |
+| In parallel | Deliver [#76’s shared episode destinations](https://github.com/danhon/atproto-media/issues/76) and rehearse the event correction. | Follow each premiere event signed out to its own episode. Compare the ten releases across two clubs before updating published records. |
+| Before wider invitation testing | Recover a confirmed invitation after restart under [#72](https://github.com/danhon/atproto-media/issues/72). Exercise [unsupported providers](https://github.com/danhon/atproto-media/issues/79), [read-only members](https://github.com/danhon/atproto-media/issues/74) and [partial history](https://github.com/danhon/atproto-media/issues/78) in the join and discussion flow. | Retrying after revocation makes zero additional roster writes. Members see actions they can take and retain verified history during a partial read. The [invitation draft refactor](https://github.com/danhon/atproto-media/issues/77) follows the two-host proof. |
+
+The [physical iPhone rehearsal](https://github.com/danhon/atproto-media/issues/59) can begin on the designated club now. Use the two independent clubs for final cross-club acceptance.
+
 ### Critical path
 
 ```mermaid

@@ -1,6 +1,14 @@
 import { mediaCollections, parsePublicRecordUri } from '../src/record-contract.mjs';
+import { existsSync, realpathSync } from 'node:fs';
+import { clubStart, hostedClubRoot } from '../src/club-onboarding.mjs';
+import pkg from '../package.json' with { type: 'json' };
+import { pathToFileURL } from 'node:url';
 
 const pilotOrigin = 'https://media.experiments.verylittlegravitas.com';
+const clubPilotOrigin = 'https://tvclub.verylittlegravitas.com';
+// The public rehearsal address verified at the first designated-host deployment.
+const pilotClubPath = '/clubs/c-bc5a907b49514fdaa3a1a2cb6a9f9b9a';
+const rehearsalPath = '/clubs/c-8dc5883e3acc6ef1c41a65bcc9d4d792';
 const episodePath = '/episodes/73-yards';
 const sourceUrls = {
   bbc: 'https://www.bbc.co.uk/iplayer/episode/m001zpzs/doctor-who-season-1-4-73-yards',
@@ -23,15 +31,23 @@ function getOrigin(value) {
   return url.origin;
 }
 
-async function get(url, contentType, agent = 'atproto-media-pilot-check/1.0') {
-  const response = await fetch(url, {
+async function request(url, agent = 'atproto-media-pilot-check/1.0') {
+  return fetch(url, {
     redirect: 'manual', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(10_000),
     headers: { 'User-Agent': agent },
   }).catch(error => {
     throw new Error(`GET ${url}: ${error.cause?.code ?? error.message}`);
   });
+}
+
+function mediaType(response) {
+  return response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+}
+
+async function get(url, contentType, agent) {
+  const response = await request(url, agent);
   requireCheck(response.status === 200, `GET ${url}: HTTP ${response.status}`);
-  const actualType = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+  const actualType = mediaType(response);
   requireCheck(actualType === contentType, `GET ${url}: expected ${contentType}, received ${actualType ?? 'no Content-Type'}`);
   return response;
 }
@@ -113,25 +129,110 @@ async function checkOAuth(origin) {
   return 'public metadata and JWKS, reaction and Personal Space scopes';
 }
 
-async function checkHealth(origin) {
-  const { status, version, sha } = await json(`${origin}/api/healthz`);
-  requireCheck(status === 'ok' && typeof version === 'string' && version.trim(), 'Health did not report ok and a version');
+function sameRevision(left, right) {
+  return [left, right].every(sha => /^[a-f0-9]{7,40}$/.test(sha ?? '')) && (left.startsWith(right) || right.startsWith(left));
+}
+
+function buildLabel({ version, sha }) {
   return sha ? `${version} (${sha})` : version;
 }
 
-if (process.argv.includes('--help')) {
-  console.log('Usage: node scripts/check-live-episode.mjs [origin]');
-} else {
+async function checkHealth(origin, expectedSha, requireRevision = false) {
+  const { status, version, sha } = await json(`${origin}/api/healthz`);
+  requireCheck(status === 'ok' && typeof version === 'string' && version.trim(), 'Health did not report ok and a version');
+  if (requireRevision || expectedSha) requireCheck(/^[a-f0-9]{7,40}$/.test(sha ?? ''), `Unverified Git revision at ${origin}`);
+  if (expectedSha !== undefined) {
+    requireCheck(sameRevision(sha, expectedSha) && version === pkg.version, `${origin}: expected ${pkg.version} (${expectedSha}), got ${version} (${sha})`);
+  }
+  return { version, sha };
+}
+
+const getRedirects = new Set([301, 302, 303, 307, 308]);
+
+async function clubRedirect(origin, path, destinationOrigin = origin) {
+  const response = await request(origin + path);
+  const location = response.headers.get('location');
+  requireCheck(getRedirects.has(response.status) && location, `Expected a club redirect at ${path}`);
+  const dest = new URL(location, origin + path);
+  requireCheck(dest.href === destinationOrigin + dest.pathname, `Unexpected club destination from ${path}`);
+  return dest.pathname;
+}
+
+async function pageDocument(html, url) {
+  const { JSDOM } = await import('jsdom');
+  return new JSDOM(html, { url }).window.document;
+}
+
+function entryLink(doc, url) {
+  return [...doc.links].find(link => link.href === url && !link.hasAttribute('download') && !link.closest('[hidden], [inert]'));
+}
+
+async function checkLanding(origin, root) {
+  const response = await get(origin + root, 'text/html');
+  const doc = await pageDocument(await response.text(), origin + root);
+  requireCheck(entryLink(doc, origin + root + '/events.json'), 'The club page lacks its release calendar link');
+  return doc;
+}
+
+export async function checkClub(mediaOrigin, origin, root, expectedState) {
+  requireCheck(expectedState === undefined || ['published', 'pending'].includes(expectedState), 'Expected rehearsal state must be pending or published');
+  requireCheck(root && hostedClubRoot(root) === root && root !== pilotClubPath, 'Expected a distinct permanent rehearsal club path');
+  const mediaPilot = await clubRedirect(mediaOrigin, '/clubs/neuromancer', origin);
+  requireCheck(mediaPilot === pilotClubPath, 'The media club link opened a different club');
+  const pilot = await clubRedirect(origin, '/clubs/neuromancer');
+  requireCheck(pilot === pilotClubPath, 'The original club link opened a different club');
+  const landing = await checkLanding(origin, pilot);
+  const start = entryLink(landing, origin + clubStart);
+  requireCheck(start, 'The original club page lacks its rehearsal entry link');
+  const setup = await clubRedirect(origin, new URL(start.getAttribute('href'), origin + pilot).pathname);
+  requireCheck(setup === root + '/setup', 'Start did not open the designated rehearsal setup');
+  const response = await request(origin + setup);
+  if (getRedirects.has(response.status)) {
+    requireCheck(expectedState !== 'pending', 'Expected a pending rehearsal');
+    const location = response.headers.get('location');
+    requireCheck(location && new URL(location, origin + setup).href === origin + root, 'Published setup opened a different club');
+    await checkLanding(origin, root);
+    return 'Original club and published rehearsal club open signed out';
+  }
+  requireCheck(expectedState !== 'published', 'Previously published rehearsal did not reopen');
+  requireCheck(response.status === 200 && mediaType(response) === 'text/html', 'Expected the rehearsal setup page');
+  const doc = await pageDocument(await response.text(), origin + setup);
+  // Distinguish setup from the discussion page, which posts to the same login route.
+  requireCheck(doc.querySelector('h1')?.textContent.trim() === 'Start a Neuromancer club', 'Expected the Neuromancer creation screen');
+  const loginUrl = origin + root + '/login';
+  const login = [...doc.forms].find(form => form.action === loginUrl && !form.closest('[hidden], [inert]'));
+  requireCheck(login, 'Signed-out setup lacks its club sign-in form');
+  const csrf = new doc.defaultView.FormData(login).get('_csrf');
+  const canSubmit = [...login.elements].some(control => control.type === 'submit' && !control.matches(':disabled')
+    && !control.closest('[hidden], [inert]')
+    && (control.getAttribute('formenctype') ?? login.enctype).toLowerCase() === 'application/x-www-form-urlencoded'
+    && (control.getAttribute('formmethod') ?? login.method).toLowerCase() === 'post'
+    && new URL(control.getAttribute('formaction') ?? login.action, doc.baseURI).href === loginUrl);
+  requireCheck(/^[a-f0-9]{64}$/.test(csrf ?? '') && canSubmit, 'Signed-out setup lacks its sign-in controls');
+  return 'Original club and rehearsal sign-in form open signed out';
+}
+
+const usage = 'Usage: node scripts/check-live-episode.mjs [media-origin [club-origin]]';
+async function main() {
+  if (process.argv.includes('--help')) return console.log(usage);
   try {
-    requireCheck(process.argv.length <= 3, 'Usage: node scripts/check-live-episode.mjs [origin]');
+    requireCheck(process.argv.length <= 4, usage);
     const origin = getOrigin(process.argv[2] ?? pilotOrigin);
+    const clubOrigin = process.argv[3] ? getOrigin(process.argv[3]) : process.argv[2] ? undefined : clubPilotOrigin;
+    const mediaHealth = checkHealth(origin, process.env.EXPECTED_GIT_SHA, Boolean(clubOrigin));
     const checks = [
-      ['Health', checkHealth(origin)],
+      ['Health', mediaHealth.then(buildLabel)],
       ['Catalog and resolver', checkResolver(origin)],
       ['OAuth readiness', checkOAuth(origin)],
       ['Facebook crawler responses', checkCard(origin, facebookAgent, 'og')],
       ['X crawler responses', checkCard(origin, xAgent, 'twitter')],
     ];
+    if (clubOrigin) {
+      checks.push(['TV Club build', Promise.all([mediaHealth, checkHealth(clubOrigin, process.env.EXPECTED_GIT_SHA, true)]).then(([media, club]) => {
+        requireCheck(club.version === media.version && sameRevision(club.sha, media.sha), 'TV Club and media report different builds');
+        return buildLabel(club);
+      })], ['Signed-out TV Club links', checkClub(origin, clubOrigin, process.env.EXPECTED_CLUB_PATH ?? rehearsalPath, process.env.EXPECTED_CLUB_STATE)]);
+    }
     const results = await Promise.allSettled(checks.map(([, check]) => check));
     results.forEach((result, index) => {
       const [name] = checks[index];
@@ -146,3 +247,5 @@ if (process.argv.includes('--help')) {
     process.exitCode = 1;
   }
 }
+
+if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) await main();

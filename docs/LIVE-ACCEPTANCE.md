@@ -1,16 +1,18 @@
-# 73 Yards live acceptance
+# Media pilot and TV Club live acceptance
 
 Use the [public 73 Yards page](https://media.experiments.verylittlegravitas.com/episodes/73-yards) once the full pilot is serving it. The [pilot guide](PILOT.md) covers deployment settings and the rest of the episode review.
 
 ## Public preflight
 
-From the repository root with Node.js 22 and dependencies installed, run
+From the deployed checkout with Node.js 22 and development dependencies installed (`npm ci`), run
 
 ```sh
-node scripts/check-live-episode.mjs
+make verify-live
 ```
 
-Pass an HTTPS origin as the sole argument to check another full deployment. The checker uses anonymous HTTP GETs. It reports the build, compares BBC and IMDb resolver results, checks the OAuth metadata and signing key, and fetches the canonical initial HTML and PNG as the Facebook and X crawlers. Use the platform checks below to verify the rendered previews.
+`make deploy-verified` runs the fleet deploy followed by this check. Both public origins must serve the checkout’s Git revision and package version. The checker follows the original Neuromancer club link and the designated rehearsal link signed out. The latter must return that club’s setup document with its POST login form, or its own landing page if setup already succeeded. This GET check establishes where a visitor lands. Use the [designated-host rehearsal](https://github.com/danhon/atproto-media/issues/58) for live setup submission, consent and publication. The [browser rehearsal](PILOT.md#browser-rehearsal) covers sign-in and discussion return for published clubs.
+
+For another installation, run `EXPECTED_GIT_SHA=$(git rev-parse HEAD) node scripts/check-live-episode.mjs MEDIA_ORIGIN [CLUB_ORIGIN]` from the revision you deployed. Without an expected revision, the command compares the two reported builds to each other. Set `EXPECTED_CLUB_PATH` to the independently assigned permanent path for that installation’s rehearsal club. The default is the public pilot’s designated club. Set `EXPECTED_CLUB_STATE=published` once a host has completed setup to catch loss of that club across deployment. An unset state permits either pending setup or a published club. Passing only the media origin checks the episode service. The checker uses anonymous HTTP GETs, compares BBC and IMDb resolver results, checks the OAuth metadata and signing key, and fetches the canonical initial HTML and PNG as the Facebook and X crawlers. Record real-account consent, invite and revocation separately in [the host rehearsal](https://github.com/danhon/atproto-media/issues/58) and Home Screen installation in [the iPhone rehearsal](https://github.com/danhon/atproto-media/issues/59).
 
 ## Bluesky sign-in and public reaction
 

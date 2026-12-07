@@ -38,7 +38,11 @@ The PWA scenario runs with a service worker and checks the manifest launch addre
 
 ### Review staged changes
 
+For a “must make zero calls” test, count calls to the provider and assert the count after the operation returns. Production code may catch an assertion thrown inside a provider stub. The [publication replay test](../test/club-publication.test.mjs) exercises both the returned result and the call count.
+
 Stage the files you want to review, then run `npm run review:staged`. It installs dependencies and runs `npm test` in a private checkout of the Git index. Codex reviews that checkout with the base commit, the tested tree, and the test counts. Rerun after changing the staged files. On ubuntuplex the command runs the test suite through the fleet gate.
+
+Use `make deploy-verified` on ubuntuplex for a release. To repeat just the signed-out media and TV Club checks, run `make verify-live` from the deployed revision. [Live acceptance](LIVE-ACCEPTANCE.md)
 
 ### Maintaining episode links
 

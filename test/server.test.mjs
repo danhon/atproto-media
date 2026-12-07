@@ -799,7 +799,8 @@ test('a completed tracked grant supersedes a concurrent unbound legacy callback'
 });
 
 test('pattern reference uses shared app styles and a local account picker fixture', async t => {
-  const { origin } = await pilot(t, { docsOnly: true, fetchImpl: async () => assert.fail('fixture users stay local') });
+  const fetchImpl = t.mock.fn();
+  const { origin } = await pilot(t, { docsOnly: true, fetchImpl });
   const page = await fetch(origin + '/docs/patterns');
   assert.equal(page.status, 200);
   assert.equal(page.headers.get('set-cookie'), null);
@@ -860,10 +861,12 @@ test('pattern reference uses shared app styles and a local account picker fixtur
   assert.equal((await handleOnly.json()).actors[0].avatar, undefined);
   assert.deepEqual(await (await fetch(origin + '/docs/patterns/accounts?q=missing')).json(), { actors: [] });
   assert.equal((await fetch(origin + '/docs/patterns/accounts?q=offline')).status, 503);
+  assert.equal(fetchImpl.mock.callCount(), 0);
 });
 
 test('the full app serves the same threaded patterns without a club session', async t => {
-  const { origin } = await pilot(t, { clubSpace: { oauth: {}, read: async () => assert.fail('pattern fixtures cannot read the Club Space') } });
+  const read = t.mock.fn();
+  const { origin } = await pilot(t, { clubSpace: { oauth: {}, read } });
   const response = await fetch(`${origin}/docs/patterns?sort=oldest`);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('set-cookie'), null);
@@ -871,10 +874,12 @@ test('the full app serves the same threaded patterns without a club session', as
   assert.match(html, /Oldest threads<\/a>/);
   assert.match(html, /aria-current="true">Oldest threads<\/a>/);
   assert.doesNotMatch(html, /action="\/clubs\//);
+  assert.equal(read.mock.callCount(), 0);
 });
 
 test('Neuromancer club has a public calendar and ten scheduled episode discussions without exposing Space posts', async t => {
-  const { origin } = await pilot(t, { clubSpace: { oauth: {}, read: async () => assert.fail('guests cannot read the Space') } });
+  const read = t.mock.fn();
+  const { origin } = await pilot(t, { clubSpace: { oauth: {}, read } });
   const path = '/clubs/neuromancer';
   const page = await fetch(origin + path);
   assert.equal(page.status, 200);
@@ -917,6 +922,7 @@ test('Neuromancer club has a public calendar and ten scheduled episode discussio
   assert.match(topic, /Keep spoilers to this episode and earlier episodes\. Keep book spoilers out\./);
   assert.doesNotMatch(topic, cannedQuestions);
   assert.doesNotMatch(topic, /Discussion prompt|Post to the Space/);
+  assert.equal(read.mock.callCount(), 0);
 });
 
 test('the dedicated TV Club host uses one install manifest across its homepage and clubs', async t => {

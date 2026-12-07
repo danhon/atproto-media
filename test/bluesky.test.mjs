@@ -141,10 +141,11 @@ test('deletions, signed-out restrictions, and community-only record types yield 
   }
 });
 
-test('other sites are rejected before any networking', async () => {
-  const fetchImpl = async () => assert.fail('must not fetch a submitted host');
+test('other sites are rejected before any networking', async t => {
+  const fetchImpl = t.mock.fn();
   const result = await inspectBlueskyPost('https://bsky.app.example/profile/viewer.example/post/3kz5jsbq4s72y', { media, fetchImpl });
   assert.deepEqual(result, { status: 'invalid' });
+  assert.equal(fetchImpl.mock.callCount(), 0);
 });
 
 test('an external card counts, but the AppView must return the claimed identity and record', async () => {
@@ -201,8 +202,8 @@ test('Bluesky club imports use the public list and the starter pack recommendati
     '/xrpc/app.bsky.graph.getList', '/xrpc/app.bsky.graph.getList']);
 });
 
-test('club imports reject unexpected URLs, redirects, moderation lists and restricted sources', async () => {
-  const allowNoRequests = { fetchImpl: () => assert.fail('must not request this source') };
+test('club imports reject unexpected URLs, redirects, moderation lists and restricted sources', async t => {
+  const allowNoRequests = { fetchImpl: t.mock.fn() };
   for (const input of [
     'https://bsky.app.example/profile/viewer.example/lists/friends',
     'https://go.bsky.app@outside.example/Abc123',
@@ -210,6 +211,7 @@ test('club imports reject unexpected URLs, redirects, moderation lists and restr
     'https://bsky.app/profile/viewer.example/feed/friends',
     'https://bsky.app/profile/viewer.example/lists/%2Ffriends',
   ]) assert.deepEqual(await readBlueskyInviteSource(input, allowNoRequests), { status: 'invalid' });
+  assert.equal(allowNoRequests.fetchImpl.mock.callCount(), 0);
   for (const result of [
     { url: 'https://outside.example/start/viewer.example/watch-party' },
     { url: 'https://go.bsky.app/SecondLink' },
