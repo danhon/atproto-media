@@ -23,12 +23,11 @@ export function createClubInvites({ store, fetchImpl, resolveAccount }) {
     return { status: 'ready', actors: [{ did, displayName, handle, avatar }] };
   }
 
-  function confirmedAccounts(dids, proofs, scope) {
+  function submittedAccounts(dids, proofs) {
     if (!dids.length || dids.length > clubInviteLimit || dids.length !== proofs.length) return null;
     for (const [index, did] of dids.entries()) {
       const proof = proofs[index];
-      if (!isActorDid(did) || !/^[a-f0-9]{64}$/.test(proof)
-        || !timingSafeEqual(Buffer.from(proof), Buffer.from(proofFor(scope, did)))) return null;
+      if (!isActorDid(did) || !/^[a-f0-9]{64}$/.test(proof)) return null;
     }
     return [...new Set(dids)];
   }
@@ -67,16 +66,24 @@ export function createClubInvites({ store, fetchImpl, resolveAccount }) {
     }
 
     async function confirm({ operation, dids, proofs }) {
-      const selected = confirmedAccounts(dids, proofs, scope);
+      const selected = submittedAccounts(dids, proofs);
       if (!selected || !operationIdPattern.test(operation)) return { status: 'invalid-selection' };
       const key = JSON.stringify([scope, operation]);
       const selection = JSON.stringify(selected.toSorted());
       const expires = Date.now() + receiptLifetime;
-      if (!store.insert(receiptStore, key, { selection }, expires)) {
+      const reply = store.transaction(() => {
         const previous = store.get(receiptStore, key);
-        if (previous?.selection !== selection) return { status: 'invalid-selection' };
-        return previous.result ? { ...previous.result, replayed: true } : { status: 'pending' };
-      }
+        if (previous) {
+          if (previous.selection !== selection) return { status: 'invalid-selection' };
+          return previous.result ? { ...previous.result, replayed: true } : { status: 'pending' };
+        }
+        // Only a new membership write needs proofs signed by this process.
+        if (!dids.every((did, i) => timingSafeEqual(Buffer.from(proofs[i]), Buffer.from(proofFor(scope, did))))) {
+          return { status: 'invalid-selection' };
+        }
+        store.set(receiptStore, key, { selection }, expires);
+      });
+      if (reply) return reply;
       let result;
       try { result = { status: 'ready', ...await space.inviteMembers(viewer, selected, isCurrent) }; }
       catch { result = { status: 'uncertain' }; }

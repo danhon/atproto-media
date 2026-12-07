@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { createClubInvites } from '../src/club-invites.mjs';
 import { openStore } from '../src/store.mjs';
@@ -8,8 +11,8 @@ const kai = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
 const morgan = 'did:plc:cccccccccccccccccccccccc';
 const operation = '00000000-0000-4000-8000-000000000001';
 
-function fixture(t, { isCurrent = () => true, inviteMembers }) {
-  const store = openStore(':memory:');
+function fixture(t, { isCurrent = () => true, inviteMembers }, file = ':memory:') {
+  const store = openStore(file);
   t.after(() => store.close());
   const invites = createClubInvites({ store, resolveAccount: async did => did,
     fetchImpl: async () => new Response(null, { status: 404 }),
@@ -74,4 +77,42 @@ test('review proofs bind the browser and origin and an expired browser cannot co
   assert.deepEqual(await invites.confirm(selection), { status: 'expired' });
   assert.deepEqual(await invites.confirm({ ...selection, operation: '00000000-0000-4000-8000-000000000002' }), { status: 'expired' });
   assert.equal(writeAttempts, 1);
+});
+
+test('a confirmed invitation survives restart and replay preserves a later revocation', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'club-invites-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'receipts.sqlite');
+  const members = new Set();
+  const writes = [];
+  const space = { async inviteMembers(viewer, dids) {
+    writes.push([viewer, dids]);
+    for (const did of dids) members.add(did);
+    return { invited: dids, existing: [], restricted: [], unconfirmed: [] };
+  } };
+  const result = { status: 'ready', invited: [kai], existing: [], restricted: [], unconfirmed: [] };
+  let selection;
+  await t.test('confirm and close the first database connection', async child => {
+    const invites = fixture(child, space, file)();
+    selection = await reviewedSelection(invites, kai);
+    assert.deepEqual(await invites.confirm(selection), result);
+    assert.ok(members.delete(kai), 'Revocation must remove a previously invited member');
+  });
+
+  const forClub = fixture(t, space, file);
+  const invites = forClub();
+  assert.deepEqual(await invites.confirm(selection), { ...result, replayed: true });
+  const invalid = { status: 'invalid-selection' };
+  const otherSelection = await reviewedSelection(invites, morgan);
+  assert.deepEqual(await invites.confirm(otherSelection), invalid);
+  for (const scope of [{ browserId: 'browser-two' }, { origin: 'https://another.example' }, { clubPath: '/clubs/second' }]) {
+    assert.deepEqual(await forClub(scope).confirm(selection), invalid);
+  }
+  assert.deepEqual(await forClub({ isCurrent: () => false }).confirm(selection), { status: 'expired' });
+  assert.deepEqual(await invites.confirm({ ...selection, operation: '00000000-0000-4000-8000-000000000002' }), invalid);
+  const afterExpiry = Date.now() + 7 * 24 * 60 * 60 * 1000;
+  t.mock.method(Date, 'now', () => afterExpiry);
+  assert.deepEqual(await invites.confirm(selection), invalid);
+  assert.deepEqual(writes, [[host, [kai]]]);
+  assert.equal(members.has(kai), false);
 });
