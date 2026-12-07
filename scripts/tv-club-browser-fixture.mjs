@@ -11,7 +11,13 @@ const profile = (letter, handle, displayName) => ({
   did: 'did:plc:' + letter.repeat(24), handle: handle + '.example', displayName, labels: [],
 });
 
-export async function startTvClubFixture(t, { unconfirmedOnce } = {}) {
+function fixtureTid(index) {
+  const alphabet = '234567abcdefghijklmnopqrstuvwxyz';
+  const digits = Array.from(index.toString(32), digit => alphabet[Number.parseInt(digit, 32)]);
+  return digits.join('').padStart(13, '2');
+}
+
+export async function startTvClubFixture(t, { unconfirmedOnce, rehearseHosts = false } = {}) {
   const accounts = {
     host: profile('a', 'host', 'Host Account'),
     kai: profile('b', 'kai', 'Kai Ortiz'),
@@ -31,6 +37,7 @@ export async function startTvClubFixture(t, { unconfirmedOnce } = {}) {
   const authorizations = [];
   const inviteAttempts = [];
   const membershipWrites = [];
+  const rehearsalSpaces = new Map();
   const pwaRequests = [];
   const pending = new Map();
   let sequence = 0;
@@ -169,6 +176,29 @@ export async function startTvClubFixture(t, { unconfirmedOnce } = {}) {
   store.set('hosted-club', second.path, { path: second.path, key: 'second', title: 'Second Club', authority: second.authority, status: 'ready' });
   assert.equal(store.claimClubAlias(second.path, secondClubAlias), true);
 
+  function rehearsalSpace(club) {
+    if (rehearsalSpaces.has(club.path)) return rehearsalSpaces.get(club.path);
+    const actor = findActor(club.authority);
+    const result = space(club.path, club.key, actor, [], club.path + '/oauth/callback');
+    const posts = [];
+    const allowed = viewer => viewer === actor.did || result.roster.has(viewer);
+    result.creates = 0;
+    result.create = async viewer => {
+      assert.equal(viewer, actor.did);
+      result.creates++;
+    };
+    result.read = async (viewer, topic) => allowed(viewer)
+      ? { state: 'ready', posts: posts.filter(post => post.topic === topic) } : { state: 'invitation' };
+    result.post = async (viewer, topic, text, fields) => {
+      if (!allowed(viewer)) throw new Error('Invitation required');
+      const uri = `${result.uri}/${viewer}/com.verylittlegravitas.media.clubpost/${fixtureTid(posts.length + 1)}`;
+      posts.push({ uri, author: viewer, createdAt: '2026-12-01T10:00:00Z', topic, text, ...fields });
+      return uri;
+    };
+    rehearsalSpaces.set(club.path, result);
+    return result;
+  }
+
   const listUri = key => `at://${host.did}/app.bsky.graph.list/${key}`;
   function fakeBluesky(input) {
     const url = new URL(input);
@@ -212,8 +242,10 @@ export async function startTvClubFixture(t, { unconfirmedOnce } = {}) {
   app = createEpisodeServer({
     origin: 'https://media.example', clubOrigin: origin, store,
     clubAccountOAuth: oauth('/account/oauth/callback', 'account'),
+    clubRehearsalHostDids: rehearseHosts ? [kai.did, rowan.did] : [],
     clubSpace: pilot, tvClubSpace: pilot,
     async hostedClubSpace(club) {
+      if (rehearseHosts && club.path !== second.path) return rehearsalSpace(club);
       assert.equal(club.path, second.path);
       return second;
     },
@@ -223,5 +255,5 @@ export async function startTvClubFixture(t, { unconfirmedOnce } = {}) {
     fetchImpl: fakeBluesky,
   });
 
-  return { origin, pilot, second, secondClubAlias, accounts, authorizations, inviteAttempts, membershipWrites, pwaRequests };
+  return { origin, pilot, second, secondClubAlias, accounts, authorizations, inviteAttempts, membershipWrites, pwaRequests, rehearsalSpaces };
 }

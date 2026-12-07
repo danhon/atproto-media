@@ -18,7 +18,8 @@ function fixture(t, file = ':memory:') {
   const publication = createClubPublication({ store, rehearsal, hosting: true, draftTtl: 60_000 });
   const request = { path, viewer: authority, accountId, title: 'Orbit Club', isCurrent: () => true,
     space: { create: async () => {} } };
-  const publish = overrides => publication.publish({ ...request, ...overrides });
+  const publish = overrides => publication.publish({ ...request, ...overrides,
+    space: { uri: `at:space/${authority}/com.verylittlegravitas.media.clubspace/${rehearsal.key}`, ...request.space, ...overrides.space } });
   return { store, publication, publish };
 }
 

@@ -33,7 +33,7 @@ import { catalogEpisodeEvents, clubEpisodeEvents } from './episode-events.mjs';
 import { createEventDirectory } from './event-directory.mjs';
 import { projectEpisodeEvents, renderEventCalendar } from './event-view.mjs';
 import { patternAccounts } from './pattern-library.mjs';
-import { clubStart, hostedClubRoot, rehearsalClub, renderClubSetup } from './club-onboarding.mjs';
+import { clubStart, hostedClubRoot, rehearsalClub, rehearsalHostDids, renderClubSetup } from './club-onboarding.mjs';
 import { createClubPublication } from './club-publication.mjs';
 import { clubAlias, clubAliasAt, clubSlug, pilotClubPath } from './club-address.mjs';
 import { renderClubHome } from './club-home.mjs';
@@ -241,11 +241,13 @@ async function visibleSelections(entries, check) {
 export function createEpisodeServer({ origin, store, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
   inspector, staticInspector = inspectStaticDiscussion, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
   pilotKem = resolvePublisher, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, hostedClubSpace, clubHandleFor = verifiedClubHandle, clubAccountOAuth,
+  clubRehearsalHostDids = [],
   episodeCatalog, eventDirectory, mentionDiscovery, clubInviteAccount = verifiedInviteAccount }) {
   const live = Boolean(at);
   const clubProfiles = createClubProfiles(store, fetchImpl);
   const rehearsal = !docsOnly && hostedClubSpace && pilotTester ? rehearsalClub(pilotTester) : null;
-  const publication = createClubPublication({ store, hosting: Boolean(hostedClubSpace), rehearsal, draftTtl: BROWSER_TTL });
+  const publication = createClubPublication({ store, hosting: !docsOnly && Boolean(hostedClubSpace), rehearsal,
+    hostDids: clubAccountOAuth ? clubRehearsalHostDids : [], draftTtl: BROWSER_TTL });
   const clubConsent = createClubConsent({ store, publication, accountOAuth: clubAccountOAuth, handleFor: clubHandleFor,
     persistBrowser: (viewer, scope, fields) => persistBrowser(store, viewer, scope, fields), browserTtl: BROWSER_TTL });
   const clubInvites = createClubInvites({ store, fetchImpl, resolveAccount: clubInviteAccount });
@@ -470,7 +472,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
     if (hosted && action === 'setup') {
       const draft = unpublished ? publication.draft(root, accountId) : undefined;
       const display = (code, state, error = '', title = draft?.title ?? hosted.title, renew = draft?.renew) => send(res, code,
-        renderClubSetup({ path: root, handle: hosted.handle, signedIn: host, csrf: state?.csrf, title, error,
+        renderClubSetup({ path: root, handle: (host && state?.viewer?.handle) || hosted.handle || hosted.authority, signedIn: host, csrf: state?.csrf, title, error,
           accountMode, hasViewer: Boolean(viewer), canCreate: canManage && !renew, accountLink: clubAccountLink(root + '/setup'), installable: separateHost }),
         'text/html; charset=utf-8', head);
       if (req.method === 'GET' || head) {
@@ -666,7 +668,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
       const returnToDiscussion = managing ? discussionReturn(path.searchParams.get('next')) : undefined;
       const accountLink = accountMode && viewer ? clubAccountLink(managing ? manageLink(returnToDiscussion) : discussionLink ?? root) : undefined;
       return send(res, 200, renderClub({ origin: appOrigin, shareOrigin: clubOrigin ?? appOrigin, topic, appearance,
-        path: root, sharePath: permanentPath, startClub: !hosted && rehearsal ? new URL(clubStart, clubOrigin ?? origin).href : undefined,
+        path: root, sharePath: permanentPath, startClub: !hosted && publication.hasRehearsals ? new URL(clubStart, clubOrigin ?? origin).href : undefined,
         resumePath: !hosted && root === pilotClubPath && oauth && !viewer && mayAdoptLegacy
             && browser?.hostLogin === undefined ? clubResumePath : undefined,
         canSignIn: Boolean(oauth), canEditProfile, csrf: state?.csrf, viewer, host, access, accountMode, installable: separateHost, managing, canManage, canBulkInvite, accountLink,
@@ -824,7 +826,14 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
         return redirectClubUrl(res, clubOrigin ?? origin, path, root, suffix);
       }
       if (!docsOnly && (!clubOrigin || onClubHost)) {
-        if (safeRead && path.pathname === clubStart && rehearsal) return redirect(res, rehearsal.path + '/setup');
+        if (safeRead && path.pathname === clubStart && publication.hasRehearsals) {
+          const account = clubAccountOAuth && clubConsent.site(browserCookieId(req, clubAccountBrowser)).browser;
+          const destination = publication.start(account?.viewer?.did);
+          if (destination.kind === 'setup') return redirect(res, destination.path);
+          if (destination.kind === 'sign-in') return redirect(res, clubAccountLink(clubStart));
+          return send(res, 403, renderClubAccount({ ...account, next: clubStart, returnLink: '/', installable: onClubHost,
+            error: 'Club creation is limited to enrolled rehearsal accounts. Sign out to switch accounts.' }), 'text/html; charset=utf-8', head);
+        }
         const root = hostedClubRoot(path.pathname);
         if (root) {
           const target = publication.lookup(root, path.pathname.slice(root.length + 1));
@@ -844,7 +853,7 @@ export function createEpisodeServer({ origin, store, at = null, catalogDid, docs
           const lastClub = viewer && store.get(recentClubVisits, viewer.did)?.path;
           const lastClubAvailable = publication.lookup(lastClub);
           return send(res, 200, renderClubHome({ origin: clubOrigin, mediaOrigin: origin, pilotPath: pilotClubPath,
-            startPath: rehearsal && clubStart, accountMode: Boolean(clubAccountOAuth), signedIn: Boolean(viewer),
+            startPath: publication.hasRehearsals && clubStart, accountMode: Boolean(clubAccountOAuth), signedIn: Boolean(viewer),
             lastClubPath: lastClubAvailable ? lastClub : undefined }),
           'text/html; charset=utf-8', head);
         }
@@ -1211,9 +1220,9 @@ export async function start(env = process.env) {
   const tvClubSpace = clubAuthority && clubOrigin ? createClubSpace({ authority: clubAuthority,
     oauth: await buildAtproto({ origin: clubOrigin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, clubAuthority, separateClubOrigin: true }),
   }) : undefined;
-  const hostedClubSpace = tvClubSpace && (async ({ authority, key, path }) => createClubSpace({ authority, key,
+  const hostedClubSpace = tvClubSpace && (async hostedClub => createClubSpace({ authority: hostedClub.authority, key: hostedClub.key,
     oauth: await buildAtproto({ origin: clubOrigin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store,
-      clubAuthority: authority, hostedClub: { key, path } }),
+      clubAuthority: hostedClub.authority, hostedClub }),
   }));
   const mappingPublisherDids = live && !docsOnly
     ? (env.MAPPING_PUBLISHER_DIDS ?? env.AT_CATALOG_DID).split(',').map(did => did.trim()).filter(Boolean) : [];
@@ -1230,6 +1239,7 @@ export async function start(env = process.env) {
   const server = createEpisodeServer({ origin, store, at, docsOnly, catalogDid: env.AT_CATALOG_DID || undefined,
     moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()), mappingDirectory, mappingPublisherDids, catalogBrowser,
     pilotTester, watchCheck, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, hostedClubSpace, clubAccountOAuth,
+    clubRehearsalHostDids: hostedClubSpace ? rehearsalHostDids(env.TV_CLUB_REHEARSAL_HOST_DIDS) : [],
     episodeCatalog, eventDirectory, mentionDiscovery });
   server.on('close', () => store?.close());
   const mode = docsOnly ? 'docs' : live ? 'live' : 'demo';

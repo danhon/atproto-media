@@ -51,6 +51,11 @@ function clubGrantFromToken(tokenSet, did, clubAuthority, spaceKey) {
   return management.has('create') && management.has('update') ? 'host' : 'member';
 }
 
+export function hasLegacyHostedClubOAuth(store, key) {
+  const namespace = `hosted-club-oauth:${key}`;
+  return store.list(`${namespace}-state`, 1).length > 0 || store.list(`${namespace}-session`, 1).length > 0;
+}
+
 export async function buildAtproto({ origin, privateJwk, store, watchSupport, watchCheck = false, clubAuthority,
   separateClubOrigin = false, hostedClub, clubAccount = false }) {
   const hasClubGrant = !clubAccount && Boolean(clubAuthority);
@@ -85,7 +90,7 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport, wa
     throw new Error('AT_OAUTH_PRIVATE_JWK must be a private ES256 JWK with a key ID');
   }
   const key = await JoseKey.fromJWK(jwk);
-  const namespace = clubAccount ? 'tvclub-account-oauth' : hostedClub ? `hosted-club-oauth:${hostedClub.key}`
+  const namespace = clubAccount ? 'tvclub-account-oauth' : hostedClub ? `hosted-club-oauth:${hostedClub.spaceUri ?? hostedClub.key}`
     : clubAuthority ? (separateClubOrigin ? 'tvclub-oauth' : 'club-oauth') : watchCheck ? 'watch-check-oauth' : 'oauth';
   const stateStore = sdkStore(store, `${namespace}-state`, 10 * 60 * 1000);
   const sessionNamespace = `${namespace}-session`;

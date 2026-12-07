@@ -459,7 +459,7 @@ test('one TV Club account can manage one club and join another with isolated gra
       async member(viewer) { assert.equal(viewer, did); managed++; },
     },
     async hostedClubSpace(club) {
-      if (club.authority === did) return { authority: did, oauth: rehearsalOAuth,
+      if (club.authority === did) return { authority: did, oauth: rehearsalOAuth, uri: `at:space/${did}/com.verylittlegravitas.media.clubspace/${club.key}`,
         async create() {
           if (!setupDenials++) throw new TokenRefreshError(did, 'Provider denied access');
         },

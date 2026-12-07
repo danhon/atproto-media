@@ -157,9 +157,13 @@ export async function verifiedClubHandle(did, signal) {
   return handle;
 }
 
-export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpace = SpaceClient.openSpace }) {
+export function clubSpaceRef(authority, key) {
   if (!isActorDid(authority)) throw new Error('TV_CLUB_AUTHORITY_DID must be an ATProto DID');
-  const ref = schema.spaceRefFor(authority, key);
+  return schema.spaceRefFor(authority, key);
+}
+
+export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpace = SpaceClient.openSpace }) {
+  const ref = clubSpaceRef(authority, key);
   async function open(viewer) {
     if (!isActorDid(viewer)) throw new Error('Club account required');
     const session = await oauth.client.restore(viewer);
