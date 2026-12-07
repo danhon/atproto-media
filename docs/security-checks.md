@@ -53,4 +53,48 @@ For a new finding, record the revision, rule or advisory ID, affected source are
 
 ## Verification
 
-The first completed hosted rehearsal observed one signed-out homepage visit, one invited member reading a discussion, and one revoked member returning to it. ZAP 2.17.0 reported one medium and nine informational observations. The source run reported two high CodeQL results. npm reported 21 high and four moderate dependency entries across three advisories. The inventory downloaded from GitHub contained 162 components. To verify the installation and first run on a particular Mac, use its local status command and compare the revision and journey counts. [Completed rehearsal](https://github.com/danhon/atproto-media/actions/runs/47747238193) · [First source and dependency run](https://github.com/danhon/atproto-media/actions/runs/47745819258)
+On **December 6, 2026 at 8:42:25 p.m. Pacific** (December 7 at 04:42:25 UTC), the Mac completed its first verified passive inspection of `bb639f2972ab8d6cfc745099078f930000679b5e` with ZAP 2.17.0. The local status reported `stale: false`. The latest attempt and latest completion matched.
+
+| Fixture evidence | Mac result |
+| --- | --- |
+| Signed-out, invited-member and revoked-member journeys | One completed journey each |
+| Rule 10031 | Two informational observations |
+| Rule 10112 | Three informational observations |
+
+The hosted rehearsal for the same revision reported the same journey and rule counts. This verifies the installed Mac runner after its initial Docker-unavailable attempt. The first unattended 03:15 run still needs a separate completion timestamp. [Matching hosted rehearsal](https://github.com/danhon/atproto-media/actions/runs/47750181382)
+
+An earlier, broader hosted browser rehearsal reported one medium and nine informational observations. The first source check reported two high CodeQL results and 21 high and four moderate npm dependency entries across three advisories. The full-lockfile inventory contained 162 components. [Earlier browser rehearsal](https://github.com/danhon/atproto-media/actions/runs/47747238193) · [First source and dependency run](https://github.com/danhon/atproto-media/actions/runs/47745819258)
+
+## Neuromancer launch triage
+
+Decisions below apply to the December 6 pilot revision above. The release owner should revisit them before the December 30 launch target, or sooner if sign-in, account resolution, rendering, cross-origin access, or the dependency tree changes. GitHub’s evidence here comes from the Actions jobs. Dependabot alerts were disabled and the workflow retained only the CodeQL summary. [Launch security acceptance checks](https://github.com/danhon/atproto-media/issues/80) · [Launch tracker](https://github.com/danhon/atproto-media/issues/57)
+
+### Dependency findings
+
+Full-lockfile and production-only npm audits each reported 21 high and four moderate dependency entries, zero critical, and **three distinct advisories**. npm counts packages that inherit an affected dependency. Inspection of the deployed image at `ebf8eaa` found both affected packages installed. Its Dockerfile, dependency manifests and application source matched the inspected revision.
+
+| Advisory | Exposure in TV Club | Decision and owner |
+| --- | --- | --- |
+| Zod 3.25.76, oversized collections | A signed-out visitor can start Atmosphere sign-in. The OAuth SDK reads remote provider metadata as JSON and validates array fields with Zod. Those metadata arrays have no declared maximum. The advisory concerns oversized constrained collections, so its exact failure mode is unconfirmed here. The separate, reachable risk is reading the entire remote response before validation. The handle lookup’s size limit covers a different request. | **Fix before opening self-service sign-in to a wider audience.** The OAuth maintainer should cap remote discovery responses as bytes arrive, before JSON parsing. Cover DID documents (including `did:web`), protected-resource metadata and authorization-server metadata. For each, verify ordinary sign-in and clean refusal of over-limit responses with and without a declared length using small synthetic fixtures. The SDK requires Zod 3. The 4.6.6 fix applies to schemas with explicit upper bounds. [Advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) · [Upstream fix](https://github.com/colinhacks/zod/pull/6652) |
+| minimatch 10.2.6, escaping | The package ships through the Lexicon CLI builder. Its immediate consumer uses ordinary pattern matching. The reviewed code has no caller of the affected `escape()` API. | **Defer the upgrade.** The dependency maintainer should take a compatible builder update that resolves minimatch to 11.0.8 or later. [Escaping advisory](https://github.com/advisories/GHSA-c859-jr93-m5j4) |
+| minimatch 10.2.6, pattern optimization | The same consumer uses optimization level 1. The advisory requires level 2 or above. No visitor-controlled glob reached this tooling in the reviewed app. | **Defer with the same upgrade.** Reassess both findings if the builder moves into a request handler, external patterns become supported, or its options change. [Optimization advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249) |
+
+### Source findings
+
+The GitHub job recorded two high CodeQL alerts. A CodeQL 2.27.6 replay pinned to the Mac's exact revision confirmed both source locations. Both are command-line scripts excluded from the application image. [Pinned source replay](https://github.com/danhon/atproto-media/actions/runs/47752731784/job/146409072155) · [Image inputs](../Dockerfile)
+
+- **Incomplete multi-character sanitization** occurs in the Doctor Who importer while stripping tags from a story-part title. Every consumer of these rows reads the date and discards the part title. There is no path from this value to the website’s HTML in this revision. The catalogue maintainer can remove the unused title extraction during importer maintenance. Reassess before exposing that field. [Importer](../scripts/import-doctor-who.mjs)
+- **Incomplete URL substring sanitization** occurs in the Doctor Who migration rehearsal’s publisher-handle assertion. The rehearsal is read-only against the network. Tighten the assertion with the shared identity fix below and rerun the rehearsal with an exact claimed handle. [Migration rehearsal](../scripts/rehearse-doctor-who-migration.mjs)
+
+Review of account lookup also identified a production change for **the club membership maintainer to make before launch**. When a host invites someone by handle, apply the AT Protocol rule at the shared DID-document reader. The first syntactically valid handle URI in the ordered alias list is the claimed handle. Compare the two whole handles after lowercasing, and require forward resolution to the exact DID. Test a mixed-case valid match, a match only in a later alias, and missing or malformed metadata. Failed handle verification must leave the roster untouched. Preserve invitations explicitly addressed by DID. No unauthorized invitation or access was observed. [AT Protocol DID documents](https://atproto.com/specs/did#did-documents)
+
+### Browser findings
+
+The Mac summary retains rule counts and journey completion. It does not identify the response or attribute for an individual alert. A separate synthetic check at the same revision compared signed-out, invited and revoked responses, including their bodies, cache and cross-origin headers. The separate Chromium PWA check exercised the service worker, which the passive job disables.
+
+| ZAP rule | What the checks establish | Launch decision |
+| --- | --- | --- |
+| 10031, user-controllable HTML attribute (two informational) | A club deep link carries two validated discussion identifiers into hidden sign-in fields. The renderer quotes and escapes the fields. Those reflections are consistent with the count. ZAP did not establish script execution or identify these as the exact two fields. | Keep the alert visible. The web maintainer should check new reflections against the actual attribute context when templates or counts change. The observed behavior can ship. [Rule 10031](https://www.zaproxy.org/docs/alerts/10031/) |
+| 10112, session management response identified (three informational) | Sign-in and sessions are expected in the fixture. The invited member saw the private post. The signed-out and revoked visitors could not read it. All three discussion responses and the successful callback used `private, no-store` and omitted cross-origin read permission. | No change required for this detection. Keep membership and revocation checks as release gates. This loopback fixture uses a synthetic provider. [Rule 10112](https://www.zaproxy.org/docs/alerts/10112/) |
+| 10098, cross-domain misconfiguration (one medium, earlier rehearsal) | The broader run also fetched the public release-event feed. That feed returned identical bytes for all three visitors, wildcard origin permission and no credential allowance. Private discussion responses omitted that permission. The older aggregate does not identify the flagged URL. | Preserve public event interoperability. The web maintainer should verify this boundary on the release candidate and investigate any new wildcard response on a private route before launch. The narrower Mac result alone cannot clear the earlier alert. [Rule 10098](https://www.zaproxy.org/docs/alerts/10098/) |
+| 10109, modern web application (one informational, earlier rehearsal) | ZAP recommends browser coverage for pages that use JavaScript. The separate PWA regression confirmed three public cache entries, a generic offline screen, successful reconnect while invited, and denial on the next online reload after revocation. Revocation while offline remains a separate release-candidate check. | Keep the browser regression in release verification. No product change required for this detection. [Rule 10109](https://www.zaproxy.org/docs/alerts/10109/) |
