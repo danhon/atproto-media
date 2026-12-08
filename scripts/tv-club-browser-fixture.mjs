@@ -17,7 +17,8 @@ function fixtureTid(index) {
   return digits.join('').padStart(13, '2');
 }
 
-export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = false, rehearseHosts = false, catalogDid } = {}) {
+export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = false, rehearseHosts = false, catalogDid,
+  registrationAvailable = true, signupSpacesAvailable = true, clubProviderSignup = true } = {}) {
   const accounts = {
     host: profile('a', 'host', 'Host Account'),
     kai: profile('b', 'kai', 'Kai Ortiz'),
@@ -66,7 +67,9 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
     }
     if (req.method !== 'POST') return res.writeHead(405).end();
     attempt.approved = true;
-    return res.writeHead(303, { location: `${attempt.callback}?state=${nonce}` }).end();
+    const params = new URLSearchParams({ state: nonce });
+    if (attempt.issuer) params.set('iss', attempt.issuer);
+    return res.writeHead(303, { location: `${attempt.callback}?${params}` }).end();
   });
   listener.listen(0, '127.0.0.1');
   t.after(async () => {
@@ -98,11 +101,25 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
     return {
       memberScope, hostScope,
       async clubGrant(did) { return grants.get(did); },
-      async matchesBrowserState(nonce, state) {
+      async matchesBrowserState(nonce, state, issuer) {
         const attempt = pending.get(nonce);
-        return attempt?.callback === callback && attempt.state === state;
+        return attempt?.callback === callback && attempt.state === state && (!issuer || issuer === attempt.issuer);
       },
+      ...(authority ? {} : {
+        async startAccountSignup(state) {
+          if (!registrationAvailable) throw new Error('Fixture provider disabled registration');
+          const nonce = String(++sequence);
+          const issuer = 'https://bsky.social';
+          pending.set(nonce, { actor: accounts.morgan, state, scope: 'atproto', callback, issuer });
+          authorizations.push({ scope: 'atproto', issuer, did: accounts.morgan.did });
+          return new URL(`/fixture-consent/${nonce}`, origin);
+        },
+      }),
       async completeClubCallback(params, { expectedDid, intent, commit }) {
+        if (params.has('error')) {
+          pending.delete(params.get('state'));
+          throw new Error('Fixture club authorization declined');
+        }
         const attempt = approvedCallback(params);
         assert.equal(attempt.actor.did, expectedDid);
         assert.equal(attempt.scope, intent === 'host' ? hostScope : memberScope);
@@ -118,6 +135,7 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
         async authorize(did, { state, scope }) {
           const actor = findActor(did);
           assert.ok(actor, 'Expected fictional account');
+          if (authority && actor === accounts.morgan && !signupSpacesAvailable) throw new Error('Fixture account lacks Space permissions');
           assert.equal(scope, authority ? (actor.did === authority ? hostScope : memberScope) : 'atproto');
           const nonce = String(++sequence);
           pending.set(nonce, { actor, state, scope, callback });
@@ -125,6 +143,10 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
           return new URL(`/fixture-consent/${nonce}`, origin);
         },
         async callback(params) {
+          if (params.has('error')) {
+            pending.delete(params.get('state'));
+            throw new Error('Fixture authorization declined');
+          }
           const attempt = approvedCallback(params);
           assert.equal(attempt.scope, 'atproto');
           return { state: attempt.state, session: { did: attempt.actor.did } };
@@ -186,6 +208,8 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
   const pilot = space(pilotClubPath, 'neuromancer', host, [sam], '/clubs/neuromancer/oauth/callback');
   const second = space(secondClubPath, 'second', secondHost, [host], secondClubPath + '/oauth/callback');
   store.set('hosted-club', second.path, { path: second.path, key: 'second', title: 'Second Club', authority: second.authority, status: 'ready' });
+  const pendingClubPath = '/clubs/c-' + 'c'.repeat(32);
+  store.set('hosted-club', pendingClubPath, { path: pendingClubPath, key: 'pending', title: 'Pending Club', authority: host.did, status: 'pending' });
   assert.equal(store.claimClubAlias(second.path, secondClubAlias), true);
 
   function rehearsalSpace(club) {
@@ -254,6 +278,7 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
   app = createEpisodeServer({
     origin: 'https://media.example', clubOrigin: origin, store, catalogDid,
     clubAccountOAuth: oauth('/account/oauth/callback', 'account'),
+    clubProviderSignup,
     clubRehearsalHostDids: rehearseHosts ? [kai.did, rowan.did] : [],
     clubSpace: pilot, tvClubSpace: pilot,
     async hostedClubSpace(club) {
@@ -262,10 +287,11 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
       return second;
     },
     async clubHandleFor(did) { return findActor(did)?.handle; },
+    async clubSignupKem() { return { hasKem: signupSpacesAvailable }; },
     async clubInviteAccount(input) { return findActor(input)?.did; },
     staticInspector: async () => false,
     fetchImpl: fakeBluesky,
   });
 
-  return { origin, pilot, second, secondClubAlias, accounts, authorizations, inviteAttempts, membershipWrites, pwaRequests, rehearsalSpaces };
+  return { origin, pilot, second, secondClubAlias, pendingClubPath, accounts, authorizations, inviteAttempts, membershipWrites, pwaRequests, rehearsalSpaces };
 }

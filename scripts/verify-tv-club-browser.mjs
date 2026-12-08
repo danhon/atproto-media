@@ -481,6 +481,34 @@ test('TV Club passive membership journey', {
   await observer.finish();
 });
 
+test('TV Club signup preserves the exact URL with or without a fragment and copies the new handle', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const { origin, pilot, accounts } = await startTvClubFixture(t);
+  const { page } = await openBrowser(t, browser, viewports[0], origin);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+  const invitation = `${origin}${pilot.path}#watch-schedule`;
+  await page.goto(invitation);
+  await link(page, 'Join the club').click();
+  await expect(page).toHaveURL(`${origin}${pilot.path}#club-access`);
+  await button(page, 'Create an Atmosphere account').click();
+  await approve(page, accounts.morgan, 'atproto');
+  await expect(page).toHaveURL(invitation);
+  await expect(page.getByLabel('Your new Atmosphere handle')).toHaveValue('@morgan.example');
+  await button(page, 'Copy handle').click();
+  await expect(page.getByText('Copied.', { exact: true })).toBeVisible();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '@morgan.example');
+  await checkNoHorizontalScroll(page);
+
+  const unanchored = (await openBrowser(t, browser, viewports[0], origin)).page;
+  const key = clubPostKey(pilot.post.uri);
+  const noHash = `${origin}${pilot.path}/episodes/1?thread=${key}&message=${key}`;
+  await unanchored.goto(noHash);
+  await button(unanchored, 'Create an Atmosphere account').click();
+  await approve(unanchored, accounts.morgan, 'atproto');
+  await expect(unanchored).toHaveURL(noHash);
+});
+
 test('TV Club browser rehearsal', async t => {
   const browser = await chromium.launch();
   t.after(() => browser.close());

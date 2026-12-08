@@ -24,6 +24,21 @@ export function clubAccountLink(next = '/') {
   return next === '/' ? '/account' : '/account?' + new URLSearchParams({ next });
 }
 
+export function clubInviteReturn(input) {
+  const next = clubAccountReturn(input);
+  const { pathname } = new URL(next, 'https://tvclub.example');
+  const root = hostedClubRoot(pathname) ?? clubPath;
+  if (pathname === root || clubTopicAt(pathname, root)) return next;
+}
+
+export function renderClubSignup({ csrf, next, fromClub = false }) {
+  return `<form class="club-form" method="post" action="/account/signup"${fromClub ? ' data-club-signup' : ''}>
+  <input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="next" value="${escape(next)}">
+  <p>New to the Atmosphere? Bluesky hosts account creation.</p>
+  <button class="ui-button ui-button--quiet" type="submit">Create an Atmosphere account</button>
+</form>`;
+}
+
 export function renderClubAuthRetry(message, next, installable) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Return to TV Club</title>
@@ -33,7 +48,7 @@ ${installable ? clubPwaHead() : ''}
 </main></body></html>`;
 }
 
-export function renderClubAccount({ viewer, next, returnLink = next, csrf, error, installable }) {
+export function renderClubAccount({ viewer, next, returnLink = next, csrf, error, installable, canSignUp }) {
   const title = viewer ? 'Your TV Club account' : 'Sign in to TV Club';
   const inputs = `<input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="next" value="${escape(next)}">`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -53,6 +68,7 @@ ${viewer ? `<p>Signed in as <strong>${escape(viewer.handle ? '@' + viewer.handle
   : `<p>Use your Atmosphere account across TV Club. You can authorize individual clubs when you visit them.</p>
 <form class="club-form" method="post" action="/account/login">${inputs}
 ${renderActorPicker({ id: 'tvclub-account', name: 'handle', label: 'Atmosphere account', allowDid: true })}
-<button class="ui-button" type="submit">Sign in</button></form>`}
+<button class="ui-button" type="submit">Sign in</button></form>
+${canSignUp && clubInviteReturn(next) ? renderClubSignup({ csrf, next }) : ''}`}
 </section></main></body></html>`;
 }

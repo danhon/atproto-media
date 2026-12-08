@@ -14,6 +14,15 @@ make verify-live
 
 For the two-host rehearsal, run `EXPECTED_CLUB_START=account make verify-live` to require the site account sign-in page and its exact return to `/clubs/start`. For another installation, run `EXPECTED_GIT_SHA=$(git rev-parse HEAD) node scripts/check-live-episode.mjs MEDIA_ORIGIN [CLUB_ORIGIN]` from the revision you deployed. Without an expected revision, the command compares the two reported builds to each other. Set `EXPECTED_CLUB_PATH` to the independently assigned permanent path for that installation’s rehearsal club. The default is the public pilot’s designated club. Set `EXPECTED_CLUB_STATE=published` once a host has completed setup to catch loss of that club across deployment. An unset state permits either pending setup or a published club. Passing only the media origin checks the episode service. The checker uses anonymous HTTP GETs, compares BBC and IMDb resolver results, checks the OAuth metadata and signing key, and fetches the canonical initial HTML and PNG as the Facebook and X crawlers. Record real-account consent, invite and revocation separately in [the host rehearsal](https://github.com/danhon/atproto-media/issues/58) and Home Screen installation in [the iPhone rehearsal](https://github.com/danhon/atproto-media/issues/59).
 
+## Create an account from a TV Club invitation
+
+Set `TV_CLUB_PROVIDER_SIGNUP=1` on the deployment used for this rehearsal. Keep the setting unset for general use until a fresh Bluesky account completes these checks.
+
+1. As a rehearsal host, copy a reply link from your club and share it privately with the tester. The tester opens it in a signed-out browser session and chooses **Create an Atmosphere account**. Cancel at Bluesky and check that TV Club can reopen the same invitation. Retry from that page.
+2. Complete registration and consent at Bluesky with a fresh account. Confirm TV Club returns to the original reply URL and asks for an invitation before displaying any messages. Copy the new handle and send it to the host.
+3. The host invites that handle from **Manage club**. In the same browser, reopen the original reply link and choose **Allow club access**. Confirm the reply opens after consent. Check that the new account still needs an invitation to open the other rehearsal club’s discussions.
+4. Record the provider, browser, app revision, and outcomes in issue #86. Keep the exact invite link, account details, and provider callback URL in the private rehearsal.
+
 ## Bluesky sign-in and public reaction
 
 1. Open the episode signed out. Choose **Sign in**, enter `dev.danhon.com`, and finish the account’s normal Bluesky sign-in and consent in the browser. Confirm the episode opens with **Your account** showing the designated account. [AT Protocol OAuth](https://atproto.com/guides/about-oauth)

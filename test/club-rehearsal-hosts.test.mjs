@@ -8,8 +8,10 @@ import { buildAtproto } from '../src/atproto.mjs';
 import { startTvClubFixture } from '../scripts/tv-club-browser-fixture.mjs';
 import { pilotClubPath } from '../src/club-address.mjs';
 import { renderMyClubs } from '../src/club-home.mjs';
+import { createClubConsent } from '../src/club-consent.mjs';
 import { clubForSpace, rehearsalClub, rehearsalHostDids } from '../src/club-onboarding.mjs';
 import { createClubPublication } from '../src/club-publication.mjs';
+import { clubPostKey } from '../src/club-threads.mjs';
 import { createMyClubs } from '../src/my-clubs.mjs';
 import { openStore } from '../src/store.mjs';
 import { start } from '../src/server.mjs';
@@ -88,6 +90,80 @@ test('launch clubs with equal Space keys use independent OAuth clients and brows
   assert.equal(await second.matchesBrowserState('nonce', 'browser'), false);
 });
 
+test('the signup deadline also reaches the SDK pushed authorization request', async t => {
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const key = await JoseKey.generate(['ES256'], 'fixture-key');
+  const issuer = 'https://bsky.social';
+  const deadline = new AbortController();
+  const timeout = AbortSignal.timeout;
+  t.mock.method(AbortSignal, 'timeout', ms => ms === 5000 ? deadline.signal : timeout(ms));
+  let parForm;
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = new URL(input.url ?? input);
+    assert.equal(url.origin, issuer);
+    if (url.pathname === '/.well-known/oauth-protected-resource') return new Response(null, { status: 404 });
+    if (url.pathname === '/.well-known/oauth-authorization-server') return Response.json({
+      issuer, authorization_endpoint: `${issuer}/oauth/authorize`, token_endpoint: `${issuer}/oauth/token`,
+      pushed_authorization_request_endpoint: `${issuer}/oauth/par`, require_pushed_authorization_requests: true,
+      client_id_metadata_document_supported: true, authorization_response_iss_parameter_supported: true,
+      response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'],
+      token_endpoint_auth_methods_supported: ['private_key_jwt'], token_endpoint_auth_signing_alg_values_supported: ['ES256'],
+      dpop_signing_alg_values_supported: ['ES256'], code_challenge_methods_supported: ['S256'],
+      scopes_supported: ['atproto'], prompt_values_supported: ['create'],
+    });
+    assert.equal(url.pathname, '/oauth/par');
+    parForm = await input.formData();
+    deadline.abort(new DOMException('Fixture signup deadline', 'TimeoutError'));
+    (init?.signal ?? input.signal)?.throwIfAborted();
+    return Response.json({ request_uri: 'urn:ietf:params:oauth:request_uri:fixture', expires_in: 60 });
+  });
+  const account = await buildAtproto({ origin: 'https://tvclub.example', privateJwk: JSON.stringify(key.privateJwk), store, clubAccount: true });
+  await assert.rejects(() => account.startAccountSignup('fixture-state'));
+  assert.equal(parForm?.get('prompt'), 'create');
+  assert.equal(parForm?.get('scope'), 'atproto');
+});
+
+test('signup callback checks publication before exchange and before establishing a session', async t => {
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const next = pilotClubPath + '/kickoff';
+  let allowed = true;
+  let browserId;
+  let attempts = 0;
+  let exchanges = 0;
+  const consent = createClubConsent({ store, browserTtl: 60_000, signupAllowed: () => allowed,
+    async handleFor() { return 'new.example'; },
+    persistBrowser(viewer, { bucket }, fields) {
+      const session = { ...fields, viewer, id: `browser-${++attempts}` };
+      store.set(bucket, session.id, session);
+      return session;
+    },
+    accountOAuth: {
+      async startAccountSignup(state) {
+        browserId = state;
+        return new URL('https://bsky.social/oauth/authorize');
+      },
+      async matchesBrowserState(nonce, state) { return nonce === 'fixture-nonce' && state === browserId; },
+      async completeAccountCallback() {
+        exchanges++;
+        allowed = false;
+        return { state: browserId, did };
+      },
+    },
+  });
+  const started = await consent.site().startSignup(next);
+  const params = new URLSearchParams({ state: 'fixture-nonce', iss: 'https://bsky.social' });
+  const retry = '/account?' + new URLSearchParams({ next });
+  allowed = false;
+  assert.deepEqual(await consent.site(started.browser.id).complete(params), { status: 'invalid-state', retry });
+  assert.equal(exchanges, 0);
+  allowed = true;
+  assert.deepEqual(await consent.site(started.browser.id).complete(params), { status: 'changed', retry });
+  assert.equal(exchanges, 1);
+  assert.equal(consent.site(started.browser.id).browser?.viewer, null);
+});
+
 test('an adapter opened on another Space cannot publish a legacy or launch reservation', async t => {
   const store = openStore(':memory:');
   t.after(() => store.close());
@@ -124,17 +200,219 @@ async function session(t, origin) {
     assert.equal(response.status(), 303, await response.text());
     return response.headers().location;
   }
+  function providerCallback(provider) {
+    return client.post(provider, { maxRedirects: 0 }).then(location);
+  }
   async function approve(endpoint, fields) {
     const provider = await location(await post(endpoint, fields));
-    const callback = await location(await client.post(provider, { maxRedirects: 0 }));
-    return location(await get(callback));
+    return location(await get(await providerCallback(provider)));
   }
   async function signIn(actor, next = '/clubs/start') {
     await page('/account?' + new URLSearchParams({ next }));
     assert.equal(await approve('/account/login', { handle: actor.handle, next }), next);
   }
-  return { get, page, post, approve, location, signIn };
+  return { get, page, post, approve, location, signIn, providerCallback };
 }
+
+test('provider-hosted signup returns to the exact reply and still requires a host invitation', async t => {
+  const { origin, pilot, second, accounts, authorizations, membershipWrites } = await startTvClubFixture(t);
+  const alex = await session(t, origin);
+  const ren = await session(t, origin);
+  const reply = { ...pilot.post, uri: pilot.post.uri + '-reply', root: pilot.post.uri, parent: pilot.post.uri,
+    subject: undefined, text: 'This reply stays inside the pilot Space.' };
+  const read = pilot.read;
+  pilot.read = async (...args) => {
+    const access = await read(...args);
+    if (access.posts) access.posts.push(reply);
+    return access;
+  };
+  const thread = clubPostKey(pilot.post.uri);
+  const message = clubPostKey(reply.uri);
+  const next = `${pilot.path}/episodes/1?sort=oldest&thread=${thread}&page=2&message=${message}#message-${message}`;
+  const signedOut = await alex.page(next);
+  assert.match(signedOut, /action="\/account\/signup"/);
+  assert.match(signedOut, /Create an Atmosphere account/);
+  const submitted = /name="next" value="([^"]+)"/.exec(signedOut)[1].replaceAll('&amp;', '&');
+  assert.equal(submitted, next);
+  const provider = await alex.location(await alex.post('/account/signup', { next: submitted }));
+  const callback = await alex.providerCallback(provider);
+  assert.equal(await alex.location(await alex.get(callback)), next);
+  assert.equal((await alex.get(callback)).status(), 400);
+  assert.deepEqual(authorizations, [{ scope: 'atproto', issuer: 'https://bsky.social', did: accounts.morgan.did }]);
+
+  const newAccount = await alex.page(next);
+  assert.match(newAccount, /@morgan\.example/);
+  assert.match(newAccount, /Copy handle/);
+  assert.match(newAccount, /If the host hasn’t invited this account/);
+  assert.doesNotMatch(newAccount, /Welcome to the neuromancer fixture discussion/);
+  const continuation = /name="inviteReturn" value="([^"]+)"/.exec(newAccount)[1].replaceAll('&amp;', '&');
+  assert.equal(continuation, next);
+  assert.deepEqual(membershipWrites, []);
+
+  await ren.signIn(accounts.host, pilot.path);
+  await ren.page(pilot.path + '/manage');
+  assert.match(await ren.approve(pilot.path + '/manage'), /\/manage$/);
+  await ren.page(pilot.path + '/manage');
+  assert.match(await ren.location(await ren.post(pilot.path + '/member', { member: accounts.morgan.handle, action: 'invite' })), /notice=invited$/);
+  assert.equal(await alex.approve(pilot.path + '/login', { topic: 'episode-1', thread, message, sort: 'oldest', page: '2', inviteReturn: continuation }), next);
+  const accepted = await alex.page(next);
+  assert.match(accepted, /Club access confirmed/);
+  assert.match(accepted, /This reply stays inside the pilot Space\./);
+  assert.doesNotMatch(await alex.page(second.path), /@morgan\.example|Welcome to the second fixture discussion/);
+  assert.deepEqual(membershipWrites, [{ path: pilot.path, did: accounts.morgan.did, action: 'invite' }]);
+  await ren.page(pilot.path + '/manage');
+  assert.match(await ren.location(await ren.post(pilot.path + '/member', { member: accounts.morgan.handle, action: 'revoke' })), /notice=revoked$/);
+  const denied = await alex.page(next);
+  assert.match(denied, /Invitation required/);
+  assert.match(denied, /@morgan\.example/);
+  assert.doesNotMatch(denied, /This reply stays inside the pilot Space\./);
+});
+
+test('signup uses browser-bound state, the configured issuer and a safe return', async t => {
+  const { origin, pilot, accounts, authorizations } = await startTvClubFixture(t);
+  const linked = await session(t, origin);
+  const other = await session(t, origin);
+  const next = pilot.path + '/kickoff#club-access';
+  const account = '/account?' + new URLSearchParams({ next });
+  assert.match(await linked.page(account), /Create an Atmosphere account/);
+  const invalid = await linked.post('/account/signup', { next: 'https://other.example/' });
+  assert.equal(invalid.status(), 400);
+  assert.deepEqual(authorizations, []);
+  const provider = await linked.location(await linked.post('/account/signup', { next }));
+  const callback = new URL(await linked.providerCallback(provider), origin);
+  assert.equal((await other.get(callback.pathname + callback.search)).status(), 400);
+  const wrongState = new URL(callback);
+  wrongState.searchParams.set('state', 'expired-fixture-state');
+  wrongState.searchParams.set('next', '/');
+  const expired = await linked.get(wrongState.pathname + wrongState.search);
+  assert.equal(expired.status(), 400);
+  assert.ok((await expired.text()).includes(`href="${account}"`));
+  const originalIssuer = callback.searchParams.get('iss');
+  callback.searchParams.delete('iss');
+  assert.equal((await linked.get(callback.pathname + callback.search)).status(), 400);
+  callback.searchParams.set('iss', 'https://other.example');
+  assert.equal((await linked.get(callback.pathname + callback.search)).status(), 400);
+  callback.searchParams.set('iss', originalIssuer);
+  callback.searchParams.set('error', 'access_denied');
+  const retry = await linked.location(await linked.get(callback.pathname + callback.search));
+  assert.equal(new URL(retry, origin).searchParams.get('next'), next);
+  assert.match(await linked.page(retry), /Create an Atmosphere account/);
+  callback.searchParams.delete('error');
+  assert.equal((await linked.get(callback.pathname + callback.search)).status(), 400);
+  await linked.signIn(accounts.sam, next);
+  const handoff = await linked.page(next);
+  assert.match(handoff, /Copy handle/);
+  assert.match(handoff, /Allow club access/);
+  assert.equal(await linked.approve(pilot.path + '/login', { topic: 'kickoff', inviteReturn: next }), next);
+});
+
+test('signup canonicalizes the old pilot path and keeps the exact continuation after declining club consent', async t => {
+  const { origin, pilot } = await startTvClubFixture(t);
+  const browser = await session(t, origin);
+  const query = `?message=${'a'.repeat(32)}&thread=${'b'.repeat(32)}&sort=oldest#club-access`;
+  const previous = '/clubs/neuromancer/episodes/1' + query;
+  const next = pilot.path + '/episodes/1' + query;
+  await browser.page('/account?' + new URLSearchParams({ next: previous }));
+  assert.equal(await browser.approve('/account/signup', { next: previous }), next);
+  const newAccount = await browser.page(next);
+  assert.match(newAccount, /Copy handle/);
+  assert.match(newAccount, /name="inviteReturn"/);
+  const fields = { topic: 'episode-1', message: 'a'.repeat(32), thread: 'b'.repeat(32), sort: 'oldest', inviteReturn: next };
+  const provider = await browser.location(await browser.post(pilot.path + '/login', fields));
+  const callback = new URL(await browser.providerCallback(provider), origin);
+  callback.searchParams.set('error', 'access_denied');
+  const declined = await browser.get(callback.pathname + callback.search);
+  assert.equal(declined.status(), 400);
+  const escaped = next.replaceAll('&', '&amp;');
+  assert.ok((await declined.text()).includes(`href="${escaped}"`));
+  const reopened = await browser.page(next);
+  assert.ok(reopened.includes(`name="inviteReturn" value="${escaped}"`));
+  assert.equal(await browser.approve(pilot.path + '/login', fields), next);
+});
+
+test('sign-in after signup expiry keeps the same invitation handoff and exact Space consent return', async t => {
+  const { origin, pilot, second, accounts } = await startTvClubFixture(t);
+  const next = pilot.path + '/kickoff?source=invite#club-access';
+  const start = '/account?' + new URLSearchParams({ next });
+  const browser = await session(t, origin);
+  await browser.page(start);
+  await browser.location(await browser.post('/account/signup', { next }));
+  const expired = await browser.get('/account/oauth/callback?' + new URLSearchParams({
+    state: 'expired-fixture-state', iss: 'https://bsky.social', next: second.path,
+  }));
+  assert.equal(expired.status(), 400);
+  assert.ok((await expired.text()).includes(`href="${start}"`));
+  await browser.signIn(accounts.morgan, next);
+  const reopened = await browser.page(next);
+  assert.match(reopened, /value="@morgan\.example"/);
+  assert.ok(reopened.includes(`name="inviteReturn" value="${next}"`));
+  assert.equal(await browser.approve(pilot.path + '/login', { topic: 'kickoff', inviteReturn: next }), next);
+  assert.match(await browser.page(next), /Invitation required/);
+
+  const other = await session(t, origin);
+  await other.page(start);
+  await other.location(await other.post('/account/signup', { next }));
+  const changed = pilot.path + '/teaser';
+  await other.signIn(accounts.morgan, changed);
+  assert.doesNotMatch(await other.page(changed), /Copy handle|name="inviteReturn"/);
+});
+
+test('an unavailable signup provider leaves the exact invitation available for sign-in', async t => {
+  const { origin, pilot, authorizations } = await startTvClubFixture(t, { registrationAvailable: false });
+  const browser = await session(t, origin);
+  const next = pilot.path + '/kickoff';
+  await browser.page(next);
+  const failed = await browser.post('/account/signup', { next });
+  assert.equal(failed.status(), 400);
+  const html = await failed.text();
+  assert.match(html, /could not start account signup/);
+  assert.ok(html.includes(`href="/account?next=${encodeURIComponent(next)}"`));
+  assert.deepEqual(authorizations, []);
+});
+
+test('signup leaves an account without Spaces signed in and offers its DID if handle lookup is delayed', async t => {
+  const { origin, pilot, accounts, authorizations, membershipWrites } = await startTvClubFixture(t, {
+    signupSpacesAvailable: false,
+  });
+  const browser = await session(t, origin);
+  const next = pilot.path + '/kickoff#club-access';
+  await browser.page('/account?' + new URLSearchParams({ next }));
+  assert.equal(await browser.approve('/account/signup', { next }), next);
+  delete accounts.morgan.handle;
+  const current = await browser.page(next);
+  assert.match(current, /Your Atmosphere DID/);
+  assert.ok(current.includes(`value="${accounts.morgan.did}"`));
+  assert.match(current, /Copy DID/);
+  assert.doesNotMatch(current, /@morgan\.example/);
+  assert.match(current, /Spaces access isn’t ready or supported/);
+  const failure = await browser.post(pilot.path + '/login', { topic: 'kickoff', inviteReturn: next });
+  assert.equal(failure.status(), 400);
+  const retry = await failure.text();
+  assert.ok(retry.includes(`href="${next}"`));
+  assert.doesNotMatch(retry, /Welcome to the neuromancer fixture discussion/);
+  assert.deepEqual(authorizations, [{ scope: 'atproto', issuer: 'https://bsky.social', did: accounts.morgan.did }]);
+  assert.deepEqual(membershipWrites, []);
+});
+
+test('signup is limited to published invitations and requires the operator to enable it', async t => {
+  const { origin, pendingClubPath, authorizations } = await startTvClubFixture(t);
+  const browser = await session(t, origin);
+  for (const path of [pendingClubPath, '/clubs/c-' + 'd'.repeat(32)]) {
+    const next = path + '/episodes/1';
+    assert.doesNotMatch(await browser.page('/account?' + new URLSearchParams({ next })), /Create an Atmosphere account/);
+    assert.equal((await browser.post('/account/signup', { next })).status(), 400);
+  }
+  assert.deepEqual(authorizations, []);
+
+  const disabled = await startTvClubFixture(t, { clubProviderSignup: false });
+  const other = await session(t, disabled.origin);
+  const next = disabled.pilot.path + '/kickoff';
+  assert.doesNotMatch(await other.page(next), /Create an Atmosphere account/);
+  assert.doesNotMatch(await other.page('/account?' + new URLSearchParams({ next })), /Create an Atmosphere account/);
+  assert.equal((await other.post('/account/signup', { next })).status(), 404);
+  await other.signIn(disabled.accounts.sam, next);
+  assert.match(await other.page(next), /Allow club access/);
+});
 
 test('My clubs remembers an active member club after the return shortcut expires', async t => {
   const store = openStore(':memory:');

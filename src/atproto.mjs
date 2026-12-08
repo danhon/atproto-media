@@ -23,6 +23,7 @@ export class PdsRequestError extends Error {
 export const REPLY_COLLECTION = mediaCollections.reply;
 export const WATCH_COLLECTION = mediaCollections.watch;
 export const WATCH_SPACE = mediaCollections.watchspace;
+export const clubSignupIssuer = 'https://bsky.social';
 
 function sdkStore(store, namespace, ttl = null) {
   return {
@@ -125,6 +126,20 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport, wa
   return {
     client, clientMetadata, jwks, scope, watchSupport, memberScope, hostScope,
     ...(clubAccount ? {
+      async startAccountSignup(state) {
+        const signal = AbortSignal.timeout(5000);
+        const signupClient = new NodeOAuthClient({ ...options, fetch(input, init) {
+          const requestSignal = init?.signal ?? input.signal;
+          return options.fetch(input, { ...init, signal: requestSignal ? AbortSignal.any([signal, requestSignal]) : signal });
+        } });
+        const { metadata } = await signupClient.oauthResolver.resolve(clubSignupIssuer, { signal });
+        if (metadata.issuer !== clubSignupIssuer || !metadata.prompt_values_supported?.includes('create')) {
+          throw new Error('The account provider does not support hosted signup');
+        }
+        const url = await signupClient.authorize(clubSignupIssuer, { state, scope: 'atproto', prompt: 'create', signal });
+        if (url.origin !== clubSignupIssuer) throw new Error('Unexpected account signup destination');
+        return url;
+      },
       async completeAccountCallback(params) {
         // Account sign-in only needs the verified DID. Keep the temporary lease out of SQLite.
         const callbackClient = new NodeOAuthClient({ ...options, sessionStore: isolatedSessionStore() });
@@ -176,9 +191,10 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport, wa
         return clubGrantFromToken(session?.tokenSet, did, clubAuthority, clubKey);
       },
     } : {}),
-    async matchesBrowserState(state, browserId) {
+    async matchesBrowserState(state, browserId, issuer) {
       // The SDK stores its callback nonce separately from our browser binding.
-      return Boolean(state && (await stateStore.get(state))?.appState === browserId);
+      const attempt = state ? await stateStore.get(state) : undefined;
+      return Boolean(attempt && attempt.appState === browserId && (!issuer || attempt.iss === issuer));
     },
   };
 }

@@ -5,6 +5,7 @@ import { clubCover } from './club-appearance.mjs';
 import { clubPostKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
 import { clubPwaHead } from './club-pwa.mjs';
 import { myClubsPath } from './club-address.mjs';
+import { renderClubSignup } from './club-account.mjs';
 
 export { clubPath };
 export const clubEpisodeSpoilers = 'Keep spoilers to this episode and earlier episodes. Keep book spoilers out.';
@@ -105,7 +106,7 @@ export function clubCalendar(origin, catalogDid) {
   return [...lines, 'END:VCALENDAR', ''].map(line => line.match(/.{1,74}/g)?.join('\r\n ') ?? '').join('\r\n');
 }
 
-function accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path, accountMode }) {
+function accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path, accountMode, signupReturn, csrf, newAccount, signupMissingKem }) {
   let heading;
   let message;
   let controls = '';
@@ -117,6 +118,7 @@ function accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, 
     message = 'Ask the host to invite your Atmosphere account, then sign in with that account.';
     controls = form('login', renderActorPicker({ id: 'club-account', name: 'handle', label: 'Atmosphere account', allowDid: true })
       + button(accountMode ? 'Sign in' : 'Sign in to open the club discussion'));
+    if (signupReturn) controls += renderClubSignup({ csrf, next: signupReturn, fromClub: true });
     if (!topic && !accountMode) controls += form('login', '<button class="ui-button ui-button--quiet" name="as" value="host">Host sign-in</button>');
   } else {
     const labels = {
@@ -131,6 +133,21 @@ function accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, 
       unavailable: ['Club access unavailable', 'The app could not verify your Space access. Try again in a moment.'],
     };
     [heading, message] = labels[access?.state ?? 'unavailable'];
+    if (newAccount) {
+      const { did, handle } = newAccount;
+      const identifier = handle ? '@' + handle : did;
+      const invitation = access.state === 'invitation'
+        ? 'Send this account address to your host so they can invite you.'
+        : 'If the host hasn’t invited this account yet, send them this account address.';
+      controls += `<div data-club-account-share>
+        <p>${invitation}</p>
+        <label class="ui-field" for="club-new-identity">${handle ? 'Your new Atmosphere handle' : 'Your Atmosphere DID'}</label>
+        <input class="ui-input" id="club-new-identity" value="${escape(identifier)}" readonly>
+        <button class="ui-button ui-button--quiet" type="button" hidden>${handle ? 'Copy handle' : 'Copy DID'}</button>
+        <p role="status"></p>
+      </div>`;
+      if (signupMissingKem) controls += '<p>Spaces access isn’t ready or supported for this account. Check with your account provider before trying again.</p>';
+    }
     if (accountMode && !host && (access?.state === 'authorize' || access?.state === 'reauthorize')) {
       controls += form('login', button(access.state === 'authorize' ? 'Allow club access' : 'Renew club access'));
     }
@@ -282,7 +299,7 @@ export function renderClubRelease(date, releases) {
     `<span><a href="${escape(path)}">${escape(label)}</a> <a class="club-event-link" href="${escape(eventPath)}" aria-label="ATProto event for ${escape(label)}">Event</a></span>`).join('')}</div></li>`;
 }
 
-export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, installable, managing, canManage = host, canBulkInvite, accountLink, manageLink, returnToDiscussion, today = new Date().toISOString().slice(0, 10) }) {
+export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, installable, managing, canManage = host, canBulkInvite, accountLink, manageLink, returnToDiscussion, signupReturn, consentReturn, newAccount, signupMissingKem, today = new Date().toISOString().slice(0, 10) }) {
   const episodes = pilotEpisodes.map(episode => clubTopic(episode.key, path));
   const prePremiereTopics = pilotPrePremiereTopics.map(item => clubTopic(item.key, path));
   const canonical = shareOrigin + sharePath + (topic?.path.slice(path.length) ?? '');
@@ -290,9 +307,10 @@ export function renderClub({ origin, shareOrigin = origin, topic, appearance, ca
   const inputs = `<input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="topic" value="${escape(topic?.key)}">`;
   const threadInputs = Object.entries(threadQuery).filter(([, value]) => value !== undefined)
     .map(([key, value]) => `<input type="hidden" name="${escape(key)}" value="${escape(value)}">`).join('');
-  const form = (action, contents, attribute = '') => `<form class="club-form" method="post" action="${path}/${action}" ${attribute}>${inputs}${action === 'login' ? threadInputs : ''}${contents}</form>`;
+  const consentInput = consentReturn ? `<input type="hidden" name="inviteReturn" value="${escape(consentReturn)}">` : '';
+  const form = (action, contents, attribute = '') => `<form class="club-form" method="post" action="${path}/${action}" ${attribute}>${inputs}${action === 'login' ? threadInputs + consentInput : ''}${contents}</form>`;
   const button = label => `<button class="ui-button" type="submit">${label}</button>`;
-  const account = accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path, accountMode });
+  const account = accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path, accountMode, signupReturn, csrf, newAccount, signupMissingKem });
   const showHostTools = canManage && !topic && (!accountMode || managing) && access?.state !== 'reauthorize';
   const readyToInvite = showHostTools && access?.state === 'ready';
   const singleInvite = () => form('member', `${renderActorPicker({ id: 'club-member', name: 'member', label: 'Member account', allowDid: true })}
@@ -383,6 +401,7 @@ export function renderClub({ origin, shareOrigin = origin, topic, appearance, ca
 <title>${escape(title)}</title><link rel="canonical" href="${escape(canonical)}"><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
 ${installable ? clubPwaHead() : ''}
 ${(canSignIn && !viewer) || readyToInvite ? '<link rel="stylesheet" href="/actor-picker.css"><script src="/actor-picker.js" defer></script>' : ''}
+${signupReturn || newAccount ? '<script src="/club-account.js" defer></script>' : ''}
 ${readyToInvite && canBulkInvite ? '<script src="/club-invites.js" defer></script>' : ''}
 ${resumePath ? `<script src="/club-resume.js" data-resume-path="${escape(resumePath)}"></script>` : ''}
 ${posts ? '<script src="/club-avatar.js" defer></script>' : ''}

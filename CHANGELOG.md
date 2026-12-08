@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.46
+
+- Add a rehearsal for creating an Atmosphere account with Bluesky from a TV Club invitation. After signup, guests return to the same club, thread, or reply. Hosts still decide who has Space access.
+
 ## 0.1.0-alpha.45
 
 - Add **My clubs** to signed-in navigation so hosts and members can reopen their clubs in one place.

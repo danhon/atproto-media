@@ -1,5 +1,5 @@
-import { ClubAccountMismatch, isClubAccountMismatch } from './atproto.mjs';
-import { clubAccountLink, clubAccountReturn } from './club-account.mjs';
+import { ClubAccountMismatch, clubSignupIssuer, isClubAccountMismatch } from './atproto.mjs';
+import { clubAccountLink, clubAccountReturn, clubInviteReturn } from './club-account.mjs';
 import { clubTopic, clubTopicAt, isEpisodeTopic } from './club-topics.mjs';
 import { clubThreadKey, clubThreadLink } from './club-threads.mjs';
 import { isActorDid } from './media.mjs';
@@ -24,7 +24,7 @@ async function resolveDid(oauth, identifier) {
   return (await oauth.client.identityResolver.resolve(identifier, { signal: AbortSignal.timeout(5000) })).did;
 }
 
-export function createClubConsent({ store, accountOAuth, handleFor, persistBrowser, browserTtl, publication }) {
+export function createClubConsent({ store, accountOAuth, handleFor, persistBrowser, browserTtl, publication, signupAllowed }) {
   const read = (scope, id) => id ? store.get(scope.bucket, id) : undefined;
   const remove = (scope, id) => store.delete(scope.bucket, id);
   const expires = () => Date.now() + browserTtl;
@@ -36,10 +36,10 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
     return { did, handle };
   }
 
-  async function begin({ oauth, identifier, scope, browserScope, fields, accept }) {
+  async function begin({ authorize, browserScope, fields, accept }) {
     const attempt = persistBrowser(null, browserScope, fields);
     let url;
-    try { url = await oauth.client.authorize(identifier, { state: attempt.id, scope }); }
+    try { url = await authorize(attempt.id); }
     catch {
       remove(browserScope, attempt.id);
       return { status: 'failed' };
@@ -54,6 +54,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
   function site(cookieId) {
     const scope = clubAccountBrowser;
     const browser = read(scope, cookieId);
+    const signupInvite = browser?.signupIssuer ? clubInviteReturn(browser.next) : browser?.recoveryInvite;
     const current = () => read(scope, cookieId);
     const isCurrent = () => current()?.id === browser?.id;
     const replaced = Boolean(cookieId && !browser);
@@ -65,8 +66,18 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
       if (browser) remove(scope, browser.id);
       return persistBrowser(viewer, scope, sessionFields(fields));
     }
-    function replaceCurrent(viewer, fields) {
-      return store.transaction(() => isCurrent() ? replace(viewer, fields) : undefined);
+    function replaceCurrent(viewer, fields, accept = () => true) {
+      return store.transaction(() => isCurrent() && accept() ? replace(viewer, fields) : undefined);
+    }
+    async function startSite(next, fields, authorize) {
+      const result = await begin({ authorize, browserScope: scope, fields: sessionFields({ pendingLogin: true, next, ...fields }),
+        accept() {
+          if (!isCurrent() || (fields.signupIssuer && !signupAllowed(next))) return false;
+          if (browser) remove(scope, browser.id);
+          return true;
+        },
+      });
+      return { ...result, retry: clubAccountLink(next) };
     }
 
     return {
@@ -88,22 +99,31 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
         try { did = await resolveDid(accountOAuth, identifier); }
         catch { return { status: 'failed', retry: clubAccountLink(next) }; }
         if (!isActorDid(did)) return { status: 'failed', retry: clubAccountLink(next) };
-        const result = await begin({ oauth: accountOAuth, identifier: did, scope: 'atproto', browserScope: scope,
-          fields: sessionFields({ pendingLogin: true, next, expectedDid: did }),
-          accept() {
-            if (!isCurrent()) return false;
-            if (browser) remove(scope, browser.id);
-            return true;
-          },
-        });
-        return { ...result, retry: clubAccountLink(next) };
+        const recoveryInvite = signupInvite === next ? next : undefined;
+        return startSite(next, { expectedDid: did, recoveryInvite }, state => accountOAuth.client.authorize(did, { state, scope: 'atproto' }));
+      },
+      async startSignup(returnTo) {
+        const next = clubInviteReturn(returnTo);
+        if (!next || browser?.viewer || !signupAllowed(next)) return { status: 'failed', retry: clubAccountLink(next) };
+        return startSite(next, { signupIssuer: clubSignupIssuer }, state => accountOAuth.startAccountSignup(state));
       },
       async complete(params) {
-        if (!browser?.pendingLogin || !await accountOAuth.matchesBrowserState(params.get('state'), browser.id)) {
-          return { status: 'invalid-state' };
-        }
-        const next = clubAccountReturn(browser.next);
+        const issuer = browser?.signupIssuer;
+        const next = clubAccountReturn(browser?.next);
         const retry = clubAccountLink(next);
+        const signupCanFinish = () => !issuer || signupAllowed(next);
+        const invalid = () => ({ status: 'invalid-state', retry: signupInvite && isCurrent() ? retry : undefined });
+        if (!browser?.pendingLogin || (issuer && (params.getAll('iss').length !== 1 || params.get('iss') !== issuer))
+          || !await accountOAuth.matchesBrowserState(params.get('state'), browser.id, issuer)) {
+          return invalid();
+        }
+        // Claim registration before any asynchronous exchange. An interrupted exchange can be restarted from the invite.
+        if (issuer && !store.transaction(() => {
+          const active = current();
+          if (active?.id !== browser.id || active.completing || !signupCanFinish()) return false;
+          store.set(scope.bucket, active.id, { ...active, completing: true }, expires());
+          return true;
+        })) return invalid();
         try {
           const result = accountOAuth.completeAccountCallback ? await accountOAuth.completeAccountCallback(params)
             : await accountOAuth.client.callback(params);
@@ -111,13 +131,13 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
           if (result.state !== browser.id || !isActorDid(did) || (browser.expectedDid && did !== browser.expectedDid)) {
             return { status: 'wrong-account', retry };
           }
-          const signedIn = replaceCurrent(await profileFor(did));
+          const signedIn = replaceCurrent(await profileFor(did), signupInvite ? { signupNext: signupInvite } : undefined, signupCanFinish);
           return signedIn ? { status: 'accepted', location: next, browser: signedIn } : { status: 'changed', retry };
         } catch {
           if (params.get('error') === 'access_denied') {
-            const signedOut = replaceCurrent(null, { signedOut: true });
+            const signedOut = replaceCurrent(null, { signedOut: true, recoveryInvite: signupInvite });
             if (signedOut) return { status: 'declined', browser: signedOut,
-              location: '/account?' + new URLSearchParams({ next, declined: '1' }) };
+              location: '/account?' + new URLSearchParams({ next, declined: issuer ? 'signup' : '1' }) };
           }
           return { status: 'failed', retry };
         }
@@ -157,11 +177,12 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
         return clubManageLink(returnRoot, attempt.returnTo, notice);
       }
       const topic = clubTopic(attempt.topic, returnRoot);
+      if (!notice && attempt.inviteReturn) return attempt.inviteReturn;
       return clubThreadLink(topic?.path ?? returnRoot, { ...attempt, notice });
     }
 
     return {
-      browser, viewer, accountId, mayAdoptLegacy, isCurrent,
+      browser, viewer, signupNext: account?.signupNext, accountId, mayAdoptLegacy, isCurrent,
       formBrowser: account ?? (accountSession?.replaced ? undefined : browser),
       grant: () => accountMode && viewer ? oauth?.clubGrant?.(viewer) : undefined,
       discussionReturn: value => discussionReturn(value, root),
@@ -174,7 +195,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
         return { browser: persistBrowser(null, browserScope), cookie: browserScope };
       },
       signOut: () => accountSession.signOut(),
-      async start({ entered, as, managing, topic, returnTo, thread, message, sort, page, grant }) {
+      async start({ entered, as, managing, topic, returnTo, inviteReturn, thread, message, sort, page, grant }) {
         let identifier = accountMode ? (unpublished ? authority : viewer ?? entered) : as === 'host' ? authority : entered;
         if (!identifier) return { status: 'missing-account' };
         const hostLogin = accountMode ? (unpublished || managing) : identifier === authority;
@@ -201,9 +222,12 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
           permanent: root === permanentPath, manage: managing, accountId: account?.id, tracked: Boolean(grantKey),
           returnTo: managing ? discussionReturn(returnTo, root) : undefined,
           expectedDid: accountMode && isActorDid(identifier) ? identifier : undefined,
+          inviteReturn: !hostLogin && inviteReturn === account?.signupNext
+            && new URL(inviteReturn ?? '/', 'https://tvclub.example').pathname === landing ? inviteReturn : undefined,
           ...(isEpisodeTopic(topic) ? context : {}),
         };
-        const result = await begin({ oauth, identifier, scope: hostLogin ? oauth.hostScope : oauth.memberScope, browserScope, fields,
+        const scope = hostLogin ? oauth.hostScope : oauth.memberScope;
+        const result = await begin({ authorize: state => oauth.client.authorize(identifier, { state, scope }), browserScope, fields,
           accept(attempt) {
             if (!isCurrent()) return false;
             if (browser) remove(browserScope, browser.id);
@@ -215,7 +239,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
             return true;
           },
         });
-        return { ...result, retry: managing ? clubManageLink(root, fields.returnTo) : clubThreadLink(landing, context) };
+        return { ...result, retry: managing ? clubManageLink(root, fields.returnTo) : fields.inviteReturn ?? clubThreadLink(landing, context) };
       },
       async complete(params) {
         const nonce = params.get('state');
@@ -269,7 +293,10 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
               remove(browserScope, attempt.id);
               return true;
             });
-            if (declined) return { status: 'declined', location: callbackReturn(attempt, 'authorization-declined', true) };
+            if (declined) {
+              if (attempt.inviteReturn) return { status: 'declined', retry };
+              return { status: 'declined', location: callbackReturn(attempt, 'authorization-declined', true) };
+            }
           }
           return { status: 'failed', retry };
         }

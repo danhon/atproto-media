@@ -41,7 +41,7 @@ import { clubStart, hostedClubRoot, rehearsalClub, rehearsalHostDids, renderClub
 import { createClubPublication } from './club-publication.mjs';
 import { clubAlias, clubAliasAt, clubSlug, myClubsPath, pilotClubPath } from './club-address.mjs';
 import { renderClubHome, renderMyClubs } from './club-home.mjs';
-import { clubAccountLink, clubAccountReturn, renderClubAccount, renderClubAuthRetry } from './club-account.mjs';
+import { clubAccountLink, clubAccountReturn, clubInviteReturn, renderClubAccount, renderClubAuthRetry } from './club-account.mjs';
 import { clubAccountBrowser, clubManageLink, createClubConsent } from './club-consent.mjs';
 import { clubManifest, clubManifestPath, clubPwaAssets } from './club-pwa.mjs';
 import { createMyClubs } from './my-clubs.mjs';
@@ -70,6 +70,7 @@ const assets = new Map([
   ['/style.css', 'text/css; charset=utf-8'],
   ['/episode.js', 'text/javascript; charset=utf-8'],
   ['/club-appearance.js', 'text/javascript; charset=utf-8'],
+  ['/club-account.js', 'text/javascript; charset=utf-8'],
   ['/club-avatar.js', 'text/javascript; charset=utf-8'],
   ['/club-resume.js', 'text/javascript; charset=utf-8'],
   ['/club-invites.js', 'text/javascript; charset=utf-8'],
@@ -244,6 +245,7 @@ async function visibleSelections(entries, check) {
 export function createEpisodeServer({ origin, store, log, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
   inspector, staticInspector = inspectStaticDiscussion, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
   pilotKem = resolvePublisher, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, hostedClubSpace, clubHandleFor = verifiedClubHandle, clubAccountOAuth,
+  clubProviderSignup = false, clubSignupKem = resolvePublisher,
   clubIdentityFetch = publicRepoFetch, clubRehearsalHostDids = [],
   episodeCatalog, eventDirectory, eventCatalogOrigin, mentionDiscovery, clubInviteAccount = verifiedInviteAccount }) {
   const live = Boolean(at);
@@ -267,13 +269,22 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     oauthResult(flow, stage, outcome);
   }
   const clubProfiles = createClubProfiles(store, fetchImpl);
+  const signupEnabled = clubProviderSignup && Boolean(clubAccountOAuth?.startAccountSignup);
   const rehearsal = !docsOnly && hostedClubSpace && pilotTester ? rehearsalClub(pilotTester) : null;
   const publication = createClubPublication({ store, hosting: !docsOnly && Boolean(hostedClubSpace), log, rehearsal,
     hostDids: clubAccountOAuth ? clubRehearsalHostDids : [], draftTtl: BROWSER_TTL });
   const myClubs = createMyClubs({ store, publication, pilotSpace: clubOrigin ? tvClubSpace : clubSpace, hostedClubSpace });
   const profileFetch = boundedOAuthFetch(clubIdentityFetch);
+  const handleFor = (did, signal) => clubHandleFor(did, signal, profileFetch);
+  function canSignUpFor(next) {
+    if (!signupEnabled || !clubInviteReturn(next)) return false;
+    const root = hostedClubRoot(new URL(next, origin).pathname) ?? pilotClubPath;
+    const target = publication.lookup(root);
+    if (target?.kind === 'pilot') return Boolean((clubOrigin ? tvClubSpace : clubSpace)?.oauth);
+    return target?.kind === 'ready';
+  }
   const clubConsent = createClubConsent({ store, publication, accountOAuth: clubAccountOAuth,
-    handleFor: (did, signal) => clubHandleFor(did, signal, profileFetch),
+    handleFor, signupAllowed: canSignUpFor,
     persistBrowser: (viewer, scope, fields) => persistBrowser(store, viewer, scope, fields), browserTtl: BROWSER_TTL });
   const clubInvites = createClubInvites({ store, log, fetchImpl, resolveAccount: clubInviteAccount });
   const allMedia = docsOnly ? [] : listEpisodes({ catalogDid, publicOrigin: origin });
@@ -400,14 +411,15 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       'text/html; charset=utf-8');
   }
 
-  function sendClubAccountStart(res, result, installable) {
+  function sendClubAccountStart(res, result, installable, signup = false) {
     consentResult('site', 'start', result.status);
     if (result.status === 'started') {
       setBrowser(res, result.browser.id, live, clubAccountBrowser);
       return redirect(res, result.location);
     }
     const message = result.status === 'changed' ? 'TV Club sign-in changed. Start again to continue.'
-      : 'TV Club could not start sign-in. Check your Atmosphere account and try again.';
+      : signup ? 'TV Club could not start account signup with Bluesky. Try again or sign in with an existing account.'
+        : 'TV Club could not start sign-in. Check your Atmosphere account and try again.';
     return sendConsentRetry(res, message, result.retry, installable);
   }
 
@@ -430,6 +442,15 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     return redirectClubUrl(res, destination, next, pilotClubPath, path.pathname.slice(root.length));
   }
 
+  function canonicalSignupReturn(next) {
+    if (!clubOrigin && !catalogDid) return next;
+    const url = new URL(next, origin);
+    if (url.pathname === clubPath || clubTopicAt(url.pathname, clubPath)) {
+      return pilotClubPath + url.pathname.slice(clubPath.length) + url.search + url.hash;
+    }
+    return next;
+  }
+
   async function serveClubAccount(req, res, path, head, installable) {
     const { pathname, searchParams } = path;
     const account = clubConsent.site(browserCookieId(req, clubAccountBrowser));
@@ -440,7 +461,9 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         const result = await account.complete(searchParams);
         consentResult('site', 'callback', result.status);
         const expired = 'TV Club sign-in expired. Start sign-in again.';
-        if (result.status === 'invalid-state') return send(res, 400, expired);
+        if (result.status === 'invalid-state') {
+          return result.retry ? sendConsentRetry(res, expired, result.retry, installable) : send(res, 400, expired);
+        }
         if (result.browser) {
           setBrowser(res, result.browser.id, live, clubAccountBrowser);
           return redirect(res, installable ? result.location : permanentClubDiscussionPath(result.location));
@@ -455,11 +478,14 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       if (opened) setBrowser(res, opened.id, live, clubAccountBrowser);
       const state = opened ?? browser;
       const next = clubAccountReturn(searchParams.get('next'));
+      const declined = searchParams.get('declined');
       headers(res, live, { blueskyAvatars: !state.viewer, installable });
-      return send(res, 200, renderClubAccount({ ...state, installable, next: installable ? next : permanentClubDiscussionPath(next),
-        error: searchParams.get('declined') === '1' ? 'You can try signing in again.' : undefined }), 'text/html; charset=utf-8');
+      return send(res, 200, renderClubAccount({ ...state, installable, canSignUp: canSignUpFor(next), next: installable ? next : permanentClubDiscussionPath(next),
+        error: declined === 'signup' ? 'Account signup was canceled. You can try again or sign in with an existing account.'
+          : declined === '1' ? 'You can try signing in again.' : undefined }), 'text/html; charset=utf-8');
     }
-    if (req.method !== 'POST' || !['/account/login', '/account/logout'].includes(pathname)) return send(res, 404, 'Not found');
+    if (req.method !== 'POST' || !['/account/login', '/account/logout', '/account/signup'].includes(pathname)) return send(res, 404, 'Not found');
+    if (pathname === '/account/signup' && !signupEnabled) return send(res, 404, 'Not found');
     const form = await readForm(req);
     if (req.headers.origin !== (clubOrigin ?? origin) || !validCsrf(form?.get('_csrf'), browser)
       || !account.isCurrent()) return send(res, 403, 'TV Club account form expired.');
@@ -472,11 +498,15 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       return redirect(res, next);
     }
     if (browser.viewer) return redirect(res, next);
+    if (pathname === '/account/signup') {
+      if (!canSignUpFor(next)) return send(res, 400, 'Open the published club invitation before creating an account.');
+      return sendClubAccountStart(res, await account.startSignup(canonicalSignupReturn(next)), installable, true);
+    }
     const input = form.get('handle')?.trim();
     const identifier = isActorDid(input) ? input : parseHandle(input);
     if (!identifier) {
       headers(res, live, { blueskyAvatars: true, installable });
-      return send(res, 400, renderClubAccount({ ...browser, next, installable, error: 'Enter your Atmosphere handle or DID.' }), 'text/html; charset=utf-8');
+      return send(res, 400, renderClubAccount({ ...browser, next, installable, canSignUp: canSignUpFor(next), error: 'Enter your Atmosphere handle or DID.' }), 'text/html; charset=utf-8');
     }
     return sendClubAccountStart(res, await account.start(identifier, next), installable);
   }
@@ -518,7 +548,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       browserScope, browserCookieId: browserCookieId(req, browserScope),
       legacyCookieId: legacyScope && root === clubPath ? browserCookieId(req, legacyScope) : undefined,
       oauth, authority: space?.authority, root, permanentPath, separateHost, hosted: Boolean(hosted), unpublished });
-    const { browser, viewer, accountId, formBrowser, mayAdoptLegacy, isCurrent: browserIsCurrent, discussionReturn } = consent;
+    const { browser, viewer, signupNext, accountId, formBrowser, mayAdoptLegacy, isCurrent: browserIsCurrent, discussionReturn } = consent;
     function allowClubView(spaceAccessVerified) {
       if (res.destroyed) return false;
       if (!viewer) return true;
@@ -704,6 +734,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         }
         if (result.status === 'declined') {
           setBrowser(res, null, live, browserScope);
+          if (result.retry) return sendConsentRetry(res, clubNotices.get('authorization-declined'), result.retry, separateHost);
           return redirect(res, clubReturn(result.location));
         }
         const message = result.status === 'changed' ? 'Club sign-in expired.' : 'Your account provider could not finish club authorization.';
@@ -742,6 +773,18 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       if (canEditProfile) {
         for (const [did, profile] of profiles) profiles.set(did, clubProfiles.clubView(profileScope, did, profile));
       }
+      const signupAddress = signupNext && new URL(signupNext, appOrigin);
+      const signupHere = signupAddress && (signupAddress.pathname === root || clubTopicAt(signupAddress.pathname, root));
+      let newAccount;
+      let signupMissingKem = false;
+      if (signupHere && !host && ['authorize', 'invitation'].includes(access?.state)) {
+        const signal = AbortSignal.timeout(2000);
+        const [handle, publisher] = await Promise.allSettled([
+          handleFor(viewer, signal), access.state === 'authorize' && clubSignupKem(viewer, profileFetch, signal),
+        ]);
+        newAccount = { did: viewer, handle: handle.status === 'fulfilled' ? handle.value : undefined };
+        signupMissingKem = publisher.status === 'fulfilled' && publisher.value?.hasKem === false;
+      }
       if (!allowClubView(access?.state === 'ready')) {
         if (access && !res.destroyed) clubResult('read', 'expired');
         return;
@@ -756,6 +799,10 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       }
       const state = pageSession();
       const discussionLink = topic && clubThreadLink(topic.path, threadQuery);
+      const currentLink = pathname + path.search;
+      const replyAnchor = discussionLink?.includes('#') ? discussionLink.slice(discussionLink.indexOf('#')) : '';
+      const signupReturn = accountMode && oauth && !viewer && canSignUpFor(currentLink) ? currentLink + replyAnchor : undefined;
+      const consentReturn = signupHere && signupAddress.pathname + signupAddress.search === currentLink ? signupNext : undefined;
       const returnToDiscussion = managing ? discussionReturn(path.searchParams.get('next')) : undefined;
       const accountLink = accountMode && viewer ? clubAccountLink(managing ? manageLink(returnToDiscussion) : discussionLink ?? root) : undefined;
       return send(res, 200, renderClub({ origin: appOrigin, shareOrigin: clubOrigin ?? appOrigin, topic, appearance,
@@ -763,7 +810,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         resumePath: !hosted && root === pilotClubPath && oauth && !viewer && mayAdoptLegacy
             && browser?.hostLogin === undefined ? clubResumePath : undefined,
         canSignIn: Boolean(oauth), canEditProfile, csrf: state?.csrf, viewer, host, access, accountMode, installable: separateHost, managing, canManage, canBulkInvite, accountLink,
-        manageLink: manageLink(discussionLink), returnToDiscussion,
+        manageLink: manageLink(discussionLink), returnToDiscussion, signupReturn, consentReturn, newAccount, signupMissingKem,
         spaceUri: posts && space.uri, event: clubEventAt(pathname.slice(root.length)), status, threadQuery, threadView, profiles }), 'text/html; charset=utf-8');
     }
     if (!oauth || req.method !== 'POST' || !clubActions.has(action) || (action === 'manage' && !accountMode)) return send(res, 404, 'Not found');
@@ -784,7 +831,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     if (action === 'login' || managing) {
       const input = form.get('handle')?.trim();
       const entered = isActorDid(input) ? input : parseHandle(input);
-      const result = await consent.start({ entered, as: form.get('as'), managing, topic, returnTo: form.get('next'),
+      const result = await consent.start({ entered, as: form.get('as'), managing, topic, returnTo: form.get('next'), inviteReturn: form.get('inviteReturn'),
         thread: form.get('thread'), message: form.get('message'), sort: form.get('sort'), page: form.get('page'), grant });
       if (result.status === 'account') return sendClubAccountStart(res, result.result, separateHost);
       consentResult('club', 'start', result.status);
@@ -1433,6 +1480,7 @@ async function startServer(env, log) {
   const server = createEpisodeServer({ origin, store, log, at, docsOnly, catalogDid: env.AT_CATALOG_DID || undefined,
     moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()), mappingDirectory, mappingPublisherDids, catalogBrowser,
     pilotTester, watchCheck, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, hostedClubSpace, clubAccountOAuth,
+    clubProviderSignup: env.TV_CLUB_PROVIDER_SIGNUP === '1',
     clubRehearsalHostDids: hostedClubSpace ? rehearsalHostDids(env.TV_CLUB_REHEARSAL_HOST_DIDS) : [],
     episodeCatalog, eventDirectory, eventCatalogOrigin, mentionDiscovery });
   server.once('close', () => {

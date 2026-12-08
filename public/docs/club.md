@@ -18,6 +18,14 @@ The club works asynchronously. The main page highlights the current scheduled re
 
 TV Club remembers your Atmosphere account across clubs in the same browser. You can host one club and join another as a member. If you need the account your host invited, open **Account** and sign out, then return to the invitation and sign in with that account. When you open a thread before signing in, TV Club returns you to that thread after authorization.
 
+### Create an Atmosphere account from an invitation
+
+When your invitation offers **Create an Atmosphere account**, choose it to sign up with Bluesky. Bluesky handles your email, password, and account recovery. Finish signup in the same browser. TV Club returns you to the club, thread, or reply you opened.
+
+If signup expires after you create an account, choose **Sign in** on the retry page and enter your new handle. The retry keeps your original invitation.
+
+If Ren sent Alex a link to a reply, Alex can create an account and return to that reply’s page. Alex copies the new handle and sends it to Ren. Once Ren invites that handle, Alex reopens the same link and chooses **Allow club access**. The host’s invitation and the member’s Space authorization are both required to read the discussion. [Hosted account signup](https://atproto.com/blog/network-account-management)
+
 Open **My clubs** from the top menu to see clubs you host and clubs you’ve opened with current member access. If you have a recent visit, choose **Return to last club**. Use **Manage club** next to a club you host. To add an invited club, open its invitation link and authorize access. My clubs is private to your signed-in account and requires a connection.
 
 ## Add TV Club to your iPhone Home Screen
