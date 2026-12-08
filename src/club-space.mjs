@@ -312,6 +312,9 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
         return { invited, existing, restricted, unconfirmed };
       });
     },
+    async replyAccess(viewer) {
+      return (await checkClubAccess(viewer, true)).state;
+    },
     async canReadClubProfiles(viewer) {
       return (await checkClubAccess(viewer)).state === 'ready';
     },

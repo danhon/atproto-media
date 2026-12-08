@@ -44,7 +44,7 @@ export async function documentation(path, origin, { catalogBrowser = false, sear
       type,
     };
   }
-  const clubSchema = /^\/docs\/club\/(clubpost|clubspace)\.json$/.exec(path)?.[1];
+  const clubSchema = /^\/docs\/club\/(clubpost|clubspace|getReplyAccess)\.json$/.exec(path)?.[1];
   if (clubSchema) return {
     body: await readFile(new URL(`../lexicons/${clubSchema}.json`, import.meta.url)),
     type: 'application/json; charset=utf-8',

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.47
+
+- Let a native pilot member verify their current permission to reply from an iPhone.
+
 ## 0.1.0-alpha.46
 
 - Add a rehearsal for creating an Atmosphere account with Bluesky from a TV Club invitation. After signup, guests return to the same club, thread, or reply. Hosts still decide who has Space access.

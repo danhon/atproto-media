@@ -41,13 +41,18 @@ function claimedHandle(aliases) {
   }
 }
 
-export async function resolvePublisher(did, fetcher = publicRepoFetch, signal) {
+export async function resolveActorDocument(did, fetcher = publicRepoFetch, signal) {
   if (!isActorDid(did)) throw new TypeError('An AT Protocol publisher DID is required');
   const url = did.startsWith('did:plc:') ? `https://plc.directory/${did}` : `https://${did.slice(8)}/.well-known/did.json`;
   const response = await fetcher(url, { cache: 'no-store', credentials: 'omit', redirect: 'error', signal });
-  if (!response.ok) throw new Error('Publisher DID could not be resolved');
+  if (!response.ok) throw Object.assign(new Error('Publisher DID could not be resolved'), { status: response.status });
   const document = await response.json();
   if (document.id !== did) throw new Error('Publisher DID did not match');
+  return document;
+}
+
+export async function resolvePublisher(did, fetcher = publicRepoFetch, signal) {
+  const document = await resolveActorDocument(did, fetcher, signal);
   const services = Array.isArray(document.service)
     ? document.service.filter(service => service?.id === '#atproto_pds' || service?.id === `${did}#atproto_pds`) : [];
   if (services?.length !== 1 || services[0].type !== 'AtprotoPersonalDataServer') throw new Error('Expected one publisher PDS');

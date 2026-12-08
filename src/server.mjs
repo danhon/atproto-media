@@ -1,3 +1,4 @@
+import { replyAccessMethod, nativeReplyAccess } from './native-reply-access.mjs';
 import { OAuthCallbackError } from '@atproto/oauth-client-node';
 import { createAppLog } from './app-log.mjs';
 import { createRequestObserver, routeFamily } from './runtime-log.mjs';
@@ -948,6 +949,12 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       const path = new URL(req.url, origin);
       setRoute?.(routeFamily(path.pathname, assets.has(path.pathname) || path.pathname === '/catalog.css' || clubPwaAssets.has(path.pathname) || path.pathname === clubManifestPath));
       if (path.origin !== origin) return send(res, 400, 'Invalid request', undefined, head);
+      if (!docsOnly && onClubHost && path.pathname === '/xrpc/' + replyAccessMethod) {
+        res.setHeader('Cache-Control', 'no-store');
+        if (req.method !== 'GET' || path.search) return send(res, 400, 'Invalid request', undefined, head);
+        const result = await nativeReplyAccess(req.headers.authorization, tvClubSpace, 'did:web:' + tvClubHost + '#tvclub');
+        return json(res, result.status, result.body);
+      }
       const safeRead = req.method === 'GET' || head;
       const clubRoute = path.pathname === clubPath || path.pathname.startsWith(`${clubPath}/`);
       const permanentPilotRoute = hostedClubRoot(path.pathname) === pilotClubPath;

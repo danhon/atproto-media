@@ -49,3 +49,5 @@ Use local test fixtures for mutations until an operator supplies a test identity
 Treat record keys as opaque. Keep the source URI and provenance through joins and exports. Test both reader generations before enabling new writes. Read the migration policy before updating a pinned schema, projecting a new media type, or changing a published catalog export. [Lexicon evolution and catalog export]({{ORIGIN}}/docs/evolution.md) · [Television cases that could require new Lexicons]({{ORIGIN}}/docs/television-evolution)
 
 Use the one-pass guide to implement the public interface and check it with the downloadable runner. Clients can load the read-only tool definitions and agent skill directly. [Independent implementation guide]({{ORIGIN}}/docs/conformance/agents.md) · [OpenAPI tools]({{ORIGIN}}/docs/tools/openapi.json) · [Agent skill]({{ORIGIN}}/docs/skills/atproto-media/SKILL.md)
+
+Native pilot clients must verify current write access before creating an episode reply. See the [service token and reply contract](club.md#native-episode-replies).
