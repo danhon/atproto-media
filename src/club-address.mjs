@@ -2,6 +2,7 @@ import { isStringFormat } from '@atproto/lex';
 
 // Assigned once to the original pilot. Its OAuth client and storage keys keep the old path.
 export const pilotClubPath = '/clubs/c-bc5a907b49514fdaa3a1a2cb6a9f9b9a';
+export const myClubsPath = '/my-clubs';
 
 export function clubSlug(input) {
   const slug = input?.trim().toLowerCase();

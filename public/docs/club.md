@@ -18,6 +18,8 @@ The club works asynchronously. The main page highlights the current scheduled re
 
 TV Club remembers your Atmosphere account across clubs in the same browser. You can host one club and join another as a member. If you need the account your host invited, open **Account** and sign out, then return to the invitation and sign in with that account. When you open a thread before signing in, TV Club returns you to that thread after authorization.
 
+Open **My clubs** from the top menu to see clubs you host and clubs you’ve opened with current member access. If you have a recent visit, choose **Return to last club**. Use **Manage club** next to a club you host. To add an invited club, open its invitation link and authorize access. My clubs is private to your signed-in account and requires a connection.
+
 ## Add TV Club to your iPhone Home Screen
 
 1. Open TV Club in Safari. [TV Club homepage](https://tvclub.verylittlegravitas.com/)

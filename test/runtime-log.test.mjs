@@ -51,6 +51,25 @@ async function fixture(t, options) {
   };
 }
 
+test('My clubs logs a sanitized warning and route family when a Space check fails', async t => {
+  const did = 'did:plc:' + 'a'.repeat(24);
+  const session = 'b'.repeat(64);
+  const site = await fixture(t, {
+    clubAccountOAuth: {},
+    clubSpace: { authority: 'did:plc:' + 'c'.repeat(24),
+      oauth: { async clubGrant() { return 'member'; } }, async read() { return { state: 'unavailable' }; } },
+  });
+  site.store.set('tvclub-account-browser', session, { id: session, viewer: { did } });
+  site.store.set('club-known-visit', did, [pilotClubPath]);
+  const dashboard = await fetch(site.address + '/my-clubs', { headers: { cookie: `tvclub_account=${session}` } });
+  assert.equal(dashboard.status, 200);
+  assert.match(await dashboard.text(), /Some clubs could not be checked/);
+  const entries = await site.capture([did, session, pilotClubPath]);
+  assert.deepEqual(entries.filter(entry => entry.event === 'club.operation').map(({ level, operation, outcome }) =>
+    ({ level, operation, outcome })), [{ level: 'WARNING', operation: 'read', outcome: 'unavailable' }]);
+  assert.deepEqual(entries.filter(entry => entry.event === 'http.completed').map(entry => entry.route), ['club']);
+});
+
 test('records each finished or aborted request once and aggregates successful probes and picker reads', async t => {
   const entered = Promise.withResolvers();
   const release = Promise.withResolvers();

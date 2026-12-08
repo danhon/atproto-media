@@ -15,6 +15,10 @@ export function readClubAppearance(store, path = clubPath, title = defaults.titl
   return store.get(namespace, path) ?? { ...defaults, title };
 }
 
+export function readClubTitle(store, path = clubPath, title = defaults.title) {
+  return store.getTextField(namespace, path, 'title') ?? title;
+}
+
 export function clubCover(appearance, path = clubPath) {
   if (appearance.coverKind === 'upload') {
     return { src: `${path}/cover.jpg?v=${appearance.cover.version}`, alt: appearance.cover.alt };

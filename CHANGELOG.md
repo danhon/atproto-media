@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.45
+
+- Add **My clubs** to signed-in navigation so hosts and members can reopen their clubs in one place.
+
 ## 0.1.0-alpha.44
 
 - Enable the two-host Neuromancer rehearsal. Each enrolled host can create and name a separate invitation-only club.

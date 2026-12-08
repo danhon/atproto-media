@@ -4,6 +4,7 @@ import { clubStart, hostedClubRoot } from './club-onboarding.mjs';
 import { clubPath } from './episode-events.mjs';
 import { clubTopicAt } from './club-topics.mjs';
 import { clubPwaHead } from './club-pwa.mjs';
+import { myClubsPath } from './club-address.mjs';
 
 export function clubAccountReturn(input) {
   if (!input?.startsWith('/') || input.startsWith('//') || /[\\\u0000-\u0020\u007f]/.test(input)) return '/';
@@ -12,7 +13,7 @@ export function clubAccountReturn(input) {
   if (!url || url.origin !== base) return '/';
   const { pathname, search, hash } = url;
   const root = hostedClubRoot(pathname) ?? clubPath;
-  if (pathname === clubStart) return clubStart;
+  if (pathname === clubStart || pathname === myClubsPath) return pathname;
   if (pathname === '/' || pathname === root || pathname === root + '/setup' || pathname === root + '/manage' || clubTopicAt(pathname, root)) {
     return pathname + search + hash;
   }
@@ -41,12 +42,13 @@ ${installable ? clubPwaHead() : ''}
 <link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
 ${viewer ? '' : '<link rel="stylesheet" href="/actor-picker.css"><script src="/actor-picker.js" defer></script>'}
 </head><body><a class="skip" href="#main">Skip to content</a>
-<header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">TV Club</a></div></header>
+<header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">TV Club</a>${viewer
+    ? `<nav aria-label="Site"><a href="${myClubsPath}">My clubs</a><a href="/account" aria-current="page">Account</a></nav>` : ''}</div></header>
 <main class="shell catalog-body" id="main" tabindex="-1"><section class="results">
 <h1>${title}</h1>
 ${error ? `<p class="ui-notice ui-notice--error" role="alert">${escape(error)}</p>` : ''}
 ${viewer ? `<p>Signed in as <strong>${escape(viewer.handle ? '@' + viewer.handle : viewer.did)}</strong>.</p>
-<div class="ui-actions"><a href="${escape(returnLink)}">${returnLink === '/' ? 'Back to TV Club' : 'Return to your club'}</a>
+<div class="ui-actions"><a href="${escape(returnLink)}">${returnLink === '/' ? 'Back to TV Club' : returnLink === myClubsPath ? 'Return to My clubs' : 'Return to your club'}</a>
 <form method="post" action="/account/logout">${inputs}<button class="ui-button ui-button--quiet" type="submit">Sign out of TV Club</button></form></div>`
   : `<p>Use your Atmosphere account across TV Club. You can authorize individual clubs when you visit them.</p>
 <form class="club-form" method="post" action="/account/login">${inputs}

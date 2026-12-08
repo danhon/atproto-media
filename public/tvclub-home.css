@@ -79,6 +79,25 @@ html:has(.tv-home) { background: #111512; color-scheme: dark; }
 .tv-home-join h2 { font-size: 1.35rem; font-weight: 690; }
 .tv-home-join p { max-width: 60ch; }
 
+.my-clubs-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .35rem 1.5rem;
+  padding: .8rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+.my-clubs-row > a:first-child { font-weight: 650; }
+
+.my-clubs-detail {
+  display: block;
+  color: var(--muted);
+  font-size: .875em;
+  font-weight: 400;
+}
+
 @media (max-width: 48rem) {
   .tv-home-layout, .tv-home-join { grid-template-columns: 1fr; }
   .tv-home-layout { padding-block: 3rem 2.5rem; }

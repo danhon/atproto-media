@@ -1,5 +1,6 @@
 import { clubEpisodeTopics } from './club-topics.mjs';
 import { clubPwaHead } from './club-pwa.mjs';
+import { myClubsPath } from './club-address.mjs';
 import { escapeHtml as escape } from './share-metadata.mjs';
 
 const opening = clubEpisodeTopics[0].date;
@@ -19,7 +20,7 @@ ${clubPwaHead()}<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet
 </head><body class="tv-home">
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header"><div class="site-bar shell"><a class="site-name" href="/">TV Club</a>
-<nav aria-label="Site"><a href="${escape(new URL('/shows', mediaOrigin).href)}">Shows</a><a href="${guide}">How it works</a>${accountMode ? `<a href="/account">${signedIn ? 'Account' : 'Sign in'}</a>` : ''}</nav></div></header>
+<nav aria-label="Site">${signedIn ? `<a href="${myClubsPath}">My clubs</a>` : ''}<a href="${escape(new URL('/shows', mediaOrigin).href)}">Shows</a><a href="${guide}">How it works</a>${accountMode ? `<a href="/account">${signedIn ? 'Account' : 'Sign in'}</a>` : ''}</nav></div></header>
 <main id="main" class="shell" tabindex="-1">
   <div class="tv-home-layout">
     <section class="tv-home-intro" aria-labelledby="tv-home-heading">
@@ -41,4 +42,36 @@ ${clubPwaHead()}<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet
   </section>
 </main>
 </body></html>`;
+}
+
+export function renderMyClubs({ hostClubs, memberClubs, lastClub, unavailable, startPath, accountLink, guide, installable }) {
+  function renderName({ title, detail }) {
+    return `${escape(title)}${detail ? `<span class="my-clubs-detail"> ${escape(detail)}</span>` : ''}`;
+  }
+
+  function renderList(heading, clubs, host = false) {
+    if (!clubs.length) return '';
+    return `<section class="results"><h2>${heading}</h2>
+<ul class="record-list">${clubs.map(({ path, title, detail }) =>
+    `<li class="my-clubs-row"><a href="${escape(path)}">${renderName({ title, detail })}</a>${host
+      ? `<a href="${escape(path)}/manage" aria-label="Manage club ${escape(title)}${detail ? ' · ' + escape(detail) : ''}">Manage club</a>` : ''}</li>`).join('')}</ul></section>`;
+  }
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>My clubs · TV Club</title>
+${installable ? clubPwaHead() : ''}
+<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/tvclub-home.css"></head>
+<body class="tv-home"><a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="site-bar shell"><a class="site-name" href="/">TV Club</a>
+<nav aria-label="Site"><a href="${myClubsPath}" aria-current="page">My clubs</a><a href="${escape(accountLink)}">Account</a></nav></div></header>
+<main class="shell catalog-body" id="main" tabindex="-1">
+<h1>My clubs</h1>
+${lastClub ? `<div class="results"><p>Last visited: ${renderName(lastClub)}</p>
+<div><a class="ui-button ui-button--quiet" href="${escape(lastClub.path)}">Return to last club</a></div></div>` : ''}
+${renderList('Clubs I host', hostClubs, true)}
+${renderList('Clubs I’ve joined', memberClubs)}
+${unavailable ? `<div class="results"><p role="status">Some clubs could not be checked. <a href="${myClubsPath}">Try again</a></p></div>` : ''}
+${memberClubs.length || unavailable ? '' : `<div class="results"><p>To join a club, open the invitation link from your host. <a href="${escape(guide)}">Joining guide</a></p></div>`}
+${startPath ? `<div class="results"><div><a class="ui-button ui-button--quiet" href="${escape(startPath)}">Start a Neuromancer club</a></div></div>` : ''}
+</main></body></html>`;
 }

@@ -39,11 +39,12 @@ import { projectEpisodeEvents, renderEventCalendar } from './event-view.mjs';
 import { patternAccounts } from './pattern-library.mjs';
 import { clubStart, hostedClubRoot, rehearsalClub, rehearsalHostDids, renderClubSetup } from './club-onboarding.mjs';
 import { createClubPublication } from './club-publication.mjs';
-import { clubAlias, clubAliasAt, clubSlug, pilotClubPath } from './club-address.mjs';
-import { renderClubHome } from './club-home.mjs';
+import { clubAlias, clubAliasAt, clubSlug, myClubsPath, pilotClubPath } from './club-address.mjs';
+import { renderClubHome, renderMyClubs } from './club-home.mjs';
 import { clubAccountLink, clubAccountReturn, renderClubAccount, renderClubAuthRetry } from './club-account.mjs';
 import { clubAccountBrowser, clubManageLink, createClubConsent } from './club-consent.mjs';
 import { clubManifest, clubManifestPath, clubPwaAssets } from './club-pwa.mjs';
+import { createMyClubs } from './my-clubs.mjs';
 
 const DEFAULT_EPISODE = '73-yards';
 const catalogIndexes = new Map([['/catalog/show', 'series'], ['/catalog/season', 'season'], ['/catalog/episode', 'episode']]);
@@ -56,8 +57,6 @@ const tvClubBrowser = { ...legacyTvClubBrowser, cookie: 'media_tvclub', path: '/
 const standaloneClubBrowser = { ...tvClubBrowser, bucket: clubBrowser.bucket };
 const clubResumePath = `${clubPath}/resume`;
 const BROWSER_TTL = 7 * 24 * 60 * 60 * 1000;
-const recentClubVisits = 'club-recent-visit';
-const RECENT_CLUB_TTL = 30 * 24 * 60 * 60 * 1000;
 const patternAssets = new Map([
   ['/patterns.css', 'text/css; charset=utf-8'],
   ['/pattern-library.css', 'text/css; charset=utf-8'],
@@ -271,6 +270,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
   const rehearsal = !docsOnly && hostedClubSpace && pilotTester ? rehearsalClub(pilotTester) : null;
   const publication = createClubPublication({ store, hosting: !docsOnly && Boolean(hostedClubSpace), log, rehearsal,
     hostDids: clubAccountOAuth ? clubRehearsalHostDids : [], draftTtl: BROWSER_TTL });
+  const myClubs = createMyClubs({ store, publication, pilotSpace: clubOrigin ? tvClubSpace : clubSpace, hostedClubSpace });
   const profileFetch = boundedOAuthFetch(clubIdentityFetch);
   const clubConsent = createClubConsent({ store, publication, accountOAuth: clubAccountOAuth,
     handleFor: (did, signal) => clubHandleFor(did, signal, profileFetch),
@@ -481,6 +481,21 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     return sendClubAccountStart(res, await account.start(identifier, next), installable);
   }
 
+  async function serveMyClubs(req, res, head, installable) {
+    const account = clubConsent.site(browserCookieId(req, clubAccountBrowser));
+    const signIn = clubAccountLink(myClubsPath);
+    const viewer = account.browser?.viewer;
+    if (!viewer) return redirect(res, signIn);
+    if (head) return send(res, 200, '', 'text/html; charset=utf-8', true);
+    const dashboard = await myClubs.forAccount(viewer.did, () => !res.destroyed && account.isCurrent());
+    if (res.destroyed) return;
+    if (!account.isCurrent()) return redirect(res, signIn);
+    if (dashboard.unavailable) clubResult('read', 'unavailable');
+    return send(res, 200, renderMyClubs({ ...dashboard, accountLink: signIn, installable,
+      startPath: dashboard.canStart && clubStart, guide: new URL('/docs/club#joining-and-catching-up', origin).href }),
+    'text/html; charset=utf-8');
+  }
+
   async function serveClub(req, res, path, head, { separateHost = false, hosted, unpublished = false, root = hosted?.path ?? clubPath } = {}) {
     const visitStartedAt = performance.timeOrigin + performance.now();
     const appOrigin = separateHost ? clubOrigin : origin;
@@ -507,13 +522,10 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     function allowClubView(spaceAccessVerified) {
       if (res.destroyed) return false;
       if (!viewer) return true;
-      const current = separateHost && accountMode && spaceAccessVerified && req.method === 'GET'
+      const current = accountMode && spaceAccessVerified && req.method === 'GET'
         ? store.transaction(() => {
           if (!browserIsCurrent()) return false;
-          const recent = store.get(recentClubVisits, viewer);
-          if (!recent || recent.startedAt < visitStartedAt) {
-            store.set(recentClubVisits, viewer, { path: permanentPath, startedAt: visitStartedAt }, Date.now() + RECENT_CLUB_TTL);
-          }
+          myClubs.recordVisit(viewer, permanentPath, visitStartedAt);
           return true;
         })
         : browserIsCurrent();
@@ -905,9 +917,13 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           return send(res, 200, asset, assetType, head);
         }
       }
-      if (!docsOnly && clubAccountOAuth && (onClubHost || !clubOrigin)
-        && (path.pathname === '/account' || path.pathname.startsWith('/account/'))) {
-        return await serveClubAccount(req, res, path, head, onClubHost);
+      if (!docsOnly && clubAccountOAuth && (onClubHost || !clubOrigin)) {
+        if (path.pathname === myClubsPath) {
+          return safeRead ? await serveMyClubs(req, res, head, onClubHost) : send(res, 405, 'Use GET or HEAD.');
+        }
+        if (path.pathname === '/account' || path.pathname.startsWith('/account/')) {
+          return await serveClubAccount(req, res, path, head, onClubHost);
+        }
       }
       if (!docsOnly && safeRead && path.pathname === clubResumePath && (onClubHost || !clubOrigin)) {
         const legacyScope = onClubHost ? legacyTvClubBrowser : clubBrowser;
@@ -958,7 +974,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         }
         if (onClubHost && path.pathname === '/' && safeRead) {
           const viewer = clubAccountOAuth && clubConsent.site(browserCookieId(req, clubAccountBrowser)).browser?.viewer;
-          const lastClub = viewer && store.get(recentClubVisits, viewer.did)?.path;
+          const lastClub = viewer && myClubs.lastVisit(viewer.did);
           const lastClubAvailable = publication.lookup(lastClub);
           return send(res, 200, renderClubHome({ origin: clubOrigin, mediaOrigin: origin, pilotPath: pilotClubPath,
             startPath: publication.hasRehearsals && clubStart, accountMode: Boolean(clubAccountOAuth), signedIn: Boolean(viewer),

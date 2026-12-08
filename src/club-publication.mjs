@@ -124,5 +124,9 @@ export function createClubPublication({ store, hosting, rehearsal, hostDids = []
     return completed(result);
   }
 
-  return { hasRehearsals: hosts.size > 0, start, lookup, draft, hostGrantRenewed, publish };
+  return {
+    hasRehearsals: hosts.size > 0, start, lookup, draft, hostGrantRenewed, publish,
+    canStart: viewer => hosts.has(viewer) && lookup(hosts.get(viewer).path)?.kind !== 'ready',
+    hostedBy: (viewer, limit) => hosting ? store.listOwned(hostedClubs, viewer, 'ready', limit) : [],
+  };
 }

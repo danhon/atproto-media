@@ -4,6 +4,7 @@ import { clubEpisodeTopics as pilotEpisodes, clubTopic, isEpisodeTopic, prePremi
 import { clubCover } from './club-appearance.mjs';
 import { clubPostKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
 import { clubPwaHead } from './club-pwa.mjs';
+import { myClubsPath } from './club-address.mjs';
 
 export { clubPath };
 export const clubEpisodeSpoilers = 'Keep spoilers to this episode and earlier episodes. Keep book spoilers out.';
@@ -391,7 +392,7 @@ ${shareCover ? `<meta property="og:image" content="${escape(shareOrigin + shareC
 <meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1600"><meta property="og:image:height" content="900">` : ''}
 <meta name="twitter:card" content="${shareCover ? 'summary_large_image' : 'summary'}"></head><body${topic ? '' : ' class="club-landing"'}>
 <a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">${accountMode ? 'TV Club' : 'Media Discussions'}</a>
-${accountMode && viewer ? `<nav aria-label="Club"><a href="${escape(accountLink)}">Account</a>${host && !managing ? `<a href="${escape(manageLink)}">Manage club</a>` : ''}</nav>` : ''}</div></header>
+${accountMode && viewer ? `<nav aria-label="Club"><a href="${myClubsPath}">My clubs</a><a href="${escape(accountLink)}">Account</a>${host && !managing ? `<a href="${escape(manageLink)}">Manage club</a>` : ''}</nav>` : ''}</div></header>
 <main id="main" tabindex="-1">
 ${managing ? management : `${topic ? `<div class="intro"><div class="shell">
   <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="${path}">${escape(appearance.title)}</a></nav>

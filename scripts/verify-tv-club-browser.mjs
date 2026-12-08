@@ -363,6 +363,14 @@ test('the TV Club worker preserves private OAuth return and stores only the publ
   await approve(page, host, 'second:member');
   await expect(page).toHaveURL(discussion);
   await expect(page.getByText(second.post.text, { exact: true })).toBeVisible();
+  const dashboard = await page.goto(origin + '/my-clubs');
+  assert.equal(dashboard.headers()['cache-control'], 'private, no-store');
+  await expect(heading(page, 'My clubs')).toBeVisible();
+  await expect(link(page, 'Second Club')).toHaveAttribute('href', second.path);
+  const returnShortcut = link(page, 'Return to last club');
+  await expect(returnShortcut).toHaveCSS('color', 'rgb(241, 245, 236)');
+  await expect(returnShortcut).toHaveCSS('background-color', 'rgb(25, 33, 27)');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 
   const { page: installedPage } = await openBrowser(t, browser, viewports[0], origin);
   await signIn(installedPage, origin, host);
@@ -379,11 +387,12 @@ test('the TV Club worker preserves private OAuth return and stores only the publ
   assert.deepEqual(pwaFeed, { status: 200, cacheControl: 'private, no-store', body: calendar.body });
   await context.setOffline(true);
   const offlinePage = await context.newPage();
-  for (const destination of [origin + '/', origin + pilot.path, discussion]) {
+  for (const destination of [origin + '/', origin + pilot.path, origin + '/my-clubs', discussion]) {
     await offlinePage.goto(destination);
     await expect(heading(offlinePage, 'You’re offline')).toBeVisible();
     await expect(offlinePage).toHaveURL(destination);
     await expect(offlinePage.getByText(second.post.text, { exact: true })).toHaveCount(0);
+    await expect(link(offlinePage, 'Second Club')).toHaveCount(0);
   }
   const offlineWrite = await offlinePage.evaluate(async () => {
     try { return (await fetch('/account/logout', { method: 'POST' })).status; }

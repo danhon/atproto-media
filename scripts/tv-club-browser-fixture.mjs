@@ -140,10 +140,13 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
       text: `Welcome to the ${key} fixture discussion.`, subject: 'Premiere plans', createdAt: '2026-06-01T08:00:00Z',
     };
     const roster = new Set(members.map(actor => actor.did));
+    const revokedAtProvider = new Set();
     return {
-      path, uri, authority: authority.did, oauth: oauth(callback, key, authority.did), post, roster,
+      path, uri, authority: authority.did, oauth: oauth(callback, key, authority.did), post, roster, revokedAtProvider,
+      async canReadClubProfiles(viewer) { return viewer === authority.did || roster.has(viewer); },
       async read(viewer, topic) {
         if (viewer !== authority.did && !roster.has(viewer)) return { state: 'invitation' };
+        if (revokedAtProvider.has(viewer)) return { state: 'reauthorize' };
         return { state: 'ready', posts: topic ? [post] : undefined };
       },
       async inviteRoster(viewer) {

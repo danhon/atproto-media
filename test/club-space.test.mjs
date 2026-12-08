@@ -188,8 +188,10 @@ test('club discussion distinguishes an invitation from a failed authority check'
   let writerError;
   const service = createClubSpace({ authority,
     oauth: clubOauth({ getSpace: () => policyResponse(), listMembers: cursor => rosterResponse(cursor) }),
-    openSpace() {
-      return { async listWriters() {
+    openSpace(_schema, _ref, { agent }) {
+      return { async listWriters({ limit }) {
+        assert.equal(agent.did, member);
+        assert.equal(limit, 1);
         if (writerError) throw writerError;
         return { body: { repos: [] } };
       } };
@@ -208,6 +210,7 @@ test('club discussion distinguishes an invitation from a failed authority check'
   writerError = new XrpcResponseError('listWriters', new Response(null, { status: 403 }), {
     encoding: 'application/json', body: { error: 'AppNotAuthorized', message: 'Fixture' },
   });
+  assert.equal(await service.canReadClubProfiles(member), true);
   assert.deepEqual(await service.read(member), { state: 'reauthorize' });
   policyResponse = () => Response.json({ error: 'NotAuthorized' }, { status: 403 });
   assert.deepEqual(await service.read(member), { state: 'unavailable' });

@@ -1,3 +1,5 @@
+import { myClubsPath } from './club-address.mjs';
+
 // Only route families cross the HTTP logging boundary.
 export function routeFamily(path, asset) {
   if (path === '/api/healthz') return 'health';
@@ -5,7 +7,7 @@ export function routeFamily(path, asset) {
   if (asset) return 'asset';
   if (path === '/') return 'home';
   if (path === '/api/resolve') return 'resolver';
-  if (path.startsWith('/@') || /^\/clubs?(\/|$)/.test(path)) return 'club';
+  if (path === myClubsPath || path.startsWith('/@') || /^\/clubs?(\/|$)/.test(path)) return 'club';
   if (/^\/account(\/|$)/.test(path)) return 'account';
   if (/^\/(?:oauth(?:\/|-)|login$|logout$|\.well-known\/jwks)/.test(path)) return 'oauth';
   if (/^\/(?:watch-check|episode\/watch)(\/|$)/.test(path)) return 'watch';
