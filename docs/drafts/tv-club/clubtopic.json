@@ -24,13 +24,51 @@
             "minLength": 1,
             "maxGraphemes": 500,
             "maxLength": 2000,
-            "description": "Host guidance displayed before opening the topic or composing a message."
+            "description": "Human-readable host description of spoilerRules. Show it before opening the topic or composing a message."
           },
           "episode": {
             "type": "string",
             "format": "at-uri",
-            "description": "DID-based AT URI of a catalog record for a work or episode."
+            "description": "Optional DID-based catalog AT URI for the TV episode this topic discusses."
+          },
+          "threading": {
+            "type": "string",
+            "enum": [
+              "flat",
+              "threaded"
+            ],
+            "description": "Flat topics accept standalone messages. Threaded topics additionally support titled thread starters and replies."
+          },
+          "spoilerRules": {
+            "type": "ref",
+            "ref": "#spoilerRules"
           }
+        }
+      }
+    },
+    "spoilerRules": {
+      "type": "object",
+      "description": "Host permission for content in this topic. TV episodes and other media have independent boundaries.",
+      "required": [
+        "allowedOtherMedia"
+      ],
+      "properties": {
+        "allowedEpisodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "at-uri",
+            "description": "DID-based catalog episode record URI."
+          },
+          "description": "Complete set of TV episodes whose events may be revealed. An empty list permits none. Omit when the host cannot yet identify the complete episode boundary."
+        },
+        "allowedOtherMedia": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "com.verylittlegravitas.media.discussionDefs#mediaKind"
+          },
+          "description": "Kinds of other media whose contents may be revealed. Omitted kinds are outside the policy. An empty list excludes all other media."
         }
       }
     }

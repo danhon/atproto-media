@@ -2,5 +2,13 @@
   "$type": "com.verylittlegravitas.media.clubtopic",
   "title": "Episode 2 · The signal",
   "episode": "at://did:web:catalog.example/com.verylittlegravitas.media.episode/signal",
-  "spoilerPolicy": "Episode 2 and earlier. Keep book spoilers out."
+  "spoilerPolicy": "Episode 2 and earlier. No spoilers for books or other media.",
+  "threading": "threaded",
+  "spoilerRules": {
+    "allowedEpisodes": [
+      "at://did:web:catalog.example/com.verylittlegravitas.media.episode/pilot",
+      "at://did:web:catalog.example/com.verylittlegravitas.media.episode/signal"
+    ],
+    "allowedOtherMedia": []
+  }
 }

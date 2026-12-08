@@ -8,7 +8,7 @@ The club already has a shared Space type. Each club has its own Space identity. 
 
 | Question | Proposed answer a client could read |
 | --- | --- |
-| Where does this conversation belong? | A host-defined topic with a stable key, title, and spoiler policy. An episode topic can point to its catalog episode. A topic such as Introductions can stand alone. Existing posts keep their topic keys. |
+| Where does this conversation belong? | A host-defined topic with a stable key, title, threading mode, human guidance and machine-readable spoiler policy. The policy identifies allowed TV episodes and separately permits other media such as books. An episode topic can point to its catalog episode. A topic such as Introductions can stand alone. Existing posts keep their topic keys. |
 | What is this particular message about? | An author can identify one or more episodes by their DID-based catalog AT URIs. A reply comparing two episodes can name both while staying in its original thread. |
 | What does reading it give away? | An author can explicitly mark a message spoiler-free or identify the works or episodes it spoils. An omitted declaration means unmarked. A topic policy such as “through episode 2, keep book spoilers out” tells members what is allowed there. |
 

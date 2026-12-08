@@ -10,9 +10,12 @@
       "at://did:web:catalog.example/com.verylittlegravitas.media.episode/signal"
     ],
     "spoilers": {
-      "$type": "com.verylittlegravitas.media.discussionDefs#reveals",
-      "works": [
-        "at://did:web:catalog.example/com.verylittlegravitas.media.episode/signal"
+      "$type": "com.verylittlegravitas.media.discussionDefs#revealsTargets",
+      "targets": [
+        {
+          "$type": "com.verylittlegravitas.media.discussionDefs#episode",
+          "uri": "at://did:web:catalog.example/com.verylittlegravitas.media.episode/signal"
+        }
       ]
     }
   }
