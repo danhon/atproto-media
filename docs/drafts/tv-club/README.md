@@ -1,0 +1,30 @@
+# Draft TV Club Lexicons
+
+Review draft, 8 December 2026. Two members should be able to use different clients to discuss an episode in the same club. They can write long, illustrated posts, reply to any message, and decide whether to reveal spoilers before opening a message. The JSON here proposes additions to the pilot contracts. The [research note](../../research/tv-club-rich-posts.md) explains the choice of a Leaflet body and how to rehearse it.
+
+| Draft | Role |
+| --- | --- |
+| [clubspace](clubspace.json) | Each club keeps its existing Space identity. Add the host’s topic collection alongside members’ posts. |
+| [clubtopic](clubtopic.json) | Read the topic from the Space authority’s repository in that Space. Its record key matches the post’s existing `topic` string. It provides a display title, host spoiler policy and optional catalog episode. |
+| [clubpost](clubpost.json) | A thread starter or reply keeps its current address and required fields. Optional `body` carries formatted content. Optional `context` describes this particular message. |
+| [discussionDefs](discussionDefs.json) | Shared definitions for the works a message is about and the author’s spoiler declaration. |
+| [postContext](postContext.json) | In the author’s public repository, annotate an ordinary Bluesky post or reply using those same definitions. |
+
+## An illustrated reply
+
+Read the [topic](examples/topic.json), [thread starter](examples/root.json) and [illustrated reply](examples/reply.json) together. The synthetic club belongs to `did:web:host.example`, its Space key is `friday`, and the topic key is `episode-2`. Alex opens the thread at record key `3m22222222222`. Another member compares two episodes, formats the word “light” in bold, and places a green signal illustration between paragraphs. Their warning names only the second episode. In a nested reply, `root` continues to point to Alex’s message and `parent` points to the specific reply being answered.
+
+### Reader and writer agreement
+
+- **Resolve the topic inside the club.** Use the host DID, Space and topic key together. Ignore a topic definition written by another member. A topic can exist before its episode has a verified catalog record. For new topics the host chooses a valid AT Protocol record key of at most 100 bytes. For legacy keys that cannot be addressed this way, skip the lookup and retain the pilot title and guidance. Use the same fallback for a missing definition. Validate reply ancestry within the same Space and topic. An episode AT URI can occur in many clubs.
+- **Interpret each declaration on its own message.** `about` and `reveals.works` contain distinct DID-based catalog record URIs. A reply can name different works from its parent. Missing `spoilers` means unmarked, `spoilerFree` is an explicit author statement and `reveals` names at least one work. Treat an unfamiliar declaration as unclassified and offer the safe summary before opening a rich body. Continue showing the host’s policy. The 32-work limit is a draft value.
+- **Keep previews readable before a reveal.** For a warned post of any length, put the revealing material in `body`, supply a spoiler-safe `text` summary and omit or safely word the legacy root `subject`. Old clients show those fields directly. In a supporting client, apply the warning before rendering body text, image bytes, alt text, captions or quoted previews. For a plain, unmarked message, `text` can still hold the whole message.
+- **Agree on a body both clients can display.** For this trial, write one inline Leaflet linear page containing text and image blocks. Support bold, italic and link facets, with offsets measured in UTF-8 bytes. Only make absolute HTTP or HTTPS destinations with a valid host clickable. Render the original text for other or malformed destinations. Use an image blob scoped to the author and Space, require descriptive alt text on illustrative images, and use a text block for a caption. Fetch the image with the member’s Space access. The profile supports linked text and passive image content. For unknown bodies, unsupported blocks or a Leaflet `blobPages` body, display the safe summary. Editors that cannot preserve the complete original should offer read-only viewing. [Leaflet schema revision used for this draft](https://github.com/hyperlink-academy/leaflet/tree/a4566273d6867733028ba133417f7c372172de40/lexicons/pub/leaflet) · [Space blob reads](https://atproto.com/guides/spaces-data#reading-records)
+
+## The same declaration on a public Bluesky post
+
+The [public companion](examples/public-context.json) identifies the exact [synthetic source post](examples/public-post.json) by its AT URI and DAG-CBOR CID. A public reply uses the same mechanism with the reply’s own URI and CID. Accept an author declaration only if the companion and source share their repository DID and record key, the target collection is `app.bsky.feed.post`, and the CID matches the currently visible source revision. If the source changes, treat that revision as unmarked until its author updates the declaration. Follow source deletions and visibility changes. Clients that implement this companion can gate a preview. Anyone reading the original public post in another app may see it immediately. A member’s private Space messages and images stay within the club. [Source visibility decision](../../adr/0002-directory-entries-preserve-source-visibility.md)
+
+## What to settle before adoption
+
+Exercise a second client with the example records, an old plain-text message, a body longer than the legacy text limit, two different works with similar episode titles and a missing topic. Try a member-authored lookalike topic, a different-author public annotation, and a source edit. Upload the [example PNG](examples/signal.png) in the reply author’s Space repository. Verify that a member can fetch the exact bytes matching the reply’s CID and size, then attempt the same fetch as a nonmember and verify access is denied. Confirm how older clients and the deployed Space service handle the expanded collection list and grants before publishing the candidate revision under the existing names.

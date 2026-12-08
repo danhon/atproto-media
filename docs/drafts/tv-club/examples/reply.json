@@ -1,0 +1,73 @@
+{
+  "$type": "com.verylittlegravitas.media.clubpost",
+  "topic": "episode-2",
+  "text": "A comparison of the signal light in two episodes. Contains episode 2 spoilers.",
+  "createdAt": "2026-12-08T18:10:00Z",
+  "root": "at:space/did:web:host.example/com.verylittlegravitas.media.clubspace/friday/did:web:alex.example/com.verylittlegravitas.media.clubpost/3m22222222222",
+  "parent": "at:space/did:web:host.example/com.verylittlegravitas.media.clubspace/friday/did:web:alex.example/com.verylittlegravitas.media.clubpost/3m22222222222",
+  "context": {
+    "about": [
+      "at://did:web:catalog.example/com.verylittlegravitas.media.episode/pilot",
+      "at://did:web:catalog.example/com.verylittlegravitas.media.episode/signal"
+    ],
+    "spoilers": {
+      "$type": "com.verylittlegravitas.media.discussionDefs#reveals",
+      "works": [
+        "at://did:web:catalog.example/com.verylittlegravitas.media.episode/signal"
+      ]
+    }
+  },
+  "body": {
+    "$type": "pub.leaflet.content",
+    "pages": [
+      {
+        "$type": "pub.leaflet.pages.linearDocument",
+        "blocks": [
+          {
+            "block": {
+              "$type": "pub.leaflet.blocks.text",
+              "plaintext": "💡 The light turns green at the end.",
+              "facets": [
+                {
+                  "index": {
+                    "byteStart": 9,
+                    "byteEnd": 14
+                  },
+                  "features": [
+                    {
+                      "$type": "pub.leaflet.richtext.facet#bold"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "block": {
+              "$type": "pub.leaflet.blocks.image",
+              "image": {
+                "$type": "blob",
+                "ref": {
+                  "$link": "bafkreihrxpwjzaorek7ikzemdsu7hljsknj5m6snau66otvkwooga3pl64"
+                },
+                "mimeType": "image/png",
+                "size": 70
+              },
+              "aspectRatio": {
+                "width": 2,
+                "height": 1
+              },
+              "alt": "A green signal."
+            }
+          },
+          {
+            "block": {
+              "$type": "pub.leaflet.blocks.text",
+              "plaintext": "Figure 1. The green signal finally answers the question from the pilot."
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

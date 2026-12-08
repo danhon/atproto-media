@@ -1,0 +1,53 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.discussionDefs",
+  "defs": {
+    "context": {
+      "type": "object",
+      "properties": {
+        "about": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "at-uri",
+            "description": "DID-based AT URI of a catalog record for a work or episode."
+          },
+          "maxLength": 32,
+          "description": "Distinct works or episodes the author discusses in this message."
+        },
+        "spoilers": {
+          "type": "union",
+          "refs": [
+            "#spoilerFree",
+            "#reveals"
+          ],
+          "description": "Author declaration for this message including media. Absence means unmarked."
+        }
+      }
+    },
+    "spoilerFree": {
+      "type": "object",
+      "properties": {},
+      "description": "The author explicitly marks the message spoiler-free."
+    },
+    "reveals": {
+      "type": "object",
+      "required": [
+        "works"
+      ],
+      "properties": {
+        "works": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "at-uri",
+            "description": "DID-based AT URI of a catalog record for a work or episode."
+          },
+          "maxLength": 32,
+          "minLength": 1,
+          "description": "Distinct works or episodes whose content the message reveals. May include a work outside the about list."
+        }
+      }
+    }
+  }
+}

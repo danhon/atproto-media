@@ -1,0 +1,38 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.clubtopic",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "Topic in the authority’s repository within this Space. Use a valid record key of at most 100 bytes as the stable clubpost.topic value.",
+      "record": {
+        "type": "object",
+        "required": [
+          "title",
+          "spoilerPolicy"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxGraphemes": 120,
+            "maxLength": 480
+          },
+          "spoilerPolicy": {
+            "type": "string",
+            "minLength": 1,
+            "maxGraphemes": 500,
+            "maxLength": 2000,
+            "description": "Host guidance displayed before opening the topic or composing a message."
+          },
+          "episode": {
+            "type": "string",
+            "format": "at-uri",
+            "description": "DID-based AT URI of a catalog record for a work or episode."
+          }
+        }
+      }
+    }
+  }
+}
