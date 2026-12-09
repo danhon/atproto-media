@@ -146,7 +146,8 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
   }
 
   function club({ accountMode, accountCookieId, browserScope, browserCookieId, legacyCookieId,
-    oauth, authority, root, permanentPath, separateHost, hosted, unpublished }) {
+    oauth, authority, root, permanentPath, separateHost, hosted, unpublished, privateClub,
+    visibilityRevision = '', visibilityIsCurrent = () => true }) {
     const accountSession = accountMode ? site(accountCookieId) : undefined;
     const account = accountSession?.browser;
     const grantKeyFor = accountId => `${accountId}:${permanentPath}`;
@@ -163,6 +164,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
     const accountViewer = account?.viewer ?? (mayAdoptLegacy ? browser?.viewer : undefined);
     const viewer = accountViewer?.did;
     const isCurrent = () => {
+      if (!visibilityIsCurrent()) return false;
       const currentAccount = accountSession?.current();
       if (account || currentAccount) return currentAccount?.id === account?.id;
       const currentBrowser = readClubBrowser();
@@ -171,13 +173,13 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
 
     function callbackReturn(attempt, notice, retry = false) {
       if (unpublished) return root + '/setup' + (notice ? `?notice=${notice}` : '');
+      if (!notice && attempt.inviteReturn) return attempt.inviteReturn;
       const returnRoot = separateHost || attempt.permanent ? permanentPath : root;
       if (attempt.manage) {
         if (!retry && attempt.returnTo) return attempt.returnTo;
         return clubManageLink(returnRoot, attempt.returnTo, notice);
       }
       const topic = clubTopic(attempt.topic, returnRoot);
-      if (!notice && attempt.inviteReturn) return attempt.inviteReturn;
       return clubThreadLink(topic?.path ?? returnRoot, { ...attempt, notice });
     }
 
@@ -218,12 +220,12 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
             return { status: 'redirect', location: grant === 'host' ? next : clubManageLink(root, topic && next) };
           }
         }
-        const fields = { topic: topic?.key, hostLogin: hostLogin && (accountMode || hosted),
+        const fields = { topic: topic?.key, hostLogin: hostLogin && (accountMode || hosted), visibilityRevision,
           permanent: root === permanentPath, manage: managing, accountId: account?.id, tracked: Boolean(grantKey),
           returnTo: managing ? discussionReturn(returnTo, root) : undefined,
           expectedDid: accountMode && isActorDid(identifier) ? identifier : undefined,
-          inviteReturn: !hostLogin && inviteReturn === account?.signupNext
-            && new URL(inviteReturn ?? '/', 'https://tvclub.example').pathname === landing ? inviteReturn : undefined,
+          inviteReturn: (privateClub || (!hostLogin && inviteReturn === account?.signupNext)) && clubInviteReturn(inviteReturn)
+            && new URL(inviteReturn, 'https://tvclub.example').pathname === landing ? inviteReturn : undefined,
           ...(isEpisodeTopic(topic) ? context : {}),
         };
         const scope = hostLogin ? oauth.hostScope : oauth.memberScope;
@@ -239,7 +241,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
             return true;
           },
         });
-        return { ...result, retry: managing ? clubManageLink(root, fields.returnTo) : fields.inviteReturn ?? clubThreadLink(landing, context) };
+        return { ...result, retry: fields.inviteReturn ?? (managing ? clubManageLink(root, fields.returnTo) : clubThreadLink(landing, context)) };
       },
       async complete(params) {
         const nonce = params.get('state');
@@ -250,6 +252,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
         const expectedAccount = attempt.accountId ?? account?.id;
         const retry = callbackReturn(attempt, undefined, true);
         const attemptIsCurrent = () => {
+          if (!visibilityIsCurrent() || (attempt.visibilityRevision ?? '') !== visibilityRevision) return false;
           const currentAccount = accountSession?.current();
           const legacyBlocked = !attempt.accountId && (currentAccount?.pendingLogin || currentAccount?.signedOut || currentAccount?.legacyBlocked);
           if (accountSession?.replaced || legacyBlocked

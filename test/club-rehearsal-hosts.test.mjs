@@ -11,6 +11,7 @@ import { renderMyClubs } from '../src/club-home.mjs';
 import { createClubConsent } from '../src/club-consent.mjs';
 import { clubForSpace, rehearsalClub, rehearsalHostDids } from '../src/club-onboarding.mjs';
 import { createClubPublication } from '../src/club-publication.mjs';
+import { createClubVisibility } from '../src/club-visibility.mjs';
 import { clubPostKey } from '../src/club-threads.mjs';
 import { createMyClubs } from '../src/my-clubs.mjs';
 import { openStore } from '../src/store.mjs';
@@ -213,6 +214,138 @@ async function session(t, origin) {
   }
   return { get, page, post, approve, location, signIn, providerCallback };
 }
+
+test('a private rehearsal club is indistinguishable from an unavailable club to guests', async t => {
+  const { origin, store, second, secondClubAlias, accounts } = await startTvClubFixture(t);
+  const owner = await session(t, origin);
+  const member = await session(t, origin);
+  const stranger = await session(t, origin);
+  const unknown = '/clubs/c-' + 'f'.repeat(32);
+  const episode = '/episodes/1?thread=' + clubPostKey(second.post.uri);
+  const invite = second.path + episode;
+  const pendingMember = await session(t, origin);
+  await pendingMember.signIn(accounts.host, invite);
+  await pendingMember.page(invite);
+  const oldAuthorization = await pendingMember.location(await pendingMember.post(second.path + '/login', { topic: 'episode-1' }));
+  const oldCallback = await pendingMember.providerCallback(oldAuthorization);
+  await owner.signIn(accounts.secondHost, second.path);
+  await owner.page(second.path + '/manage');
+  await owner.approve(second.path + '/manage');
+  const edit = await owner.page(second.path + '/appearance');
+  const revision = /name="visibilityRevision" value="([^"]*)"/.exec(edit)?.[1] ?? '';
+  const changed = await owner.post(second.path + '/visibility', { visibility: 'private', visibilityRevision: revision });
+  assert.equal(await owner.location(changed), second.path + '/manage');
+  await owner.page(second.path + '/manage');
+  const provider = await owner.location(await owner.post(second.path + '/manage'));
+  const callback = await owner.providerCallback(provider);
+  assert.match(callback, /^\/club-oauth\/[0-9a-f]{48}\/oauth\/callback\?/);
+  const oauthPath = callback.split('/oauth/callback')[0];
+  const metadata = await stranger.get(oauthPath + '/oauth-client-metadata.json');
+  assert.equal(metadata.status(), 200);
+  assert.doesNotMatch(await metadata.text(), /Second Club|\/clubs\/c-/);
+  assert.equal(await owner.location(await owner.get(callback)), second.path + '/manage');
+  const readSpace = second.read;
+  second.read = async () => ({ state: 'setup' });
+  second.create = async () => { second.read = readSpace; return 'created'; };
+  const setup = await owner.page(second.path + '/manage');
+  assert.match(setup, /Create or verify Space/);
+  assert.doesNotMatch(setup, /Second Club/);
+  assert.equal(await owner.location(await owner.post(second.path + '/create')), second.path + '/manage?notice=created');
+
+  async function verifyUnavailable(browser) {
+    for (const suffix of ['', episode, '/events.json', '/releases.ics', '/episodes/1/event.json', '/cover.jpg?v=saved', '/manage', '/oauth-client-metadata.json']) {
+      const hidden = await browser.get(second.path + suffix);
+      const absent = await browser.get(unknown + suffix);
+      assert.equal(hidden.status(), 404, suffix);
+      assert.equal(absent.status(), 404, suffix);
+      assert.equal(hidden.headers()['cache-control'], 'private, no-store');
+      assert.equal((await hidden.text()).replaceAll(encodeURIComponent(second.path), encodeURIComponent(unknown)), await absent.text());
+    }
+  }
+  await verifyUnavailable(stranger);
+  assert.equal((await stranger.get(secondClubAlias)).status(), 404);
+  assert.doesNotMatch(await stranger.page('/account?' + new URLSearchParams({ next: invite })), /Create an Atmosphere account/);
+  await stranger.signIn(accounts.sam, invite);
+  await verifyUnavailable(stranger);
+
+  const exact = invite + '#club-access';
+  await member.signIn(accounts.host, exact);
+  const consent = await member.page(invite);
+  assert.match(consent, /Allow club access/);
+  assert.doesNotMatch(consent, /Second Club|Welcome to the second fixture discussion/);
+  assert.equal(await member.approve(second.path + '/login', { topic: 'episode-1', inviteReturn: exact }), exact);
+  assert.match(await member.page(invite), /Welcome to the second fixture discussion/);
+  assert.equal((await member.get(second.path + '/events.json')).status(), 200);
+  second.revokedAtProvider.add(accounts.host.did);
+  assert.equal((await member.get(second.path + '/events.json')).status(), 404);
+  assert.equal((await member.get(second.path + '/releases.ics')).status(), 404);
+  assert.equal((await member.get(second.path + '/profile')).status(), 404);
+  assert.equal((await member.get(second.path + '/people/' + accounts.secondHost.did)).status(), 404);
+  second.revokedAtProvider.delete(accounts.host.did);
+  await owner.page(second.path + '/manage');
+  await owner.location(await owner.post(second.path + '/member', { member: accounts.host.handle, action: 'revoke' }));
+  await verifyUnavailable(member);
+
+  const oldState = `private-club-oauth:${oauthPath}-state`;
+  const oldSession = `private-club-oauth:${oauthPath}-session`;
+  store.set(oldState, 'fixture', { value: 'pending' });
+  store.set(oldSession, 'fixture', { value: 'granted' });
+  const privateEdit = await owner.page(second.path + '/appearance');
+  const privateRevision = /name="visibilityRevision" value="([^"]*)"/.exec(privateEdit)[1];
+  const visibilityEdit = { visibility: 'unlisted', visibilityRevision: privateRevision };
+  second.revokedAtProvider.add(accounts.secondHost.did);
+  assert.equal((await owner.post(second.path + '/visibility', visibilityEdit)).status(), 403);
+  assert.doesNotMatch(await owner.page(second.path), /Second Club/);
+  const renewal = await owner.page(second.path + '/manage?' + new URLSearchParams({ next: exact }));
+  const returnTo = /name="next" value="([^"]*)"/.exec(renewal)?.[1];
+  assert.equal(returnTo, exact);
+  assert.equal(await owner.approve(second.path + '/manage', { next: returnTo }), exact);
+  await verifyUnavailable(stranger);
+  second.revokedAtProvider.delete(accounts.secondHost.did);
+  await owner.location(await owner.post(second.path + '/visibility', visibilityEdit));
+  assert.equal(store.get(oldState, 'fixture'), undefined);
+  assert.equal(store.get(oldSession, 'fixture'), undefined);
+  assert.equal((await stranger.get(oauthPath + '/oauth-client-metadata.json')).status(), 404);
+  assert.equal((await pendingMember.get(oldCallback)).status(), 400);
+  assert.match(await stranger.page(second.path), /Second Club/);
+});
+
+test('the single-host start link keeps a private destination behind site sign-in', async t => {
+  const { origin, store, accounts } = await startTvClubFixture(t, { singleRehearsal: true });
+  const guest = await session(t, origin);
+  const club = rehearsalClub(accounts.secondHost);
+  store.set('hosted-club', club.path, { ...club, status: 'ready', title: 'Private fixture club' });
+  assert.equal(createClubVisibility(store).set(club.path, 'private', '', () => true), 'saved');
+  const signedOut = await guest.get('/clubs/start');
+  assert.equal(await guest.location(signedOut), '/account?next=%2Fclubs%2Fstart');
+  await guest.signIn(accounts.sam);
+  const denied = await guest.get('/clubs/start');
+  assert.equal(denied.status(), 403);
+  assert.doesNotMatch(await denied.text(), new RegExp(club.path));
+  const owner = await session(t, origin);
+  await owner.signIn(accounts.secondHost);
+  assert.equal(await owner.location(await owner.get('/clubs/start')), club.path);
+});
+
+test('My clubs omits a club whose visibility changed during grant verification', async t => {
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const publication = createClubPublication({ store, hosting: true });
+  const visibility = createClubVisibility(store);
+  const authority = 'did:plc:' + 'b'.repeat(24);
+  const club = clubForSpace(authority, 'fixture');
+  store.set('hosted-club', club.path, { ...club, status: 'ready', title: 'Fixture club' });
+  const space = { uri: club.spaceUri, oauth: { async clubGrant() { return 'member'; } }, async read() {
+    assert.equal(visibility.set(club.path, 'private', '', () => true), 'saved');
+    return { state: 'ready' };
+  } };
+  const dashboard = createMyClubs({ store, publication, hostedClubSpace: async () => space,
+    visibilityFor: path => visibility.read(path).revision });
+  dashboard.recordVisit(did, club.path, Date.now());
+  const result = await dashboard.forAccount(did, () => true);
+  assert.deepEqual(result.memberClubs, []);
+  assert.equal(result.lastClub, undefined);
+});
 
 test('provider-hosted signup returns to the exact reply and still requires a host invitation', async t => {
   const { origin, pilot, second, accounts, authorizations, membershipWrites } = await startTvClubFixture(t);

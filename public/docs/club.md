@@ -28,6 +28,12 @@ If Ren sent Alex a link to a reply, Alex can create an account and return to tha
 
 Open **My clubs** from the top menu to see clubs you host and clubs you’ve opened with current member access. If you have a recent visit, choose **Return to last club**. Use **Manage club** next to a club you host. To add an invited club, open its invitation link and authorize access. My clubs is private to your signed-in account and requires a connection.
 
+### Private club links
+
+On a hosted rehearsal club, open **Manage club**, then **Edit club page**, and set **Club visibility** to **Invited members only**. Authorize Space management again, invite people, and share the permanent link from **Manage club**. Starting with a neutral club name and cover helps when the club needs discretion from its first day. Links and previews shared before a visibility change can persist elsewhere.
+
+A signed-out visitor or an account without a current invitation sees **Page unavailable**. An invited visitor can sign in with the account the host invited, choose **Allow club access**, and return to their original club, episode, or reply. A private landing page, calendar, and cover require club access. The public show release calendar is available separately.
+
 ## Add TV Club to your iPhone Home Screen
 
 1. Open TV Club in Safari. [TV Club homepage](https://tvclub.verylittlegravitas.com/)

@@ -34,6 +34,7 @@ export function openStore(path) {
   const updateStatus = db.prepare(`UPDATE kv SET value = ?, expires = NULL WHERE namespace = ? AND key = ?
     AND (expires IS NULL OR expires > ?) AND json_extract(value, '$.status') = ?`);
   const remove = db.prepare('DELETE FROM kv WHERE namespace = ? AND key = ?');
+  const clearNamespace = db.prepare('DELETE FROM kv WHERE namespace = ?');
   const prune = db.prepare('DELETE FROM kv WHERE expires <= ?');
   const list = db.prepare(`SELECT value FROM kv WHERE namespace = ?
     AND (expires IS NULL OR expires > ?) AND (? IS NULL OR json_extract(value, '$.status') = ?) ORDER BY rowid DESC LIMIT ?`);
@@ -73,6 +74,7 @@ export function openStore(path) {
       return updateStatus.run(JSON.stringify(value), namespace, key, Date.now(), status).changes === 1;
     },
     delete(namespace, key) { remove.run(namespace, key); },
+    clearNamespace(namespace) { clearNamespace.run(namespace); },
     list(namespace, limit = 50, status = null) { return list.all(namespace, Date.now(), status, status, limit).map(row => JSON.parse(row.value)); },
     listOwned(namespace, authority, status, limit) {
       return owned.all(namespace, Date.now(), status, authority, limit).map(row => JSON.parse(row.value));

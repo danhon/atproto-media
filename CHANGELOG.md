@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.48
+
+- Let hosts of rehearsal clubs restrict their landing page and schedule to invited members. Use a generic unavailable page for guests and preserve the original invitation through sign-in and Space consent.
+
 ## 0.1.0-alpha.47
 
 - Let a native pilot member verify their current permission to reply from an iPhone.

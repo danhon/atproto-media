@@ -9,7 +9,7 @@ const knownClubsStore = 'club-known-visit';
 const visitLifetime = 30 * 24 * 60 * 60 * 1000;
 const clubLimit = 10;
 
-export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace }) {
+export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace, visibilityFor = () => undefined }) {
   function knownPaths(viewer, latest = store.get(visitStore, viewer)) {
     const known = store.get(knownClubsStore, viewer) ?? [];
     return latest && !known.includes(latest.path) ? [latest.path, ...known].slice(0, clubLimit) : known;
@@ -75,6 +75,7 @@ export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace 
 
   async function readableClub(path, viewer) {
     try {
+      const visibility = visibilityFor(path);
       const target = publication.lookup(path);
       if (!target) return { path, state: 'invitation' };
       const club = target.club;
@@ -83,7 +84,7 @@ export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace 
       if (!await space.oauth?.clubGrant?.(viewer)) return { path, state: 'reauthorize' };
       // Reading without a topic checks live access with the member's grant and loads no posts.
       const { state } = await space.read(viewer);
-      return { state, space, path, club };
+      return { state, space, path, club, visibility };
     } catch {
       return { path, state: 'unavailable' };
     }
@@ -102,7 +103,8 @@ export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace 
       await entry.space.oauth.clubGrant(viewer) ? entry : undefined));
     const latest = store.get(visitStore, viewer);
     const retained = new Set(knownPaths(viewer, latest));
-    const visited = current.flatMap(result => result.status === 'fulfilled' && retained.has(result.value?.path) ? [result.value] : []);
+    const visited = current.flatMap(({ status, value }) => status === 'fulfilled' && retained.has(value?.path)
+      && visibilityFor(value.path) === value.visibility ? [value] : []);
     if (latest && visited.some(club => club.path === latest.path) && !store.get(knownClubsStore, viewer)?.includes(latest.path)) {
       // An older release may update the shortcut without updating the known club list.
       store.transaction(() => {

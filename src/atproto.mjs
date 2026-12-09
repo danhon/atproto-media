@@ -1,5 +1,6 @@
 import { Keyset, JoseKey, NodeOAuthClient, requestLocalLock } from '@atproto/oauth-client-node';
 import { createOAuthClientFetch } from './oauth-fetch.mjs';
+import { privateOAuthIsActive, privateOAuthNamespace } from './club-visibility.mjs';
 import { mediaCollections } from './record-contract.mjs';
 import { clubPath } from './club.mjs';
 import { clubPostCollection, clubSpaceKey, clubSpaceType } from './club-space.mjs';
@@ -25,10 +26,14 @@ export const WATCH_COLLECTION = mediaCollections.watch;
 export const WATCH_SPACE = mediaCollections.watchspace;
 export const clubSignupIssuer = 'https://bsky.social';
 
-function sdkStore(store, namespace, ttl = null) {
+function sdkStore(store, namespace, ttl = null, isActive) {
   return {
-    async get(key) { return store.get(namespace, key); },
-    async set(key, value) { store.set(namespace, key, value, ttl === null ? null : Date.now() + ttl); },
+    async get(key) { if (!isActive || isActive()) return store.get(namespace, key); },
+    async set(key, value) {
+      const write = () => store.set(namespace, key, value, ttl === null ? null : Date.now() + ttl);
+      if (isActive) store.transaction(() => { if (isActive()) write(); });
+      else write();
+    },
     async del(key) { store.delete(namespace, key); },
   };
 }
@@ -77,7 +82,7 @@ export function hasLegacyHostedClubOAuth(store, key) {
 export async function buildAtproto({ origin, privateJwk, store, watchSupport, watchCheck = false, clubAuthority,
   separateClubOrigin = false, hostedClub, clubAccount = false }) {
   const hasClubGrant = !clubAccount && Boolean(clubAuthority);
-  const prefix = clubAccount ? '/account' : hostedClub?.path ?? (clubAuthority ? clubPath : watchCheck ? '/watch-check' : '');
+  const prefix = clubAccount ? '/account' : hostedClub?.oauthPath ?? hostedClub?.path ?? (clubAuthority ? clubPath : watchCheck ? '/watch-check' : '');
   const clubKey = hostedClub?.key ?? clubSpaceKey;
   const clubPermission = `space:${clubSpaceType}?skey=${clubKey}&collection=${clubPostCollection}&action=read&action=create`;
   const memberScope = hasClubGrant ? `atproto ${clubPermission}&authority=${encodeURIComponent(clubAuthority)}` : null;
@@ -90,7 +95,7 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport, wa
   ]).join(' ');
   const clientMetadata = {
     client_id: `${origin}${prefix}/oauth-client-metadata.json`,
-    client_name: clubAccount ? 'TV Club' : clubAuthority ? 'Neuromancer TV Club' : watchCheck ? 'Media Discussions Watch Check' : 'Media Discussions',
+    client_name: clubAccount || hostedClub?.oauthPath ? 'TV Club' : clubAuthority ? 'Neuromancer TV Club' : watchCheck ? 'Media Discussions Watch Check' : 'Media Discussions',
     client_uri: clubAccount || hostedClub ? origin : `${origin}${prefix}`,
     redirect_uris: [`${origin}${prefix}/oauth/callback`],
     grant_types: ['authorization_code', 'refresh_token'],
@@ -108,11 +113,13 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport, wa
     throw new Error('AT_OAUTH_PRIVATE_JWK must be a private ES256 JWK with a key ID');
   }
   const key = await JoseKey.fromJWK(jwk);
-  const namespace = clubAccount ? 'tvclub-account-oauth' : hostedClub ? `hosted-club-oauth:${hostedClub.spaceUri ?? hostedClub.key}`
+  const isActive = hostedClub?.oauthPath ? () => privateOAuthIsActive(store, hostedClub) : undefined;
+  const namespace = clubAccount ? 'tvclub-account-oauth' : hostedClub?.oauthPath ? privateOAuthNamespace(hostedClub.oauthPath)
+    : hostedClub ? `hosted-club-oauth:${hostedClub.spaceUri ?? hostedClub.key}`
     : clubAuthority ? (separateClubOrigin ? 'tvclub-oauth' : 'club-oauth') : watchCheck ? 'watch-check-oauth' : 'oauth';
-  const stateStore = sdkStore(store, `${namespace}-state`, 10 * 60 * 1000);
+  const stateStore = sdkStore(store, `${namespace}-state`, 10 * 60 * 1000, isActive);
   const sessionNamespace = `${namespace}-session`;
-  const sessionStore = clubAccount ? isolatedSessionStore() : sdkStore(store, sessionNamespace);
+  const sessionStore = clubAccount ? isolatedSessionStore() : sdkStore(store, sessionNamespace, null, isActive);
   const options = {
     clientMetadata,
     fetch: clubAccount || hasClubGrant ? createOAuthClientFetch(fetch) : undefined,

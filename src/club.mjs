@@ -30,7 +30,7 @@ export function renderClubHero(appearance, { titleTag = 'h1', release = '', link
   </div>`;
 }
 
-export function renderClubAppearance({ appearance, csrf, error, draft, path = clubPath, aliases = [], aliasError, aliasSlug, aliasSaved, installable }) {
+export function renderClubAppearance({ appearance, csrf, error, draft, path = clubPath, aliases = [], aliasError, aliasSlug, aliasSaved, installable, visibility }) {
   const field = (name, value, max) => {
     const input = draft?.get(name);
     return typeof input === 'string' ? input.slice(0, max) : value;
@@ -39,6 +39,7 @@ export function renderClubAppearance({ appearance, csrf, error, draft, path = cl
   const invitation = field('invitation', appearance.invitation, 240);
   const alt = field('alt', appearance.cover?.alt ?? '', 160);
   const mode = field('coverMode', 'keep', 8);
+  const privateClub = visibility?.visibility === 'private';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 ${installable ? clubPwaHead() : ''}
@@ -53,7 +54,7 @@ ${installable ? clubPwaHead() : ''}
     <input type="hidden" name="_csrf" value="${escape(csrf)}">
     <input type="hidden" name="revision" value="${escape(appearance.revision)}">
     <label>Club name <input class="ui-input" name="title" maxlength="80" value="${escape(title)}" aria-describedby="club-name-help" required></label>
-    <p id="club-name-help">Your club name appears on the public club page and in link previews.</p>
+    <p id="club-name-help">${privateClub ? 'Invited members can see your club name after authorizing access.' : 'Your club name appears on the public club page and in link previews.'}</p>
     <label>Invitation <textarea class="ui-input" name="invitation" rows="3" maxlength="240" required>${escape(invitation)}</textarea></label>
     <label>Cover
       <select class="ui-input" name="coverMode">
@@ -70,7 +71,18 @@ ${installable ? clubPwaHead() : ''}
     <h2 id="club-preview-heading">Preview</h2>
     ${renderClubHero({ ...appearance, title, invitation }, { titleTag: 'h3', path })}
   </section>
-  <section class="results" aria-labelledby="club-links-heading">
+  ${visibility ? `<section class="results"><h2>Club visibility</h2>
+    <form class="club-form" action="${path}/visibility" method="post">
+      <input type="hidden" name="_csrf" value="${escape(csrf)}">
+      <input type="hidden" name="visibilityRevision" value="${escape(visibility.revision)}">
+      <label>Who can see this club’s page? <select class="ui-input" name="visibility">
+        <option value="unlisted"${!privateClub ? ' selected' : ''}>Anyone with the link</option>
+        <option value="private"${privateClub ? ' selected' : ''}>Invited members only</option>
+      </select></label>
+      <p>When you make your club private, authorize Space management again. Invited members will also authorize access again.</p>
+      <button class="ui-button" type="submit">Save visibility</button>
+    </form></section>` : ''}
+  ${privateClub ? '' : `<section class="results" aria-labelledby="club-links-heading">
     <h2 id="club-links-heading">Club links</h2>
     <p>Add a readable link under your current Atmosphere handle. It stays tied to this club. Your permanent invitation link still works.</p>
     ${aliasSaved ? '<p class="ui-notice" role="status">Club link saved.</p>' : ''}
@@ -82,7 +94,7 @@ ${installable ? clubPwaHead() : ''}
       <p id="club-slug-help">Use letters, numbers, and single hyphens. Choose a different slug if the link is already reserved.</p>
       <button class="ui-button" type="submit">Add club link</button>
     </form>
-  </section>
+  </section>`}
 </main></body></html>`;
 }
 
@@ -299,7 +311,7 @@ export function renderClubRelease(date, releases) {
     `<span><a href="${escape(path)}">${escape(label)}</a> <a class="club-event-link" href="${escape(eventPath)}" aria-label="ATProto event for ${escape(label)}">Event</a></span>`).join('')}</div></li>`;
 }
 
-export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, installable, managing, canManage = host, canBulkInvite, accountLink, manageLink, returnToDiscussion, signupReturn, consentReturn, newAccount, signupMissingKem, today = new Date().toISOString().slice(0, 10) }) {
+export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, installable, managing, canManage = host, canBulkInvite, accountLink, manageLink, returnToDiscussion, signupReturn, consentReturn, newAccount, signupMissingKem, privateClub, today = new Date().toISOString().slice(0, 10) }) {
   const episodes = pilotEpisodes.map(episode => clubTopic(episode.key, path));
   const prePremiereTopics = pilotPrePremiereTopics.map(item => clubTopic(item.key, path));
   const canonical = shareOrigin + sharePath + (topic?.path.slice(path.length) ?? '');
@@ -398,18 +410,18 @@ export function renderClub({ origin, shareOrigin = origin, topic, appearance, ca
   const eventLinks = topic?.date ? `<a href="${topic.path}/event.json">ATProto event</a>${event?.smokeSignalUrl ? `<a href="${escape(event.smokeSignalUrl)}">Open in Smoke Signal</a>` : ''}${event?.atmoRsvpUrl ? `<a href="${escape(event.atmoRsvpUrl)}">Open in atmo.rsvp</a>` : ''}` : '';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(title)}</title><link rel="canonical" href="${escape(canonical)}"><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
+<title>${escape(title)}</title>${privateClub ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${escape(canonical)}">`}<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
 ${installable ? clubPwaHead() : ''}
 ${(canSignIn && !viewer) || readyToInvite ? '<link rel="stylesheet" href="/actor-picker.css"><script src="/actor-picker.js" defer></script>' : ''}
 ${signupReturn || newAccount ? '<script src="/club-account.js" defer></script>' : ''}
 ${readyToInvite && canBulkInvite ? '<script src="/club-invites.js" defer></script>' : ''}
 ${resumePath ? `<script src="/club-resume.js" data-resume-path="${escape(resumePath)}"></script>` : ''}
 ${posts ? '<script src="/club-avatar.js" defer></script>' : ''}
-<meta property="og:type" content="website"><meta property="og:title" content="${escape(title)}"><meta property="og:url" content="${escape(canonical)}">
+${privateClub ? '' : `<meta property="og:type" content="website"><meta property="og:title" content="${escape(title)}"><meta property="og:url" content="${escape(canonical)}">
 <meta property="og:description" content="${escape(appearance.invitation)}">
 ${shareCover ? `<meta property="og:image" content="${escape(shareOrigin + shareCover.src)}"><meta property="og:image:alt" content="${escape(shareCover.alt)}">
 <meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1600"><meta property="og:image:height" content="900">` : ''}
-<meta name="twitter:card" content="${shareCover ? 'summary_large_image' : 'summary'}"></head><body${topic ? '' : ' class="club-landing"'}>
+<meta name="twitter:card" content="${shareCover ? 'summary_large_image' : 'summary'}">`}</head><body${topic ? '' : ' class="club-landing"'}>
 <a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">${accountMode ? 'TV Club' : 'Media Discussions'}</a>
 ${accountMode && viewer ? `<nav aria-label="Club"><a href="${myClubsPath}">My clubs</a><a href="${escape(accountLink)}">Account</a>${host && !managing ? `<a href="${escape(manageLink)}">Manage club</a>` : ''}</nav>` : ''}</div></header>
 <main id="main" tabindex="-1">

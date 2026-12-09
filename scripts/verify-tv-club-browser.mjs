@@ -509,6 +509,42 @@ test('TV Club signup preserves the exact URL with or without a fragment and copi
   await expect(unanchored).toHaveURL(noHash);
 });
 
+test('a forwarded private club link stays generic and opens the exact reply for an invitee', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const { origin, second, accounts } = await startTvClubFixture(t);
+  const owner = (await openBrowser(t, browser, viewports[1], origin)).page;
+  await signIn(owner, origin, accounts.secondHost);
+  await manageClub(owner, origin, second, accounts.secondHost, 'second:host');
+  await link(owner, 'Edit club page').click();
+  await owner.getByLabel('Who can see this club’s page?').selectOption('private');
+  await button(owner, 'Save visibility').click();
+  const invite = `${origin}${second.path}/episodes/1?thread=${clubPostKey(second.post.uri)}#club-access`;
+  await owner.goto(invite);
+  await button(owner, 'Allow Space management').click();
+  await approve(owner, accounts.secondHost, 'second:host');
+  await expect(owner).toHaveURL(invite);
+  await link(owner, 'Manage club').click();
+  await expect(heading(owner, 'Manage the Space')).toBeVisible();
+
+  const guest = (await openBrowser(t, browser, viewports[0], origin)).page;
+  await guest.goto(invite);
+  await expect(heading(guest, 'Page unavailable')).toBeVisible();
+  await expect(guest.getByText('Second Club', { exact: true })).toHaveCount(0);
+  await link(guest, 'Sign in to TV Club').click();
+  await guest.getByRole('combobox', { name: 'Atmosphere account' }).fill(accounts.host.handle);
+  await button(guest, 'Sign in').click();
+  await approve(guest, accounts.host, 'atproto');
+  await expect(guest).toHaveURL(invite);
+  const request = guest.waitForResponse(response => response.request().method() === 'POST' && response.url() === origin + second.path + '/login');
+  await button(guest, 'Allow club access').click();
+  const consentResponse = await request;
+  assert.equal(consentResponse.status(), 303, `Club consent received Origin ${await consentResponse.request().headerValue('origin')}`);
+  await approve(guest, accounts.host, 'second:member');
+  await expect(guest).toHaveURL(invite);
+  await expect(guest.getByText('Welcome to the second fixture discussion.')).toBeVisible();
+});
+
 test('TV Club browser rehearsal', async t => {
   const browser = await chromium.launch();
   t.after(() => browser.close());

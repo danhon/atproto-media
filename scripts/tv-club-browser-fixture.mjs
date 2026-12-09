@@ -17,7 +17,7 @@ function fixtureTid(index) {
   return digits.join('').padStart(13, '2');
 }
 
-export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = false, rehearseHosts = false, catalogDid,
+export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = false, rehearseHosts = false, singleRehearsal = false, catalogDid,
   registrationAvailable = true, signupSpacesAvailable = true, clubProviderSignup = true } = {}) {
   const accounts = {
     host: profile('a', 'host', 'Host Account'),
@@ -99,6 +99,7 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
       return attempt;
     }
     return {
+      clientMetadata: { client_name: 'TV Club', redirect_uris: [origin + callback] },
       memberScope, hostScope,
       async clubGrant(did) { return grants.get(did); },
       async matchesBrowserState(nonce, state, issuer) {
@@ -207,6 +208,7 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
 
   const pilot = space(pilotClubPath, 'neuromancer', host, [sam], '/clubs/neuromancer/oauth/callback');
   const second = space(secondClubPath, 'second', secondHost, [host], secondClubPath + '/oauth/callback');
+  const privateOAuth = new Map();
   store.set('hosted-club', second.path, { path: second.path, key: 'second', title: 'Second Club', authority: second.authority, status: 'ready' });
   const pendingClubPath = '/clubs/c-' + 'c'.repeat(32);
   store.set('hosted-club', pendingClubPath, { path: pendingClubPath, key: 'pending', title: 'Pending Club', authority: host.did, status: 'pending' });
@@ -280,10 +282,15 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
     clubAccountOAuth: oauth('/account/oauth/callback', 'account'),
     clubProviderSignup,
     clubRehearsalHostDids: rehearseHosts ? [kai.did, rowan.did] : [],
+    pilotTester: singleRehearsal ? secondHost : undefined,
     clubSpace: pilot, tvClubSpace: pilot,
     async hostedClubSpace(club) {
       if (rehearseHosts && club.path !== second.path) return rehearsalSpace(club);
       assert.equal(club.path, second.path);
+      if (club.oauthPath) {
+        if (!privateOAuth.has(club.oauthPath)) privateOAuth.set(club.oauthPath, oauth(club.oauthPath + '/oauth/callback', club.key, club.authority));
+        return { ...second, oauth: privateOAuth.get(club.oauthPath) };
+      }
       return second;
     },
     async clubHandleFor(did) { return findActor(did)?.handle; },
@@ -293,5 +300,5 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
     fetchImpl: fakeBluesky,
   });
 
-  return { origin, pilot, second, secondClubAlias, pendingClubPath, accounts, authorizations, inviteAttempts, membershipWrites, pwaRequests, rehearsalSpaces };
+  return { origin, store, pilot, second, secondClubAlias, pendingClubPath, accounts, authorizations, inviteAttempts, membershipWrites, pwaRequests, rehearsalSpaces };
 }

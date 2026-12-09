@@ -24,6 +24,25 @@ export function clubAccountLink(next = '/') {
   return next === '/' ? '/account' : '/account?' + new URLSearchParams({ next });
 }
 
+export function renderClubAccessPage({ next, installable, consent }) {
+  const title = consent?.setup ? 'Set up the club Space' : consent?.host ? 'Allow Space management' : consent ? 'Allow club access' : 'Page unavailable';
+  const action = consent?.setup ? 'create' : consent?.host ? 'manage' : 'login';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>${title} | TV Club</title><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
+${installable ? clubPwaHead() : ''}<script src="/club-account.js" defer></script></head><body>
+<header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">TV Club</a></div></header>
+<main class="shell catalog-body"><section class="results"><h1>${title}</h1>${consent
+    ? `<p>${consent.setup ? 'Verify the invitation-only Space before opening the club.' : `Allow TV Club to ${consent.host ? 'manage your Space' : 'open the discussion in your Space'}.`}</p>
+<form class="club-form" method="post" action="${escape(consent.path)}/${action}"${!consent.manageReturn && !consent.setup ? ' data-club-return' : ''}>
+<input type="hidden" name="_csrf" value="${escape(consent.csrf)}"><input type="hidden" name="topic" value="${escape(consent.topic)}">
+${consent.manageReturn ? `<input type="hidden" name="next" value="${escape(consent.manageReturn)}">` : `<input type="hidden" name="inviteReturn" value="${escape(next)}">`}
+<button class="ui-button" type="submit">${consent.setup ? 'Create or verify Space' : title}</button></form>`
+    : `<p>This page is unavailable. You can sign in to TV Club with your Atmosphere account.</p>
+<a class="ui-button" href="${escape(clubAccountLink(next))}"${next !== '/' ? ' data-club-sign-in' : ''}>Sign in to TV Club</a>`}
+</section></main></body></html>`;
+}
+
 export function clubInviteReturn(input) {
   const next = clubAccountReturn(input);
   const { pathname } = new URL(next, 'https://tvclub.example');
