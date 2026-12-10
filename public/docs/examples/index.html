@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Conceptual screenshots showing episode links in a Bluesky-compatible client.">
+  <link rel="stylesheet" href="/docs/style.css">
+  <link rel="stylesheet" href="/docs/examples/mock.css">
+  <title>Bluesky client examples | Media Discussions</title>
+</head>
+<body>
+  <div class="shell">
+    <header class="intro">
+      <p class="product"><a href="/docs">Media Discussions docs</a></p>
+      <h1>Episode links in a Bluesky client</h1>
+      <p>These conceptual screens use fictional accounts, posts, and a fictional episode to illustrate a possible client integration. They describe the candidate schemas and link-matching behavior.</p>
+      <nav aria-label="Examples"><a href="#compose">Compose</a><a href="#feed">Read the feed</a><a href="/docs#discussions">Implementation reference</a></nav>
+    </header>
+    <main class="example-gallery">
+      <section id="compose" aria-labelledby="compose-heading">
+        <h2 id="compose-heading">Compose a linked post</h2>
+        <figure>
+          <a href="/docs/examples/compose.png"><img src="/docs/examples/compose.png" alt="Signal Desk client concept with a composer on the left and a match for the fictional Low Water episode The Signal Room on the right. The match shows the catalog publisher and episode AT URI." width="2560" height="1440"></a>
+          <figcaption>A person pastes an episode link. A trusted mapping claim resolves it to the episode’s AT URI. The client publishes an ordinary Bluesky post with the original link facet.</figcaption>
+        </figure>
+      </section>
+      <section id="feed" aria-labelledby="feed-heading">
+        <h2 id="feed-heading">Find more discussions</h2>
+        <figure>
+          <a href="/docs/examples/feed.png"><img src="/docs/examples/feed.png" alt="Signal Desk following feed with a linked post and an episode card marked Episode spoilers possible. The Browse episode discussions link leads to a directory with discussions from three communities." width="2560" height="1440" loading="lazy"></a>
+          <figcaption>The client shows episode context beside the ordinary post and links to a cross-site directory. The directory keeps each source’s visibility rules and links back to the original discussion.</figcaption>
+        </figure>
+      </section>
+    </main>
+    <footer><a href="/docs/examples/mock.html">Open the static mock source</a></footer>
+  </div>
+</body>
+</html>

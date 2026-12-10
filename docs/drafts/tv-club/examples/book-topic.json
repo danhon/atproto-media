@@ -1,0 +1,16 @@
+{
+  "$type": "com.verylittlegravitas.media.clubtopic",
+  "title": "Episode 2 · Book discussion",
+  "episode": "at://did:web:catalog.example/com.verylittlegravitas.media.episode/signal",
+  "spoilerPolicy": "Episode 2 and earlier. Book spoilers are welcome. Keep spoilers for other media out.",
+  "threading": "threaded",
+  "spoilerRules": {
+    "allowedEpisodes": [
+      "at://did:web:catalog.example/com.verylittlegravitas.media.episode/pilot",
+      "at://did:web:catalog.example/com.verylittlegravitas.media.episode/signal"
+    ],
+    "allowedOtherMedia": [
+      "book"
+    ]
+  }
+}

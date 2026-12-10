@@ -1,0 +1,117 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.discussionDefs",
+  "defs": {
+    "context": {
+      "type": "object",
+      "properties": {
+        "about": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "at-uri",
+            "description": "DID-based AT URI of a catalog record for a work or episode."
+          },
+          "maxLength": 32,
+          "description": "Distinct works or episodes the author discusses in this message."
+        },
+        "spoilers": {
+          "type": "union",
+          "refs": [
+            "#spoilerFree",
+            "#reveals",
+            "#revealsTargets"
+          ],
+          "description": "Author declaration for this message including media. Absence means unmarked."
+        }
+      }
+    },
+    "spoilerFree": {
+      "type": "object",
+      "properties": {},
+      "description": "The author explicitly marks the message spoiler-free."
+    },
+    "reveals": {
+      "type": "object",
+      "required": [
+        "works"
+      ],
+      "properties": {
+        "works": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "at-uri",
+            "description": "DID-based AT URI of a catalog record for a work or episode."
+          },
+          "maxLength": 32,
+          "minLength": 1,
+          "description": "Distinct works or episodes whose content the message reveals. May include a work outside the about list."
+        }
+      }
+    },
+    "mediaKind": {
+      "type": "string",
+      "knownValues": [
+        "book",
+        "film",
+        "game",
+        "comic",
+        "audio"
+      ],
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "Kind of other media. Use book for novels and other books. TV episodes use an episode target. Compare these case-sensitive values exactly."
+    },
+    "episode": {
+      "type": "object",
+      "description": "TV episode spoiler. Omit uri while the catalog identity is unresolved. Never guess an identifier.",
+      "properties": {
+        "uri": {
+          "type": "string",
+          "format": "at-uri",
+          "description": "DID-based catalog episode record URI."
+        }
+      }
+    },
+    "otherMedium": {
+      "type": "object",
+      "description": "Spoilers for a medium such as a book. The kind suffices when a work has no catalog record.",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "type": "ref",
+          "ref": "#mediaKind"
+        },
+        "work": {
+          "type": "string",
+          "format": "at-uri",
+          "description": "Optional DID-based catalog URI for the particular work."
+        }
+      }
+    },
+    "revealsTargets": {
+      "type": "object",
+      "description": "Distinct targets this message reveals, including material outside its about list.",
+      "required": [
+        "targets"
+      ],
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "union",
+            "refs": [
+              "#episode",
+              "#otherMedium"
+            ]
+          },
+          "minLength": 1,
+          "maxLength": 32
+        }
+      }
+    }
+  }
+}

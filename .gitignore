@@ -1,0 +1,7 @@
+node_modules/
+public/docs/.generated/
+.data/
+.env
+CLAUDE.local.md
+*.sqlite
+*.sqlite-*
