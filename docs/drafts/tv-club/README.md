@@ -2,6 +2,8 @@
 
 Review draft, 8 December 2026. Two members should be able to use different clients to discuss an episode in the same club. They can write long, illustrated posts, reply to any message, and decide whether to reveal spoilers before opening a message. The JSON here proposes additions to the pilot contracts. The [research note](../../research/tv-club-rich-posts.md) explains the choice of a Leaflet body and how to rehearse it.
 
+The [flair and watch log draft](flair-and-watch-log.md) describes how club profiles and private viewing progress fit with topic spoiler rules and message warnings.
+
 | Draft | Role |
 | --- | --- |
 | [clubspace](clubspace.json) | Each club keeps its existing Space identity. Add the host’s topic collection alongside members’ posts. |
