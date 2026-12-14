@@ -207,7 +207,7 @@ class NightlyTests(unittest.TestCase):
         self.assertEqual(Path(options['ProgramArguments'][2]).read_bytes(), Path(nightly.__file__).read_bytes())
         self.assertEqual([args[1] for args in calls], ['print', 'enable', 'bootstrap', 'kickstart'])
 
-    def test_fetches_detached_pilot_ref_without_touching_local_edits(self):
+    def test_fetches_detached_main_ref_without_touching_local_edits(self):
         config = patch.dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1')
         config.start()
         self.addCleanup(config.stop)
@@ -219,18 +219,18 @@ class NightlyTests(unittest.TestCase):
                                             '-c', 'commit.gpgSign=false', '-c', 'core.hooksPath=/dev/null',
                                             '-C', str(repo), *args], text=True).strip()
 
-        git('init', '-q', '-b', 'main')
-        git('commit', '-q', '--allow-empty', '-m', 'main')
-        git('checkout', '-qb', nightly.BRANCH)
+        git('init', '-q', '-b', 'desk')
+        git('commit', '-q', '--allow-empty', '-m', 'desk')
+        git('checkout', '-qb', 'main')
         (repo / 'scripts').mkdir()
         script = repo / 'scripts/security-passive.sh'
         script.write_text('set -eu\ntest -z "$(git branch --show-current)"\nsha=$(git rev-parse HEAD)\n'
                           + "sed \"s/REVISION/$sha/g\" > \"$1\" <<'REPORT'\n"
                           + json.dumps(report('REVISION')) + '\nREPORT\n')
         git('add', 'scripts')
-        git('commit', '-qm', 'pilot')
+        git('commit', '-qm', 'main')
         expected = git('rev-parse', 'HEAD')
-        git('checkout', '-q', 'main')
+        git('checkout', '-q', 'desk')
         (repo / 'desk-edits.txt').write_text('ongoing edits')
         docker = self.root / 'docker'
         docker.write_text('#!/bin/sh\ntest "$1" = info\n')
@@ -238,7 +238,7 @@ class NightlyTests(unittest.TestCase):
         with patch.dict(os.environ, PATH=str(self.root) + ':' + os.environ['PATH']), patch.object(nightly, 'ORIGIN', repo.as_uri()):
             self.assertEqual(nightly.fixture(nightly.read_status()), 0)
         self.assertEqual(nightly.read_status()['lastCompleted']['revision'], expected)
-        self.assertEqual(git('branch', '--show-current'), 'main')
+        self.assertEqual(git('branch', '--show-current'), 'desk')
         self.assertEqual(git('status', '--short'), '?? desk-edits.txt')
         self.assertEqual(list(nightly.STATE.glob('run-*')), [])
 

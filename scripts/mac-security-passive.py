@@ -20,7 +20,7 @@ import time
 
 
 LABEL = 'com.verylittlegravitas.atproto-media.passive'
-BRANCH = 'pilot/episode-directory'
+BRANCH = 'main'
 ORIGIN = 'https://github.com/danhon/atproto-media.git'
 SUPPORT = Path.home() / 'Library/Application Support'
 STATE = SUPPORT / 'atproto-media-passive'

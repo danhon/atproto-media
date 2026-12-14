@@ -73,7 +73,7 @@ function renderPage(page, source) {
       <article class="docs-article">
         ${markdown.renderer.render(tokens, markdown.options, {})}
       </article>
-      <footer class="docs-article-footer"><a href="${page.raw}">Raw Markdown</a><a href="https://github.com/danhon/atproto-media/edit/pilot/episode-directory/public${page.raw}">Edit on GitHub</a></footer>
+      <footer class="docs-article-footer"><a href="${page.raw}">Raw Markdown</a><a href="https://github.com/danhon/atproto-media/edit/main/public${page.raw}">Edit on GitHub</a></footer>
     </main>
   </div>
 </body>
