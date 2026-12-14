@@ -78,6 +78,12 @@ A person or community that selects which sources and **Directory entries** reade
 **Spoiler policy**
 The parts of a work that a **Discussion** may reveal to participants.
 
+**Spoiler declaration**
+An author’s statement that a **Post** is spoiler-free or that it reveals something about particular **Episodes** or other works. A missing declaration leaves the spoiler status unknown.
+
+**Reveal**
+A reader’s choice to uncover protected content. It leaves their **Watch history** unchanged.
+
 **Watch history**
 A person’s private record of the media they have watched.
 

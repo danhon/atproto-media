@@ -1,6 +1,6 @@
 # Posts, replies and threads in TV Club
 
-This specification describes the full product for a club of 8–20 people who watch on their own schedules. The conversation model, reading experience and writing experience are agreed. We will select the December alpha subset separately. Voting and moderation remain proposals. The [club guide](../public/docs/club.md) describes the current pilot.
+This specification describes the full product for a club of 8–20 people who watch on their own schedules. The conversation model, reading and writing experiences, and spoiler controls are agreed. We will select the December alpha subset separately. Voting and moderation remain proposals. The [club guide](../public/docs/club.md) describes the current pilot.
 
 ## Conversation model
 
@@ -124,6 +124,41 @@ Cross-device drafts are a product goal subject to a separate privacy and storage
 The pilot accepts plain text up to 1,000 graphemes and 4,000 UTF-8 bytes. The [rich-post draft](drafts/tv-club/README.md#reader-and-writer-agreement) proposes a separate body and a spoiler-safe plain-text fallback. Its first trial covers only part of the agreed formatting. The 20,000-character goal applies to the full contribution. Keep the existing fallback within its limits.
 
 Before settling the portable format, agree how to count characters, captions and quotations. Test a long illustrated reply in both directions between web and iPhone, including every formatting control, a link after an emoji and two linked quotations. Check that an older client shows a safe fallback and that an editor unable to preserve the full post cannot silently discard content. [Rich-post research](research/tv-club-rich-posts.md)
+
+## Spoiler controls
+
+The host sets what a topic permits. The author declares what a post reveals. Each reader decides what to uncover. A reader’s private watch history informs warnings and has no effect on what the author can publish.
+
+### Writing within a topic
+
+Show an editable spoiler declaration on every opening post and reply. Start with the topic’s rule, such as **Spoiler-free** in General or **Through Episode 2** in Episode 2. Let the writer narrow the selection to the episodes or works the post actually spoils, or choose **Spoiler-free**. A comparison of the music in two episodes might give away only the ending of the second.
+
+Authors can cover the entire post or just selected passages and images. Include the protected parts and linked quotations when checking the declaration against the current topic policy at publication. Covering a spoiler never permits an exception to the policy.
+
+If a member declares an Episode 2 spoiler in a reply in Episode 1, stop publication and preserve the draft. Offer to start a new thread in Episode 2. Only move the draft if the writer chooses that option, then show the new destination and recheck the policy before posting. The new opening post has no reply parent. A book spoiler needs a topic that permits books. If none exists, keep the draft available to revise.
+
+### Revealing content
+
+Show spoiler-free material normally. Keep protected material covered until the reader chooses to reveal it. Offer one action per visit for spoilers through a chosen episode, such as **Show spoilers through Episode 2**. Apply that choice only to confirmed watched episodes within the selected range. A new visit starts with spoilers covered again.
+
+Keep separate warnings for skipped episodes, books, unknown viewing progress and unmarked posts. A mixed passage stays covered while any warning still applies. The reader can choose to reveal that specific passage or post without changing the visit’s broader choice. Neither action marks an episode watched or shares viewing progress with anyone else.
+
+Evaluate each reply independently, including when opened from a direct link. A spoiler-free “Exactly!” can be visible while its parent stays covered. A linked quotation retains the source warning even when the surrounding words are safe. Protect image bytes, alternative text and captions together. Never fetch a covered image before the reader reveals it.
+
+### Safe titles and previews
+
+Keep titles and previews spoiler-free even after a reader reveals a post. Use a safe title or a neutral label and let the author supply an optional safe summary. Never extract the first line of a warned or unmarked post for Latest, search, notifications or link previews. Keep private club content out of public previews entirely.
+
+### Acceptance examples
+
+| Situation | Expected result |
+| --- | --- |
+| Episodes 1 and 2 premiere together. Noor has marked only Episode 1 watched. | One choice uncovers Episode 1 spoilers throughout the visit. An Episode 2 still, its caption and alt text stay covered, including on a direct link. |
+| Jules has watched Episodes 1 and 3 and chooses to show spoilers through Episode 3. | A passage about Episode 3 alone opens. A passage revealing both 2 and 3 still warns about Episode 2. |
+| Sam follows a link to a spoiler-free reply quoting a covered passage. | Sam can read the reply’s own words. The quote, its parent and any protected images retain their warnings. |
+| A member opens a post from an older client with no declaration. | Show a neutral label and **Spoiler status unknown** before revealing its original title or text. |
+
+The pilot currently displays topic reminders. The [draft record format](drafts/tv-club/README.md#reader-and-writer-agreement) describes whole-post declarations. A shared format for individual passages and images still needs cross-client verification. Until a reader can identify protected parts reliably, cover the entire warned body and offer a safe fallback. See the [watch log and warning cases](drafts/tv-club/flair-and-watch-log.md#spoiler-behavior).
 
 ## Voting
 

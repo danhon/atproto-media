@@ -30,17 +30,19 @@ A club may offer **Mark earlier episodes watched** as a deliberate bulk action. 
 
 ## Spoiler behavior
 
-Use the [draft topic rules and message declarations](README.md#topic-spoiler-policy). The host sets what people may discuss. The author declares which works the message reveals. The viewer’s watch log supplies a private comparison for exact episode targets. The composer and preview use the host rule independently of what the author has watched. A post outside the topic rule remains outside it even when the reader has seen everything it mentions.
+Use the [agreed spoiler controls](../../tv-club-threaded-discussions.md#spoiler-controls) with the [draft topic rules and message declarations](README.md#topic-spoiler-policy). The viewer’s watch log supplies a private comparison for exact episode targets. The composer blocks declared violations of the host rule even when the writer has seen everything mentioned.
 
 | Message declaration | Reader experience |
 | --- | --- |
 | Explicitly spoiler-free | Show normally. |
-| Episode targets, all confirmed watched | Show **Spoilers for episodes you’ve marked watched** and offer **Reveal**. |
+| Episode targets, all confirmed watched | Offer **Show spoilers through Episode 2** for a reader choosing that boundary. Uncover eligible content for this visit only. |
 | Any confirmed unwatched episode target | Show **Spoilers for an episode you haven’t marked watched** and offer **Reveal anyway**. |
-| An unresolved episode, unknown watch status, or a non-TV target | Keep the body covered and explain the relevant warning, such as **Book spoilers** or **Viewing progress unavailable**. A TV mark cannot clear a book warning. |
+| An unresolved episode, unknown watch status, or a non-TV target | Keep the affected content covered and explain the relevant warning, such as **Book spoilers** or **Viewing progress unavailable**. A TV mark cannot clear a book warning. |
 | Unmarked or unfamiliar declaration | Show the host’s guidance and **Spoiler status unknown** before revealing the message. Treat legacy subjects and text as potentially revealing when they lack a safe summary. |
 
-A mixed declaration keeps all applicable warnings. Reveal is specific to the message and separate from marking an episode watched. Default to one explicit reveal even for watched episodes. Evaluate a reply independently of its parent, and apply the same checks to a quoted excerpt as to its source. While a message is covered, show only a safe summary and warning. Exclude revealing material from bylines, page previews, search excerpts, notifications, share cards, alt text, captions, and image requests made before reveal. Use generic warnings on shared surfaces and keep watch-based warnings in the viewer’s authenticated response. Check current Space access before retrieving private content or honoring a reveal. Older clients can display fallback fields directly, so new authors should use a safe title and summary for a warned post.
+The visit choice covers only confirmed watched episodes through the chosen point. A mixed warning stays in place if any target is still covered. Revealing a specific passage, image or post leaves the broader choice and watch marks unchanged. Check current Space access before retrieving private content or honoring a reveal.
+
+Evaluate replies independently of their parents and keep source warnings on quoted excerpts. Keep bylines, titles, search excerpts, notifications, share cards and other previews safe. Withhold a covered image, its alt text and caption together. Use generic warnings on shared surfaces and keep watch-based warnings in the viewer’s authenticated response. Older clients display fallback fields directly, so supply a neutral label when the author omits a safe summary.
 
 ## Optional progress flair
 
@@ -48,7 +50,7 @@ Ship selectable badges first. A later option can let a member explicitly share a
 
 ## Worked example
 
-Jo joins two Neuromancer clubs and chooses **📼 Read the book first** in one. Jo has marked episodes 1 and 3, with episode 2 still unwatched. In an episode 3 thread where earlier episode spoilers are allowed, a post revealing episodes 2 and 3 is within the host rule and still shows an unwatched-episode warning to Jo. A reply revealing the novel adds a book warning and falls outside an episode-only topic policy. Jo can reveal either message without changing their log. Other members see Jo’s chosen badge in the first club. They learn about Jo’s viewing progress only if Jo chooses to share it.
+Jo joins two Neuromancer clubs and chooses **📼 Read the book first** in one. Jo has marked episodes 1 and 3, with episode 2 still unwatched. In an episode 3 thread, Jo chooses to show spoilers through episode 3. A post revealing episodes 2 and 3 still warns about episode 2. Jo can reveal the post without changing their log. The composer blocks a reply declaring a book spoiler in this episode-only topic and keeps the draft. Other members see Jo’s chosen badge in the first club. They learn about Jo’s viewing progress only if Jo chooses to share it.
 
 ## Checks before publishing a client contract
 
