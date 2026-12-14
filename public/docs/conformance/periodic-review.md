@@ -12,7 +12,7 @@ Start with the last review, release commit and deployed version, lockfile, old a
 
 ## Run the fixtures
 
-From the repository root, use Node.js 22.13 or later and Python 3.8 or later. Install the lockfile dependencies with `npm ci` if needed, then run the suite. On ubuntuplex run the suite with `~/dev/reverse-proxy/scripts/box-gate -- nice -n 19 npm test`.
+Follow the [checkout prerequisites](https://github.com/danhon/atproto-media/blob/main/README.md#prerequisites) and install Python 3.8 or later for the conformance runner. Run `npm ci` from the repository root before the first check.
 
 ```sh
 npm test

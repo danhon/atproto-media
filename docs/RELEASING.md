@@ -4,7 +4,7 @@ Use [Semantic Versioning](https://semver.org/) for the software and documented H
 
 Use the [periodic conformance review](../public/docs/conformance/periodic-review.md) for monthly checks and releases that change a Lexicon, record address, OAuth grant, privacy boundary, or interoperability contract.
 
-1. Set the next version with `npm version <version> --no-git-tag-version` and add a changelog entry. Use increasing prerelease versions such as `0.1.0-alpha.2` during development.
+1. Set the next version with `npm version <version> --no-git-tag-version` and move the [unreleased entries](../CHANGELOG.md#unreleased) under the new version heading. Keep the Unreleased heading for the next change.
 2. Run `npm ci` and `npm test`. Check that both documentation and the schema index report the package version.
 3. Tag the approved release commit `v<version>` and publish release notes with that tag. Point a deployment at the tested commit and check the release version in its health response.
 

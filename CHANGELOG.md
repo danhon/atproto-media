@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Return **Page unavailable** if a member loses access while a private club discussion is loading.
+- Run [both sites locally](README.md#run-locally) with `npm run dev`. Use [`npm run dev:club`](CONTRIBUTING.md#try-a-club-with-fictional-accounts) to rehearse sign-in, invitations, private clubs and replies with fictional accounts.
+- Use `main` for development, deployment and scheduled security checks.
+
 ## 0.1.0-alpha.48
 
 - Let hosts of rehearsal clubs restrict their landing page and schedule to invited members. Use a generic unavailable page for guests and preserve the original invitation through sign-in and Space consent.
