@@ -1,6 +1,6 @@
 # Posts, replies and threads in TV Club
 
-This specification describes the full product for a club of 8–20 people who watch on their own schedules. The conversation model and reading experience are agreed. We will select the December alpha subset separately. Voting and moderation remain proposals. The [club guide](../public/docs/club.md) describes the current pilot.
+This specification describes the full product for a club of 8–20 people who watch on their own schedules. The conversation model, reading experience and writing experience are agreed. We will select the December alpha subset separately. Voting and moderation remain proposals. The [club guide](../public/docs/club.md) describes the current pilot.
 
 ## Conversation model
 
@@ -81,6 +81,49 @@ For example, Noor reads replies 1–23 on a phone, then follows a direct link to
 The web pilot currently lists episode threads by title or first line and shows chronological replies. The opening-post feed, Latest, nested view, saved branch choices and cross-device reading progress describe the target experience.
 
 Guest pages, share previews and calendar entries carry no thread names, replies, authors, counts or moderation messages. [Club guide](../public/docs/club.md) · [Discussion visibility decision](adr/0002-directory-entries-preserve-source-visibility.md)
+
+## Writing a post or reply
+
+### One editor for short reactions and essays
+
+Start with a compact editor in the topic or beside the post being answered. Show the club, topic, spoiler guidance and, for a reply, the post it answers. Let the writer expand into a dedicated writing view without losing their work or place in the conversation.
+
+Opening posts and replies support the same content and an initial limit of 20,000 characters each. Only an opening post can have a title, and the title is optional. Provide rich-text controls for bold, italic, strikethrough, links, blockquotes and lists. Recognize familiar Markdown shortcuts as the author types. Preserve the resulting structure when another compatible client opens the post.
+
+### Images and captions
+
+Place an image at the insertion point by pasting, dragging or choosing it from Photos or a file picker. Require alternative text for each image and allow an optional visible caption. Keep the image, description and caption together in reading order. Apply the same club access checks and spoiler protections to the image, its previews, alt text and caption as to the surrounding post.
+
+For example, Noor writes a long reply on the web comparing two shots. On iPhone, Jules sees the first image after the opening paragraph, Noor’s analysis between the two images, and a caption beneath the second. Both images remain private to the club.
+
+### Quoting a passage
+
+Select a passage and choose **Quote and reply**. Open a reply to that post with the selected passage, attribution and a link to the original. The writer can add further linked quotations without changing the reply’s parent. An ordinary blockquote or text pasted by hand carries no automatic attribution.
+
+For example, Jules selects a line from Noor’s post, quotes a second line from Sam and replies. The reply answers Noor. If Sam’s post is later hidden, deleted or inaccessible, withhold Sam’s passage wherever the reply appears. Keep Jules’s own words and any still-visible quotation from Noor. Respect the source’s spoiler warning before displaying an excerpt. If the source changes, never attribute replacement words to the original selection.
+
+### Preview and publication
+
+**Preview** is optional. Show the member-facing result, including collapsed spoilers, formatted text, quotations and images. A preview must be understandable without knowing another member’s private viewing history. **Post** or **Post reply** publishes immediately when valid, with no routine confirmation. If an image lacks alt text, for example, identify the image and let the writer fix it in place.
+
+### Drafts and interrupted sends
+
+Autosave the draft privately for the author. Restore the correct club, topic, reply target, title, formatted body, images, quotations and spoiler choices after the writer closes the app or signs back in after expiry. Never show a previous account’s draft to the next person using the device. Check current access and the intended destination again before publishing. Restoring a draft never sends it.
+
+| What happened | What the writer should see |
+| --- | --- |
+| The send definitely failed | Keep the draft available for correction or retry. |
+| The connection dropped after submission | Say that publication is unconfirmed. Check for the original post before offering a retry. Keep the draft while the outcome is unknown. |
+| The service confirms the original post | Open that post once, with the correct parent for a reply. Clear only the submitted draft version so later edits survive. |
+| Someone edited the same draft elsewhere | Preserve both versions and explain the conflict before replacing either one. |
+
+Cross-device drafts are a product goal subject to a separate privacy and storage decision. Settle where to store drafts and pending images, who can recover them, retention, and what happens on sign-out or loss of club access before enabling sync. The [web app’s offline rules](tv-club-pwa.md#installation-authorization-and-offline-behavior) still exclude draft text from offline storage.
+
+### Compatibility checks
+
+The pilot accepts plain text up to 1,000 graphemes and 4,000 UTF-8 bytes. The [rich-post draft](drafts/tv-club/README.md#reader-and-writer-agreement) proposes a separate body and a spoiler-safe plain-text fallback. Its first trial covers only part of the agreed formatting. The 20,000-character goal applies to the full contribution. Keep the existing fallback within its limits.
+
+Before settling the portable format, agree how to count characters, captions and quotations. Test a long illustrated reply in both directions between web and iPhone, including every formatting control, a link after an emoji and two linked quotations. Check that an older client shows a safe fallback and that an editor unable to preserve the full post cannot silently discard content. [Rich-post research](research/tv-club-rich-posts.md)
 
 ## Voting
 

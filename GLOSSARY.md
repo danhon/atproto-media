@@ -57,6 +57,12 @@ A **Post** that answers one specific earlier **Post** in the same **Thread**. Th
 **Branch**
 A **Reply** and all the **Replies** descended from it within a **Thread**.
 
+**Draft**
+A member’s private, unpublished work on an **Opening post** or **Reply**.
+
+**Linked quotation**
+An attributed passage from another **Post** that retains a connection to its source. A **Post** can quote several sources while answering a single parent.
+
 **Reading progress**
 A member’s private record of which **Posts** they have read in a **Thread**. It is independent of their **Watch history**.
 
