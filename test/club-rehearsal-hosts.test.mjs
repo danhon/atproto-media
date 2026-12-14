@@ -275,6 +275,22 @@ test('a private rehearsal club is indistinguishable from an unavailable club to 
   assert.doesNotMatch(consent, /Second Club|Welcome to the second fixture discussion/);
   assert.equal(await member.approve(second.path + '/login', { topic: 'episode-1', inviteReturn: exact }), exact);
   assert.match(await member.page(invite), /Welcome to the second fixture discussion/);
+
+  await t.test('a private discussion stays unavailable when the provider revokes access during the read', async t => {
+    t.mock.method(second, 'read', async (viewer, topic) => {
+      const access = await readSpace(viewer, topic);
+      if (topic && access.state === 'ready') second.revokedAtProvider.add(viewer);
+      return access;
+    });
+    t.after(() => second.revokedAtProvider.delete(accounts.host.did));
+
+    const response = await member.get(invite);
+    const absent = await member.get(unknown + episode);
+    assert.equal(response.status(), 404);
+    assert.equal(response.headers()['cache-control'], 'private, no-store');
+    assert.equal((await response.text()).replaceAll(encodeURIComponent(second.path), encodeURIComponent(unknown)), await absent.text());
+  });
+
   assert.equal((await member.get(second.path + '/events.json')).status(), 200);
   second.revokedAtProvider.add(accounts.host.did);
   assert.equal((await member.get(second.path + '/events.json')).status(), 404);

@@ -843,6 +843,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       }
       const profiles = await clubProfiles.publicViews(authors);
       const canEditProfile = access?.state === 'ready' && await canUseClubProfiles();
+      if (privateClub && !canEditProfile) return unavailable();
       if (canEditProfile) {
         for (const [did, profile] of profiles) profiles.set(did, clubProfiles.clubView(profileScope, did, profile));
       }
