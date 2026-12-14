@@ -1,0 +1,29 @@
+# Can TV Club share skins with other ATProto apps?
+
+14 December 2026 · [Skinning design #92](https://github.com/danhon/atproto-media/issues/92) · [Club themes](../../ROADMAP.md#club-themes)
+
+**Try importing a Mode theme before defining another theme record.** The closest match for a portable design is [Mode](https://standard.mode.place/). The closest match for the repeating starfield in our fansite example is [Leaflet’s background image object](https://tangled.org/leaflet.pub/leaflet/blob/8dc7f9b8342f0e98a7babd60b246c45ce313a443/lexicons/api/lexicons.ts). They solve different parts of the problem.
+
+## What already travels
+
+| Precedent | What another app can read | Where it stops |
+| --- | --- | --- |
+| [Mode v1 schema](https://standard.mode.place/docs/reference/schema/) · [Lexicons](https://tangled.org/mode.place/lexicons) | A creator can publish a standalone `place.mode.standard.theme` record. The record key names a use or look such as `default`, `dark` or a custom name. The record can carry color, typography and font assets. `place.mode.standard.defs` defines the shared types. | Each account gets one record per key. Color and typography are each optional, but each must be complete when supplied. I found no dedicated fields for a repeating image, remix lineage, or which club has adopted the look. |
+| [Standard.site publication](https://standard.site/docs/lexicons/publication) · [Theme types](https://standard.site/docs/lexicons/theme) | The optional `basicTheme` embeds a `site.standard.theme.basic` object. Its four RGB roles are background, foreground, accent and text on accent. | A useful fallback for compact previews. The palette has no independent record address, typography or artwork. |
+| [Leaflet generated Lexicons, lines 2034–55](https://tangled.org/leaflet.pub/leaflet/blob/8dc7f9b8342f0e98a7babd60b246c45ce313a443/lexicons/api/lexicons.ts) | `pub.leaflet.theme.backgroundImage` pairs an image blob with optional integer width and boolean repeat. The schema caps the image at 1,000,000 bytes. | This is an object to embed. Test its rendering and image constraints before adopting it. A reference to this type alone gives a skin no identity. |
+| [Bluesky app preferences](https://raw.githubusercontent.com/bluesky-social/social-app/main/src/state/persisted/schema.ts) · [Storage](https://raw.githubusercontent.com/bluesky-social/social-app/main/src/state/persisted/index.ts) | The app persists a reader’s choice of dim or dark locally. | Useful precedent for a standard reading view. Other people cannot install a design from that preference. |
+
+**Evidence of use outside Mode.** The [Mode demo](https://standard.mode.place/) shows several simulated apps. More importantly, [Folio’s policy](https://folio.atforge.org/policies) says its app and reader fetch the signed-in reader’s public `place.mode.standard.theme/default` from their personal data server. That is an independent consumer of an account’s look. It leaves a different question for TV Club. Can Jo choose Rae’s skin for one club without changing Jo’s own default or publicly associating the two accounts?
+
+## The experiment for #92
+
+1. **Preview Rae’s design.** Use a fixture for a named Mode record such as `at://did:plc:abcdefghijklmnopqrstuvwx/place.mode.standard.theme/starfield`. Map `aspects.color.surface.auxiliary` to the page and `aspects.typography.text.primary` to headings, following [Mode’s priority definitions](https://standard.mode.place/docs/reference/schema/). Check the result on a club landing page, discussion and shared preview. Compare it with the four-color fallback.
+2. **Try the tile separately.** Pair the fixture locally with a repeating Leaflet-style image. Switch it off to show exactly what another Mode reader would lose. Keep the show cover, name, invitations and club address separate. Mode accepts CSS strings and font sources. Map only validated colors and supported local type choices into TV Club’s own styles. Apply the [existing image and readability requirements](https://github.com/danhon/atproto-media/issues/64) to preview and publication. Keep access controls and spoiler warnings readable with the skin disabled or partially supported.
+3. **Have Jo adopt a copy.** Save the approved values and permitted assets locally, with the source DID-based AT URI and CID for attribution and version tracking. Keep the choice of club and each member’s reading override private. Let Jo change the link color. Replace and then delete Rae’s original. Jo’s approved copy should still work, with updates requiring another preview. An [AT URI can change or disappear](https://atproto.com/specs/at-uri-scheme). A CID identifies the version but cannot supply missing bytes.
+4. **Test a second reader.** Give it only the public record. Check which colors, type and artwork it can recover without TV Club data. Verify that a missing font, missing tile or invalid color leaves the discussion usable. Check that no club membership or private content is needed to render the design.
+
+## When to add a Lexicon
+
+If a portable palette and type treatment suffice, use Mode for the public design and keep the club’s selection local. If the tile must survive sharing, first ask whether Mode could express it as an optional aspect. If a complete fansite package needs independent identity, attribution, remix history or asset permissions beyond that, test a small companion record that references a specific Mode version and carries the extra decoration. Decide how to retain the base values if the original disappears before promising portable copies.
+
+This review checked published schemas, implementation sources and first-party descriptions. It did not test a live import, measure adoption, or establish that clients agree on rendering. The four steps above are proposed checks. The choice of record format remains open.
