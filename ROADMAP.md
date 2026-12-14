@@ -73,6 +73,8 @@ Use the same launch identity, invitation flow, and episode journey in the option
 
 The design concept is **skinning**. A skin changes how the same club looks while its content, navigation, and controls stay familiar.
 
+Explore skins as something people can share and reuse. Could a host share a club skin that another host applies to a different club or to their own showcase? Which parts work on a landing page, in a discussion, or in a link preview? Decide what travels with the skin, such as colors, type, and background tiles, and what stays with the club, such as its name and show artwork.
+
 TV Club is a TV discussion app with a fansite aesthetic. Carry that identity through the default theme, the patterns, and the host’s customization options.
 
 Use Letterboxd as a reference for a quiet default. Lead with the show, watch schedule, and recent discussions. Use clear sans-serif type and include a low-glare dark theme for watching with the lights off.
