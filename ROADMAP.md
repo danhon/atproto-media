@@ -2,6 +2,8 @@
 
 ## Neuromancer alpha launch
 
+[Working on the launch?](docs/launch.md) Pick a task, trace a request and rehearse with two clubs.
+
 **Target December 30, 2026. Deadline January 1, 2027.** Open club creation at least three weeks before the [January 22 double premiere](https://www.apple.com/tv-pr/originals/neuromancer/). Hosts should be able to start an invitation-only club, invite friends and talk before the show airs. Dates use Pacific time. [Launch tracker](https://github.com/danhon/atproto-media/issues/57) · [Milestone](https://github.com/danhon/atproto-media/milestone/5)
 
 ### What we already have

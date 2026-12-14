@@ -1,6 +1,6 @@
 # Contributing to TV Club and Media Discussions
 
-[Run both sites](README.md#prerequisites) · [Club overview](docs/tv-club-overview.md) · [Glossary](GLOSSARY.md) · [Decisions](docs/adr/)
+[Run both sites](README.md#prerequisites) · [Launch tasks and architecture](docs/launch.md) · [Club overview](docs/tv-club-overview.md) · [Glossary](GLOSSARY.md) · [Decisions](docs/adr/)
 
 ## Make a local change
 
