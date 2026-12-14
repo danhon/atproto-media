@@ -71,6 +71,8 @@ Use the same launch identity, invitation flow, and episode journey in the option
 
 ### Club themes
 
+The design concept is **skinning**. A skin changes how the same club looks while its content, navigation, and controls stay familiar.
+
 TV Club is a TV discussion app with a fansite aesthetic. Carry that identity through the default theme, the patterns, and the host’s customization options.
 
 Use Letterboxd as a reference for a quiet default. Lead with the show, watch schedule, and recent discussions. Use clear sans-serif type and include a low-glare dark theme for watching with the lights off.
