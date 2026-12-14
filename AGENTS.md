@@ -1,6 +1,6 @@
 # Working in atproto-media
 
-- **Develop locally.** Follow [setup](README.md#run-locally) and the [code and test guide](CONTRIBUTING.md#make-a-local-change). For sign-in, invitations or threads, use the [fictional club](CONTRIBUTING.md#try-a-club-with-fictional-accounts).
+- **Set up a checkout, run locally or troubleshoot startup.** Follow [agent environment setup](docs/agents/setup.md). For sign-in, invitations or threads, use its [fictional club](docs/agents/setup.md#rehearse-club-membership).
 - **Configure or verify the pilot.** Read [the pilot guide](docs/PILOT.md) for environment and acceptance checks.
 - **Review staged changes.** Run [`npm run review:staged`](docs/PILOT.md#review-staged-changes) for the exact staged diff and test evidence.
 - **Change identifiers, discussion discovery, or visibility.** Read [the glossary](GLOSSARY.md) and the relevant [decision records](docs/adr/).
