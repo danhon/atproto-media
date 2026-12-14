@@ -34,7 +34,13 @@ The [native TestFlight beta](https://github.com/danhon/atproto-media/issues/60) 
 
 ## Copy editing and localization
 
-**Proposal.** Trial FormatJS on invitations. An editor should be able to change a label or plural message under `copy/en/` and see it on refresh in both server and browser output. Verify zero, one and many invitees, expired sign-in and revoked access. Then move other screens and guides into the shared workspace, preserving URLs. Test longer translations, plurals, accessible names and English fallback before choosing a first locale. [Editing workflow and library comparison](docs/research/localization.md)
+**Proposal.** Keep one source catalog for app copy, with stable message keys and English values in `copy/en/messages.json`. Translations use the same keys. The Media Discussions AppView supplies structured episode, resolver and release data. The web and iPhone interfaces supply the wording people see.
+
+- **Web server.** Format labels, headings and access messages into the initial HTML with FormatJS.
+- **Browser.** Receive ready-to-use labels and the message patterns needed for interactions on that page. The invite button uses the same key on the server and in the browser as the selection changes.
+- **iPhone.** Generate a versioned Xcode String Catalog (`.xcstrings`) from the keys the SwiftUI app uses. Keep any iPhone-specific wording in the same source catalog.
+
+Trial one copy edit through a web refresh and one shared access message through an iPhone build. Check zero, one and many invitees, expired sign-in and revoked access. Then move other screens and guides into the shared workspace, preserving URLs. Test longer translations, accessible names and English fallback before choosing a first locale. [Delivery design](docs/research/localization.md#use-the-catalog-across-the-app) · [Library comparison](docs/research/localization.md#edit-to-preview-differential)
 
 ## 1. Episode pilot
 
