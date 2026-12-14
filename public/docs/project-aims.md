@@ -2,7 +2,7 @@
 
 Help people find conversations about a TV episode and watch a show together. The public catalog gives a show or episode a stable reference people can share wherever they already talk. TV Club gives an invited group a place to start a conversation, watch on their own schedules, and come back to an older episode discussion.
 
-TV Club also gives us a real place to test what an app can build with media records and AT Protocol Spaces. Use what we learn from the club to decide which conventions belong in the interface, which data other apps need to understand, and which access decisions belong to the Space. [Neuromancer TV Club](https://tvclub.verylittlegravitas.com/clubs/neuromancer) · [Roadmap](https://github.com/danhon/atproto-media/blob/pilot/episode-directory/ROADMAP.md)
+TV Club also gives us a real place to test what an app can build with media records and AT Protocol Spaces. Use what we learn from the club to decide which conventions belong in the interface, which data other apps need to understand, and which access decisions belong to the Space. [Neuromancer TV Club](https://tvclub.verylittlegravitas.com/clubs/neuromancer) · [Roadmap](https://github.com/danhon/atproto-media/blob/main/ROADMAP.md)
 
 ## How the pieces fit
 
@@ -21,9 +21,9 @@ INVITATION-ONLY TV CLUB
 
 Club authority’s PDS ── grants access ──┐
                                        ▼
-Members’ PDSes ◄── read and write ─── TV Club service
-Store authors’ Space posts               ├──► Website
-                                         └┄┄► PWA and iPhone app
+Members’ PDSes ◄── read and write ─── TV Club
+Store authors’ Space posts               ├──► Website and installable web app
+                                         └┄┄► Native iPhone app
 ```
 
 The dotted lines mark proposed work. The pilot associates club topics with episodes in app configuration. A portable reference would let other clients interpret that association. Calendar apps read the same public release records, and an authorized club client reads each author’s posts from their Space repository. [Public event records](https://media.experiments.verylittlegravitas.com/docs/events#independent-event-apps) · [TV Club candidate contracts](https://media.experiments.verylittlegravitas.com/docs/club#candidate-contracts) · [AT Protocol Space sync](https://atproto.com/guides/space-sync)
@@ -38,6 +38,21 @@ The catalog search and resolver play the role of an AppView for television data.
 | **Clients** | The website is the pilot. The PWA extends the same web app. A future native iPhone client will have its own repo and use the same club and conversation with the member’s authorization. Shared API contracts belong with the service that implements them. |
 
 [Catalog Lexicon reference](https://media.experiments.verylittlegravitas.com/docs/reference) · [Resolver example](https://media.experiments.verylittlegravitas.com/docs#try-it) · [Episode URLs and browse routes](https://media.experiments.verylittlegravitas.com/docs/episode-urls) · [Spaces visual guide](https://atproto.com/guides/spaces)
+
+## Public origins
+
+One `atproto-media` deployment serves both origins. The reverse proxy sends both hosts to the same application, which selects routes by hostname. Both health endpoints report the deployed revision. [Media Discussions health](https://media.experiments.verylittlegravitas.com/api/healthz) · [TV Club health](https://tvclub.verylittlegravitas.com/api/healthz)
+
+| Origin | Role | Routes |
+| --- | --- | --- |
+| **Media Discussions** (`media.experiments.verylittlegravitas.com`) | Public reference for what a show or episode is, where it airs, and where people already discuss it. It serves the catalog, resolver, episode share pages, public release calendar, discussion directory, and protocol docs. | `/catalog`, `/shows/{show}/episodes/{episode}`, `/api/resolve`, `/events`, `/docs` |
+| **TV Club** (`tvclub.verylittlegravitas.com`) | The web app and Home Screen app for watching with a particular group. It handles account sign-in, club setup, invitations, member access, topics, and threads. The Space authority controls access, and authors’ PDSes hold their posts. | `/account`, `/my-clubs`, `/clubs/start`, `/clubs/{id}`, `/manifest.webmanifest` |
+
+Media Discussions has its own OAuth client for actions such as watch history. TV Club signs in an Atmosphere account on its own origin and requests separate authorization for the selected club’s Space. [Private watch history](https://media.experiments.verylittlegravitas.com/docs#watch) · [TV Club access](https://media.experiments.verylittlegravitas.com/docs/club#joining-and-catching-up)
+
+Share a media episode URL for a public reference or release event. Share a TV Club URL for an invitation, thread, or reply in a particular club. Clubs watching the same episode can share one public episode URL while each keeps its own Space and discussion links. The release calendar on Media Discussions is public. A club’s schedule follows that club’s visibility. [Public release calendar](https://media.experiments.verylittlegravitas.com/events) · [TV Club homepage](https://tvclub.verylittlegravitas.com/) · [Episode and club URL examples](https://media.experiments.verylittlegravitas.com/docs/episode-urls)
+
+TV Club redirects public media routes such as `/catalog`, `/events`, and `/docs` to Media Discussions. Signed-out visitors opening old media-host club links go to the permanent TV Club address. The original bare episode URLs stored in published release records go to their public media episode pages. Existing media-host club OAuth callbacks and signed-in pilot sessions retain their compatibility routes. [Launch link and redirect rules](https://media.experiments.verylittlegravitas.com/docs/episode-urls#public-launch-links)
 
 ## Choosing curators
 
