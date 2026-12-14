@@ -1,6 +1,6 @@
 # Posts, replies and threads in TV Club
 
-This specification describes the full product for a club of 8–20 people who watch on their own schedules. The conversation model below is agreed. We will select the December alpha subset separately. The sketches that follow explore presentation, voting, reporting and implementation. The [club guide](../public/docs/club.md) describes the current pilot.
+This specification describes the full product for a club of 8–20 people who watch on their own schedules. The conversation model and reading experience are agreed. We will select the December alpha subset separately. Voting and moderation remain proposals. The [club guide](../public/docs/club.md) describes the current pilot.
 
 ## Conversation model
 
@@ -25,44 +25,79 @@ Preserve existing posts and their addresses. The [draft compatibility rules](dra
 
 [Glossary](../GLOSSARY.md#discussion) · [Decision on threading](adr/0005-every-club-topic-supports-threads.md) · [Small-club governance research](research/small-tv-club-governance.md) · [Forum prior art](research/tv-club-forum-prior-art.md)
 
-## Design sketches
-
-The examples below use fictional members and episode details. The voting and moderation controls are proposals.
+## Reading a conversation
 
 ### Episode, thread, and replies
 
-The public schedule leads into the existing episode URLs. Invited members see the thread list after sign-in. Default to **Recent replies**, using the latest visible post in each thread, and offer **Oldest threads** for catching up in order. Inside a thread, replies read oldest first, with a link to the specific message each reply answers. Replies can address any message, with a flat reading order on small screens. A member can start with a short subject or just a message. The empty topic asks members to start a thread and carries the spoiler boundary. It has no staff-written starter question.
+Opening a topic shows a feed of opening posts. Show the author, optional title, post, reply count and a way to open the conversation. Show short posts in full and let the reader expand longer ones. Apply spoiler protections before showing any title, text or media. An empty topic shows its spoiler policy and invites members with posting rights to write the first post.
+
+Default to **Recent activity**. A new reply brings its thread to the top, even six weeks after the episode aired. Keep older threads open indefinitely. **Newest first** and **Oldest first** order threads by their opening posts, so a new reply leaves both orders unchanged.
+
+**Latest** brings together activity across one club, including General, pre-premiere topics and episodes. Identify the topic and link back to the conversation. Respect the reader’s spoiler boundaries throughout. For example, someone caught up through Episode 1 can browse Latest on a double-release day without seeing an Episode 2 reveal in a title, excerpt or image. Members can still open each topic directly.
 
 ```text
 Episode 2                                      Back to schedule
 Episode 2 and earlier spoilers. Keep book spoilers out.
 
-[Start a thread]                      [Recent replies ▾]
+[Post]                                  [Recent activity ▾]
 
-That last call                           Noor · Friday
-  4 replies · Last reply from Jules on Sunday   [Open thread]
-The station announcement                 Jules · Saturday
-  1 reply · Last reply from Noor on Saturday    [Open thread]
+Noor · Friday
+That last call
+I took the pause before the call as hesitation.
+[4 replies]  [Reply]
+
+Jules · Saturday
+Did anyone catch the station announcement?
+[1 reply]    [Reply]
 ```
+
+### Two views of one thread
+
+Open a thread in **Nested** view by default. Group each reply with the post it answers. Limit indentation on narrow screens and keep a link to the exact parent at every depth. In **Chronological** view, show the opening post followed by replies oldest first with the same parent links. Switching views preserves the identity of each post and its reply target.
+
+In Nested view, readers can collapse a branch and return later to find it still collapsed. Show how many replies are hidden and whether any are unread. Collapsing a branch leaves reading progress unchanged. A member can expand it again without changing anyone else’s view.
 
 ```text
 That last call                                  Back to Episode 2
-Noor · Friday                             [Copy link] [Report…]
-  I took the pause before the call as hesitation.
-  Helpful to several members
-  Voting closed · Your vote was Less helpful [Delete vote] [Reply]
+[Nested ✓] [Chronological]
 
-Jules · Saturday                           [Copy link] [Report…]
-  In reply to Noor ↗
-  I read the pause as waiting for a signal.
-  [↑ Helpful] [↓ Less helpful] [Reply]     Voting closes Saturday
+Noor · Friday
+I took the pause before the call as hesitation.          [Reply]
+
+  Jules · Saturday · In reply to Noor ↗
+  I read the pause as waiting for a signal.             [Reply]
+    [Show 2 replies · Unread]
+
+  Sam · Sunday · In reply to Noor ↗
+  Was the clock still running?                          [Reply]
+```
+
+### Private reading progress
+
+Remember which posts a member has read across their devices. Keep progress private to that member and separate for each club and thread. Reading a thread never marks an episode watched. Opening a later reply leaves any earlier unread posts unread, even if the reader switches views.
+
+For example, Noor reads replies 1–23 on a phone, then follows a direct link to reply 47. The link opens 47. When Noor resumes the thread on a laptop, take Noor to reply 24. Replies 24–46 remain unread until read. The numbers describe the order in this example. The same posts keep their read state if a new reply changes their position.
+
+The web pilot currently lists episode threads by title or first line and shows chronological replies. The opening-post feed, Latest, nested view, saved branch choices and cross-device reading progress describe the target experience.
+
+Guest pages, share previews and calendar entries carry no thread names, replies, authors, counts or moderation messages. [Club guide](../public/docs/club.md) · [Discussion visibility decision](adr/0002-directory-entries-preserve-source-visibility.md)
+
+## Voting
+
+This proposal shows a badge in the thread detail after the tally described below. Every invited reader, including the author and a host browsing as a member, sees the same badge. Only the signed-in viewer sees their own selection.
+
+```text
+Noor · Friday
+I took the pause before the call as hesitation.
+Helpful to several members
+Voting closed · Your vote was Less helpful [Delete vote] [Reply]
+
+Jules · Saturday · In reply to Noor ↗
+I read the pause as waiting for a signal.
+[↑ Helpful] [↓ Less helpful] [Reply]     Voting closes Saturday
 
 Reply to Jules  [Your reply                         ] [Post reply]
 ```
-
-Show the badge in the thread detail after the tally described below. Every invited reader, including the author and a host browsing as a member, sees the same badge. Only the signed-in viewer sees their own selection. The thread list works by activity and dates. Guest pages, share previews, and calendar entries carry no thread names, replies, authors, counts, or moderation messages. [Club guide](../public/docs/club.md) · [Discussion visibility decision](adr/0002-directory-entries-preserve-source-visibility.md)
-
-## Voting
 
 Use one vote per member per post or reply. **Helpful** and **Less helpful** describe the contribution to the conversation. The author cannot vote on their own message. Members can change direction or press the selected button again to withdraw. The app saves the current choice, shows it privately after reload, and replaces it on change. Use an explicit vote value or a clear request so a retry cannot flip a vote. Neither direction sends a notification, changes order or visibility, or opens a moderation case.
 

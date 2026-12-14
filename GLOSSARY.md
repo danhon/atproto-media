@@ -54,6 +54,15 @@ An **Opening post** and all the **Replies** that follow from it within the same 
 **Reply**
 A **Post** that answers one specific earlier **Post** in the same **Thread**. The post it answers is its parent, which can itself be a reply.
 
+**Branch**
+A **Reply** and all the **Replies** descended from it within a **Thread**.
+
+**Reading progress**
+A member’s private record of which **Posts** they have read in a **Thread**. It is independent of their **Watch history**.
+
+**Latest**
+A member’s view of recent activity across the **Topics** of one **TV Club**, subject to their spoiler preferences.
+
 **Directory entry**
 A reference from a media page to a **Discussion** or to a specific contribution within it.
 
