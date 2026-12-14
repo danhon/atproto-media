@@ -1,0 +1,41 @@
+:root {
+  color-scheme: dark;
+  background: #111512;
+  color: #f1f5ec;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+main {
+  box-sizing: border-box;
+  width: min(100%, 36rem);
+  margin-inline: auto;
+  padding: clamp(2rem, 10vh, 6rem) 1.25rem;
+}
+
+.site-name {
+  color: #c4ef96;
+  font-weight: 700;
+}
+
+h1 {
+  font-size: clamp(2rem, 10vw, 3.25rem);
+  line-height: 1.1;
+  margin-block: 1rem 0;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid #c4ef96;
+  border-radius: 0.4rem;
+  background: #c4ef96;
+  color: #111512;
+  font: inherit;
+  font-weight: 700;
+}
+
+button:focus-visible {
+  outline: 2px solid #e5ffb4;
+  outline-offset: 3px;
+}

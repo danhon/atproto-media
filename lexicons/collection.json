@@ -1,0 +1,24 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.collection",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A curator’s public grouping of media subjects and other collections. The repository DID identifies the curator.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["title", "kind"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "kind": {
+            "type": "string", "minLength": 1, "maxLength": 100,
+            "knownValues": ["franchise", "programme", "saga", "phase", "story", "specials", "viewing-order"]
+          },
+          "description": { "type": "string", "maxLength": 3000 },
+          "sourceUrl": { "type": "string", "format": "uri", "maxLength": 2048, "description": "A public HTTPS citation for the grouping or its scope." }
+        }
+      }
+    }
+  }
+}

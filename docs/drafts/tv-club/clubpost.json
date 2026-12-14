@@ -1,0 +1,66 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.clubpost",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "tid",
+      "description": "A message in a TV club Space. Messages can start a thread or reply to a message in the same topic and Space.",
+      "record": {
+        "type": "object",
+        "required": [
+          "topic",
+          "text",
+          "createdAt"
+        ],
+        "properties": {
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "maxGraphemes": 1000
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 480,
+            "maxGraphemes": 120,
+            "description": "An optional title on an episode thread's opening message."
+          },
+          "root": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048,
+            "description": "Full Space record URI of the opening message. Present with parent on a reply."
+          },
+          "parent": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048,
+            "description": "Full Space record URI of the message being replied to. Present with root on a reply."
+          },
+          "body": {
+            "type": "union",
+            "refs": [
+              "pub.leaflet.content"
+            ],
+            "description": "Optional rich body. When present, text is a spoiler-safe plain-text fallback. See the draft reader and writer profile."
+          },
+          "context": {
+            "type": "ref",
+            "ref": "com.verylittlegravitas.media.discussionDefs#context"
+          }
+        }
+      }
+    }
+  }
+}

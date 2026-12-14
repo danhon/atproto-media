@@ -1,0 +1,105 @@
+html:has(.tv-home) { background: #111512; color-scheme: dark; }
+
+.tv-home {
+  color-scheme: dark;
+  --paper: #111512;
+  --surface: #19211b;
+  --ink: #f1f5ec;
+  --muted: #c0cabf;
+  --line: #46594a;
+  --control-border: #829b81;
+  --green: #c4ef96;
+  --focus: #e5ffb4;
+  --font-heading: var(--font-body);
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.tv-home .site-name {
+  font-size: 1.18rem;
+  letter-spacing: -.035em;
+}
+
+.tv-home-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  gap: clamp(2rem, 6vw, 5rem);
+  align-items: center;
+  padding-block: clamp(4rem, 10vw, 8.5rem) clamp(3rem, 7vw, 6rem);
+}
+
+.tv-home-intro h1 {
+  font-size: clamp(2.75rem, 5.1vw, 4.5rem);
+  font-weight: 780;
+  letter-spacing: -.07em;
+  line-height: .99;
+}
+
+.tv-home-intro h1 span { color: var(--green); }
+.tv-home-intro p, .tv-home-feature p, .tv-home-join p { color: var(--muted); }
+
+.tv-home-intro > p:first-of-type {
+  max-width: 36ch;
+  margin-block: 1.35rem 1.55rem;
+  font-size: clamp(1.05rem, 1.8vw, 1.28rem);
+}
+
+.tv-home .tv-home-start { color: var(--paper); }
+.tv-home-recent { margin-block-end: 1rem; }
+.tv-home-test { margin-block-start: .55rem; font-size: .86rem; }
+
+.tv-home-feature {
+  container-type: inline-size;
+  border-top: .25rem solid var(--green);
+  padding: clamp(1.5rem, 4vw, 2.65rem);
+  box-shadow: .45rem .45rem 0 #253125;
+}
+
+.tv-home-feature h2 {
+  margin-block: .65rem;
+  font-size: clamp(1.65rem, 12cqi, 3.25rem);
+  font-weight: 690;
+  letter-spacing: -.06em;
+  line-height: 1.04;
+}
+
+.tv-home-feature .tv-home-date { color: var(--green); font-size: .9rem; }
+.tv-home-feature .ui-button { margin-block-start: 1.4rem; }
+
+.tv-home-join {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: .75rem 2rem;
+  align-items: baseline;
+  padding-block: 1.4rem 3rem;
+  border-top: 1px solid var(--line);
+}
+
+.tv-home-join h2 { font-size: 1.35rem; font-weight: 690; }
+.tv-home-join p { max-width: 60ch; }
+
+.my-clubs-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .35rem 1.5rem;
+  padding: .8rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+.my-clubs-row > a:first-child { font-weight: 650; }
+
+.my-clubs-detail {
+  display: block;
+  color: var(--muted);
+  font-size: .875em;
+  font-weight: 400;
+}
+
+@media (max-width: 48rem) {
+  .tv-home-layout, .tv-home-join { grid-template-columns: 1fr; }
+  .tv-home-layout { padding-block: 3rem 2.5rem; }
+  .tv-home-intro h1 { font-size: clamp(2.7rem, 10vw, 4.6rem); }
+}

@@ -1,0 +1,11 @@
+{
+  "series": [
+    {"key":"detective-conan","title":"Detective Conan","sourceUrl":"https://www.tms-e.co.jp/global/alltitles/conan/087101.html","officialUrl":"https://www.ytv.co.jp/conan/"}
+  ],
+  "seasons": [],
+  "episodes": [
+    {"key":"detective-conan-ytv-k19960408","seriesKey":"detective-conan","number":11,"title":"The Moonlight Sonata Murder Case","firstAired":"1996-04-08","kind":"special","sourceIds":{"ytv":"k19960408"},"sourceUrl":"https://www.ytv.co.jp/conan/archive/k19960408.html"},
+    {"key":"detective-conan-ytv-k20210306","seriesKey":"detective-conan","number":1000,"title":"The Moonlight Sonata Murder (Part One)","firstAired":"2021-03-06","kind":"episode","sourceIds":{"ytv":"k20210306","crunchyroll":"GZ7UV74V8"},"sourceUrl":"https://www.ytv.co.jp/conan/archive/k20210306.html","officialUrl":"https://www.crunchyroll.com/watch/GZ7UV74V8/the-moonlight-sonata-murder-part-one"},
+    {"key":"detective-conan-ytv-k20210313","seriesKey":"detective-conan","number":1001,"title":"The Moonlight Sonata Murder (Part Two)","firstAired":"2021-03-13","kind":"episode","sourceIds":{"ytv":"k20210313","crunchyroll":"GD9UVNXVK"},"sourceUrl":"https://www.ytv.co.jp/conan/archive/k20210313.html","officialUrl":"https://www.crunchyroll.com/watch/GD9UVNXVK/the-moonlight-sonata-murder-part-two"}
+  ]
+}

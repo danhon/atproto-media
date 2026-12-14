@@ -1,0 +1,15 @@
+{
+  "$type": "com.verylittlegravitas.media.clubpost",
+  "topic": "episode-2",
+  "text": "What did you notice about the signal light?",
+  "subject": "The signal light",
+  "createdAt": "2026-12-08T18:00:00Z",
+  "context": {
+    "about": [
+      "at://did:web:catalog.example/com.verylittlegravitas.media.episode/signal"
+    ],
+    "spoilers": {
+      "$type": "com.verylittlegravitas.media.discussionDefs#spoilerFree"
+    }
+  }
+}

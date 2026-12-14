@@ -1,0 +1,21 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.collectionMember",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "One occurrence of a public media subject or collection in a collection owned by the publishing repository.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["collectionUri", "memberUri"],
+        "properties": {
+          "collectionUri": { "type": "string", "format": "at-uri", "description": "Full DID-based AT URI of the collection in the publishing repository." },
+          "memberUri": { "type": "string", "format": "at-uri", "description": "Full DID-based AT URI of a public media subject or another collection." },
+          "position": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Optional display position in this collection. Ties sort by the occurrence AT URI." },
+          "sourceUrl": { "type": "string", "format": "uri", "maxLength": 2048, "description": "A public HTTPS citation for this placement." }
+        }
+      }
+    }
+  }
+}

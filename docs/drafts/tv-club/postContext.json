@@ -1,0 +1,28 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.postContext",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "Author’s public declaration about one revision of a Bluesky post or reply. Use the source post’s record key in the author’s public repository.",
+      "record": {
+        "type": "object",
+        "required": [
+          "post",
+          "context"
+        ],
+        "properties": {
+          "post": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef"
+          },
+          "context": {
+            "type": "ref",
+            "ref": "com.verylittlegravitas.media.discussionDefs#context"
+          }
+        }
+      }
+    }
+  }
+}

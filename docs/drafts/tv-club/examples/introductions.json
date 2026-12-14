@@ -1,0 +1,10 @@
+{
+  "$type": "com.verylittlegravitas.media.clubtopic",
+  "title": "Introductions",
+  "threading": "flat",
+  "spoilerPolicy": "Keep introductions free of spoilers for TV episodes, books and other media.",
+  "spoilerRules": {
+    "allowedEpisodes": [],
+    "allowedOtherMedia": []
+  }
+}

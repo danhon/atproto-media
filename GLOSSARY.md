@@ -1,0 +1,94 @@
+# Media discussions
+
+Fans use a shared television reference to find and join discussions across communities.
+
+## Media
+
+**Show**
+A television work whose episodes can be grouped into seasons.
+
+**Season**
+A group of **Episodes** within a **Show**.
+
+**Episode**
+An individually referenceable installment of a **Show**. A release or airing is an event associated with the episode.
+
+**Catalog**
+A publisher’s collection of media records and the relationships between them.
+
+**Collection**
+A curator’s grouping of media subjects or other collections, optionally in a defined order.
+
+**Franchise**
+A **Collection** for works released as part of a shared media property.
+
+**Edition**
+A distinguishable version of a work or installment, such as a restored cut or a deluxe album.
+
+**Mapping claim**
+A **Catalog** publisher’s assertion that an external identifier or URL refers to a particular media record.
+
+## Discussion
+
+**Atmosphere account**
+An account on the AT Protocol network, such as a Bluesky account.
+
+**Discussion**
+A conversation about one or more media subjects. It may be hosted in this app or in another community.
+
+**TV Club**
+A group that watches a show together and discusses its episodes over time.
+
+**Topic**
+A place within one **TV Club** for **Threads** that share a purpose and a **Spoiler policy**. General and Episode 2 are examples.
+
+**Post**
+One contribution to a **Topic**, either an **Opening post** or a **Reply**.
+
+**Opening post**
+A standalone **Post** that starts a **Thread**, with or without a title.
+
+**Thread**
+An **Opening post** and all the **Replies** that follow from it within the same **Topic**. A thread can consist of the opening post alone.
+
+**Reply**
+A **Post** that answers one specific earlier **Post** in the same **Thread**. The post it answers is its parent, which can itself be a reply.
+
+**Branch**
+A **Reply** and all the **Replies** descended from it within a **Thread**.
+
+**Draft**
+A member’s private, unpublished work on an **Opening post** or **Reply**.
+
+**Linked quotation**
+An attributed passage from another **Post** that retains a connection to its source. A **Post** can quote several sources while answering a single parent.
+
+**Reading progress**
+A member’s private record of which **Posts** they have read in a **Thread**. It is independent of their **Watch history**.
+
+**Latest**
+A member’s view of recent activity across the **Topics** of one **TV Club**, subject to their spoiler preferences.
+
+**Directory entry**
+A reference from a media page to a **Discussion** or to a specific contribution within it.
+
+**Curator**
+A person or community that selects which sources and **Directory entries** readers see in its view of a **Show**.
+
+**Spoiler policy**
+The parts of a work that a **Discussion** may reveal to participants.
+
+**Spoiler declaration**
+An author’s statement that a **Post** is spoiler-free or that it reveals something about particular **Episodes** or other works. A missing declaration leaves the spoiler status unknown.
+
+**Reveal**
+A reader’s choice to uncover protected content. It leaves their **Watch history** unchanged.
+
+**Watch history**
+A person’s private record of the media they have watched.
+
+**Episode rating**
+A fan’s assessment of an episode on a star scale.
+
+**Emoji reaction**
+A fan’s expression about an episode using one emoji.

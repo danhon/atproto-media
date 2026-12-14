@@ -1,0 +1,27 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.getReplyAccess",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "Check the authenticated actor's current permission to reply in the pilot Space.",
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["viewer", "space", "canReply"],
+          "properties": {
+            "viewer": { "type": "string", "format": "did" },
+            "space": { "type": "string", "format": "space-ref" },
+            "canReply": { "type": "boolean" }
+          }
+        }
+      },
+      "errors": [
+        { "name": "AuthenticationRequired" },
+        { "name": "ReplyAccessDenied" },
+        { "name": "AccessUnavailable" }
+      ]
+    }
+  }
+}

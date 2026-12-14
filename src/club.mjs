@@ -1,0 +1,438 @@
+import { clubEpisodeEvents, clubPath, neuromancerReleaseAtPilotPath, neuromancerSource, neuromancerWatch } from './episode-events.mjs';
+import { renderActorPicker } from './actor-picker.mjs';
+import { clubEpisodeTopics as pilotEpisodes, clubTopic, isEpisodeTopic, prePremiereTopics as pilotPrePremiereTopics } from './club-topics.mjs';
+import { clubCover } from './club-appearance.mjs';
+import { clubPostKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
+import { clubPwaHead } from './club-pwa.mjs';
+import { myClubsPath } from './club-address.mjs';
+import { renderClubSignup } from './club-account.mjs';
+
+export { clubPath };
+export const clubEpisodeSpoilers = 'Keep spoilers to this episode and earlier episodes. Keep book spoilers out.';
+const releaseDays = [...new Set(pilotEpisodes.map(release => release.date).filter(Boolean))];
+const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+const releaseList = new Intl.ListFormat('en-US');
+const dateText = date => dateFormat.format(new Date(`${date}T00:00:00Z`));
+
+function escape(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+}
+
+export function renderClubHero(appearance, { titleTag = 'h1', release = '', links = '', path = clubPath } = {}) {
+  const cover = clubCover(appearance, path);
+  return `<div class="club-hero">
+    <img class="club-hero-cover" ${cover ? `src="${escape(cover.src)}" alt="${escape(cover.alt)}"` : 'alt="" hidden'} fetchpriority="high">
+    <div class="shell club-hero-inner"><div class="club-hero-copy">
+      <${titleTag} class="club-hero-title">${escape(appearance.title)}</${titleTag}>
+      <p class="club-hero-invitation">${escape(appearance.invitation)}</p>
+      ${release}${links}
+    </div></div>
+  </div>`;
+}
+
+export function renderClubAppearance({ appearance, csrf, error, draft, path = clubPath, aliases = [], aliasError, aliasSlug, aliasSaved, installable, visibility }) {
+  const field = (name, value, max) => {
+    const input = draft?.get(name);
+    return typeof input === 'string' ? input.slice(0, max) : value;
+  };
+  const title = field('title', appearance.title, 80);
+  const invitation = field('invitation', appearance.invitation, 240);
+  const alt = field('alt', appearance.cover?.alt ?? '', 160);
+  const mode = field('coverMode', 'keep', 8);
+  const privateClub = visibility?.visibility === 'private';
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+${installable ? clubPwaHead() : ''}
+<title>Edit club page | Media Discussions</title><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
+<script src="/club-appearance.js" defer></script></head><body>
+<a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">Media Discussions</a></div></header>
+<main class="shell club-editor" id="main" tabindex="-1">
+  <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="${path}">Back to the club</a></nav>
+  <h1>Edit club page</h1>
+  ${error ? `<p class="club-editor-error ui-notice ui-notice--error" role="alert">${escape(error)}</p>` : ''}
+  <form class="club-form club-editor-form" method="post" action="${path}/appearance" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="${escape(csrf)}">
+    <input type="hidden" name="revision" value="${escape(appearance.revision)}">
+    <label>Club name <input class="ui-input" name="title" maxlength="80" value="${escape(title)}" aria-describedby="club-name-help" required></label>
+    <p id="club-name-help">${privateClub ? 'Invited members can see your club name after authorizing access.' : 'Your club name appears on the public club page and in link previews.'}</p>
+    <label>Invitation <textarea class="ui-input" name="invitation" rows="3" maxlength="240" required>${escape(invitation)}</textarea></label>
+    <label>Cover
+      <select class="ui-input" name="coverMode">
+        ${[['keep', 'Keep current cover or upload a new one'], ['none', 'Use a solid background']].map(([value, label]) => `<option value="${value}"${mode === value ? ' selected' : ''}>${label}</option>`).join('')}
+      </select>
+    </label>
+    <label>Upload artwork <input class="ui-input" type="file" name="image" accept="image/jpeg,image/png,image/webp" aria-describedby="club-image-help"></label>
+    <p id="club-image-help">Use a wide JPEG, PNG, or WebP up to 4 MB. The page crops the edges on narrow screens.</p>
+    <label>Artwork description <input class="ui-input" name="alt" maxlength="160" value="${escape(alt)}" aria-describedby="club-alt-help"></label>
+    <p id="club-alt-help">Describe uploaded artwork for people who can’t see it. Keep the artwork and invitation free of spoilers.</p>
+    <div class="club-editor-actions"><button class="ui-button" type="submit">Publish changes</button><a href="${path}">Cancel</a></div>
+  </form>
+  <section class="club-editor-preview" aria-labelledby="club-preview-heading">
+    <h2 id="club-preview-heading">Preview</h2>
+    ${renderClubHero({ ...appearance, title, invitation }, { titleTag: 'h3', path })}
+  </section>
+  ${visibility ? `<section class="results"><h2>Club visibility</h2>
+    <form class="club-form" action="${path}/visibility" method="post">
+      <input type="hidden" name="_csrf" value="${escape(csrf)}">
+      <input type="hidden" name="visibilityRevision" value="${escape(visibility.revision)}">
+      <label>Who can see this club’s page? <select class="ui-input" name="visibility">
+        <option value="unlisted"${!privateClub ? ' selected' : ''}>Anyone with the link</option>
+        <option value="private"${privateClub ? ' selected' : ''}>Invited members only</option>
+      </select></label>
+      <p>When you make your club private, authorize Space management again. Invited members will also authorize access again.</p>
+      <button class="ui-button" type="submit">Save visibility</button>
+    </form></section>` : ''}
+  ${privateClub ? '' : `<section class="results" aria-labelledby="club-links-heading">
+    <h2 id="club-links-heading">Club links</h2>
+    <p>Add a readable link under your current Atmosphere handle. It stays tied to this club. Your permanent invitation link still works.</p>
+    ${aliasSaved ? '<p class="ui-notice" role="status">Club link saved.</p>' : ''}
+    ${aliasError ? `<p class="ui-notice ui-notice--error" role="alert">${escape(aliasError)}</p>` : ''}
+    ${aliases.length ? `<ul>${aliases.map(alias => `<li><a href="${escape(alias)}">${escape(alias)}</a></li>`).join('')}</ul>` : ''}
+    <form class="club-form" method="post" action="${path}/alias">
+      <input type="hidden" name="_csrf" value="${escape(csrf)}">
+      <label>Club slug <input class="ui-input" name="slug" maxlength="64" value="${escape(aliasSlug)}" placeholder="neuromancer-watch" aria-describedby="club-slug-help" required></label>
+      <p id="club-slug-help">Use letters, numbers, and single hyphens. Choose a different slug if the link is already reserved.</p>
+      <button class="ui-button" type="submit">Add club link</button>
+    </form>
+  </section>`}
+</main></body></html>`;
+}
+
+export function clubCalendar(origin, catalogDid) {
+  const host = new URL(origin).host;
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Media Discussions//Neuromancer TV Club//EN',
+    'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Neuromancer TV Club'];
+  const events = new Map(clubEpisodeEvents({ origin, catalogDid }).map(event => [event.episodePage, event]));
+  for (const episode of pilotEpisodes) {
+    if (!episode.date) continue;
+    // Keep the original release UIDs. Episode 2 is the new entry split from the premiere.
+    const { slot, sharePath } = neuromancerReleaseAtPilotPath(episode.path);
+    const release = slot === 2 ? 'episode-2' : `release-${Math.max(1, slot - 1)}`;
+    const episodePage = new URL(sharePath, origin).href;
+    const eventUri = events.get(episodePage)?.uri;
+    lines.push('BEGIN:VEVENT', `UID:neuromancer-${release}@${host}`, 'DTSTAMP:20261207T080000Z',
+      `SEQUENCE:${slot === 1 ? 2 : 1}`, `DTSTART;VALUE=DATE:${episode.date.replaceAll('-', '')}`,
+      `SUMMARY:Neuromancer - ${episode.label}`, `URL:${episodePage}`, 'TRANSP:TRANSPARENT',
+      ...(eventUri ? [`X-ATPROTO-URI:${eventUri}`] : []), 'END:VEVENT');
+  }
+  return [...lines, 'END:VCALENDAR', ''].map(line => line.match(/.{1,74}/g)?.join('\r\n ') ?? '').join('\r\n');
+}
+
+function accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path, accountMode, signupReturn, csrf, newAccount, signupMissingKem }) {
+  let heading;
+  let message;
+  let controls = '';
+  if (!canSignIn) {
+    heading = 'Club access';
+    message = 'Member discussion setup is pending.';
+  } else if (!viewer) {
+    heading = 'Join the discussion';
+    message = 'Ask the host to invite your Atmosphere account, then sign in with that account.';
+    controls = form('login', renderActorPicker({ id: 'club-account', name: 'handle', label: 'Atmosphere account', allowDid: true })
+      + button(accountMode ? 'Sign in' : 'Sign in to open the club discussion'));
+    if (signupReturn) controls += renderClubSignup({ csrf, next: signupReturn, fromClub: true });
+    if (!topic && !accountMode) controls += form('login', '<button class="ui-button ui-button--quiet" name="as" value="host">Host sign-in</button>');
+  } else {
+    const labels = {
+      setup: ['Set up the club Space', 'Create the invitation-only Space before you invite members.'],
+      authorize: host ? ['Club access', 'Open Manage club to set up access to your Space.']
+        : ['Allow club access', 'Let TV Club read and post in this Space with your signed-in account. The club still checks your invitation.'],
+      ready: host ? ['Space ready', 'Your invitation-only Space is ready to use.']
+        : ['Club access confirmed', 'Choose a discussion to read and post.'],
+      invitation: ['Invitation required', 'Ask the host to invite the same account you used to sign in. Refresh this page after they grant access.'],
+      reauthorize: ['Renew club permissions', accountMode ? 'Your provider needs to renew this club’s permissions.'
+        : 'Sign out and sign back in to grant the club permission to access the Space.'],
+      unavailable: ['Club access unavailable', 'The app could not verify your Space access. Try again in a moment.'],
+    };
+    [heading, message] = labels[access?.state ?? 'unavailable'];
+    if (newAccount) {
+      const { did, handle } = newAccount;
+      const identifier = handle ? '@' + handle : did;
+      const invitation = access.state === 'invitation'
+        ? 'Send this account address to your host so they can invite you.'
+        : 'If the host hasn’t invited this account yet, send them this account address.';
+      controls += `<div data-club-account-share>
+        <p>${invitation}</p>
+        <label class="ui-field" for="club-new-identity">${handle ? 'Your new Atmosphere handle' : 'Your Atmosphere DID'}</label>
+        <input class="ui-input" id="club-new-identity" value="${escape(identifier)}" readonly>
+        <button class="ui-button ui-button--quiet" type="button" hidden>${handle ? 'Copy handle' : 'Copy DID'}</button>
+        <p role="status"></p>
+      </div>`;
+      if (signupMissingKem) controls += '<p>Spaces access isn’t ready or supported for this account. Check with your account provider before trying again.</p>';
+    }
+    if (accountMode && !host && (access?.state === 'authorize' || access?.state === 'reauthorize')) {
+      controls += form('login', button(access.state === 'authorize' ? 'Allow club access' : 'Renew club access'));
+    }
+    if (host && topic && !accountMode && access?.state !== 'ready') controls += `<a href="${path}#club-access">Go to host setup</a>`;
+    if (canEditProfile) controls += `<a href="${path}/profile">Edit club profile</a>`;
+    if (!accountMode) controls += form('logout', button('Sign out'));
+  }
+  return `<section class="results club-access" id="club-access"><h2>${heading}</h2><p>${message}</p>${controls}</section>`;
+}
+
+function memberName(did, profile) {
+  return profile?.displayName || profile?.handle || did;
+}
+
+function renderClubIdentity(did, profile, link = false, path = clubPath) {
+  const name = memberName(did, profile);
+  const initials = (profile?.displayName || profile?.handle || did.split(':').at(-1)).split(/\s+/u).slice(0, 2)
+    .map(word => [...word][0]).join('').toUpperCase();
+  const avatar = `<span class="ui-avatar club-avatar" aria-hidden="true">${escape(initials)}${profile?.avatar
+    ? `<img src="${escape(profile.avatar)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer" data-club-avatar>` : ''}</span>`;
+  const label = `<strong>${escape(name)}</strong>`;
+  return link && profile?.clubProfile ? `<a class="club-person" href="${path}/people/${encodeURIComponent(did)}">${avatar}${label}</a>`
+    : `<span class="club-person">${avatar}${label}</span>`;
+}
+
+export function renderClubProfile({ viewer, member, profile, appearance, csrf, edit, importedAvatar = false, status = '', error = '', path = clubPath, installable }) {
+  const name = memberName(member, profile);
+  const title = edit ? 'Edit club profile' : name;
+  const back = `<a href="${path}">${escape(appearance.title)}</a>`;
+  const bluesky = `https://bsky.app/profile/${encodeURIComponent(member)}`;
+  const identity = renderClubIdentity(member, profile);
+  const avatarMode = profile.avatarMode ?? (importedAvatar ? 'bluesky' : 'keep');
+  const selected = value => avatarMode === value ? ' selected' : '';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+${installable ? clubPwaHead() : ''}
+<title>${escape(title)} · ${escape(appearance.title)}</title><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
+<script src="/club-avatar.js" defer></script></head><body><a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">Media Discussions</a></div></header>
+<main class="shell catalog-body" id="main" tabindex="-1"><nav class="breadcrumbs" aria-label="Breadcrumb">${back}</nav><h1>${escape(title)}</h1>
+<section class="results club-profile">
+${identity}
+${error ? `<p class="ui-notice ui-notice--error" role="alert">${escape(error)}</p>` : ''}
+${status ? `<p class="ui-notice" role="status">${escape(status)}</p>` : ''}
+${edit ? `<p>People in this club can see these details. Use your Bluesky profile to change what people see there.</p>
+<div class="ui-actions"><a href="${path}/profile?import=bluesky">Import from Bluesky</a><a href="${escape(bluesky)}">Edit profile on Bluesky</a></div>
+<form class="club-profile-form" method="post" action="${path}/profile" enctype="multipart/form-data">
+  <input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="revision" value="${escape(profile.revision)}">
+  <label class="ui-field">Display name <input class="ui-input" name="displayName" value="${escape(profile.displayName || profile.handle || '')}" maxlength="96" required></label>
+  <label class="ui-field">Bio <textarea class="ui-input" name="description" rows="3" maxlength="384">${escape(profile.description)}</textarea></label>
+  <label class="ui-field">Avatar <select class="ui-input" name="avatarMode">
+    <option value="keep"${selected('keep')}>Keep current avatar</option><option value="bluesky"${selected('bluesky')}>Use Bluesky avatar</option>
+    <option value="upload"${selected('upload')}>Use a club-only photo</option><option value="initials"${selected('initials')}>Show initials</option>
+  </select></label>
+  <label class="ui-field">Upload a club-only photo <input class="ui-input" type="file" name="image" accept="image/jpeg,image/png,image/webp" aria-describedby="avatar-help"></label>
+  <p class="ui-help" id="avatar-help">Choose an image up to 1 MB and select “Use a club-only photo” as your avatar.</p>
+  <div><button class="ui-button" type="submit">Save club profile</button></div>
+</form>` : `<p class="club-thread-text">${escape(profile.description)}</p><div class="ui-actions">
+  ${viewer === member ? `<a href="${path}/profile">Edit club profile</a>` : ''}<a href="${escape(bluesky)}">View on Bluesky</a>
+</div>`}
+</section></main></body></html>`;
+}
+
+export function renderClubMessages(posts, partial = false, profiles = new Map(), linkProfiles = false, path = clubPath) {
+  return `${partial ? '<p class="ui-notice" role="status">Some club history may be missing.</p>' : ''}
+    ${posts.length ? `<ol class="club-posts">${posts.map(post => `<li>${renderClubIdentity(post.author, profiles.get(post.author), linkProfiles, path)} <time datetime="${escape(post.createdAt)}">${escape(post.createdAt.slice(0, 10))}</time><p>${escape(post.text)}</p></li>`).join('')}</ol>`
+      : partial ? '' : '<p>No posts in this discussion yet.</p>'}`;
+}
+
+function renderClubMessageField(descriptionId) {
+  const describedBy = descriptionId ? ` aria-describedby="${escape(descriptionId)}"` : '';
+  return `<label class="ui-field">Your message <textarea class="ui-input" name="text" rows="4" maxlength="4000"${describedBy} required></textarea></label>`;
+}
+
+function renderEpisodeMessageField(descriptionId) {
+  return `<p class="ui-help" id="${escape(descriptionId)}">${clubEpisodeSpoilers}</p>${renderClubMessageField(descriptionId)}`;
+}
+
+function threadTitle(thread) {
+  if (!thread.root) return 'Earlier message unavailable';
+  const { subject, text } = thread.root;
+  const line = text.trim().split('\n', 1)[0];
+  return subject || (line.length > 90 ? `${line.slice(0, 89)}…` : line);
+}
+
+function discussionPages(page, link) {
+  if (page.last === 1) return '';
+  return `<nav class="ui-actions" aria-label="Discussion pages">
+    ${page.current > 1 ? `<a href="${escape(link(page.current - 1))}">Previous page</a>` : ''}
+    <span>Page ${page.current} of ${page.last}</span>
+    ${page.current < page.last ? `<a href="${escape(link(page.current + 1))}">Next page</a>` : ''}
+  </nav>`;
+}
+
+export function renderClubEpisodeDiscussion({ partial, form, button, query, view, profiles, linkTo, shareLinkTo = linkTo, heading = 'h2', spoilerIdPrefix = '', path = clubPath }) {
+  const { sort, thread: key, message } = query;
+  const link = options => escape(linkTo(options));
+  const { current, selected: thread } = view;
+  const history = partial ? '<p class="ui-notice" role="status">Some club history may be missing.</p>' : '';
+  if (!key) {
+    const messageField = renderEpisodeMessageField(`${spoilerIdPrefix}start-thread-spoilers`);
+    const start = form('post', `<label>Thread title (optional) <input class="ui-input" name="subject"></label>${messageField}${button('Post thread')}`);
+    return `<section class="results"><${heading}>Threads</${heading}>${history}
+      <details><summary>Start a thread</summary>${start}</details>
+      <nav class="ui-actions" aria-label="Thread order">
+        <a href="${link({})}"${sort !== 'oldest' ? ' aria-current="true"' : ''}>Recent replies</a>
+        <a href="${link({ sort: 'oldest' })}"${sort === 'oldest' ? ' aria-current="true"' : ''}>Oldest threads</a>
+      </nav>
+      ${current.items.length ? `<ul class="record-list club-thread-list">${current.items.map(thread => {
+        const replies = thread.posts.length - Number(Boolean(thread.root));
+        const latest = thread.posts.at(-1).createdAt;
+        return `<li><a href="${link({ thread: thread.key, sort })}">${escape(threadTitle(thread))}</a>
+          ${thread.root ? renderClubIdentity(thread.root.author, profiles.get(thread.root.author), true, path) : ''}
+          <p class="ui-help">${replies} ${replies === 1 ? 'reply' : 'replies'} · <time datetime="${escape(latest)}">${escape(latest.slice(0, 10))}</time></p></li>`;
+      }).join('')}</ul>` : partial ? '' : '<p>No threads yet.</p>'}
+      ${discussionPages(current, next => linkTo({ sort, page: next }))}
+    </section>`;
+  }
+  const back = `<a href="${link({ sort })}">All episode threads</a>`;
+  if (!thread) return `<section class="results"><${heading}>Thread unavailable</${heading}>${history}${back}</section>`;
+  const parents = new Map(thread.posts.map(post => [post.uri, post]));
+  const showPost = post => {
+    const id = clubPostKey(post.uri);
+    const parent = parents.get(post.parent);
+    const parentKey = parent && clubPostKey(parent.uri);
+    const messageOptions = { thread: key, message: id, sort };
+    const localLink = linkTo(messageOptions);
+    const shareLink = shareLinkTo(messageOptions);
+    const reply = thread.root && form('post', `<input type="hidden" name="root" value="${escape(thread.root.uri)}"><input type="hidden" name="parent" value="${escape(post.uri)}">${renderEpisodeMessageField(`${spoilerIdPrefix}reply-${id}-spoilers`)}${button('Post reply')}`);
+    return `<article id="message-${id}" class="club-thread-post${message === id ? ' club-thread-post--target' : ''}">
+      <header class="ui-actions">${renderClubIdentity(post.author, profiles.get(post.author), true, path)} <time datetime="${escape(post.createdAt)}">${escape(post.createdAt.slice(0, 10))}</time></header>
+      ${parent ? `<p class="ui-help">In reply to <a href="${link({ thread: key, message: parentKey, sort })}">${escape(memberName(parent.author, profiles.get(parent.author)))}</a></p>`
+      : post.parent ? '<p class="ui-help">Earlier message unavailable.</p>' : ''}
+      <p class="club-thread-text">${escape(post.text)}</p>
+      <p><a href="${escape(localLink)}">Link to this message</a></p>
+      ${shareLink !== localLink ? `<details class="club-message-share"><summary>Share message</summary>
+        <label class="ui-field">Permanent message link <input class="ui-input" type="url" value="${escape(shareLink)}" readonly></label></details>` : ''}
+      ${reply ? `<details><summary>Reply</summary>${reply}</details>` : ''}
+    </article>`;
+  };
+  return `<section class="results">${back}<${heading}>${escape(threadTitle(thread))}</${heading}>${history}
+    ${thread.root ? showPost(thread.root) : '<p>The opening message is unavailable.</p>'}
+    ${current.items.map(showPost).join('')}
+    ${discussionPages(current, next => linkTo({ thread: key, sort, page: next }))}
+  </section>`;
+}
+
+export function renderClubRelease(date, releases) {
+  return `<li class="club-release"><time datetime="${escape(date)}">${dateText(date)}</time><div>${releases.map(({ path, label, eventPath = `${path}/event.json` }) =>
+    `<span><a href="${escape(path)}">${escape(label)}</a> <a class="club-event-link" href="${escape(eventPath)}" aria-label="ATProto event for ${escape(label)}">Event</a></span>`).join('')}</div></li>`;
+}
+
+export function renderClub({ origin, shareOrigin = origin, topic, appearance, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, installable, managing, canManage = host, canBulkInvite, accountLink, manageLink, returnToDiscussion, signupReturn, consentReturn, newAccount, signupMissingKem, privateClub, today = new Date().toISOString().slice(0, 10) }) {
+  const episodes = pilotEpisodes.map(episode => clubTopic(episode.key, path));
+  const prePremiereTopics = pilotPrePremiereTopics.map(item => clubTopic(item.key, path));
+  const canonical = shareOrigin + sharePath + (topic?.path.slice(path.length) ?? '');
+  const title = managing ? `Manage ${appearance.title}` : topic ? `${topic.label} · ${appearance.title}` : appearance.title;
+  const inputs = `<input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="topic" value="${escape(topic?.key)}">`;
+  const threadInputs = Object.entries(threadQuery).filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `<input type="hidden" name="${escape(key)}" value="${escape(value)}">`).join('');
+  const consentInput = consentReturn ? `<input type="hidden" name="inviteReturn" value="${escape(consentReturn)}">` : '';
+  const form = (action, contents, attribute = '') => `<form class="club-form" method="post" action="${path}/${action}" ${attribute}>${inputs}${action === 'login' ? threadInputs + consentInput : ''}${contents}</form>`;
+  const button = label => `<button class="ui-button" type="submit">${label}</button>`;
+  const account = accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path, accountMode, signupReturn, csrf, newAccount, signupMissingKem });
+  const showHostTools = canManage && !topic && (!accountMode || managing) && access?.state !== 'reauthorize';
+  const readyToInvite = showHostTools && access?.state === 'ready';
+  const singleInvite = () => form('member', `${renderActorPicker({ id: 'club-member', name: 'member', label: 'Member account', allowDid: true })}
+    <button class="ui-button" name="action" value="invite">Invite member</button><button class="ui-button ui-button--quiet" name="action" value="revoke">Revoke access</button>`);
+  const bulkInvite = () => `<div class="club-invites" data-club-invites hidden>
+    ${form('invite-preview', `${renderActorPicker({ id: 'club-invite-account', name: 'account', label: 'Search people', allowDid: true, add: true })}
+      <button class="ui-button ui-button--quiet" type="submit">Add account</button>`, 'data-invite-search')}
+    <details class="club-invite-import" data-invite-following><summary>Following</summary>
+      ${form('invite-preview', `<label>Filter people you follow
+        <input class="ui-input" name="query" type="search" maxlength="253" placeholder="Name or handle"></label>
+        <button class="ui-button ui-button--quiet" type="submit">Filter</button>`, 'data-invite-following-search')}
+      <p data-invite-following-status aria-live="polite"></p>
+      <ul class="club-invite-people club-invite-source-people" data-invite-following-options aria-label="People you follow"></ul>
+      <button class="ui-button ui-button--quiet" type="button" data-invite-following-more hidden>Show more people</button>
+    </details>
+    <details class="club-invite-import"><summary>Import from Bluesky</summary>
+      ${form('invite-preview', `<label>Bluesky list or starter pack link
+        <input class="ui-input" name="source" type="url" required maxlength="2048" placeholder="https://bsky.app/…"></label>
+        <button class="ui-button ui-button--quiet" type="submit">Preview people</button>`, 'data-invite-source')}
+      <div data-invite-preview hidden>
+        <p data-invite-source-label></p>
+        <label class="club-invite-all"><input type="checkbox" data-invite-all> Select all eligible accounts</label>
+        <ul class="club-invite-people club-invite-source-people" data-invite-options aria-label="Accounts from Bluesky"></ul>
+      </div>
+    </details>
+    <section aria-labelledby="club-invite-selection">
+      <h4 id="club-invite-selection">Selected people</h4>
+      <p data-invite-empty>No one selected.</p>
+      <ul class="club-invite-people" data-invite-selected></ul>
+      ${form('invite-members', '<button class="ui-button" type="submit" disabled>Invite people</button>', 'data-invite-confirm')}
+    </section>
+    <p class="ui-notice" role="status" aria-atomic="true" data-invite-status hidden></p>
+  </div>`;
+  const hostTools = showHostTools ? `<section class="results"><h2>Manage the Space</h2>
+    ${form('create', button('Create or verify Space'))}
+    ${readyToInvite ? `<h3>Invite people</h3><p>Grant access first, then send them the club link.</p>
+      ${canBulkInvite ? `${bulkInvite()}<details><summary>Invite or revoke one account</summary>${singleInvite()}</details>` : singleInvite()}
+      <label class="club-share">Club link <input class="ui-input" type="url" value="${escape(shareOrigin + sharePath)}" readonly></label>` : ''}
+    </section>` : '';
+  const management = managing ? `<div class="shell catalog-body"><a href="${escape(returnToDiscussion ?? path)}">${returnToDiscussion ? 'Back to discussion' : 'Back to the club'}</a><h1>${escape(title)}</h1>
+    ${status ? `<p class="ui-notice" role="status">${escape(status)}</p>` : ''}
+    ${showHostTools ? `<p><a href="${path}/appearance">Edit club page</a></p>${hostTools}` : `<section class="results"><h2>Allow Space management</h2>
+    <p>Authorize TV Club to set up this Space and manage its invitations with your Atmosphere account.</p>
+    ${form('manage', `<input type="hidden" name="next" value="${escape(returnToDiscussion)}">${button('Allow Space management')}`)}</section>`}</div>` : '';
+  const posts = access?.posts;
+  const episodeTopic = isEpisodeTopic(topic);
+  const spaceAddress = spaceUri ? `<details><summary>ATProto Space address</summary><code>${escape(spaceUri)}</code></details>` : '';
+  const discussion = posts && episodeTopic ? renderClubEpisodeDiscussion({ partial: access.partial, form, button, query: threadQuery,
+    path, view: threadView ?? clubThreadView(posts, threadQuery), profiles, linkTo: options => clubThreadLink(topic.path, options),
+    shareLinkTo: shareOrigin !== origin || sharePath !== path
+      ? options => clubThreadLink(shareOrigin + sharePath + topic.path.slice(path.length), options) : undefined,
+  }) + spaceAddress
+    : posts ? `<section class="results"><h2>Club discussion</h2>
+    ${renderClubMessages(posts, access.partial, profiles, true, path)}
+    ${form('post', renderClubMessageField() + button('Post to the Space'))}
+    ${spaceAddress}
+    </section>` : '';
+  const schedule = `<section class="results" id="watch-schedule"><h2>Watch schedule</h2><ol class="record-list">${releaseDays.map(date =>
+    renderClubRelease(date, episodes.filter(episode => episode.date === date))).join('')}</ol><p><a href="${neuromancerSource}">Apple’s release announcement</a></p></section>`;
+  const current = releaseDays.findLast(date => date <= today);
+  const currentEpisodes = episodes.filter(episode => episode.date === current);
+  const firstRelease = releaseDays[0];
+  const firstEpisodes = firstRelease ? episodes.filter(episode => episode.date === firstRelease) : [];
+  const premiere = firstEpisodes.length > 1 ? `Episodes ${releaseList.format(firstEpisodes.map(episode => String(episode.number)))} premiere`
+    : `${firstEpisodes[0]?.label ?? ''} releases`;
+  const membership = viewer && access?.state === 'ready';
+  const hero = renderClubHero(appearance, {
+    path,
+    release: current ? `<p class="club-hero-release">Latest scheduled release <strong>${dateText(current)}</strong></p>`
+      : firstRelease ? `<p class="club-hero-release">${escape(premiere)} <strong>${dateText(firstRelease)}</strong></p>` : '',
+    links: `<div class="club-hero-actions">
+      ${membership && current ? `<a class="club-hero-primary ui-button" href="${currentEpisodes[0].path}">Open ${currentEpisodes[0].label}</a>`
+        : membership ? '<a class="club-hero-primary ui-button" href="#before-premiere">Join the kickoff</a>'
+          : '<a class="club-hero-primary ui-button" href="#club-access">Join the club</a>'}
+      ${current ? '<a href="#watch-schedule">Watch schedule</a>' : '<a href="#before-premiere">Pre-premiere discussions</a>'}
+    </div>`,
+  });
+  const shareCover = clubCover(appearance, sharePath);
+  const kickoff = `<section class="results" id="before-premiere"><h2>Before the premiere</h2>
+    <p>Keep episode and book spoilers out of these discussions.</p>
+    <ul class="club-topics">${prePremiereTopics.map(({ path, label }) => `<li><a href="${path}"><strong>${escape(label)}</strong></a></li>`).join('')}</ul>
+    </section>`;
+  const startingPoint = current ? `<section class="results"><h2>${today > releaseDays.at(-1) ? 'Final scheduled release' : 'This week'}</h2><div class="club-links">${currentEpisodes.map(episode => `<a href="${episode.path}">Open ${episode.label}</a>`).join('')}</div></section>` : kickoff;
+  const spoilers = topic ? `<p class="ui-notice">${episodeTopic ? clubEpisodeSpoilers : 'Keep episode and book spoilers out of this discussion.'}</p>` : '';
+  const eventLinks = topic?.date ? `<a href="${topic.path}/event.json">ATProto event</a>${event?.smokeSignalUrl ? `<a href="${escape(event.smokeSignalUrl)}">Open in Smoke Signal</a>` : ''}${event?.atmoRsvpUrl ? `<a href="${escape(event.atmoRsvpUrl)}">Open in atmo.rsvp</a>` : ''}` : '';
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escape(title)}</title>${privateClub ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${escape(canonical)}">`}<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
+${installable ? clubPwaHead() : ''}
+${(canSignIn && !viewer) || readyToInvite ? '<link rel="stylesheet" href="/actor-picker.css"><script src="/actor-picker.js" defer></script>' : ''}
+${signupReturn || newAccount ? '<script src="/club-account.js" defer></script>' : ''}
+${readyToInvite && canBulkInvite ? '<script src="/club-invites.js" defer></script>' : ''}
+${resumePath ? `<script src="/club-resume.js" data-resume-path="${escape(resumePath)}"></script>` : ''}
+${posts ? '<script src="/club-avatar.js" defer></script>' : ''}
+${privateClub ? '' : `<meta property="og:type" content="website"><meta property="og:title" content="${escape(title)}"><meta property="og:url" content="${escape(canonical)}">
+<meta property="og:description" content="${escape(appearance.invitation)}">
+${shareCover ? `<meta property="og:image" content="${escape(shareOrigin + shareCover.src)}"><meta property="og:image:alt" content="${escape(shareCover.alt)}">
+<meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1600"><meta property="og:image:height" content="900">` : ''}
+<meta name="twitter:card" content="${shareCover ? 'summary_large_image' : 'summary'}">`}</head><body${topic ? '' : ' class="club-landing"'}>
+<a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">${accountMode ? 'TV Club' : 'Media Discussions'}</a>
+${accountMode && viewer ? `<nav aria-label="Club"><a href="${myClubsPath}">My clubs</a><a href="${escape(accountLink)}">Account</a>${host && !managing ? `<a href="${escape(manageLink)}">Manage club</a>` : ''}</nav>` : ''}</div></header>
+<main id="main" tabindex="-1">
+${managing ? management : `${topic ? `<div class="intro"><div class="shell">
+  <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="${path}">${escape(appearance.title)}</a></nav>
+  <h1>${escape(topic.label)}</h1>
+  ${topic.date ? `<p>Apple TV release <time datetime="${topic.date}">${dateText(topic.date)}</time></p>` : ''}
+  <div class="club-links"><a href="${neuromancerWatch}">Open on Apple TV</a>${episodeTopic ? eventLinks : `<a href="${path}#before-premiere">All pre-premiere discussions</a>`}</div>
+</div></div>` : hero}
+<div class="shell catalog-body">
+${status ? `<p class="ui-notice" role="status">${escape(status)}</p>` : ''}
+${!topic ? `<nav class="club-links club-page-links" aria-label="Club resources"><a href="${neuromancerWatch}">Open on Apple TV</a><a href="/events?show=neuromancer">Release calendar</a><a href="${path}/releases.ics">Download calendar</a><a href="${path}/events.json">ATProto events</a>${startClub ? `<a href="${startClub}">Start a Neuromancer club</a>` : ''}${host && !accountMode ? `<a href="${path}/appearance">Edit club page</a>` : ''}</nav>` : ''}
+${topic ? `${spoilers}${discussion}${account}` : `${startingPoint}${account}${hostTools}${schedule}${current ? kickoff : ''}`}</div>`}</main></body></html>`;
+}

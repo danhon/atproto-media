@@ -1,0 +1,22 @@
+{
+  "$type": "com.verylittlegravitas.media.postContext",
+  "post": {
+    "uri": "at://did:web:alex.example/app.bsky.feed.post/3m22222222224",
+    "cid": "bafyreic5cdpbfuldcdfomlpfapjulvzte2zgsdetmodjgtorhq7dz4fzt4"
+  },
+  "context": {
+    "about": [
+      "at://did:web:catalog.example/com.verylittlegravitas.media.episode/pilot",
+      "at://did:web:catalog.example/com.verylittlegravitas.media.episode/signal"
+    ],
+    "spoilers": {
+      "$type": "com.verylittlegravitas.media.discussionDefs#revealsTargets",
+      "targets": [
+        {
+          "$type": "com.verylittlegravitas.media.discussionDefs#episode",
+          "uri": "at://did:web:catalog.example/com.verylittlegravitas.media.episode/signal"
+        }
+      ]
+    }
+  }
+}

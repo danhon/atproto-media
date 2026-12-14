@@ -1,0 +1,197 @@
+{
+  "checkedThrough": "2026-12-04",
+  "films": [
+    {
+      "slug": "star-trek-the-motion-picture",
+      "title": "Star Trek: The Motion Picture",
+      "released": "1979-12-07",
+      "releaseType": "theatrical",
+      "sources": [
+        {
+          "name": "StarTrek.com",
+          "url": "https://www.startrek.com/videos/trek-history-star-trek-the-motion-picture"
+        },
+        {
+          "name": "AFI Catalog",
+          "url": "https://catalog.afi.com/Catalog/moviedetails/53863"
+        }
+      ]
+    },
+    {
+      "slug": "star-trek-ii-the-wrath-of-khan",
+      "title": "Star Trek II: The Wrath of Khan",
+      "released": "1982-06-04",
+      "releaseType": "theatrical",
+      "sources": [
+        {
+          "name": "StarTrek.com",
+          "url": "https://www.startrek.com/news/rare-stii-collectible-khan-trading-cards"
+        },
+        {
+          "name": "AFI Catalog",
+          "url": "https://catalog.afi.com/Catalog/MovieDetails/67066"
+        }
+      ]
+    },
+    {
+      "slug": "star-trek-iii-the-search-for-spock",
+      "title": "Star Trek III: The Search for Spock",
+      "released": "1984-06-01",
+      "releaseType": "theatrical",
+      "sources": [
+        {
+          "name": "StarTrek.com",
+          "url": "https://www.startrek.com/videos/trek-history-star-trek-iii-the-search-for-spock"
+        }
+      ]
+    },
+    {
+      "slug": "star-trek-iv-the-voyage-home",
+      "title": "Star Trek IV: The Voyage Home",
+      "released": "1986-11-26",
+      "releaseType": "theatrical",
+      "sources": [
+        {
+          "name": "StarTrek.com",
+          "url": "https://www.startrek.com/news/star-trek-iv-29-years-later"
+        }
+      ]
+    },
+    {
+      "slug": "star-trek-v-the-final-frontier",
+      "title": "Star Trek V: The Final Frontier",
+      "released": "1989-06-09",
+      "releaseType": "theatrical",
+      "sources": [
+        {
+          "name": "StarTrek.com",
+          "url": "https://www.startrek.com/videos/trek-history-star-trek-v-the-final-frontier"
+        }
+      ]
+    },
+    {
+      "slug": "star-trek-vi-the-undiscovered-country",
+      "title": "Star Trek VI: The Undiscovered Country",
+      "released": "1991-12-06",
+      "releaseType": "theatrical",
+      "sources": [
+        {
+          "name": "StarTrek.com",
+          "url": "https://www.startrek.com/news/celebrating-the-undiscovered-countrys-25th-anniversary"
+        }
+      ]
+    },
+    {
+      "slug": "star-trek-generations",
+      "title": "Star Trek Generations",
+      "released": "1994-11-18",
+      "releaseType": "theatrical",
+      "sources": [
+        {
+          "name": "StarTrek.com",
+          "url": "https://www.startrek.com/videos/trek-history-star-trek-generations"
+        }
+      ]
+    },
+    {
+      "slug": "star-trek-first-contact",
+      "title": "Star Trek: First Contact",
+      "released": "1996-11-22",
+      "releaseType": "theatrical",
+      "sources": [
+        {
+          "name": "StarTrek.com",
+          "url": "https://www.startrek.com/news/first-contact-19-years-later"
+        }
+      ]
+    },
+    {
+      "slug": "star-trek-insurrection",
+      "title": "Star Trek: Insurrection",
+      "released": "1998-12-11",
+      "releaseType": "theatrical",
+      "sources": [
+        {
+          "name": "StarTrek.com",
+          "url": "https://www.startrek.com/videos/trek-history-star-trek-insurrection"
+        }
+      ]
+    },
+    {
+      "slug": "star-trek-nemesis",
+      "title": "Star Trek Nemesis",
+      "released": "2002-12-13",
+      "releaseType": "theatrical",
+      "sources": [
+        {
+          "name": "StarTrek.com",
+          "url": "https://www.startrek.com/movies/star-trek-nemesis"
+        },
+        {
+          "name": "AFI Catalog",
+          "url": "https://catalog.afi.com/Catalog/MovieDetails/62579"
+        },
+        {
+          "name": "Box Office Mojo",
+          "url": "https://www.boxofficemojo.com/release/rl2859697665/"
+        }
+      ]
+    },
+    {
+      "slug": "star-trek-2009",
+      "title": "Star Trek (2009)",
+      "released": "2009-05-08",
+      "releaseType": "theatrical",
+      "sources": [
+        {
+          "name": "StarTrek.com",
+          "url": "https://www.startrek.com/news/can-you-believe-its-already-five-years-since-star-trek-2009-opened"
+        }
+      ]
+    },
+    {
+      "slug": "star-trek-into-darkness",
+      "title": "Star Trek Into Darkness",
+      "released": "2013-05-16",
+      "releaseType": "theatrical",
+      "sources": [
+        {
+          "name": "Paramount",
+          "url": "https://ir.paramount.com/news-releases/news-release-details/imaxr-theatres-across-country-sell-out-star-trek-darkness"
+        },
+        {
+          "name": "StarTrek.com",
+          "url": "https://www.startrek.com/gallery/scenes-from-star-trek-into-darkness"
+        }
+      ]
+    },
+    {
+      "slug": "star-trek-beyond",
+      "title": "Star Trek Beyond",
+      "released": "2016-07-22",
+      "releaseType": "theatrical",
+      "sources": [
+        {
+          "name": "StarTrek.com",
+          "url": "https://www.startrek.com/videos/watch-script-to-screen-star-trek-beyond"
+        }
+      ]
+    },
+    {
+      "slug": "star-trek-section-31",
+      "title": "Star Trek: Section 31",
+      "released": "2025-01-24",
+      "releaseType": "streaming",
+      "sources": [
+        {
+          "name": "StarTrek.com",
+          "url": "https://www.startrek.com/news/star-trek-section-31-premieres-january-24"
+        },
+        {
+          "name": "Paramount+",
+          "url": "https://www.paramountplus.com/movies/video/hxLi_fyTiqdAOtq1_cSt2HXQuj9mkZJh/"
+        }
+      ]
+    }
+  ]
+}

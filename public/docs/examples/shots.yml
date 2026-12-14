@@ -1,0 +1,10 @@
+# From this directory, serve the files with `python3 -m http.server 8765 --bind 127.0.0.1`.
+# In another terminal, run `shot-scraper multi --retina shots.yml`.
+- url: http://127.0.0.1:8765/mock.html#compose
+  output: compose.png
+  width: 1280
+  height: 720
+- url: http://127.0.0.1:8765/mock.html#feed
+  output: feed.png
+  width: 1280
+  height: 720

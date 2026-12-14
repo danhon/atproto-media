@@ -1,0 +1,10 @@
+.git
+.agents
+.aws
+.codex
+.data
+.env
+.env.*
+node_modules
+public/docs/.generated/
+*.sqlite*
