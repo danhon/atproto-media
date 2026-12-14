@@ -4,9 +4,17 @@ This repository serves two sites from one Node.js app. **TV Club** lets invited 
 
 Start with the [TV Club overview](docs/tv-club-overview.md) and [architecture diagram](public/docs/project-aims.md#how-the-pieces-fit). The [changelog](CHANGELOG.md) records shipped changes. The [roadmap](ROADMAP.md) covers planned work and the [alpha launch tracker](https://github.com/danhon/atproto-media/issues/57).
 
-## Run locally
+## Prerequisites
 
-Use a current Node.js 22 release (22.19+ for the locked dependencies) with npm. If you use nvm, run `nvm install` inside the checkout. No account, keys, Docker or `.env` file needed.
+Install **Git** and **Node.js 22** with npm. Use 22.19 or newer in the 22.x line to satisfy the locked dependencies. If you use nvm, run `nvm install` after cloning and entering the directory. Node includes SQLite. Both local demos work without accounts, keys or an `.env` file.
+
+| Optional task | Extra tools |
+| --- | --- |
+| [Full test suite](CONTRIBUTING.md#test-a-change) | Python 3 on macOS or Linux for conformance and security checks |
+| [Browser tests](docs/PILOT.md#browser-rehearsal) | Chromium installed through the project's Playwright |
+| [Documentation-only container](docs/PILOT.md#local-review) | Docker with Compose |
+
+## Run locally
 
 ```sh
 git clone https://github.com/danhon/atproto-media.git
@@ -14,6 +22,8 @@ cd atproto-media
 npm ci
 npm run dev
 ```
+
+Use npm for local development. The [Makefile](Makefile) is optional. `make test` runs `npm test`, and `make run` starts Docker Compose with documentation-only defaults. Deployment and live verification targets are for maintainers.
 
 Use the exact hostnames below. The app chooses the site by hostname.
 
