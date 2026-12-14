@@ -4,14 +4,14 @@ The source check answers whether the JavaScript or its locked dependencies have 
 
 ## GitHub
 
-Open **Actions → TV Club security**. Each run records the full Git revision it examined. Scheduled workflows load from the default branch, `main`. The workflow explicitly checks out `pilot/episode-directory` for the nightly job and for a manual run launched from `main`. Keep both branches’ copies of the workflow in sync while the pilot ships from this branch. [Workflow](../.github/workflows/security.yml)
+Open **Actions → TV Club security**. Each run checks out and records the exact Git revision for its event. Nightly runs use the default branch, `main`. Select `main` for a manual check of the current branch. [Workflow](../.github/workflows/security.yml) · [GitHub schedule behavior](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
 
 | Trigger | Evidence |
 | --- | --- |
-| Pull request targeting the pilot or push to the pilot | JavaScript CodeQL analysis and npm advisories for the locked dependency tree |
+| Pull request targeting `main` or push to `main` | JavaScript CodeQL analysis and npm advisories for the locked dependency tree |
 | Daily at 09:41 UTC | Fresh npm advisory results even when the lockfile is unchanged |
 | Version tag | npm advisory check and downloadable full-lockfile CycloneDX inventory identified by commit |
-| **Run workflow** on `main` | Source, dependency, and inventory checks for the current pilot. Select the passive fixture option to rehearse the Mac workload on a GitHub-hosted runner. |
+| **Run workflow** on `main` | Source, dependency, and inventory checks for the selected `main` revision. Select the passive fixture option to rehearse the Mac workload on a GitHub-hosted runner. |
 
 For a manual rehearsal from a checkout, run:
 
@@ -23,16 +23,16 @@ Read the job summary as well as the conclusion. A completed check with findings 
 
 ## Nightly on the Mac
 
-The signed-in Mac user owns the LaunchAgent. It runs at **03:15 local time**, after the auction’s 02:00 job, with hourly retry opportunities. Both workloads use the auction lock, including after wake. The TV Club runner checks out the remote pilot revision in a disposable directory so a copy-editing branch can stay open in VS Code.
+The signed-in Mac user owns the LaunchAgent. It runs at **03:15 local time**, after the auction’s 02:00 job, with hourly retry opportunities. Both workloads use the auction lock, including after wake. The TV Club runner checks out `origin/main` in a disposable directory so a copy-editing branch can stay open in VS Code.
 
-With Docker running on the Mac, a fresh temporary checkout can install the agent and start its first run. The installer requests a first run immediately. If the auction holds the lock or is due to run shortly, the request stays queued. The installer prints aggregate status. Exit 0 means a completed inspection, 1 means incomplete or stale, and 2 means deferred.
+With Docker running on the Mac, use a fresh temporary checkout to install or refresh the agent. The installer updates the runner copy in Application Support and requests a run immediately. If the auction holds the lock or is due to run shortly, the request stays queued. The installer prints aggregate status. Exit 0 means a completed inspection, 1 means incomplete or stale, and 2 means deferred.
 
 ```sh
 (
   set -e
   checkout=$(mktemp -d)
   trap 'rm -rf "$checkout"' EXIT
-  git clone -q --depth 1 --branch pilot/episode-directory https://github.com/danhon/atproto-media.git "$checkout/repo"
+  git clone -q --depth 1 --branch main https://github.com/danhon/atproto-media.git "$checkout/repo"
   python3 -I "$checkout/repo/scripts/mac-security-passive.py" install
 )
 ```

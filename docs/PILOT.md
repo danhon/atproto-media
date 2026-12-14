@@ -42,7 +42,7 @@ For a “must make zero calls” test, count calls to the provider and assert th
 
 Stage the files you want to review, then run `npm run review:staged`. It installs dependencies and runs `npm test` in a private checkout of the Git index. Codex reviews that checkout with the base commit, the tested tree, and the test counts. Rerun after changing the staged files. On ubuntuplex the command runs the test suite through the fleet gate.
 
-Use `make deploy-verified` on ubuntuplex for a release. To repeat just the signed-out media and TV Club checks, run `make verify-live` from the deployed revision. [Live acceptance](LIVE-ACCEPTANCE.md)
+Deploy from the clean `main` checkout on ubuntuplex with `make deploy-verified`. The fleet deploy pulls `origin/main` with a fast-forward before building. From the Mac, run `ship` from `main` to start the deploy on ubuntuplex. To repeat the signed-out media and TV Club checks, run `make verify-live` from the deployed revision. [Live acceptance](LIVE-ACCEPTANCE.md)
 
 ### Maintaining episode links
 
