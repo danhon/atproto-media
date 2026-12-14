@@ -1,6 +1,7 @@
 # Working in atproto-media
 
-- **Run or verify the pilot.** Read [the pilot guide](docs/PILOT.md) for startup, environment, and acceptance checks.
+- **Develop locally.** Follow [setup](README.md#run-locally) and the [code and test guide](CONTRIBUTING.md#make-a-local-change). For sign-in, invitations or threads, use the [fictional club](CONTRIBUTING.md#try-a-club-with-fictional-accounts).
+- **Configure or verify the pilot.** Read [the pilot guide](docs/PILOT.md) for environment and acceptance checks.
 - **Review staged changes.** Run [`npm run review:staged`](docs/PILOT.md#review-staged-changes) for the exact staged diff and test evidence.
 - **Change identifiers, discussion discovery, or visibility.** Read [the glossary](GLOSSARY.md) and the relevant [decision records](docs/adr/).
 - **Change Space access or invitations.** Read the [membership and invite write guarantees](docs/adr/0003-space-membership-and-invite-writes.md).

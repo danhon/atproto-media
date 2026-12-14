@@ -285,13 +285,11 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
     pilotTester: singleRehearsal ? secondHost : undefined,
     clubSpace: pilot, tvClubSpace: pilot,
     async hostedClubSpace(club) {
-      if (rehearseHosts && club.path !== second.path) return rehearsalSpace(club);
-      assert.equal(club.path, second.path);
-      if (club.oauthPath) {
-        if (!privateOAuth.has(club.oauthPath)) privateOAuth.set(club.oauthPath, oauth(club.oauthPath + '/oauth/callback', club.key, club.authority));
-        return { ...second, oauth: privateOAuth.get(club.oauthPath) };
-      }
-      return second;
+      if (!rehearseHosts) assert.equal(club.path, second.path);
+      const hosted = club.path === second.path ? second : rehearsalSpace(club);
+      if (!club.oauthPath) return hosted;
+      if (!privateOAuth.has(club.oauthPath)) privateOAuth.set(club.oauthPath, oauth(club.oauthPath + '/oauth/callback', club.key, club.authority));
+      return { ...hosted, oauth: privateOAuth.get(club.oauthPath) };
     },
     async clubHandleFor(did) { return findActor(did)?.handle; },
     async clubSignupKem() { return { hasKem: signupSpacesAvailable }; },

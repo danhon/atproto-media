@@ -9,6 +9,9 @@
   },
   "scripts": {
     "docs:build": "node scripts/build-docs.mjs",
+    "predev": "npm run docs:build",
+    "dev": "node --watch scripts/dev.mjs",
+    "dev:club": "node scripts/dev-club.mjs",
     "prestart": "npm run docs:build",
     "start": "node src/server.mjs",
     "check:browser": "node scripts/check-browser-syntax.mjs",

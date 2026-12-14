@@ -1,21 +1,26 @@
-# AT Protocol TV discussions
+# TV Club and Media Discussions
 
-Find conversations about a TV episode, share a link to it, or join a club watching a show together. The pilot pairs public episode discussions with portable catalog records and AT Protocol participation.
+This repository serves two sites from one Node.js app. **TV Club** lets invited groups watch *Neuromancer* on their own schedules and discuss each episode. **Media Discussions** gives episodes stable public links and helps fans find conversations across communities. Two clubs can share the same episode link while keeping separate membership and posts.
 
-See the [project aims and architecture](public/docs/project-aims.md) for the roles of the catalog, resolver, TV Club, and other Atmosphere apps.
+Start with the [TV Club overview](docs/tv-club-overview.md) and [architecture diagram](public/docs/project-aims.md#how-the-pieces-fit). The [changelog](CHANGELOG.md) records shipped changes. The [roadmap](ROADMAP.md) covers planned work and the [alpha launch tracker](https://github.com/danhon/atproto-media/issues/57).
 
 ## Run locally
 
-Install Node.js 22.13 or later, then run:
+Use a current Node.js 22 release (22.19+ for the locked dependencies) with npm. If you use nvm, run `nvm install` inside the checkout. No account, keys, Docker or `.env` file needed.
 
 ```sh
+git clone https://github.com/danhon/atproto-media.git
+cd atproto-media
 npm ci
-npm test
-npm start
+npm run dev
 ```
 
-Open [the local demo](http://127.0.0.1:3000/). See the [pilot guide](docs/PILOT.md) for local review and live verification. The [roadmap](ROADMAP.md) describes pilot scope and follow-on work. Follow progress in the [pilot tracking issue](https://github.com/danhon/atproto-media/issues/2).
+Use the exact hostnames below. The app chooses the site by hostname.
 
-The app serves the interoperability reference at `/docs`, the agent index at `/llms.txt`, and Lexicon JSON at `/docs/lexicons`. To run just the public reference locally with Docker, run `docker compose up --build` and open [the local documentation](http://127.0.0.1:3000/docs). See the [release guide](docs/RELEASING.md) and [changelog](CHANGELOG.md) for versioning.
+- [TV Club](http://localhost:3000/) — choose **Open the pilot club** to see the schedule and topics. For sign-in, invitations and posts, [run a club with fictional accounts](CONTRIBUTING.md#try-a-club-with-fictional-accounts).
+- [Media Discussions](http://127.0.0.1:3000/) — open [*73 Yards*](http://127.0.0.1:3000/episodes/73-yards) and enter the demo as `pilot-one.example`.
+- [Developer reference](http://127.0.0.1:3000/docs) — browse the [UI patterns](http://127.0.0.1:3000/docs/patterns), [Lexicon index](http://127.0.0.1:3000/docs/lexicons) or [agent index](http://127.0.0.1:3000/llms.txt).
+
+**Making a change?** [Contributing](CONTRIBUTING.md) covers the edit and test cycle, where to find the code, and how to submit a pull request. For deployment and live checks, see the [pilot guide](docs/PILOT.md) and [release guide](docs/RELEASING.md).
 
 The code, documentation, and Lexicon definitions are available under the [MIT license](LICENSE).

@@ -13,6 +13,9 @@ A group of **Episodes** within a **Show**.
 **Episode**
 An individually referenceable installment of a **Show**. A release or airing is an event associated with the episode.
 
+**Release event**
+An occasion when an **Episode** becomes available to watch. A broadcast and a streaming premiere can be separate events for the same **Episode**.
+
 **Catalog**
 A publisher’s collection of media records and the relationships between them.
 
@@ -38,6 +41,15 @@ A conversation about one or more media subjects. It may be hosted in this app or
 
 **TV Club**
 A group that watches a show together and discusses its episodes over time.
+
+**Space**
+An access-controlled place for sharing records. Each **TV Club** has its own **Space** for discussion, even when several clubs watch the same **Show**.
+
+**Host**
+The person who controls membership of a **TV Club** through its **Space**.
+
+**Invitation**
+A **Host**’s grant of access to a particular **Atmosphere account**. Forwarding the club link leaves the invitation with the original account.
 
 **Topic**
 A place within one **TV Club** for **Threads** that share a purpose and a **Spoiler policy**. General and Episode 2 are examples.

@@ -4,17 +4,16 @@ The pilot uses *Doctor Who: 73 Yards* to test whether a visitor can find convers
 
 ## Local review
 
-```sh
-npm ci
-npm test
-npm start
-```
+Use [local setup](../README.md#run-locally) for the two sites and [the contributor guide](../CONTRIBUTING.md) for editing, testing and a club with fictional accounts. Run the episode checks below on the media origin. Use the [live checklist](LIVE-ACCEPTANCE.md) for actual account hosting, personal data server (PDS) writes and portability.
 
-Open the local demo at `http://127.0.0.1:3000/`. The app uses `.data/demo.sqlite` unless `DB_PATH` is set. Demo sessions and watch actions are local. Use the live environment to verify account hosting, PDS writes, and portability.
+| Command | What it serves |
+| --- | --- |
+| `npm run dev` | Both sites in demo mode, with local SQLite storage and automatic server restarts. |
+| `npm run dev:club` | An isolated TV Club rehearsal with simulated accounts and Spaces. |
+| `npm start` | Builds the guides and runs the server with the shell's environment. Defaults to the media demo. Set `DB_PATH` to choose another database or `TV_CLUB_PUBLIC_URL=http://localhost:3000` to add the club homepage on the default port. |
+| `docker compose up --build` | With default settings, only [the documentation](http://127.0.0.1:3000/docs). Compose reads `.env` and defaults to `DOCS_ONLY=1`. Stop any other server on port 3000 first. |
 
-`npm start` builds the rendered guides from their Markdown sources. While editing the guides, run `npm run docs:build` to refresh the HTML without restarting the server. Open `/docs` to browse the guides.
-
-For local TV Club copy work, start the app with `TV_CLUB_PUBLIC_URL=http://localhost:3000 npm start`. Open `http://localhost:3000/` for the TV Club homepage and `http://127.0.0.1:3000/docs` for the media docs. These hostnames let one local process serve both sites. Edit `src/club-home.mjs` for homepage copy, `src/club.mjs` for club pages, and `public/docs/club.md` for the club guide. Local demo mode omits live Atmosphere sign-in and the designated host rehearsal.
+### Episode checks
 
 1. Open *73 Yards* while signed out. When the source verifies anonymous visibility, check that its attribution, spoiler guidance, and original link appear. A source that denies or cannot verify access must be absent from the page and `/api/episodes/73-yards`. FanFare may present a challenge. Reddit verification requires approved API access and is currently unavailable on the pilot.
 2. Open `/episodes/widows-bay-s01e01`. Use the season links to check that all ten released episodes have their own pages and each watch link opens the corresponding Apple TV episode page.
@@ -22,12 +21,13 @@ For local TV Club copy work, start the app with `TV_CLUB_PUBLIC_URL=http://local
 4. Exercise local discussion and private watch history with two demo identities, such as `pilot-one.example` and `pilot-two.example`. Confirm switching identities changes whose private log is displayed.
 5. Resolve `https://www.imdb.com/title/tt28704625/` and the BBC iPlayer link through `/api/resolve?url=…`. Both resolve to `73-yards`. The AT URI is available when a catalog DID is configured.
 6. Check `/catalog/franchise/battlestar-galactica`, `/catalog/franchise/power-rangers`, `/catalog/show/detective-conan`, and `/catalog/show/the-simpsons`. Compare what each episode page preserves against the source notes. [Fixture scope and sources](research/television-edge-case-fixtures.md)
-7. With the public catalog DID configured, open `/events`. Filter to `doctor-who-2023` to see the BBC broadcast and the separate Disney+ release of *73 Yards*, or to `neuromancer` for Apple’s announced releases labeled with inferred starts. Open **PDS record**, **Smoke Signal**, and **atmo.rsvp** and confirm the title and event key match. [Event AppView guide](../public/docs/events.md)
+7. For published events, use `npm start` with `AT_CATALOG_DID` set to the [pilot catalog publisher](RELEASING.md#first-catalog-publication). Open `/events`. Filter to `doctor-who-2023` to see the BBC broadcast and the separate Disney+ release of *73 Yards*, or to `neuromancer` for Apple’s announced releases labeled with inferred starts. Open **PDS record**, **Smoke Signal**, and **atmo.rsvp** and confirm the title and event key match. [Event AppView guide](../public/docs/events.md)
 
 ### Browser rehearsal
 
+After the initial `npm ci`, install Chromium once for the locked Playwright version. Run the second command whenever you want to repeat the rehearsal.
+
 ```sh
-npm ci
 PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install chromium
 npm run test:browser
 ```
@@ -40,7 +40,9 @@ The PWA scenario runs with a service worker and checks the manifest launch addre
 
 For a “must make zero calls” test, count calls to the provider and assert the count after the operation returns. Production code may catch an assertion thrown inside a provider stub. The [publication replay test](../test/club-publication.test.mjs) exercises both the returned result and the call count.
 
-Stage the files you want to review, then run `npm run review:staged`. It installs dependencies and runs `npm test` in a private checkout of the Git index. Codex reviews that checkout with the base commit, the tested tree, and the test counts. Rerun after changing the staged files. On ubuntuplex the command runs the test suite through the fleet gate.
+For the maintainer workflow, use Bash, Git, npm, Python 3 and an authenticated Codex CLI. Stage the files you want to review, then run `npm run review:staged`. It installs dependencies and runs `npm test` and both Python security suites in a private checkout of the Git index. Codex reviews that checkout with the base commit, the tested tree, and the test counts. Rerun after changing the staged files. On ubuntuplex the command runs the test suite through the fleet gate.
+
+### Deployment
 
 Deploy from the clean `main` checkout on ubuntuplex with `make deploy-verified`. The fleet deploy pulls `origin/main` with a fast-forward before building. From the Mac, run `ship` from `main` to start the deploy on ubuntuplex. To repeat the signed-out media and TV Club checks, run `make verify-live` from the deployed revision. [Live acceptance](LIVE-ACCEPTANCE.md)
 

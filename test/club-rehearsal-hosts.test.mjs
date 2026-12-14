@@ -215,6 +215,35 @@ async function session(t, origin) {
   return { get, page, post, approve, location, signIn, providerCallback };
 }
 
+test('a newly created rehearsal club keeps its invitees when switching to private consent', async t => {
+  const { origin, accounts } = await startTvClubFixture(t, { rehearseHosts: true });
+  const owner = await session(t, origin);
+  await owner.signIn(accounts.kai);
+  const setup = await owner.location(await owner.get('/clubs/start'));
+  const path = setup.slice(0, -'/setup'.length);
+  await owner.page(setup);
+  await owner.approve(path + '/login');
+  await owner.page(setup);
+  assert.equal(await owner.location(await owner.post(setup, { title: 'Friday Club' })), path);
+  await owner.page(path + '/manage');
+  assert.match(await owner.location(await owner.post(path + '/member',
+    { member: accounts.sam.handle, action: 'invite' })), /notice=invited$/);
+  const edit = await owner.page(path + '/appearance');
+  const visibilityRevision = /name="visibilityRevision" value="([^"]*)"/.exec(edit)[1];
+  assert.equal(await owner.location(await owner.post(path + '/visibility',
+    { visibility: 'private', visibilityRevision })), path + '/manage');
+  await owner.page(path + '/manage');
+  assert.equal(await owner.approve(path + '/manage'), path + '/manage');
+
+  const member = await session(t, origin);
+  const invite = path + '/episodes/1';
+  assert.equal((await member.get(invite)).status(), 404);
+  await member.signIn(accounts.sam, invite);
+  assert.match(await member.page(invite), /Allow club access/);
+  assert.equal(await member.approve(path + '/login', { topic: 'episode-1', inviteReturn: invite }), invite);
+  assert.match(await member.page(invite), /Start a thread/);
+});
+
 test('a private rehearsal club is indistinguishable from an unavailable club to guests', async t => {
   const { origin, store, second, secondClubAlias, accounts } = await startTvClubFixture(t);
   const owner = await session(t, origin);

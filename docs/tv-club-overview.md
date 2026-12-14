@@ -4,8 +4,8 @@
 
 - **Watch on your own time.** TV Club works like a book club for a small, invited group of people who know one another. The calendar follows the show's release dates, and members come back to talk after watching. Even episodes released on the same day get separate discussions. [Club guide](../public/docs/club.md)
 - **Catch up without jumping ahead.** An episode topic can spoil that episode and earlier ones. Keep novel spoilers out, and keep the pre-premiere topics spoiler-free. The club marks these boundaries and members follow them. Every authorized reader can open every topic in the Space. [Club guide](../public/docs/club.md)
-- **Start a thread or reply to a message.** Members can browse an episode by recent replies or oldest threads. Earlier posts remain reachable within the same episode topic. [Club guide](../public/docs/club.md)
-- **Share the schedule, talk with the group.** Anyone with the club link can browse the release calendar, topic titles, and viewing links. Invited members can sign in to read and post messages. The public episode catalog and its links to public Bluesky discussions are separate from the private club conversations. [Club guide](../public/docs/club.md) · [Episode directory guide](PILOT.md)
+- **Start a thread or reply in an episode topic.** Members can browse an episode by recent replies or oldest threads. The three pre-premiere topics still use standalone messages. [Pilot and planned threading](tv-club-threaded-discussions.md#pilot-compatibility)
+- **Share an episode or invite someone to a club.** Anyone can open the public episode link. A club link takes you to one group. The pilot club shares its schedule publicly. Rehearsal hosts can restrict their own page, calendar and cover to invited members. Discussions always require Space access. [Private club links](../public/docs/club.md#private-club-links) · [Shared episode links](adr/0004-public-launch-links.md)
 
 ## What AT Protocol Spaces adds
 
