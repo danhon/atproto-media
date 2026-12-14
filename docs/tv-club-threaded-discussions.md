@@ -4,7 +4,7 @@ This specification describes the full product for a club of 8–20 people who wa
 
 ## Conversation model
 
-Each club has a permanent, spoiler-free **General** topic for conversation such as show news and watch parties. Keep Introductions, Teaser impressions and Expectations spoiler-free. Give each episode its own topic, even when two episodes premiere together. In an episode topic, discuss that episode and earlier ones without revealing book spoilers.
+Each club has a permanent, spoiler-free **General** topic for conversation such as show news and watch parties. Keep Introductions and Expectations spoiler-free. Teaser impressions can discuss released promotional material. Give each episode its own topic, including episodes that premiere together. Hosts can add topics with their own spoiler policies.
 
 Every topic supports the same two ways to contribute. Members with posting rights can do either.
 
@@ -100,15 +100,15 @@ For example, Noor writes a long reply on the web comparing two shots. On iPhone,
 
 Select a passage and choose **Quote and reply**. Open a reply to that post with the selected passage, attribution and a link to the original. The writer can add further linked quotations without changing the reply’s parent. An ordinary blockquote or text pasted by hand carries no automatic attribution.
 
-For example, Jules selects a line from Noor’s post, quotes a second line from Sam and replies. The reply answers Noor. If Sam’s post is later hidden, deleted or inaccessible, withhold Sam’s passage wherever the reply appears. Keep Jules’s own words and any still-visible quotation from Noor. Respect the source’s spoiler warning before displaying an excerpt. If the source changes, never attribute replacement words to the original selection.
+For example, Jules selects a line from Noor’s post, quotes a second line from Sam and replies. The reply answers Noor. If Sam’s post is later hidden, deleted or inaccessible, withhold Sam’s passage wherever the reply appears. Keep Jules’s own words and any still-visible quotation from Noor. Apply the [cross-topic quotation rule](#cross-topic-quotations) before displaying an excerpt. If the source changes, never attribute replacement words to the original selection.
 
 ### Preview and publication
 
-**Preview** is optional. Show the member-facing result, including collapsed spoilers, formatted text, quotations and images. A preview must be understandable without knowing another member’s private viewing history. **Post** or **Post reply** publishes immediately when valid, with no routine confirmation. If an image lacks alt text, for example, identify the image and let the writer fix it in place.
+**Preview** is optional. Show the member-facing result inside the topic, including formatted text, quotations, links and images. **Post** or **Post reply** publishes immediately when valid, with no routine confirmation. If an image lacks alt text, for example, identify the image and let the writer fix it in place.
 
 ### Drafts and interrupted sends
 
-Autosave the draft privately for the author. Restore the correct club, topic, reply target, title, formatted body, images, quotations and spoiler choices after the writer closes the app or signs back in after expiry. Never show a previous account’s draft to the next person using the device. Check current access and the intended destination again before publishing. Restoring a draft never sends it.
+Autosave the draft privately for the author. Restore the correct club, topic, reply target, title, formatted body, images and quotations after the writer closes the app or signs back in after expiry. Never show a previous account’s draft to the next person using the device. Check current access, the destination and its spoiler policy again before publishing. Restoring a draft never sends it.
 
 | What happened | What the writer should see |
 | --- | --- |
@@ -127,38 +127,50 @@ Before settling the portable format, agree how to count characters, captions and
 
 ## Spoiler controls
 
-The host sets what a topic permits. The author declares what a post reveals. Each reader decides what to uncover. A reader’s private watch history informs warnings and has no effect on what the author can publish.
+The topic sets the spoiler boundary for every thread, post, reply and image in it. Once a reader enters, they can read the whole conversation. Authors have no spoiler fields or inline concealment controls. Older posts follow the same rule as new ones.
 
-### Writing within a topic
+### Setting and following the policy
 
-Show an editable spoiler declaration on every opening post and reply. Start with the topic’s rule, such as **Spoiler-free** in General or **Through Episode 2** in Episode 2. Let the writer narrow the selection to the episodes or works the post actually spoils, or choose **Spoiler-free**. A comparison of the music in two episodes might give away only the ending of the second.
+Hosts choose which episodes and other media a topic may discuss. Episode 2 permits spoilers through Episode 2 and excludes the novel. A host can create a separate **Book readers** topic that permits the novel and specify which TV episodes it covers. Show the rule at entry and beside every composer.
 
-Authors can cover the entire post or just selected passages and images. Include the protected parts and linked quotations when checking the declaration against the current topic policy at publication. Covering a spoiler never permits an exception to the policy.
+Once a topic contains posts, keep its spoiler scope with its history. To drop any previously permitted material, start a new topic. For example, a host who wants TV-only discussion after a book discussion creates a separate topic. The original keeps its book warning for readers, direct links and quotations. Changing the wording of a rule cannot make earlier posts safe to quote elsewhere.
 
-If a member declares an Episode 2 spoiler in a reply in Episode 1, stop publication and preserve the draft. Offer to start a new thread in Episode 2. Only move the draft if the writer chooses that option, then show the new destination and recheck the policy before posting. The new opening post has no reply parent. A book spoiler needs a topic that permits books. If none exists, keep the draft available to revise.
+Authors are responsible for following the rule, including when pasting text or adding images. To discuss the Episode 2 ending while reading Episode 1, start a thread in Episode 2. Members can raise a misplaced spoiler with the host.
 
-### Revealing content
+### Entering a topic
 
-Show spoiler-free material normally. Keep protected material covered until the reader chooses to reveal it. Offer one action per visit for spoilers through a chosen episode, such as **Show spoilers through Episode 2**. Apply that choice only to confirmed watched episodes within the selected range. A new visit starts with spoilers covered again.
+Check current club access first. Open spoiler-free topics directly. Skip the warning for an episode topic when the reader has marked every episode covered by its policy watched. A skipped episode, unknown viewing progress or an unresolved episode requires a warning. TV watch marks cannot clear a book warning.
 
-Keep separate warnings for skipped episodes, books, unknown viewing progress and unmarked posts. A mixed passage stays covered while any warning still applies. The reader can choose to reveal that specific passage or post without changing the visit’s broader choice. Neither action marks an episode watched or shares viewing progress with anyone else.
+Show the warning before exposing any thread titles, posts, replies, images, captions or alt text. A direct link to a reply follows the same steps. For example, a reader who has marked only Episode 1 watched sees this on premiere day.
 
-Evaluate each reply independently, including when opened from a direct link. A spoiler-free “Exactly!” can be visible while its parent stays covered. A linked quotation retains the source warning even when the surrounding words are safe. Protect image bytes, alternative text and captions together. Never fetch a covered image before the reader reveals it.
+```text
+Episode 2
+This discussion contains spoilers for Episodes 1 and 2.
+You haven’t marked Episode 2 watched.
 
-### Safe titles and previews
+[Enter discussion]    [Go back]
+```
 
-Keep titles and previews spoiler-free even after a reader reveals a post. Use a safe title or a neutral label and let the author supply an optional safe summary. Never extract the first line of a warned or unmarked post for Latest, search, notifications or link previews. Keep private club content out of public previews entirely.
+**Enter discussion** continues to the requested destination. Remember the choice privately for this reader, club and topic during the visit. Entering leaves watch history unchanged. Ask again on a new visit if the warning still applies, or if the host broadens the policy.
+
+### Latest and previews
+
+In **Latest**, collapse activity beyond the reader’s viewing progress into a single entry such as **Episode 2 · 14 new posts**. Opening it follows the topic entry rule. Keep thread titles, text, media and quotations out of the collapsed entry. Use safe topic labels for search results and notifications that would otherwise expose protected content. Public previews never include private discussion activity.
+
+### Cross-topic quotations
+
+Show an attributed excerpt only if the destination topic permits everything the source topic permits and the source is still accessible. If the source policy is broader or uncertain, show a labelled link such as **View original in Episode 3 · spoilers through Episode 3**. Omit the passage, original thread title and media. Follow the source topic’s entry rule when the reader opens the link. Apply this rule even when the writer has watched the whole season.
 
 ### Acceptance examples
 
 | Situation | Expected result |
 | --- | --- |
-| Episodes 1 and 2 premiere together. Noor has marked only Episode 1 watched. | One choice uncovers Episode 1 spoilers throughout the visit. An Episode 2 still, its caption and alt text stay covered, including on a direct link. |
-| Jules has watched Episodes 1 and 3 and chooses to show spoilers through Episode 3. | A passage about Episode 3 alone opens. A passage revealing both 2 and 3 still warns about Episode 2. |
-| Sam follows a link to a spoiler-free reply quoting a covered passage. | Sam can read the reply’s own words. The quote, its parent and any protected images retain their warnings. |
-| A member opens a post from an older client with no declaration. | Show a neutral label and **Spoiler status unknown** before revealing its original title or text. |
+| Noor has watched Episode 1 of a double premiere. | Episode 1 opens directly. Latest collapses Episode 2. Even a direct link to “Exactly!” in Episode 2 shows the topic warning before the reply. |
+| Jules has marked Episodes 1 and 3 watched but skipped Episode 2. | Episode 3 warns because its policy includes Episode 2. After entering, Jules can read every branch without further prompts for this visit. |
+| Sam quotes Episode 3 in Episode 1. | Readers see a labelled link. Quoting Episode 1 in Episode 3 can show the excerpt when source access and both policies allow it. |
+| A reader has marked every episode watched. | A topic that also permits novel spoilers still warns about the book. |
 
-The pilot currently displays topic reminders. The [draft record format](drafts/tv-club/README.md#reader-and-writer-agreement) describes whole-post declarations. A shared format for individual passages and images still needs cross-client verification. Until a reader can identify protected parts reliably, cover the entire warned body and offer a safe fallback. See the [watch log and warning cases](drafts/tv-club/flair-and-watch-log.md#spoiler-behavior).
+The pilot currently shows topic reminders. The entry check is a TV Club reading preference within a shared Space. Other authorized clients can display the same posts differently. See the [watch log cases](drafts/tv-club/flair-and-watch-log.md#spoiler-behavior) and [draft topic rules](drafts/tv-club/README.md#topic-spoiler-policy).
 
 ## Voting
 

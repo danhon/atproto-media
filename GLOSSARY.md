@@ -88,13 +88,7 @@ A reference from a media page to a **Discussion** or to a specific contribution 
 A person or community that selects which sources and **Directory entries** readers see in its view of a **Show**.
 
 **Spoiler policy**
-The parts of a work that a **Discussion** may reveal to participants.
-
-**Spoiler declaration**
-An author’s statement that a **Post** is spoiler-free or that it reveals something about particular **Episodes** or other works. A missing declaration leaves the spoiler status unknown.
-
-**Reveal**
-A reader’s choice to uncover protected content. It leaves their **Watch history** unchanged.
+The parts of a work that a **Discussion** may reveal. In a **TV Club**, the host sets one policy for a **Topic** and all its **Posts**.
 
 **Watch history**
 A person’s private record of the media they have watched.

@@ -10,7 +10,7 @@ A member can pick a badge such as **📼 Read the book first**, privately mark w
 | Selected flair | The member chooses or clears their badge | Eligible members of that club |
 | Watch log | The viewer marks or clears an episode | The viewer and their authorized clients |
 | Topic spoiler policy | The host sets what may be spoiled in a topic | Readers with access to the topic |
-| Message spoiler declaration | The post or reply author names what the message reveals | Readers with access to that message |
+| Topic entry | The reader chooses whether to enter a topic after a warning | That reader during this visit |
 
 ## Flair
 
@@ -30,19 +30,16 @@ A club may offer **Mark earlier episodes watched** as a deliberate bulk action. 
 
 ## Spoiler behavior
 
-Use the [agreed spoiler controls](../../tv-club-threaded-discussions.md#spoiler-controls) with the [draft topic rules and message declarations](README.md#topic-spoiler-policy). The viewer’s watch log supplies a private comparison for exact episode targets. The composer blocks declared violations of the host rule even when the writer has seen everything mentioned.
+Apply the [topic entry rule](../../tv-club-threaded-discussions.md#entering-a-topic) to the host’s [topic policy](README.md#topic-spoiler-policy). Check current club access before showing private content. The watch log helps decide whether to warn the reader on the way into a topic. All posts and replies inside share that topic’s boundary.
 
-| Message declaration | Reader experience |
+| Topic and watch history | Reader experience |
 | --- | --- |
-| Explicitly spoiler-free | Show normally. |
-| Episode targets, all confirmed watched | Offer **Show spoilers through Episode 2** for a reader choosing that boundary. Uncover eligible content for this visit only. |
-| Any confirmed unwatched episode target | Show **Spoilers for an episode you haven’t marked watched** and offer **Reveal anyway**. |
-| An unresolved episode, unknown watch status, or a non-TV target | Keep the affected content covered and explain the relevant warning, such as **Book spoilers** or **Viewing progress unavailable**. A TV mark cannot clear a book warning. |
-| Unmarked or unfamiliar declaration | Show the host’s guidance and **Spoiler status unknown** before revealing the message. Treat legacy subjects and text as potentially revealing when they lack a safe summary. |
+| Spoiler-free topic | Open directly. |
+| Only TV spoilers allowed, every covered episode marked watched | Open directly, including links to individual replies. |
+| Skipped episode, unresolved episode or unknown watch status | State the topic’s scope and offer **Enter discussion** or **Go back**. |
+| Topic permits book or other non-TV spoilers | Warn about that material even if every episode is marked watched. |
 
-The visit choice covers only confirmed watched episodes through the chosen point. A mixed warning stays in place if any target is still covered. Revealing a specific passage, image or post leaves the broader choice and watch marks unchanged. Check current Space access before retrieving private content or honoring a reveal.
-
-Evaluate replies independently of their parents and keep source warnings on quoted excerpts. Keep bylines, titles, search excerpts, notifications, share cards and other previews safe. Withhold a covered image, its alt text and caption together. Use generic warnings on shared surfaces and keep watch-based warnings in the viewer’s authenticated response. Older clients display fallback fields directly, so supply a neutral label when the author omits a safe summary.
+Remember entry for this visit to the same club and topic. Keep warnings based on watch history private to that reader. Entering never writes a watch mark. Keep previews safe outside the topic and use the [quotation rule](../../tv-club-threaded-discussions.md#cross-topic-quotations) when bringing material into another topic.
 
 ## Optional progress flair
 
@@ -50,11 +47,11 @@ Ship selectable badges first. A later option can let a member explicitly share a
 
 ## Worked example
 
-Jo joins two Neuromancer clubs and chooses **📼 Read the book first** in one. Jo has marked episodes 1 and 3, with episode 2 still unwatched. In an episode 3 thread, Jo chooses to show spoilers through episode 3. A post revealing episodes 2 and 3 still warns about episode 2. Jo can reveal the post without changing their log. The composer blocks a reply declaring a book spoiler in this episode-only topic and keeps the draft. Other members see Jo’s chosen badge in the first club. They learn about Jo’s viewing progress only if Jo chooses to share it.
+Jo joins two Neuromancer clubs and chooses **📼 Read the book first** in one. Jo has marked episodes 1 and 3, with episode 2 still unwatched. Episode 3 allows spoilers through episode 3, so Jo sees a warning before entering. After choosing **Enter discussion**, Jo can read all the replies. Episode 2 remains unmarked. The other club still makes its own entry check. Jo’s badge has no effect on book warnings.
 
 ## Checks before publishing a client contract
 
 - Use two authorized clients to mark, read, and clear the same episode. Repeat with a duplicate mark, a special listed in two sequences, a missing catalog URI, an unavailable PDS, and the wrong Space policy. Simulate a lost create response followed by a clear from the second client, then verify the first client needs a fresh mark action. Existing watch records still work without migration.
 - Verify that guests and people without access to club A receive no flair for A. Revoke a viewer’s membership in A and verify that new TV Club responses omit A’s flair while the viewer can still use their own watch log in club B. An authorized fellow member can see club flair and cannot read the viewer’s log. Test fresh and previously issued Space credentials separately, recording the timing and results. Try direct links, APIs, cached pages, notification text, and a shared URL. Compare shared previews for two viewers with different marks.
-- Compare spoiler outcomes in web and native clients for skipped episodes, mixed TV and book spoilers, unspecified declarations, nested replies, and a viewer whose watch log is unavailable. Verify that revealing a post writes no watch mark.
+- Check both clients with skipped episodes, a missing watch log, book topics and a direct link to a nested reply. Verify that entry never updates watch history, that another account gets its own warning and that Latest and cross-topic quotes do not expose later episodes.
 - Check that members can preview ordinary badges and see them on the profile and byline. Give the same member different badges in two clubs, then change or clear one and check the other. Verify that removing or retiring flair changes old threads without rewriting posts. Before selecting a wire representation, rehearse expansion of the club’s supported collections and grants with the current pilot and a second client.

@@ -2,6 +2,8 @@
 
 Design note, 8 December 2026. A member should be able to write a scene-by-scene reading with formatting and images, and another member should be able to answer it with the same expressive range. Both should be able to use the TV Club client of their choice. The candidate changes are illustrated in the [draft Lexicons and example records](../drafts/tv-club/README.md).
 
+**Scope update.** TV Club uses [topic-level spoiler controls](../tv-club-threaded-discussions.md#spoiler-controls). The message warnings and declarations explored below are deferred. The formatting, image and cross-client research still applies.
+
 ## What a second client needs to know
 
 The club already has a shared Space type. Each club has its own Space identity. Members write `clubpost` records in that Space. A thread starter and a reply use the same record type. A reply identifies both its root and its immediate parent by full Space record URI. The current `topic` is a string, `subject` is an optional thread title, and `text` is required. The separate `media.reply` describes a public reaction to one episode. The app supplies the spoiler guidance for each topic. [Space Lexicon](../../lexicons/clubspace.json) · [Club post Lexicon](../../lexicons/clubpost.json) · [Public reaction Lexicon](../../lexicons/reply.json) · [Club guide](../../public/docs/club.md)
