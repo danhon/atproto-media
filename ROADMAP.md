@@ -94,6 +94,29 @@ Use the pattern library to test how far a theme can go while keeping links, focu
 
 Use the three pre-premiere weeks to watch hosts create clubs and see how invited members join and return. Look for members finding the right conversation and coming back for the next one. Reuse the catalog, resolver, Space records, and public schedule already in the pilot. Keep curator switching and broader cross-app experiments on the post-pilot track. [Project aims](public/docs/project-aims.md) · [Pilot retrospective](docs/reviews/pilot-retro-2026-12-04.md)
 
+## Copy editing and localization
+
+**Proposal.** Give TV Club and Media Discussions one copy workspace under `copy/`. Put all English interface messages in `copy/en/messages.json` and authored help and public guide pages in `copy/en/pages/`. Give each message a stable name based on the feature and what the message does. Give each page a stable ID and keep its public URL. Copy edits should be confined to `copy/` and visible in a local preview as soon as the page is refreshed.
+
+Inventory server-rendered pages, browser scripts, and static or generated pages across both sites. Include headings, labels, help, errors, empty states, and live announcements. Include accessibility labels, page titles, link previews, app manifest and offline text, and any words embedded in product artwork. Treat club names, posts, catalog titles, and provider text as content supplied by their authors. Keep route names, protocol identifiers, and machine-readable status codes in code.
+
+Use the same message keys in server templates, browser code, and generated pages. Share a key where the meaning and editing intent are shared. Keep context-specific labels separate even when they start with the same wording. Give editors a searchable index of keys and current text, with a preview of the screen and state where each appears. Use whole messages with named placeholders and plural forms. Keep markup and link targets in the renderer, and give translators named slots for links they need to move. Format dates and numbers with the selected locale. [ICU message formatting](https://unicode-org.github.io/icu/userguide/format_parse/messages/)
+
+Trial FormatJS’s `intl-messageformat` for the first journey. Use a single message lookup in the server and static build. Send the browser already formatted text where the page knows the values. Give interactive code the formatter and the messages it needs when values change after the page loads. Keep preview and fallback behavior in the app’s lookup so other code depends on message names and values. [Library comparison and patterns](docs/research/localization.md)
+
+```json
+{
+  "club.invites.confirm": "{count, plural, =0 {Invite people} one {Invite # person} other {Invite # people}}",
+  "club.invites.removeAccount": "Remove {name}"
+}
+```
+
+1. **Prove the editing workflow on invitations.** Move the host’s invite picker and the member’s access messages into the catalog with the current English wording. Preview zero, one, and many selected accounts, sign-in expiry, and revoked access. Edit one label and one message with a placeholder, then verify both in the local preview without changing templates or scripts.
+2. **Extract the rest by journey.** Cover TV Club sign-in, club setup, discussions, and PWA recovery, then Media Discussions browsing, sharing, and watch history. Move public help and guide copy into the same workspace. Track each surface in the inventory until its source is in `copy/`.
+3. **Prove the localization path.** Add a test locale with expanded text and different plural cases. Verify accessible names, narrow layouts, browser announcements, and language metadata on both hosts. Fall back to English when a translation is missing. Check duplicate keys, missing English messages, and mismatched placeholders in CI. Keep extraction complete by checking for new UI literals in each migrated surface.
+
+The first deliverable is editable English copy and a tested localization path. Choose the first translated locale and how people select it after the extraction is usable.
+
 ## 1. Episode pilot
 
 Use *Doctor Who: 73 Yards* for the discussion pilot. Backfill all ten *Widow’s Bay* episodes during the same stage, with an official Apple TV watch link on every episode page. The public TV catalog and its four Lexicons were verified in `0.1.0-alpha.2`. [Milestone](https://github.com/danhon/atproto-media/milestone/2) · [Catalog release](https://github.com/danhon/atproto-media/releases/tag/v0.1.0-alpha.2) · [Apple TV catalog](https://tv.apple.com/us/show/widows-bay/umc.cmc.1zzly0vah46bnvnwf0qkrjhh2)
