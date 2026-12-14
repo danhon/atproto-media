@@ -1,8 +1,35 @@
-# Hosted episode discussions for a small TV Club
+# Posts, replies and threads in TV Club
 
-Working sketch for a club of 8–20 people who already know one another. Members watch on their own schedules. Give each episode one topic, including episodes that release together. Members start conversations inside that topic. Keep the pre-premiere discussions and their spoiler guidance. The examples use fictional members and episode details. [Club guide](../public/docs/club.md) · [Small-club governance research](research/small-tv-club-governance.md) · [Forum prior art](research/tv-club-forum-prior-art.md)
+This specification describes the full product for a club of 8–20 people who watch on their own schedules. The conversation model below is agreed. We will select the December alpha subset separately. The sketches that follow explore presentation, voting, reporting and implementation. The [club guide](../public/docs/club.md) describes the current pilot.
 
-## Episode, thread, and replies
+## Conversation model
+
+Each club has a permanent, spoiler-free **General** topic for conversation such as show news and watch parties. Keep Introductions, Teaser impressions and Expectations spoiler-free. Give each episode its own topic, even when two episodes premiere together. In an episode topic, discuss that episode and earlier ones without revealing book spoilers.
+
+Every topic supports the same two ways to contribute. Members with posting rights can do either.
+
+- **Post.** Write a standalone reaction or a longer piece. A title is optional. Publishing starts a thread immediately, even if nobody replies. The author never has to choose between posting a message and creating a thread.
+- **Reply.** Choose a particular post. A reply belongs to the same club, topic and thread as the post it answers. A reply can itself receive replies at any depth. Each reply identifies both its immediate parent and the opening post. Reading order and indentation can vary without changing either relationship.
+
+### Example for web and iPhone
+
+In Introductions, Noor posts “I’m new here” without a title. Jules welcomes Noor. Sam asks Noor a question. Noor then replies to Jules. All four posts belong to one thread. Noor’s last post answers Jules even though Sam posted more recently. A reader who opens the same conversation in another client should be able to follow that relationship.
+
+If Sam posts “Who’s coming on Friday?” in General, that starts a separate thread. The event can be discussed without opening an episode topic. A reply in General cannot target Noor’s introduction.
+
+### Pilot compatibility
+
+The web pilot supports threads only in episode topics. Its three pre-premiere topics have standalone messages and no direct replies. General is new. The two-host rehearsal currently calls for a reply in Introductions. Until that topic supports replies, use an episode topic with spoiler-free test text to exercise a direct reply and record the gap separately.
+
+Preserve existing posts and their addresses. The [draft compatibility rules](drafts/tv-club/README.md#what-to-settle-before-adoption) keep existing pre-premiere keys flat while older clients can write to them. Before enabling threaded replies there, decide how to transition those clients and topics. A flat presentation alone does not establish that a client can preserve reply relationships.
+
+[Glossary](../GLOSSARY.md#discussion) · [Decision on threading](adr/0005-every-club-topic-supports-threads.md) · [Small-club governance research](research/small-tv-club-governance.md) · [Forum prior art](research/tv-club-forum-prior-art.md)
+
+## Design sketches
+
+The examples below use fictional members and episode details. The voting and moderation controls are proposals.
+
+### Episode, thread, and replies
 
 The public schedule leads into the existing episode URLs. Invited members see the thread list after sign-in. Default to **Recent replies**, using the latest visible post in each thread, and offer **Oldest threads** for catching up in order. Inside a thread, replies read oldest first, with a link to the specific message each reply answers. Replies can address any message, with a flat reading order on small screens. A member can start with a short subject or just a message. The empty topic asks members to start a thread and carries the spoiler boundary. It has no staff-written starter question.
 
@@ -82,7 +109,9 @@ Name a reviewer, backup, staffed hours, and an appeal contact who took no part i
 
 ## Space records and hosted policy
 
-Keep the current invitation-only `memberspace`, authority DID, Space key, and topic keys. Existing `clubpost` records with `topic`, `text`, and `createdAt` become thread roots in place. A candidate additive `clubpost` shape allows an optional short subject on roots and a pair of root and parent references on replies. Both references are full Space record URIs. Use the URI for a stable post or thread link and, where a report needs a specific version, retain the CID separately. Validate that parents and roots resolve within the same Space, topic, and thread. Reject new cross-topic references and cycles. A reader encountering a missing root or parent can keep accessible replies under a placeholder with a link when the target becomes available. Preserve existing public topic links and gate thread and reply links through Space membership. [Post Lexicon](../lexicons/clubpost.json) · [Spaces Data](https://atproto.com/guides/spaces-data#addressing-space-records)
+Keep the current invitation-only `memberspace`, authority DID and Space key. In the pilot, existing standalone episode posts serve as opening posts in place. The `clubpost` record allows an optional short subject on an opening post. A reply carries two full Space record URIs. Its `root` identifies the opening post and its `parent` identifies the post it answers. When someone replies directly to the opening post, both references identify that post.
+
+Use the URI for a stable post or thread link and, where a report needs a specific version, retain the CID separately. Validate that parents and roots resolve within the same Space, topic, and thread. Reject new cross-topic references and cycles. A reader encountering a missing root or parent can keep accessible replies under a placeholder with a link when the target becomes available. Preserve existing public topic links and gate thread and reply links through Space membership. [Post Lexicon](../lexicons/clubpost.json) · [Spaces Data](https://atproto.com/guides/spaces-data#addressing-space-records)
 
 Authors write to their own Space repos. Compatible authorized clients can read posts and use the thread fields once they know the contract. Older clients may display those records flat. A Space controls its audience and does not encrypt records or impose per-topic spoiler barriers. Another authorized client can see any topic within it, and readers can keep their own copies. Keep ballots, report cases, and case evidence in the hosted database with distinct access controls. Writing them into the member Space would make them available to other authorized readers. Gate private reads and mutations on the current applicable membership or case role, including retries. After Space access ends, use the alternate contact for an appeal or report follow-up. [Spaces guide](https://atproto.com/guides/spaces) · [Club reader and membership code](../src/club-space.mjs)
 
@@ -90,7 +119,7 @@ The first hosted moderation action hides a specific post in this app. The author
 
 ## Prototype and growth checks
 
-The pilot reads up to 25 writer entries and 50 records per writer before filtering by topic, then displays up to 50 matching posts. Page both sources with bounded concurrency, and page the merged thread list and replies with time plus full post URI as the sort key. Fetch a missing parent directly when permitted and label partial history when a repo or page is unavailable. Test more than 25 writers, more than 50 records on one writer, late replies, and an unavailable repo. Consider a private Space sync index, with membership checked on reads, when direct reads can no longer keep up. [Club reader](../src/club-space.mjs) · [Space sync](https://atproto.com/guides/space-sync)
+The pilot scans up to six pages of 25 writer entries and four pages of 50 records per writer across all topics. The scan retains up to 2,000 matching posts. Flat pre-premiere topics show only the latest 50. Test replies across page boundaries, late arrivals, an unavailable writer and a missing parent. Check that readers see a partial history notice when the app cannot load the full conversation. Consider a private Space sync index, with membership checked on reads, when direct reads can no longer keep up. [Club reader](../src/club-space.mjs) · [Space sync](https://atproto.com/guides/space-sync)
 
 Start with one club of 8–20 invitees and check it across two releases, including a double release or similarly busy window. Ask late readers to find an early thread and reply in context. Simulate a split vote and have participants explain what a badge, its absence, and a downvote reveal. Compare the badge view with a view that shows only the member's own vote. If readers treat a missing badge as disapproval or can infer a particular friend's vote, keep the shared badge off and test whether voting still earns its place. A quiet queue could mean few problems or a report path people distrust. Have members find the alternate, then rehearse a report about the host, a hidden post with replies, and an appeal after removal.
 

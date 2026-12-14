@@ -39,6 +39,21 @@ A conversation about one or more media subjects. It may be hosted in this app or
 **TV Club**
 A group that watches a show together and discusses its episodes over time.
 
+**Topic**
+A place within one **TV Club** for **Threads** that share a purpose and a **Spoiler policy**. General and Episode 2 are examples.
+
+**Post**
+One contribution to a **Topic**, either an **Opening post** or a **Reply**.
+
+**Opening post**
+A standalone **Post** that starts a **Thread**, with or without a title.
+
+**Thread**
+An **Opening post** and all the **Replies** that follow from it within the same **Topic**. A thread can consist of the opening post alone.
+
+**Reply**
+A **Post** that answers one specific earlier **Post** in the same **Thread**. The post it answers is its parent, which can itself be a reply.
+
 **Directory entry**
 A reference from a media page to a **Discussion** or to a specific contribution within it.
 
