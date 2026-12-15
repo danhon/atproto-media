@@ -69,11 +69,6 @@ const completeClips = {
   'doctor-who-2005-farewell-sarah-jane': ['p089y8mq', 'Farewell Sarah Jane'],
 };
 
-const numberedDateOverrides = {
-  // The BBC's schedule and programme use the UK broadcast date of 3 January.
-  'doctor-who-1963-tvmaze-324291': '1983-01-03',
-};
-
 const aliases = {
   'thedeathofdoctorwho': 'thedeathofdrwho',
   'destructionoftime': 'thedestructionoftime',
@@ -154,9 +149,8 @@ function bbcTitle({ identifier, name }) {
 }
 
 export function matchNumberedEpisode(episode, seasonEntries, brandEntries) {
-  const date = numberedDateOverrides[episode.key] ?? episode.firstAired;
   const titles = numberedTitles(episode);
-  const matches = row => row.datePublished === date && titles.has(normalizeTitle(bbcTitle(row)));
+  const matches = row => row.datePublished === episode.firstAired && titles.has(normalizeTitle(bbcTitle(row)));
   const candidates = seasonEntries.filter(matches);
   const inNumberedSlot = candidates.filter(row => row.episodeNumber === episode.number);
   const match = inNumberedSlot.length ? inNumberedSlot : candidates;

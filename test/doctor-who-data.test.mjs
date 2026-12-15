@@ -27,6 +27,20 @@ test('classic serial parts keep distinct identities and share an official story 
   assert.deepEqual([...new Set(parts.map(({ storyUrl }) => storyUrl))], ['https://www.doctorwho.tv/stories/an-unearthly-child']);
 });
 
+test('curated first broadcasts survive in the catalog and the BBC claim keeps its target', async () => {
+  const { episodes } = await catalog();
+  const { overrides } = JSON.parse(await readFile(new URL('../data/doctor-who/supplement.json', import.meta.url)));
+  for (const [id, override] of Object.entries(overrides)) {
+    if (override.firstAired) {
+      assert.equal(episodes.find(row => row.sourceIds.tvmaze === Number(id))?.firstAired, override.firstAired, id);
+    }
+  }
+  const key = 'doctor-who-1963-tvmaze-324291';
+  assert.equal(episodes.find(row => row.key === key).firstAired, '1983-01-03');
+  const inventory = JSON.parse(await readFile(new URL('../data/doctor-who/bbc-pids.json', import.meta.url)));
+  assert.equal(inventory.episodes[key][0].pid, 'p00v9dcz');
+});
+
 test('seasonless event releases and the existing 73 Yards identity survive import', async () => {
   const { episodes } = await catalog();
   for (const [title, firstAired] of [

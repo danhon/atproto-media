@@ -19,6 +19,20 @@ BBC Studios’ official story index supplies classic serial groupings and suppor
 
 The `firstAired` field generally uses the UK original transmission or release date. The movie uses its 12 May 1996 Canadian premiere, ahead of the 27 May UK transmission, and *The Five Doctors* uses the UK date of 25 November 1983, two days after the US broadcast. For the 2024 season, the importer uses the next UK calendar day when the official story date or premiere table corroborates the date change from TVmaze's US listing. Titles and dates for difficult supplemental releases carry individual evidence in `supplement.json`. [TV movie release history](https://www.doctorwho.tv/news-and-features/20-amazing-facts-about-the-1996-doctor-who-tv-movie) · [The Five Doctors broadcast history](https://www.doctorwho.tv/news-and-features/everything-you-need-to-know-about-the-five-doctors)
 
+Keep individual date corrections in `supplement.json` so BBC matching and the published episode use the same date. The two explicit `firstAired` overrides are:
+
+- *Arc of Infinity, Part One* (TVmaze 324291) premiered on 3 January 1983. The imported listing gave 4 January. The [official premiere table](https://www.doctorwho.tv/stories/arc-of-infinity) confirms 3 January for the [BBC programme p00v9dcz](https://www.bbc.co.uk/programmes/p00v9dcz). Parts Two through Four retain 5, 11 and 12 January.
+- *The Naked Truth* (TVmaze 13984) uses the Children in Need transmission on 18 November 2011. See the [BBC clip](https://www.youtube.com/watch?v=xwy-_jbACFM) and [supplementary episode chronology](https://en.wikipedia.org/wiki/List_of_supplementary_Doctor_Who_episodes).
+
+### Correct an existing Arc of Infinity record
+
+The [backfill publisher](../../docs/RELEASING.md#doctor-who-catalog-backfill) only creates records. For [#29](https://github.com/danhon/atproto-media/issues/29), use a separate one-record correction on the catalog publisher's PDS.
+
+1. Verify the publisher DID, handle, PDS and DNS authority as for publication. At a stable active repository head, read `com.verylittlegravitas.media.episode/doctor-who-1963-tvmaze-324291` and its BBC mapping for `p00v9dcz`. Confirm the mapping matches the BBC manifest and save its CID.
+2. Compare the full episode with the Doctor Who manifest at that AT URI. If identical, stop. Proceed only if replacing `1983-01-04` with `1983-01-03` in `airDate` makes the values identical. Review this dry run and retain the head CID.
+3. Submit one `com.atproto.repo.applyWrites#update` at the same collection and key with the manifest value and the reviewed head CID as `swapCommit` on the transaction. If the repository changed, stop and repeat the comparison.
+4. At the returned commit, reread both public addresses. Verify the entire episode, unchanged mapping CID and target, and stable head. Repeat both the Doctor Who and BBC publication dry runs and check for zero missing records.
+
 ## Additional releases
 
 - The separate 1963 pilot has its own TVmaze ID and 1991 transmission date. The two parts of *Dimensions in Time* and four parts of *The Curse of Fatal Death* have separate catalog records. [BBC account of the pilot](https://www.bbc.co.uk/articles/cx8rvvrej7zo) · [BBC Studios charity special history](https://www.doctorwho.tv/news-and-features/happy-whoday-54-things-you-need-to-know-about-doctor-who) · [Fatal Death transmission and segmentation](https://en.wikipedia.org/wiki/The_Curse_of_Fatal_Death)
