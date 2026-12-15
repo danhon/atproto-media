@@ -149,7 +149,7 @@
       "get": {
         "operationId": "getMediaEpisode",
         "summary": "Read an episode, its catalog hierarchy, mappings, release events, and curated discussions",
-        "description": "Available on the full app. With no catalog identity, portable AT URI fields are null.",
+        "description": "Available on the full app. Neuromancer requires a verified catalog episode and both parents. Other episodes can have null AT URI fields without a catalog identity.",
         "parameters": [
           {
             "name": "slug",
@@ -187,7 +187,18 @@
               }
             }
           },
-          "404": { "$ref": "#/components/responses/NotFound" }
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": {
+            "description": "The Neuromancer episode or its catalog parents could not be verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object", "required": ["status"],
+                  "properties": { "status": { "const": "mapping-target-unavailable" } }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -304,7 +315,7 @@
           {
             "name": "scope",
             "in": "query",
-            "schema": { "type": "string", "enum": ["doctor-who", "star-trek", "blade-runner-2099", "television-fixtures", "bbc", "episode-events"] },
+            "schema": { "type": "string", "enum": ["doctor-who", "star-trek", "blade-runner-2099", "television-fixtures", "neuromancer", "bbc", "episode-events"] },
             "description": "Request a scoped additive television, BBC identifier, or calendar event manifest. Omit for the original pilot manifest."
           }
         ],

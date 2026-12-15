@@ -4,6 +4,7 @@ import { XrpcResponseError } from '@atproto/lex';
 import { clubPostCollection, createClubSpace, verifiedClubHandle, verifiedInviteAccount } from '../src/club-space.mjs';
 import { clubPostKey, clubThreadPage, clubThreads, clubThreadView } from '../src/club-threads.mjs';
 import { clubTopic } from '../src/club-topics.mjs';
+import { renderClub } from '../src/club.mjs';
 
 const authority = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
 const member = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
@@ -204,7 +205,7 @@ test('club discussion distinguishes an invitation from a failed authority check'
     if (!cursor) return Response.json({ members: [], cursor: 'next' });
     return Response.json({ members: [{ ...invitedMember, write: false }] });
   };
-  assert.deepEqual(await service.read(member), { state: 'ready' });
+  assert.deepEqual(await service.read(member), { state: 'ready', canPost: false });
   await assert.rejects(service.post(member, 'episode-1', 'A fixture message'), /invitation/i);
 
   writerError = new XrpcResponseError('listWriters', new Response(null, { status: 403 }), {
@@ -217,6 +218,69 @@ test('club discussion distinguishes an invitation from a failed authority check'
   assert.deepEqual(await service.read(authority), { state: 'reauthorize' });
   policyResponse = () => Response.json({ error: 'SpaceNotFound' }, { status: 404 });
   assert.deepEqual(await service.read(authority), { state: 'setup' });
+});
+
+function clubPage(access, topic, threadQuery = {}, viewer = member) {
+  return renderClub({ origin: 'https://club.example', appearance: { title: 'Friday Club' }, canSignIn: true,
+    viewer, host: viewer === authority, accountMode: true, access, topic: clubTopic(topic), threadQuery });
+}
+
+test('verified discussion rights control composers and are checked again on submit', async () => {
+  let members = [invitedMember];
+  let writerReads = 0;
+  let writes = 0;
+  const service = createClubSpace({ authority, oauth: clubOauth({ listMembers: () => Response.json({ members }) }),
+    openSpace: () => ({
+      uri: spaceUri,
+      async listWriters() {
+        writerReads++;
+        return { body: { repos: [{ repo: member, $type: 'com.atproto.space.defs#repoWrite' }] } };
+      },
+      async list() {
+        return { records: ['episode-1', 'kickoff'].map((topic, index) => ({
+          rkey: index ? newerKey : earlierKey, valid: true, collection: clubPostCollection,
+          value: { topic, text: 'A club message', createdAt: '2026-12-04T12:00:00Z' },
+        })) };
+      },
+      async create() { writes++; return { uri: `${spaceUri}/${member}/${clubPostCollection}/${createdKey}` }; },
+    }),
+  });
+  const root = `${spaceUri}/${member}/${clubPostCollection}/${earlierKey}`;
+  const thread = { thread: clubPostKey(root) };
+  const pages = [
+    ['episode-1', {}, /Start a thread/],
+    ['episode-1', thread, /Post reply/],
+    ['kickoff', {}, /Post to the Space/],
+  ];
+  for (const [topic, query, composer] of pages) {
+    const access = await service.read(member, topic, query);
+    assert.equal(access.canPost, true);
+    assert.match(clubPage(access, topic, query), composer);
+  }
+  await service.post(member, 'kickoff', 'Welcome');
+  members = [{ ...invitedMember, write: false }];
+  await assert.rejects(service.post(member, 'kickoff', 'A stale form'), /invitation/i);
+  await assert.rejects(service.post(member, 'episode-1', 'A stale reply', { root, parent: root }), /invitation/i);
+  assert.match(clubPage(await service.read(member)), /Read-only access/);
+  for (const [topic, query] of pages) {
+    const access = await service.read(member, topic, query);
+    assert.equal(access.canPost, false);
+    const html = clubPage(access, topic, query);
+    assert.match(html, /A club message/);
+    assert.match(html, /Read-only access/);
+    assert.doesNotMatch(html, /Start a thread|<summary>Reply|name="text"|read and post/);
+  }
+  members = [];
+  const before = writerReads;
+  for (const [topic, query] of pages) {
+    const access = await service.read(member, topic, query);
+    assert.deepEqual(access, { state: 'invitation' });
+    assert.doesNotMatch(clubPage(access, topic, query), /A club message|Read-only access|name="text"/);
+    await assert.rejects(service.post(member, topic, 'A revoked form'), /invitation/i);
+  }
+  assert.equal(writerReads, before);
+  assert.equal(writes, 1);
+  assert.equal((await service.read(authority, 'episode-1')).canPost, true);
 });
 
 test('undated episode history and replies follow topic identity and repository cursors', async t => {
@@ -268,6 +332,82 @@ test('undated episode history and replies follow topic identity and repository c
   await service.post(member, 'episode-1', 'Root with subject', { subject });
   assert.equal(writes[1].subject, subject);
   await service.post(member, 'episode-1', 'An emoji title', { subject: '🌊'.repeat(70) });
+});
+
+function xrpcFailure(status, error, method = 'com.atproto.space.listRecords') {
+  return new XrpcResponseError(method, new Response(null, { status }),
+    { encoding: 'application/json', body: { error, message: 'Fixture' } });
+}
+
+test('club access distinguishes an unsupported Space operation from failed checks and expired consent', async () => {
+  const method = 'com.atproto.space.getDelegationToken';
+  let failure;
+  const service = createClubSpace({ authority, oauth: clubOauth(),
+    openSpace: () => ({ async listWriters() { throw failure; } }),
+  });
+  for (failure of [xrpcFailure(501, 'MethodNotImplemented', method), xrpcFailure(404, 'XRPCNotSupported', method)]) {
+    const access = await service.read(member, 'episode-1');
+    assert.deepEqual(access, { state: 'unsupported' });
+    const html = clubPage(access, 'episode-1');
+    assert.match(html, /Spaces support/);
+    assert.match(html, /Ask your account provider/);
+    assert.doesNotMatch(html, /Try again|Renew club access|name="text"/);
+  }
+  for (failure of [
+    new TypeError('Network unavailable'), new DOMException('Timed out', 'TimeoutError'),
+    new XrpcResponseError(method, new Response(null, { status: 404 })),
+    new XrpcResponseError(method, new Response(null, { status: 501 })),
+    xrpcFailure(503, 'MethodNotImplemented', method), xrpcFailure(404, 'NotFound', method),
+    xrpcFailure(501, 'MethodNotImplemented', 'com.atproto.server.getSession'),
+  ]) {
+    const access = await service.read(member);
+    assert.deepEqual(access, { state: 'unavailable' });
+    assert.match(clubPage(access), /Try again in a moment/);
+  }
+  failure = xrpcFailure(403, 'AppNotAuthorized', method);
+  const expired = await service.read(member);
+  assert.deepEqual(expired, { state: 'reauthorize' });
+  assert.match(clubPage(expired), /Renew club access/);
+  const hostService = createClubSpace({ authority, oauth: clubOauth({
+    getSpace: () => Response.json({ error: 'MethodNotImplemented' }, { status: 501 }),
+  }) });
+  const unsupported = await hostService.read(authority);
+  assert.deepEqual(unsupported, { state: 'unsupported' });
+  assert.match(clubPage(unsupported, undefined, {}, authority), /Spaces support/);
+});
+
+test('partial history keeps verified posts when a writer page is rate limited, unavailable or timed out', async () => {
+  let members = [invitedMember];
+  let failure;
+  let failFirst;
+  let attempts = 0;
+  const service = createClubSpace({ authority, oauth: clubOauth({ listMembers: () => Response.json({ members }) }),
+    openSpace: () => ({
+      uri: spaceUri,
+      async listWriters() { return { body: { repos: [{ repo: member, $type: 'com.atproto.space.defs#repoWrite' }] } }; },
+      async list(_collection, { cursor }) {
+        attempts++;
+        if (failFirst || cursor) throw failure;
+        return { records: [{ rkey: earlierKey, valid: true, collection: clubPostCollection,
+          value: { topic: 'episode-1', text: 'A verified post', createdAt: '2026-12-04T12:00:00Z' } }], cursor: 'next' };
+      },
+    }),
+  });
+  for (failure of [xrpcFailure(429, 'RateLimitExceeded'), xrpcFailure(503, 'UpstreamUnavailable'),
+    new DOMException('Timed out', 'TimeoutError')]) {
+    for (failFirst of [true, false]) {
+      const access = await service.read(member, 'episode-1');
+      assert.equal(access.partial, true);
+      assert.deepEqual(access.posts.map(post => post.text), failFirst ? [] : ['A verified post']);
+      const html = clubPage(access, 'episode-1');
+      assert.match(html, /Some club history may be missing/);
+      assert.equal(html.includes('A verified post'), !failFirst);
+      assert.doesNotMatch(html, /No threads yet/);
+    }
+  }
+  members = [];
+  assert.deepEqual(await service.read(member, 'episode-1'), { state: 'invitation' });
+  assert.equal(attempts, 9);
 });
 
 test('continuation timeouts keep completed pages, remove stale writers, and resolve a missing thread root', async () => {

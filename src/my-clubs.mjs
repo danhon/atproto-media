@@ -131,7 +131,7 @@ export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace,
       hostClubs: namedClubs.slice(0, hostClubs.length),
       memberClubs: namedClubs.slice(hostClubs.length),
       lastClub: namedClubs.find(club => club.path === lastPath),
-      unavailable: checked.some(entry => entry.state === 'unavailable' && retained.has(entry.path))
+      unavailable: checked.some(entry => ['unavailable', 'unsupported'].includes(entry.state) && retained.has(entry.path))
         || current.some((result, index) => result.status === 'rejected' && retained.has(ready[index].path)),
       canStart: publication.canStart(viewer),
     };

@@ -5,6 +5,7 @@ import { clubPath } from './episode-events.mjs';
 import { clubTopicAt } from './club-topics.mjs';
 import { clubPwaHead } from './club-pwa.mjs';
 import { myClubsPath } from './club-address.mjs';
+import { waitlistPath } from './host-waitlist.mjs';
 
 export function clubAccountReturn(input) {
   if (!input?.startsWith('/') || input.startsWith('//') || /[\\\u0000-\u0020\u007f]/.test(input)) return '/';
@@ -24,15 +25,22 @@ export function clubAccountLink(next = '/') {
   return next === '/' ? '/account' : '/account?' + new URLSearchParams({ next });
 }
 
-export function renderClubAccessPage({ next, installable, consent }) {
-  const title = consent?.setup ? 'Set up the club Space' : consent?.host ? 'Allow Space management' : consent ? 'Allow club access' : 'Page unavailable';
+export const unsupportedSpaces = [
+  'This provider doesn’t support a required Spaces feature',
+  'Ask your account provider or the club host about Spaces support.',
+];
+
+export function renderClubAccessPage({ next, installable, consent, unsupported = false }) {
+  const title = unsupported ? unsupportedSpaces[0] : consent?.setup ? 'Set up the club Space'
+    : consent?.host ? 'Allow Space management' : consent ? 'Allow club access' : 'Page unavailable';
   const action = consent?.setup ? 'create' : consent?.host ? 'manage' : 'login';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>${title} | TV Club</title><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
 ${installable ? clubPwaHead() : ''}<script src="/club-account.js" defer></script></head><body>
 <header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">TV Club</a></div></header>
-<main class="shell catalog-body"><section class="results"><h1>${title}</h1>${consent
+<main class="shell catalog-body"><section class="results"><h1>${title}</h1>${unsupported
+    ? `<p>${unsupportedSpaces[1]}</p><a href="${escape(clubAccountLink(next))}" data-club-sign-in>Account</a>` : consent
     ? `<p>${consent.setup ? 'Verify the invitation-only Space before opening the club.' : `Allow TV Club to ${consent.host ? 'manage your Space' : 'open the discussion in your Space'}.`}</p>
 <form class="club-form" method="post" action="${escape(consent.path)}/${action}"${!consent.manageReturn && !consent.setup ? ' data-club-return' : ''}>
 <input type="hidden" name="_csrf" value="${escape(consent.csrf)}"><input type="hidden" name="topic" value="${escape(consent.topic)}">
@@ -48,6 +56,10 @@ export function clubInviteReturn(input) {
   const { pathname } = new URL(next, 'https://tvclub.example');
   const root = hostedClubRoot(pathname) ?? clubPath;
   if (pathname === root || clubTopicAt(pathname, root)) return next;
+}
+
+export function clubSignupReturn(input) {
+  return input === clubStart ? clubStart : clubInviteReturn(input);
 }
 
 export function renderClubSignup({ csrf, next, fromClub = false }) {
@@ -67,7 +79,7 @@ ${installable ? clubPwaHead() : ''}
 </main></body></html>`;
 }
 
-export function renderClubAccount({ viewer, next, returnLink = next, csrf, error, installable, canSignUp }) {
+export function renderClubAccount({ viewer, next, returnLink = next, csrf, error, installable, canSignUp, hostEnrollment, waitlist }) {
   const title = viewer ? 'Your TV Club account' : 'Sign in to TV Club';
   const inputs = `<input type="hidden" name="_csrf" value="${escape(csrf)}"><input type="hidden" name="next" value="${escape(next)}">`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -81,13 +93,15 @@ ${viewer ? '' : '<link rel="stylesheet" href="/actor-picker.css"><script src="/a
 <main class="shell catalog-body" id="main" tabindex="-1"><section class="results">
 <h1>${title}</h1>
 ${error ? `<p class="ui-notice ui-notice--error" role="alert">${escape(error)}</p>` : ''}
+${hostEnrollment ? `<p>Already approved? Send your handle or DID privately to the TV Club operator who contacted you. Once they confirm enrollment, <a href="${clubStart}">return to setup</a>.</p>
+${waitlist ? `<p><a href="${waitlistPath}">Join the host waitlist</a> if you haven’t requested a place.</p>` : ''}` : ''}
 ${viewer ? `<p>Signed in as <strong>${escape(viewer.handle ? '@' + viewer.handle : viewer.did)}</strong>.</p>
 <div class="ui-actions"><a href="${escape(returnLink)}">${returnLink === '/' ? 'Back to TV Club' : returnLink === myClubsPath ? 'Return to My clubs' : 'Return to your club'}</a>
 <form method="post" action="/account/logout">${inputs}<button class="ui-button ui-button--quiet" type="submit">Sign out of TV Club</button></form></div>`
-  : `<p>Use your Atmosphere account across TV Club. You can authorize individual clubs when you visit them.</p>
+  : `<p>${next === clubStart ? 'Hosting is limited to approved rehearsal accounts. Sign in to continue to club setup.' : 'Use your Atmosphere account across TV Club. You can authorize individual clubs when you visit them.'}</p>
 <form class="club-form" method="post" action="/account/login">${inputs}
 ${renderActorPicker({ id: 'tvclub-account', name: 'handle', label: 'Atmosphere account', allowDid: true })}
 <button class="ui-button" type="submit">Sign in</button></form>
-${canSignUp && clubInviteReturn(next) ? renderClubSignup({ csrf, next }) : ''}`}
+${canSignUp && clubSignupReturn(next) ? renderClubSignup({ csrf, next }) : ''}`}
 </section></main></body></html>`;
 }

@@ -29,7 +29,7 @@ flowchart TB
             Episode[Public episode page]
         end
         PoC[Media Discussions PoC] -->|Episode URI| Catalog
-        Club[TV Club] -.->|Planned topic binding| Catalog
+        Club[TV Club] -->|Verified episode binding| Catalog
         Club --> Access[Space client]
         Club -->|Sessions and settings| DB[(SQLite)]
     end
@@ -45,10 +45,10 @@ Roles depend on the club and the request. Kai’s account is the authority for K
 
 ## Verify the episode references
 
-The public pages currently use the original release slots. Before opening, verify the [catalog requirements](../ROADMAP.md#what-must-be-ready) against published records, independently of the local manifest.
+Use the [scoped dry run](RELEASING.md#neuromancer-launch-catalog) and [original slot bindings](../data/episode-share-paths.json) to prepare the launch. Before opening, verify the [catalog requirements](../ROADMAP.md#what-must-be-ready) against published records, independently of the local manifest.
 
 1. Read back the series, Season 1 and ten distinct episodes from the publisher’s PDS. Check the parent URIs. Follow both January 22 events signed out. Each must resolve to its own episode.
-2. For each original slot, compare the public page’s episode AT URI with the topic binding in two independent clubs. The episode is shared. The Space, roster and replies are separate.
+2. For each original slot, compare the public page’s episode AT URI and `/api/resolve` result with the topic’s **Shared episode page** link (`data-episode-uri`) and `events.json` entry (`episodeUri`) in two independent clubs. The episode is shared. The Space, roster and replies are separate. An unverified page, missing link, null binding or resolver failure blocks opening.
 3. Rehearse a title and display-number correction with fixtures. Compare the episode URI, event AT URI, calendar UID and destinations of old links before and after. A missing or conflicting binding blocks opening.
 
 ## Rehearse with two clubs

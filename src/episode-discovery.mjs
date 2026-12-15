@@ -1,4 +1,5 @@
 import { firstPartyMapping, mappingTargets, matchMappingClaims, normalizeEpisodeLink } from './mappings.mjs';
+import { isNeuromancerEpisode, publishedNeuromancerEpisode, verifiedNeuromancerEpisodes } from './neuromancer-catalog.mjs';
 
 const targetUnavailable = { status: 'mapping-target-unavailable' };
 
@@ -19,11 +20,16 @@ export function createEpisodeDiscovery({ origin, catalogDid, bySubject, resolveF
   }
 
   async function readPublication() {
-    if (!episodeCatalog) return () => true;
+    if (!episodeCatalog) return episode => isNeuromancerEpisode(episode) ? null : episode;
     const snapshot = await episodeCatalog.current();
     const records = snapshot && snapshot.did === catalogDid ? snapshot.records : [];
+    const verified = verifiedNeuromancerEpisodes(catalogDid, snapshot);
     const episodeUris = new Set(records.filter(record => record.kind === 'episode').map(record => record.uri));
-    return episode => episodeUris.has(episode.uri);
+    return episode => {
+      if (!episodeUris.has(episode.uri)) return null;
+      if (!isNeuromancerEpisode(episode)) return episode;
+      return publishedNeuromancerEpisode(episode, verified);
+    };
   }
 
   function reference(input) {
@@ -44,8 +50,10 @@ export function createEpisodeDiscovery({ origin, catalogDid, bySubject, resolveF
     return episode ? { status: 'matched', mapping, episode } : targetUnavailable;
   }
 
-  function confirm(result, isPublished) {
-    return result.status === 'matched' && !isPublished(result.episode) ? targetUnavailable : result;
+  function confirm(result, publishedEpisode) {
+    if (result.status !== 'matched') return result;
+    const episode = publishedEpisode(result.episode);
+    return episode ? { ...result, episode } : targetUnavailable;
   }
 
   return {
@@ -55,17 +63,18 @@ export function createEpisodeDiscovery({ origin, catalogDid, bySubject, resolveF
       return result.status === 'matched' ? confirm(result, await readPublication()) : result;
     },
     async forEpisode(base) {
-      const [mappings, isPublished] = await Promise.all([readMappings(), readPublication()]);
-      const episodeAvailable = isPublished(base.episode);
+      const [mappings, publishedEpisode] = await Promise.all([readMappings(), readPublication()]);
+      const current = publishedEpisode(base.episode);
+      const episodeAvailable = Boolean(current);
       const subject = base.episode.uri ?? base.episode.id;
       const claims = episodeAvailable
         ? [...mappings.claims.filter(claim => (claim.episodeUri ?? claim.episodeId) === subject), firstPartyMapping(base.episode, origin)]
         : [];
       return {
-        ...base, episodeAvailable, mappings: claims,
+        ...base, episode: current ?? base.episode, episodeAvailable, mappings: claims,
         resolveLink(input) {
           const candidate = reference(input);
-          const result = confirm(candidate.external ? matchExternal(candidate.external, mappings) : candidate, isPublished);
+          const result = confirm(candidate.external ? matchExternal(candidate.external, mappings) : candidate, publishedEpisode);
           if (result.status !== 'matched' || (result.episode.uri ?? result.episode.id) !== subject) return null;
           return { episode: result.episode, mapping: result.mapping };
         },

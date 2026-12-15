@@ -241,7 +241,7 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
         },
         async read(viewer, topic) {
           return viewer === did || viewer === invitation
-            ? { state: 'ready', posts: topic ? messages : undefined } : { state: 'invitation' };
+            ? { state: 'ready', canPost: true, posts: topic ? messages : undefined } : { state: 'invitation' };
         },
         async post(viewer, topic, text) {
           assert.ok(viewer === did || viewer === invitation);
@@ -515,7 +515,7 @@ test('one TV Club account can manage one club and join another with isolated gra
       return { authority: otherHost, oauth: guestOAuth, uri: otherSpaceUri,
         async read(viewer, topic) {
           checks.push([viewer, topic, member]);
-          return member ? { state: 'ready', posts: topic ? [message] : undefined } : { state: 'invitation' };
+          return member ? { state: 'ready', canPost: true, posts: topic ? [message] : undefined } : { state: 'invitation' };
         },
       };
     },
@@ -1098,7 +1098,7 @@ test('TV Club public and preview hosts preserve the old OAuth client and publish
     origin: 'https://media.example',
     clubOrigin, clubPreviewOrigin,
     fetchImpl: async () => new Response(null, { status: 404 }),
-    clubSpace: { authority, read: async (_, topic) => ({ state: 'ready', posts: topic ? [message] : undefined }), oauth: {
+    clubSpace: { authority, read: async (_, topic) => ({ state: 'ready', canPost: true, posts: topic ? [message] : undefined }), oauth: {
       clientMetadata: oldClient,
       matchesBrowserState: async (state, id) => state === 'old-state' && id === attempt,
       client: { callback: async () => ({ state: attempt, session: { did: authority } }) },
@@ -1432,7 +1432,7 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
       if (accessUnavailable) throw new Error('Fixture policy check unavailable');
       if (did === authority && !created) return { state: 'setup' };
       if (did === member && !invited && !(publicReads && topic === 'episode-1')) return { state: 'invitation' };
-      return { state: 'ready', partial: topic === 'teaser',
+      return { state: 'ready', canPost: did === authority || invited, partial: topic === 'teaser',
         posts: topic ? data.filter(post => post.topic === topic) : undefined };
     },
     async post(did, topic, text, fields) {
@@ -1646,6 +1646,7 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   const signedInOutsider = await fan.page(thread);
   assert.match(signedInOutsider.html, /Opening scene/);
   assert.match(signedInOutsider.html, /Public Member Name/);
+  assert.doesNotMatch(signedInOutsider.html, /<textarea[^>]+name="text"|action="[^"]+\/post"/);
   assert.doesNotMatch(signedInOutsider.html, /Club Member Name|Club-only bio|Edit club profile|data:image\/jpeg/);
   assert.equal((await fan.page(peoplePath)).response.status, 404);
   await otherBrowser.post(path + '/member', { member: 'member.example', action: 'invite' });

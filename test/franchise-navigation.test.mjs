@@ -6,6 +6,17 @@ import { createPilotMedia, listEpisodes } from '../src/media.mjs';
 const origin = 'https://media.example';
 const navigation = createFranchiseNavigation(listEpisodes({ publicOrigin: origin }));
 
+test('recent releases use the latest aired episode even when a later episode is announced', () => {
+  const fixture = (show, key, airDate) => ({ series: { key: show, title: show },
+    episode: { id: key, key, airDate, path: '/episodes/' + key, title: key } });
+  const home = createFranchiseNavigation([
+    fixture('ongoing', 'first', '2020-01-01'), fixture('ongoing', 'second', '2020-01-02'),
+    fixture('ongoing', 'later', '2999-01-01'), fixture('upcoming', 'premiere', '2999-01-02'),
+  ]).get('/').html;
+  assert.match(home, /ongoing <time datetime="2020-01-02"/);
+  assert.doesNotMatch(home, /2999|upcoming/);
+});
+
 test('franchise and series pages link to show-qualified share pages', () => {
   assert.match(navigation.get('/catalog/franchises').html, /href="\/franchises\/whoniverse"/);
   assert.match(navigation.get('/franchises').html, /href="\/shows\/widows-bay"/);

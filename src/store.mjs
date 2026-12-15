@@ -2,10 +2,15 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+export function isStoreBusy(error) {
+  return error?.code === 'ERR_SQLITE_ERROR' && (error.errcode & 255) === 5; // SQLITE_BUSY
+}
+
 export function openStore(path) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(path);
   db.exec(`
+    PRAGMA busy_timeout = 250;
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS kv (
       namespace TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL,
@@ -38,6 +43,8 @@ export function openStore(path) {
   const prune = db.prepare('DELETE FROM kv WHERE expires <= ?');
   const list = db.prepare(`SELECT value FROM kv WHERE namespace = ?
     AND (expires IS NULL OR expires > ?) AND (? IS NULL OR json_extract(value, '$.status') = ?) ORDER BY rowid DESC LIMIT ?`);
+  const oldest = db.prepare(`SELECT value FROM kv WHERE namespace = ?
+    AND (expires IS NULL OR expires > ?) AND json_extract(value, '$.status') = ? ORDER BY rowid LIMIT 1`);
   const owned = db.prepare(`SELECT value FROM kv WHERE namespace = ?
     AND (expires IS NULL OR expires > ?) AND json_extract(value, '$.status') = ?
     AND json_extract(value, '$.authority') = ? ORDER BY rowid DESC LIMIT ?`);
@@ -76,6 +83,10 @@ export function openStore(path) {
     delete(namespace, key) { remove.run(namespace, key); },
     clearNamespace(namespace) { clearNamespace.run(namespace); },
     list(namespace, limit = 50, status = null) { return list.all(namespace, Date.now(), status, status, limit).map(row => JSON.parse(row.value)); },
+    oldest(namespace, status) {
+      const row = oldest.get(namespace, Date.now(), status);
+      return row && JSON.parse(row.value);
+    },
     listOwned(namespace, authority, status, limit) {
       return owned.all(namespace, Date.now(), status, authority, limit).map(row => JSON.parse(row.value));
     },

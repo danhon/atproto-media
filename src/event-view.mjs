@@ -1,7 +1,8 @@
 import { isStringFormat } from '@atproto/lex';
 import { eventCollection, neuromancerPublicationOrigin, neuromancerReleaseForEventKey, neuromancerShowPath } from './episode-events.mjs';
 import { mediaCollections, parsePublicRecordUri } from './record-contract.mjs';
-import { episodeSharePath } from './franchise-navigation.mjs';
+import { episodeSharePath } from './episode-share-paths.mjs';
+import { isNeuromancerEpisode, verifiedNeuromancerEpisodes } from './neuromancer-catalog.mjs';
 
 const subjectUri = input => parsePublicRecordUri(input, mediaCollections.episode);
 const dateTime = value => isStringFormat(value, 'datetime') && Number.isFinite(Date.parse(value));
@@ -22,6 +23,7 @@ function httpsUrl(value) {
 
 export function projectEpisodeEvents(records, { catalog, catalogDid, bySubject, navigation, hints, origin, eventCatalogOrigin }) {
   const catalogRecords = new Map(catalog && catalog.did === catalogDid ? catalog.records.map(record => [record.uri, record]) : []);
+  const verified = verifiedNeuromancerEpisodes(catalogDid, catalog);
   const publisherOrigin = neuromancerPublicationOrigin(catalogDid, origin, eventCatalogOrigin);
   return records.flatMap(({ uri, pds, value }) => {
     const address = parsePublicRecordUri(uri, eventCollection);
@@ -50,6 +52,7 @@ export function projectEpisodeEvents(records, { catalog, catalogDid, bySubject, 
       const published = catalogRecords.get(episodeRefs[0]);
       if (!media || published?.kind !== 'episode' || published.value.seriesUri !== media.series.uri
         || catalogRecords.get(media.series.uri)?.kind !== 'series') return [];
+      if (isNeuromancerEpisode(media.episode) && !verified.has(media.episode.key)) return [];
       const path = navigation.catalogPaths.get(media.series.uri);
       const link = navigation.episodeLinks(media.episode.id).find(item => item.url === path);
       if (!link) return [];
@@ -59,7 +62,7 @@ export function projectEpisodeEvents(records, { catalog, catalogDid, bySubject, 
       episode = { path: episodePath, name: published.value.title };
     } else if (!episodeRefs.length && release) {
       show = neuromancer;
-      episode = { path: release.sharePath, name: `Episode ${release.number}` };
+      episode = { path: release.sharePath, name: verified.get(release.episodeKey)?.value.title ?? `Episode ${release.number}` };
     } else {
       return [];
     }

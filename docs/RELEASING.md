@@ -62,6 +62,18 @@ Use `npm run catalog:publish -- --bbc` to verify the additive manifest. Deploy t
 
 Use the existing catalog publisher settings. `npm run catalog:publish -- --television-fixtures` verifies the additive episode, season, and series manifest. Apply with `--television-fixtures --apply`, then confirm the dry run reports zero missing records. Verify that the public catalog can open the franchise and show pages and that the episode aliases and resolver agree. [Fixture scope and sources](research/television-edge-case-fixtures.md)
 
+## Neuromancer launch catalog
+
+Use the public publisher settings from [First catalog publication](#first-catalog-publication). Run the credential-free preflight twice.
+
+```sh
+npm run catalog:publish -- --neuromancer
+```
+
+Expect the same manifest hash and 12 candidate records on both runs. The publisher checks those exact public addresses at a stable repository head. It stops on a different value. Compare the candidate records in `/api/catalog?scope=neuromancer` with the [share-path registry](../data/episode-share-paths.json) and the [original releases](../data/episode-events.json). The keys are `neuromancer` in the series collection, `neuromancer-season-1` in the season collection and ten distinct keys in the episode collection. Titles and numbers are provisional. The reserved URLs identify the original slots.
+
+Publication requires separate approval. The scoped create-only publisher uses the reviewed repository head as a write precondition. After publication, read back all twelve public records independently, check the parent URIs and repeat the dry run. Expect zero missing. A changed value requires a separate guarded correction plan. Keep the same keys and share paths. Complete the [two-club checks](launch.md#verify-the-episode-references) before opening. This catalog scope leaves every event record untouched.
+
 ## Episode release events
 
 Use the existing catalog publisher settings. `npm run catalog:publish -- --episode-events` verifies the additive `community.lexicon.calendar.event` manifest and any existing episode record referenced by the events. Apply with `--episode-events --apply` and confirm a repeat dry run reports zero missing. Compare the repository records with `/api/catalog?scope=episode-events`. A custom catalog with event links on a separate host must use the same `EVENT_CATALOG_ORIGIN` in the CLI and AppView. Check the club’s public event links and iCalendar dates independently of external indexing. Neuromancer’s original event records keep their published episode links. The media host redirects those exact links to the shared release slots. Keep the manifest’s published values when deploying the redirects. Verify all ten destinations, event AT URIs and iCalendar UIDs before publishing any future link corrections. For each corrected record, append the owning publisher’s DID to `publishSharedLinkFor` in its [release data](../data/episode-events.json) after confirming the PDS write. [Episode event guide](../public/docs/events.md)

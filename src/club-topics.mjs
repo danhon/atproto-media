@@ -1,4 +1,5 @@
 import { clubPath, neuromancerReleases } from './episode-events.mjs';
+import { episodeSharePath } from './episode-share-paths.mjs';
 
 export const prePremiereTopics = [
   { kind: 'pre-premiere', key: 'kickoff', label: 'Introductions', path: `${clubPath}/kickoff` },
@@ -6,8 +7,8 @@ export const prePremiereTopics = [
   { kind: 'pre-premiere', key: 'expectations', label: 'Expectations', path: `${clubPath}/expectations` },
 ];
 
-export const clubEpisodeTopics = neuromancerReleases.map(({ date, number, slot, path }) => ({
-  kind: 'episode', key: `episode-${slot}`, label: `Episode ${number}`, date, number, path,
+export const clubEpisodeTopics = neuromancerReleases.map(({ date, number, slot, path, episodeKey }) => ({
+  kind: 'episode', key: `episode-${slot}`, label: `Episode ${number}`, date, number, path, episodeKey,
 }));
 const topics = [...prePremiereTopics, ...clubEpisodeTopics];
 
@@ -22,3 +23,10 @@ export function clubTopicAt(path, root = clubPath) {
   return atClub(topics.find(topic => topic.path === clubPath + path.slice(root.length)), root);
 }
 export const isEpisodeTopic = topic => topic?.kind === 'episode';
+
+export function bindEpisodeTopic(topic, verifiedEpisodes, mediaOrigin) {
+  const episode = verifiedEpisodes.get(topic.episodeKey);
+  if (!episode) return { ...topic, episodeUri: null };
+  const episodePage = new URL(episodeSharePath({ key: topic.episodeKey }), mediaOrigin).href;
+  return { ...topic, episodeUri: episode.uri, episodePage, label: episode.value.title, number: episode.value.episodeNumber ?? topic.number };
+}

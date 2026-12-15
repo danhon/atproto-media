@@ -18,7 +18,7 @@ Visitors can read the directory and follow links. A curator reviews public discu
 
 [TV Club](https://tvclub.verylittlegravitas.com/) is an app for invited groups. A host chooses who can participate. Each club has its own Space, topics and discussions. Members can read and reply from the web or the installed web app. They can use their Atmosphere account without ever signing in to Media Discussions.
 
-Club creation is currently in rehearsal. The planned host waitlist asks for an email address. Hosts can create an account during onboarding. An invitation from an existing host goes straight to that club’s joining process. [Club guide](https://media.experiments.verylittlegravitas.com/docs/club) · [Launch milestones](https://github.com/danhon/atproto-media/blob/main/ROADMAP.md#neuromancer-alpha-launch)
+Club creation is currently in rehearsal. When open, the host waitlist accepts an email address without an account. Hosts can try account creation during an approved rehearsal. An invitation from an existing host goes straight to that club’s joining process. [Club guide](https://media.experiments.verylittlegravitas.com/docs/club) · [Launch milestones](https://github.com/danhon/atproto-media/blob/main/ROADMAP.md#neuromancer-alpha-launch)
 
 ## How the pieces fit
 

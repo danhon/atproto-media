@@ -30,7 +30,7 @@ function registerRehearsal(store, legacy, designated) {
   });
 }
 
-export function createClubPublication({ store, hosting, rehearsal, hostDids = [], draftTtl, log }) {
+export function createClubPublication({ store, hosting, rehearsal, hostDids = [], draftTtl, log, requireAccount = false }) {
   const hosts = new Map();
   if (hosting) {
     for (const did of new Set([...(rehearsal ? [rehearsal.authority] : []), ...hostDids])) {
@@ -39,10 +39,11 @@ export function createClubPublication({ store, hosting, rehearsal, hostDids = []
     }
   }
   const byPath = new Map([...hosts.values()].map(club => [club.path, club]));
-  const singleTester = hosts.size === 1 && hosts.has(rehearsal?.authority);
+  const singleTester = !requireAccount && hosts.size === 1 && hosts.has(rehearsal?.authority);
+  const enrollmentOpen = hosts.size > 0 || (hosting && requireAccount);
 
   function start(viewer) {
-    if (!hosts.size) return { kind: 'disabled' };
+    if (!enrollmentOpen) return { kind: 'disabled' };
     if (!viewer && !singleTester) return { kind: 'sign-in' };
     const club = hosts.get(singleTester ? rehearsal.authority : viewer);
     return club ? { kind: 'setup', path: club.path + '/setup' } : { kind: 'not-enrolled' };
@@ -125,7 +126,7 @@ export function createClubPublication({ store, hosting, rehearsal, hostDids = []
   }
 
   return {
-    hasRehearsals: hosts.size > 0, start, lookup, draft, hostGrantRenewed, publish,
+    hasRehearsals: hosts.size > 0, enrollmentOpen, start, lookup, draft, hostGrantRenewed, publish,
     canStart: viewer => hosts.has(viewer) && lookup(hosts.get(viewer).path)?.kind !== 'ready',
     hostedBy: (viewer, limit) => hosting ? store.listOwned(hostedClubs, viewer, 'ready', limit) : [],
   };

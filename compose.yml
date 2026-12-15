@@ -23,6 +23,7 @@ services:
       TV_CLUB_PUBLIC_URL: ${TV_CLUB_PUBLIC_URL:-}
       TV_CLUB_PREVIEW_URL: ${TV_CLUB_PREVIEW_URL:-}
       TV_CLUB_PROVIDER_SIGNUP: ${TV_CLUB_PROVIDER_SIGNUP:-0}
+      TV_CLUB_HOST_WAITLIST: ${TV_CLUB_HOST_WAITLIST:-0}
     volumes:
       - media-data:/data
     healthcheck:

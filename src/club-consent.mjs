@@ -1,5 +1,5 @@
 import { ClubAccountMismatch, clubSignupIssuer, isClubAccountMismatch } from './atproto.mjs';
-import { clubAccountLink, clubAccountReturn, clubInviteReturn } from './club-account.mjs';
+import { clubAccountLink, clubAccountReturn, clubInviteReturn, clubSignupReturn } from './club-account.mjs';
 import { clubTopic, clubTopicAt, isEpisodeTopic } from './club-topics.mjs';
 import { clubThreadKey, clubThreadLink } from './club-threads.mjs';
 import { isActorDid } from './media.mjs';
@@ -54,7 +54,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
   function site(cookieId) {
     const scope = clubAccountBrowser;
     const browser = read(scope, cookieId);
-    const signupInvite = browser?.signupIssuer ? clubInviteReturn(browser.next) : browser?.recoveryInvite;
+    const signupInvite = browser?.signupIssuer ? clubSignupReturn(browser.next) : browser?.recoveryInvite;
     const current = () => read(scope, cookieId);
     const isCurrent = () => current()?.id === browser?.id;
     const replaced = Boolean(cookieId && !browser);
@@ -103,7 +103,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
         return startSite(next, { expectedDid: did, recoveryInvite }, state => accountOAuth.client.authorize(did, { state, scope: 'atproto' }));
       },
       async startSignup(returnTo) {
-        const next = clubInviteReturn(returnTo);
+        const next = clubSignupReturn(returnTo);
         if (!next || browser?.viewer || !signupAllowed(next)) return { status: 'failed', retry: clubAccountLink(next) };
         return startSite(next, { signupIssuer: clubSignupIssuer }, state => accountOAuth.startAccountSignup(state));
       },

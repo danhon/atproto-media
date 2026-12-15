@@ -1,4 +1,4 @@
-import { isStringFormat, l, XrpcResponseError } from '@atproto/lex';
+import { isStringFormat, isXrpcErrorPayload, l, XrpcResponseError } from '@atproto/lex';
 import { MemberspacePolicyManager, memberspace, SpaceClient, SpaceManager } from '@atproto/lex-space';
 import postLexicon from '../lexicons/clubpost.json' with { type: 'json' };
 import spaceLexicon from '../lexicons/clubspace.json' with { type: 'json' };
@@ -72,6 +72,11 @@ function repoReadUnavailable(error, signal) {
 
 function accessState(error, host, authorityCheck = false) {
   if (!(error instanceof XrpcResponseError)) return 'unavailable';
+  // Lex also synthesizes these codes from bare HTTP responses. Require the provider's own XRPC error.
+  const method = error.method?.nsid ?? error.method;
+  if (/^com\.atproto\.(?:space|memberspace)\./.test(method) && isXrpcErrorPayload(error.payload)
+    && ((error.status === 501 && error.error === 'MethodNotImplemented')
+      || (error.status === 404 && error.error === 'XRPCNotSupported'))) return 'unsupported';
   if (error.error === 'SpaceNotFound') return host ? 'setup' : 'invitation';
   if (!authorityCheck && error.error === 'AccountNotAuthorized') return host ? 'unavailable' : 'invitation';
   if ((error.error === 'AppNotAuthorized' && (!authorityCheck || host)) || (host && error.error === 'NotAuthorized')) {
@@ -80,7 +85,7 @@ function accessState(error, host, authorityCheck = false) {
   return 'unavailable';
 }
 
-async function readPages(fetchPage, maxPages, signal) {
+async function readPages(fetchPage, maxPages, signal, { keepRateLimitedPages = false } = {}) {
   const items = [];
   const seen = new Set();
   let cursor;
@@ -88,7 +93,9 @@ async function readPages(fetchPage, maxPages, signal) {
     let page;
     try { page = await fetchPage(cursor); }
     catch (error) {
-      if (cursor && (readTimedOut(error, signal) || (error instanceof XrpcResponseError && error.status >= 500))) return { items, partial: true };
+      const interrupted = readTimedOut(error, signal) || (error instanceof XrpcResponseError
+        && (error.status >= 500 || (keepRateLimitedPages && error.status === 429)));
+      if (cursor && interrupted) return { items, partial: true };
       throw error;
     }
     items.push(...page.items);
@@ -217,11 +224,12 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
     try {
       const host = await manager(authority);
       const policy = await verifyPolicy(host.manager, host.signal);
-      if (viewer === authority) return { state: 'ready', host };
+      if (viewer === authority) return { state: 'ready', canPost: true, host };
       const roster = new MemberspacePolicyManager(host.agent, ref, policy);
       const { items, partial } = await readRoster(roster, host.signal);
       const member = items.find(member => member.did === viewer);
-      if (member) return { state: member.read && (!write || member.write) ? 'ready' : 'invitation' };
+      if (member) return member.read && (!write || member.write)
+        ? { state: 'ready', canPost: member.write } : { state: 'invitation' };
       return { state: partial ? 'unavailable' : 'invitation' };
     } catch (error) {
       return { state: accessState(error, viewer === authority, true) };
@@ -321,7 +329,8 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
     async read(viewer, topic, { thread, sort, rootHint } = {}) {
       const check = await checkClubAccess(viewer);
       if (check.state !== 'ready') return check;
-      if (check.host && !topic) return { state: 'ready' };
+      const rights = { state: 'ready', canPost: check.canPost };
+      if (check.host && !topic) return rights;
       let access;
       try {
         const { space } = check.host ?? await open(viewer);
@@ -330,12 +339,12 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
         const writers = await readPages(async cursor => {
           const { body } = await space.listWriters({ limit: topic ? 25 : 1, cursor, signal });
           return { items: body.repos, cursor: body.cursor };
-        }, topic ? 6 : 1, signal);
+        }, topic ? 6 : 1, signal, { keepRateLimitedPages: true });
         access = { space, writers };
       } catch (error) {
         return { state: accessState(error, viewer === authority) };
       }
-      if (!topic) return { state: 'ready' };
+      if (!topic) return rights;
       const { space, writers } = access;
       const signal = AbortSignal.timeout(8000);
       const currentWriters = new Map(writers.items.filter(entry => isActorDid(entry.repo)).map(entry => [entry.repo, entry.$type]));
@@ -351,7 +360,7 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
             const page = await readPages(async cursor => {
               const result = await space.list(clubPostCollection, { repo: author, limit: 50, cursor, signal });
               return { items: result.records, cursor: result.cursor };
-            }, 4, signal);
+            }, 4, signal, { keepRateLimitedPages: true });
             return { ...page, author };
           } catch (error) {
             if (!repoReadUnavailable(error, signal)) throw error;
@@ -376,8 +385,8 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
       }
       if (thread) partial = await resolveThreadReferences(space, signal, currentWriters, posts, topic, thread, rootHint) || partial;
       const history = [...posts.values()].sort(compareClubPosts);
-      if (!isEpisodeTopic(clubTopic(topic))) return { state: 'ready', posts: history.slice(-50), partial: partial || history.length > 50 };
-      return { state: 'ready', posts: history, partial };
+      if (!isEpisodeTopic(clubTopic(topic))) return { ...rights, posts: history.slice(-50), partial: partial || history.length > 50 };
+      return { ...rights, posts: history, partial };
     },
     async post(viewer, topic, text, { root, parent, subject } = {}, onWrite) {
       const discussion = clubTopic(topic);

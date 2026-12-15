@@ -121,7 +121,7 @@ export async function publishCatalog({ did, handle, publicOrigin, eventCatalogOr
   const manifest = [...schemas, ...records];
   const manifestHash = createHash('sha256').update(JSON.stringify(manifest)).digest('hex');
   const repo = { did, pds, fetcher };
-  let findMissing = scope ? missingBackfillRecords : missingRecords;
+  let findMissing = scope && scope !== 'neuromancer' ? missingBackfillRecords : missingRecords;
   if (scope === 'bbc') {
     findMissing = async (expected, publisher) => {
       const [missing] = await Promise.all([

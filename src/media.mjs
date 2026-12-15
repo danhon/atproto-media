@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { bbcEpisodeKeys, bbcProgrammeLinks } from './bbc-programmes.mjs';
 import { validateCatalogGraph } from './catalog-contract.mjs';
 import { buildEpisodeEventRecords } from './episode-events.mjs';
+import { neuromancerCatalog } from './neuromancer-catalog.mjs';
 import { mappingTargets, matchMappingClaims, normalizeEpisodeLink, normalizeMappingClaim } from './mappings.mjs';
 import { isActorDid, mediaCollections } from './record-contract.mjs';
 
@@ -107,12 +108,13 @@ const backfillFiles = {
     '../data/television-fixtures/the-simpsons.json',
   ],
 };
-export const catalogBackfillScopes = Object.freeze([...Object.keys(backfillFiles), 'bbc', 'episode-events']);
 const backfills = new Map(Object.entries(backfillFiles).map(([scope, files]) => {
   const catalogs = files.map(file => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8')));
   return [scope, Object.fromEntries(['series', 'seasons', 'episodes'].map(kind =>
     [kind, catalogs.flatMap(catalog => catalog[kind])]))];
 }));
+backfills.set('neuromancer', neuromancerCatalog);
+export const catalogBackfillScopes = Object.freeze([...backfills.keys(), 'bbc', 'episode-events']);
 const existingEpisodeKeys = new Set(pilotEpisodes.map(({ key }) => key));
 const referenceLabels = new Map([
   ['www.tvmaze.com', 'TVmaze'],

@@ -353,7 +353,7 @@ function recordRelationships(record, catalog, records) {
   return `<section class="related"><h2>${heading}</h2>${recordList(related, catalog)}</section>`;
 }
 
-export function renderCatalogRecord({ snapshot, record, episodeUrl, programmeLinks = [], paths }) {
+export function renderCatalogRecord({ snapshot, record, episodeUrl, episodeLabel = 'Episode discussion', programmeLinks = [], paths }) {
   const catalog = organize(snapshot.records, paths);
   const title = recordTitle(record);
   const kind = kinds[record.kind];
@@ -368,7 +368,7 @@ export function renderCatalogRecord({ snapshot, record, episodeUrl, programmeLin
       <h1${record.kind === 'schema' ? ' class="nsid"' : ''}>${escapeHtml(title)}</h1>
       ${relatedParents.length ? `<p class="parent-links">${relatedParents.map(parent => recordLink(parent, paths)).join(' <span aria-hidden="true">/</span> ')}</p>` : ''}
       ${summary ? `<p>${escapeHtml(summary)}</p>` : ''}
-      ${episodeUrl ? `<p><a class="action" href="${escapeHtml(episodeUrl)}">Episode discussion</a></p>` : ''}
+      ${episodeUrl ? `<p><a class="action" href="${escapeHtml(episodeUrl)}">${escapeHtml(episodeLabel)}</a></p>` : ''}
     </div></div>
     <div class="shell detail-grid">
       <div class="detail-content">

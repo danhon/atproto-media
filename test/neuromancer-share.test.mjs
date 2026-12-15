@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createFranchiseNavigation } from '../src/franchise-navigation.mjs';
 import { clubEpisodeEvents, eventCollection, neuromancerEventPublisher, neuromancerReleaseAtPilotPath } from '../src/episode-events.mjs';
 import { pilotClubPath } from '../src/club-address.mjs';
+import { mediaCollections } from '../src/record-contract.mjs';
 import { createEpisodeServer, start as startServer } from '../src/server.mjs';
 import { openStore } from '../src/store.mjs';
 
@@ -107,6 +108,146 @@ test('signed-out readers can browse ten distinct Neuromancer release slots on th
   assert.match(privateLink.headers.get('location'), /\/episodes\/1\?thread=/);
 });
 
+test('a slow publisher leaves the club, topics and releases available without verified bindings', { timeout: 5000 }, async t => {
+  const { read } = await start(t, { catalogDid, episodeCatalog: { current: () => new Promise(() => {}) } });
+  const [home, topic, feed, release] = await Promise.all([
+    pilotClubPath, pilotClubPath + '/episodes/1', pilotClubPath + '/events.json', show + '/episodes/episode-1',
+  ].map(path => read(path)));
+  assert.match(await home.text(), /Watch schedule/);
+  assert.equal(topic.status, 200);
+  assert.doesNotMatch(await topic.text(), /data-episode-uri/);
+  assert.ok((await feed.json()).events.every(event => event.episodeUri === null));
+  assert.match(await release.text(), /Catalog episode unverified/);
+});
+
+test('the 12-record manifest binds each original slot only after public readback confirms both parents', async t => {
+  const published = { did: catalogDid, records: [] };
+  const claims = [];
+  const episodeCatalog = { current: async () => published };
+  const { read } = await start(t, { catalogDid, episodeCatalog, mappingPublisherDids: [catalogDid],
+    mappingDirectory: { current: async () => ({ available: true, claims }) } });
+  const json = async path => (await read(path)).json();
+  const { records } = await json('/api/catalog?scope=neuromancer');
+  assert.equal(records.length, 12);
+  const seriesUri = `at://${catalogDid}/${mediaCollections.series}/neuromancer`;
+  const seasonUri = `at://${catalogDid}/${mediaCollections.season}/neuromancer-season-1`;
+  const expected = slot => `at://${catalogDid}/${mediaCollections.episode}/neuromancer-slot-${slot}`;
+  const path = slot => `${show}/episodes/episode-${slot}`;
+  const resolve = slot => '/api/resolve?' + new URLSearchParams({ url: origin + path(slot) });
+  const feed = () => json(pilotClubPath + '/events.json');
+  const calendar = async () => (await read(pilotClubPath + '/releases.ics')).text();
+  const before = await feed();
+  const beforeCalendar = await calendar();
+  assert.ok(before.events.every(event => event.episodeUri === null));
+  assert.doesNotMatch(await (await read(show)).text(), /neuromancer\/seasons\/1/);
+  assert.match(await (await read(path(1))).text(), /Catalog episode unverified/);
+  assert.equal((await read(resolve(1))).status, 503);
+  assert.equal((await read('/api/episodes/neuromancer-slot-1')).status, 503);
+  for (const { collection, rkey, record } of records) {
+    assert.equal(record.$type, collection);
+    published.records.push({ kind: collection.split('.').at(-1), rkey, uri: `at://${catalogDid}/${collection}/${rkey}`, value: record });
+  }
+  const byUri = new Map(published.records.map(record => [record.uri, record.value]));
+  assert.equal(byUri.size, 12);
+  assert.equal(byUri.get(seriesUri).title, 'Neuromancer');
+  assert.equal(byUri.get(seasonUri).seriesUri, seriesUri);
+  assert.equal(byUri.get(seasonUri).number, 1);
+  const verified = await feed();
+  assert.match(await (await read(show)).text(), /neuromancer\/seasons\/1/);
+  assert.equal(new Set(verified.events.map(event => event.episodeUri)).size, 10);
+  for (const [index, event] of verified.events.entries()) {
+    const slot = index + 1;
+    const uri = expected(slot);
+    assert.deepEqual(event, { ...before.events[index], episodeUri: uri });
+    assert.equal(byUri.get(uri).seriesUri, seriesUri);
+    assert.equal(byUri.get(uri).seasonUri, seasonUri);
+    const page = await read(path(slot));
+    assert.equal(page.headers.get('set-cookie'), null);
+    const html = await page.text();
+    assert.ok(html.includes(`<code>${uri}</code>`));
+    assert.ok(html.includes(`rel="canonical" href="${event.episodePage}"`));
+    assert.doesNotMatch(html, /<form|Media Discussions/);
+    const { episode } = await json(resolve(slot));
+    assert.equal(episode.uri, uri);
+    assert.equal(episode.canonicalUrl, event.episodePage);
+    const detail = await json('/api' + episode.path);
+    assert.deepEqual(detail.events, [event]);
+    assert.deepEqual(await json(`${pilotClubPath}/episodes/${slot}/event.json`), event);
+  }
+
+  const first = byUri.get(expected(1));
+  delete first.episodeNumber;
+  assert.doesNotMatch(await (await read(pilotClubPath)).text(), /Episodes undefined/);
+  const url = 'https://www.imdb.com/title/tt99999999/';
+  claims.push({ url, source: 'imdb', externalId: 'tt99999999', publisherDid: catalogDid, episodeUri: expected(1) });
+  const external = await json('/api/resolve?' + new URLSearchParams({ url }));
+  assert.equal(external.episode.uri, expected(1));
+  const detail = await json('/api/episodes/neuromancer-slot-1');
+  assert.deepEqual(detail.mappings.find(mapping => mapping.url === url), external.mapping);
+  assert.deepEqual(detail.discussions, []);
+
+  const release = neuromancerReleaseAtPilotPath('/clubs/neuromancer/episodes/1');
+  const scheduled = release.date;
+  try {
+    delete release.date;
+    const undated = await start(t, { catalogDid, episodeCatalog });
+    const page = await (await undated.read(pilotClubPath + '/episodes/1')).text();
+    assert.ok(page.includes(`href="${origin}${path(1)}" data-episode-uri="${expected(1)}"`));
+    assert.equal((await undated.read(pilotClubPath + '/episodes/1/event.json')).status, 404);
+  } finally {
+    release.date = scheduled;
+  }
+  Object.assign(first, { title: 'An example <correction>', episodeNumber: 2, airDate: '2027-01-23' });
+  const corrected = await json(resolve(1));
+  assert.equal(corrected.episode.uri, expected(1));
+  assert.equal(corrected.episode.episodeNumber, 2);
+  assert.equal(corrected.episode.airDate, '2027-01-23');
+  assert.equal((await json('/api/episodes/neuromancer-slot-1')).episode.airDate, '2027-01-23');
+  const landing = await (await read(pilotClubPath)).text();
+  assert.ok(landing.includes(`href="${pilotClubPath}/episodes/1">An example &lt;correction&gt;</a>`));
+  assert.doesNotMatch(landing, /<correction>/);
+  const seasonPage = async () => (await read(show + '/seasons/1')).text();
+  assert.ok((await seasonPage()).includes(`href="${path(1)}">An example &lt;correction&gt; <time datetime="2027-01-23"`));
+  assert.equal(corrected.episode.canonicalUrl, origin + path(1));
+  assert.match(await (await read(path(1))).text(), /An example &lt;correction&gt;/);
+  assert.equal((await read('/clubs/neuromancer/episodes/1')).headers.get('location'), origin + path(1));
+  const topic = await (await read(pilotClubPath + '/episodes/1')).text();
+  assert.ok(topic.includes(`data-episode-uri="${expected(1)}"`));
+  assert.match(topic, /An example &lt;correction&gt;/);
+  assert.deepEqual(await feed(), verified);
+  assert.equal(await calendar(), beforeCalendar);
+
+  let reads = 0;
+  const browser = await start(t, { catalogDid, catalogBrowser: { did: catalogDid, current: async () => {
+    reads++;
+    if (reads === 1) await new Promise(resolve => setTimeout(resolve, 1100));
+    return published;
+  } } });
+  const seasonHtml = await (await browser.read(show + '/seasons/1')).text();
+  assert.equal(reads, 1);
+  assert.ok(seasonHtml.includes(`href="${path(1)}">An example &lt;correction&gt;`));
+  assert.equal(seasonHtml.match(/href="\/shows\/neuromancer\/episodes\//g)?.length, 10);
+  const recordPage = async () => (await browser.read('/catalog/episode/neuromancer-slot-1')).text();
+  assert.ok((await recordPage()).includes(`href="${path(1)}">Shared episode page</a>`));
+  first.seasonUri = seasonUri + '-other';
+  assert.ok(!(await seasonPage()).includes(`href="${path(1)}"`));
+  assert.doesNotMatch(await recordPage(), /Shared episode page|Episode discussion/);
+  assert.equal((await read(resolve(1))).status, 503);
+  assert.equal((await read(resolve(2))).status, 200);
+  assert.equal((await feed()).events[0].episodeUri, null);
+  assert.match(await (await read(path(1))).text(), /Catalog episode unverified/);
+  assert.doesNotMatch(await (await read(pilotClubPath + '/episodes/1')).text(), /data-episode-uri=/);
+  first.seasonUri = seasonUri;
+  byUri.get(seasonUri).seriesUri = seriesUri + '-other';
+  assert.deepEqual(await feed(), before);
+  byUri.get(seasonUri).seriesUri = seriesUri;
+  published.did = 'did:plc:' + 'b'.repeat(24);
+  assert.deepEqual(await feed(), before);
+  published.did = catalogDid;
+  published.records = published.records.filter(record => record.uri !== seriesUri);
+  assert.deepEqual(await feed(), before);
+});
+
 test('the exact published link redirects on a single origin while permanent club discussion keeps event-app links', async t => {
   const { read } = await start(t, { catalogDid });
   const previous = '/clubs/neuromancer/episodes/1';
@@ -195,7 +336,7 @@ test('a legacy media-host session moves to the distinct discussion address and k
     },
     async read(viewer, topic) {
       assert.equal(viewer, catalogDid);
-      return { state: 'ready', posts: topic === 'kickoff' ? posts : topic ? [] : undefined };
+      return { state: 'ready', canPost: true, posts: topic === 'kickoff' ? posts : topic ? [] : undefined };
     },
   } });
   store.set('club-browser', session, { id: session, csrf, viewer: { did: catalogDid } });

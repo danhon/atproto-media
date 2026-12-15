@@ -274,7 +274,7 @@ test('club Space requires current access before displaying topic records or writ
   });
   assert.deepEqual(await club.read(TEST_DID), { state: 'setup' });
   exists = true;
-  assert.deepEqual(await club.read(TEST_DID), { state: 'ready' });
+  assert.deepEqual(await club.read(TEST_DID), { state: 'ready', canPost: true });
   assert.equal(await club.canReadClubProfiles(TEST_DID), true);
   assert.equal(await club.canReadClubProfiles(author), true);
   onRoster = false;
@@ -286,9 +286,9 @@ test('club Space requires current access before displaying topic records or writ
   hostDenial = false;
   onRoster = true;
   const posts = [{ ...candidate.value, author, uri: `${club.uri}/${author}/${clubPostCollection}/${candidate.rkey}` }];
-  assert.deepEqual(await club.read(author, 'episode-1'), { state: 'ready', posts, partial: false });
+  assert.deepEqual(await club.read(author, 'episode-1'), { state: 'ready', canPost: true, posts, partial: false });
   cursor = 'more';
-  assert.deepEqual(await club.read(author, 'episode-1'), { state: 'ready', posts, partial: true });
+  assert.deepEqual(await club.read(author, 'episode-1'), { state: 'ready', canPost: true, posts, partial: true });
   await club.post(author, 'kickoff', 'Ready to watch');
   denial = 'AppNotAuthorized';
   assert.deepEqual(await club.read(author, 'episode-1'), { state: 'reauthorize' });

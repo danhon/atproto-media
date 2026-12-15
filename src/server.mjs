@@ -28,20 +28,22 @@ import { publicRepoFetch, resolvePublisher } from './publisher-repo.mjs';
 import { boundedOAuthFetch } from './oauth-fetch.mjs';
 import { documentation, version } from './public-docs.mjs';
 import { clubCalendar, clubPath, renderClub, renderClubAppearance, renderClubProfile } from './club.mjs';
-import { clubTopic, clubTopicAt, isEpisodeTopic } from './club-topics.mjs';
+import { bindEpisodeTopic, clubEpisodeTopics, clubTopic, clubTopicAt, isEpisodeTopic } from './club-topics.mjs';
 import { clubPostKey, clubThreadKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
 import { readClubAppearance, readClubAppearanceForm, saveClubAppearance } from './club-appearance.mjs';
 import { createClubSpace, clubWriteFailure, isClubSubject, isClubText, verifiedClubHandle, verifiedInviteAccount } from './club-space.mjs';
 import { clubInviteFormBytes, createClubInvites } from './club-invites.mjs';
 import { clubAvatarLimit, createClubProfiles } from './club-profile.mjs';
-import { catalogEpisodeEvents, clubEpisodeEvents, configuredEventCatalogOrigin, neuromancerPublicationOrigin, neuromancerReleaseAtPilotPath } from './episode-events.mjs';
+import { catalogEpisodeEvents, clubEpisodeEvents, configuredEventCatalogOrigin, neuromancerPublicationOrigin, neuromancerReleaseAtPilotPath, neuromancerShowPath } from './episode-events.mjs';
+import { isNeuromancerEpisode, verifiedNeuromancerEpisodes } from './neuromancer-catalog.mjs';
 import { createEventDirectory } from './event-directory.mjs';
 import { projectEpisodeEvents, renderEventCalendar } from './event-view.mjs';
 import { patternAccounts } from './pattern-library.mjs';
 import { clubStart, hostedClubRoot, rehearsalClub, rehearsalHostDids, renderClubSetup } from './club-onboarding.mjs';
 import { createClubPublication } from './club-publication.mjs';
 import { clubAlias, clubAliasAt, clubSlug, myClubsPath, pilotClubPath } from './club-address.mjs';
-import { renderClubHome, renderMyClubs } from './club-home.mjs';
+import { renderClubHome, renderHostWaitlist, renderMyClubs } from './club-home.mjs';
+import { createHostWaitlist, waitlistPath, receiptPath } from './host-waitlist.mjs';
 import { clubAccountLink, clubAccountReturn, clubInviteReturn, renderClubAccessPage, renderClubAccount, renderClubAuthRetry } from './club-account.mjs';
 import { createClubVisibility } from './club-visibility.mjs';
 import { clubAccountBrowser, clubManageLink, createClubConsent } from './club-consent.mjs';
@@ -247,7 +249,7 @@ async function visibleSelections(entries, check) {
 export function createEpisodeServer({ origin, store, log, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
   inspector, staticInspector = inspectStaticDiscussion, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
   pilotKem = resolvePublisher, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, hostedClubSpace, clubHandleFor = verifiedClubHandle, clubAccountOAuth,
-  clubProviderSignup = false, clubSignupKem = resolvePublisher,
+  clubProviderSignup = false, clubSignupKem = resolvePublisher, clubHostWaitlist = false,
   clubIdentityFetch = publicRepoFetch, clubRehearsalHostDids = [],
   episodeCatalog, eventDirectory, eventCatalogOrigin, mentionDiscovery, clubInviteAccount = verifiedInviteAccount }) {
   const live = Boolean(at);
@@ -278,8 +280,9 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
   }
   const clubProfiles = createClubProfiles(store, fetchImpl);
   const signupEnabled = clubProviderSignup && Boolean(clubAccountOAuth?.startAccountSignup);
+  const submitHostRequest = clubHostWaitlist && createHostWaitlist(store);
   const rehearsal = !docsOnly && hostedClubSpace && pilotTester ? rehearsalClub(pilotTester) : null;
-  const publication = createClubPublication({ store, hosting: !docsOnly && Boolean(hostedClubSpace), log, rehearsal,
+  const publication = createClubPublication({ store, hosting: !docsOnly && Boolean(hostedClubSpace), log, rehearsal, requireAccount: signupEnabled,
     hostDids: clubAccountOAuth ? clubRehearsalHostDids : [], draftTtl: BROWSER_TTL });
   const visibility = createClubVisibility(store);
   const myClubs = createMyClubs({ store, publication, pilotSpace: clubOrigin ? tvClubSpace : clubSpace,
@@ -287,7 +290,9 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
   const profileFetch = boundedOAuthFetch(clubIdentityFetch);
   const handleFor = (did, signal) => clubHandleFor(did, signal, profileFetch);
   function canSignUpFor(next) {
-    if (!signupEnabled || !clubInviteReturn(next)) return false;
+    if (!signupEnabled) return false;
+    if (next === clubStart) return publication.start().kind === 'sign-in';
+    if (!clubInviteReturn(next)) return false;
     const root = hostedClubRoot(new URL(next, origin).pathname) ?? pilotClubPath;
     const target = publication.lookup(root);
     if (target?.kind === 'pilot') return Boolean((clubOrigin ? tvClubSpace : clubSpace)?.oauth);
@@ -321,6 +326,23 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
   }
   const usesPublishedCatalog = catalogBrowser && catalogBrowser.did === catalogDid;
   const publishedEpisodeCatalog = episodeCatalog ?? (usesPublishedCatalog ? catalogBrowser : undefined);
+  async function readNeuromancerEpisodes() {
+    // Club and announcement pages remain usable during a cold catalog refresh.
+    // Leave the coalesced refresh running so a later request can use its result.
+    if (!publishedEpisodeCatalog) return new Map();
+    let timer;
+    try {
+      const snapshot = await Promise.race([
+        publishedEpisodeCatalog.current(),
+        new Promise(resolve => { timer = setTimeout(resolve, 1000, null); }),
+      ]);
+      return verifiedNeuromancerEpisodes(catalogDid, snapshot);
+    } catch {
+      return new Map();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   const eventHints = new Map(eventDirectory ? [
     ...clubEvents, ...allMedia.flatMap(media => catalogEpisodeEvents(media, { origin, catalogDid })),
   ].map(event => [event.uri, event]) : []);
@@ -334,7 +356,8 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
   }
   const discussionPaths = new Map([
     ...navigation.catalogPaths,
-    ...allMedia.filter(({ episode }) => episode.uri).map(({ episode }) => [episode.uri, episodeSharePath(episode)]),
+    ...allMedia.filter(({ episode }) => episode.uri && !isNeuromancerEpisode(episode))
+      .map(({ episode }) => [episode.uri, episodeSharePath(episode)]),
   ]);
   const resolveFirstParty = input => navigation.resolveFirstParty(input, origin);
   const discovery = createEpisodeDiscovery({
@@ -344,7 +367,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
   const blueskyDirectory = createBlueskyDirectory({
     origin, store, log, discovery, episodeSharePaths: navigation.episodeSharePaths, mentionDiscovery, fetchImpl, inspector,
   });
-  const episodeNavigation = allMedia.map(({ episode, series }) => ({
+  const episodeNavigation = allMedia.filter(({ episode }) => !isNeuromancerEpisode(episode)).map(({ episode, series }) => ({
     slug: episode.id, title: episode.title, canonicalPath: episodeSharePath(episode), seriesKey: series.key,
     seriesTitle: series.title, seasonNumber: episode.seasonNumber,
   }));
@@ -515,7 +538,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     }
     if (browser.viewer) return redirect(res, next);
     if (pathname === '/account/signup') {
-      if (!canSignUpFor(next)) return send(res, 400, 'Open the published club invitation before creating an account.');
+      if (!canSignUpFor(next)) return send(res, 400, 'Open your club invitation or host setup before creating an account.');
       return sendClubAccountStart(res, await account.startSignup(canonicalSignupReturn(next)), installable, true);
     }
     const input = form.get('handle')?.trim();
@@ -769,7 +792,9 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       return redirect(res, `${root}?notice=appearance-saved`);
     }
     if (req.method === 'GET' || head) {
-      if (privateClub && (action === 'cover.jpg' || action === 'releases.ics' || action === 'events.json' || action.endsWith('/event.json'))) {
+      const eventRequest = action === 'events.json' || action.endsWith('/event.json');
+      const verifiedEpisodes = eventRequest ? await readNeuromancerEpisodes() : undefined;
+      if (privateClub && (action === 'cover.jpg' || action === 'releases.ics' || eventRequest)) {
         if (!await hasLiveClubGrant()) return unavailable();
       }
       if (action === 'cover.jpg' && pathname === `${root}/cover.jpg`) {
@@ -784,12 +809,13 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         res.setHeader('Content-Disposition', 'attachment; filename="neuromancer-tv-club.ics"');
         return send(res, 200, clubCalendar(origin, catalogDid), 'text/calendar; charset=utf-8', head);
       }
-      if (action === 'events.json') {
-        return (privateClub ? json : publicJson)(res, 200, { events: clubEvents }, head);
-      }
-      if (action.endsWith('/event.json')) {
-        const event = clubEventAt(pathname.slice(root.length, -'/event.json'.length));
+      if (eventRequest) {
+        if (!visibilityIsCurrent()) return unavailable();
+        const events = clubEpisodeEvents({ origin, catalogDid, eventCatalogOrigin, verifiedEpisodes });
         const sendEvent = privateClub ? json : publicJson;
+        if (action === 'events.json') return sendEvent(res, 200, { events }, head);
+        const page = clubEventAt(pathname.slice(root.length, -'/event.json'.length))?.episodePage;
+        const event = events.find(item => item.episodePage === page);
         return event ? sendEvent(res, 200, event, head) : sendEvent(res, 404, { status: 'unknown-episode-event' }, head);
       }
       if (oauth && (hosted || root === clubPath) && action === 'oauth-client-metadata.json') return json(res, 200, oauth.clientMetadata, head);
@@ -815,10 +841,14 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         const message = result.status === 'changed' ? 'Club sign-in expired.' : 'Your account provider could not finish club authorization.';
         return accountMode ? sendConsentRetry(res, message, result.retry, separateHost) : send(res, 400, message);
       }
-      const topic = clubTopicAt(pathname, root);
-      if (!topic && !managing && pathname !== root) return send(res, 404, 'Club page not found', undefined, head);
+      const selected = clubTopicAt(pathname, root);
+      if (!selected && !managing && pathname !== root) return send(res, 404, 'Club page not found', undefined, head);
       if (head) return send(res, 200, '', 'text/html; charset=utf-8', true);
-      const episodeTopic = isEpisodeTopic(topic);
+      const episodeTopic = isEpisodeTopic(selected);
+      const landing = !managing && !selected;
+      const verified = episodeTopic || landing ? await readNeuromancerEpisodes() : undefined;
+      const topic = episodeTopic ? bindEpisodeTopic(selected, verified, origin) : selected;
+      const episodes = landing ? clubEpisodeTopics.map(({ key }) => bindEpisodeTopic(clubTopic(key, root), verified, origin)) : undefined;
       const threadQuery = episodeTopic ? {
         thread: clubThreadKey(path.searchParams.get('thread')), message: clubThreadKey(path.searchParams.get('message')),
         sort: path.searchParams.get('sort'), page: path.searchParams.get('page'),
@@ -832,7 +862,13 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         if (readRoot) store.insert('club-thread-link', threadAddressKey(topic.key, threadQuery.thread), { uri: readRoot.uri });
       }
       if (privateClub && access?.state !== 'ready') {
-        if (!browserIsCurrent() || (!host && access?.state !== 'reauthorize')) return unavailable();
+        if (!browserIsCurrent() || !visibilityIsCurrent()) return unavailable();
+        if (access?.state === 'unsupported') {
+          res.setHeader('Referrer-Policy', 'no-referrer');
+          return send(res, 200, renderClubAccessPage({ installable: separateHost, unsupported: true,
+            next: clubAccountReturn(path.pathname + path.search) }), 'text/html; charset=utf-8', head);
+        }
+        if (!host && access?.state !== 'reauthorize') return unavailable();
         return privateConsent(topic, host && canManage && access?.state === 'setup');
       }
       const notice = path.searchParams.get('notice');
@@ -871,7 +907,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       }
       if (access) {
         const outcome = access.state === 'ready' ? (access.partial ? 'partial' : 'ready')
-          : access.state === 'unavailable' ? 'unavailable' : 'denied';
+          : access.state === 'unavailable' || access.state === 'unsupported' ? 'unavailable' : 'denied';
         clubResult('read', outcome);
       }
       if ((oauth && !viewer) || (host && !topic && access?.state === 'ready') || posts) {
@@ -885,7 +921,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       const consentReturn = signupHere && signupAddress.pathname + signupAddress.search === currentLink ? signupNext : undefined;
       const returnToDiscussion = managing ? discussionReturn(path.searchParams.get('next')) : undefined;
       const accountLink = accountMode && viewer ? clubAccountLink(managing ? manageLink(returnToDiscussion) : discussionLink ?? root) : undefined;
-      return send(res, 200, renderClub({ origin: appOrigin, shareOrigin: clubOrigin ?? appOrigin, topic, appearance,
+      return send(res, 200, renderClub({ origin: appOrigin, shareOrigin: clubOrigin ?? appOrigin, topic, episodes, appearance,
         path: root, sharePath: permanentPath, startClub: !hosted && publication.hasRehearsals ? new URL(clubStart, clubOrigin ?? origin).href : undefined,
         resumePath: !hosted && root === pilotClubPath && oauth && !viewer && mayAdoptLegacy
             && browser?.hostLogin === undefined ? clubResumePath : undefined,
@@ -1014,7 +1050,10 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     const episode = bySubject.get(record.uri)?.episode;
     const programmeLinks = snapshot.did === catalogDid
       ? episode?.bbcProgrammes ?? bbcProgrammeLinks(record.kind, record.rkey) : [];
-    return renderCatalogRecord({ snapshot, record, episodeUrl: episode && episodeSharePath(episode), programmeLinks, paths });
+    const release = isNeuromancerEpisode(episode);
+    const linked = episode && (!release || verifiedNeuromancerEpisodes(catalogDid, snapshot).get(episode.key)?.uri === record.uri);
+    return renderCatalogRecord({ snapshot, record, episodeUrl: linked && episodeSharePath(episode),
+      episodeLabel: release ? 'Shared episode page' : undefined, programmeLinks, paths });
   }
 
   const requests = createRequestObserver(log);
@@ -1035,6 +1074,18 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         return json(res, result.status, result.body);
       }
       const safeRead = req.method === 'GET' || head;
+      if (path.pathname === waitlistPath || path.pathname === receiptPath) {
+        if (docsOnly || !onClubHost || !submitHostRequest || path.search) return send(res, 404, 'Not found', undefined, head);
+        res.setHeader('Referrer-Policy', 'strict-origin');
+        const html = 'text/html; charset=utf-8';
+        if (safeRead) return send(res, 200, renderHostWaitlist(path.pathname === receiptPath ? 'received' : 'open'), html, head);
+        if (req.method !== 'POST' || path.pathname !== waitlistPath) return send(res, 405, 'Method not allowed');
+        if (req.headers.origin !== clubOrigin) return send(res, 403, 'Open the waitlist on TV Club.');
+        const result = submitHostRequest(await readForm(req, 1024));
+        if (result === 'received') return redirect(res, receiptPath);
+        if (result === 'busy') res.setHeader('Retry-After', '60');
+        return send(res, result === 'busy' ? 429 : 400, renderHostWaitlist(result), html);
+      }
       const clubRoute = path.pathname === clubPath || path.pathname.startsWith(`${clubPath}/`);
       const permanentPilotRoute = hostedClubRoot(path.pathname) === pilotClubPath;
       const legacyOAuth = path.pathname === `${clubPath}/oauth-client-metadata.json` || path.pathname === `${clubPath}/oauth/callback`;
@@ -1093,7 +1144,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           hosted: target.club, oauthRoute: path.pathname.slice(0, -route.action.length) });
       }
       if (!docsOnly && (!clubOrigin || onClubHost)) {
-        if (safeRead && path.pathname === clubStart && publication.hasRehearsals) {
+        if (safeRead && path.pathname === clubStart && publication.enrollmentOpen) {
           const account = clubAccountOAuth && clubConsent.site(browserCookieId(req, clubAccountBrowser)).browser;
           const destination = publication.start(account?.viewer?.did);
           if (destination.kind === 'setup') {
@@ -1104,6 +1155,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           }
           if (destination.kind === 'sign-in') return redirect(res, clubAccountLink(clubStart));
           return send(res, 403, renderClubAccount({ ...account, next: clubStart, returnLink: '/', installable: onClubHost,
+            hostEnrollment: true, waitlist: onClubHost && clubHostWaitlist,
             error: 'Club creation is limited to enrolled rehearsal accounts. Sign out to switch accounts.' }), 'text/html; charset=utf-8', head);
         }
         const root = hostedClubRoot(path.pathname);
@@ -1125,7 +1177,8 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           const lastClub = viewer && myClubs.lastVisit(viewer.did);
           const lastClubAvailable = publication.lookup(lastClub);
           return send(res, 200, renderClubHome({ origin: clubOrigin, mediaOrigin: origin, pilotPath: pilotClubPath,
-            startPath: publication.hasRehearsals && clubStart, accountMode: Boolean(clubAccountOAuth), signedIn: Boolean(viewer),
+            waitlist: clubHostWaitlist,
+            startPath: publication.enrollmentOpen && clubStart, accountMode: Boolean(clubAccountOAuth), signedIn: Boolean(viewer),
             lastClubPath: lastClubAvailable && visibility.read(lastClub).visibility !== 'private' ? lastClub : undefined }),
           'text/html; charset=utf-8', head);
         }
@@ -1221,7 +1274,11 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
             return res.end();
           }
         }
-        const browsePage = !docsOnly && navigation.get(path.pathname);
+        const releasePage = path.pathname === neuromancerShowPath || path.pathname.startsWith(neuromancerShowPath + '/episodes/');
+        const seasonPage = path.pathname.startsWith(neuromancerShowPath + '/seasons/')
+          || path.pathname.startsWith('/series/neuromancer/seasons/') || path.pathname.startsWith('/catalog/show/neuromancer/season/');
+        const browsePage = !docsOnly && navigation.get(path.pathname,
+          releasePage || (seasonPage && !usesPublishedCatalog) ? await readNeuromancerEpisodes() : undefined);
         if (browsePage?.retiredEpisode) return send(res, 404, 'Episode not found', undefined, head);
         if (browsePage?.episodePath) {
           res.writeHead(308, { Location: browsePage.episodePath + path.search });
@@ -1233,9 +1290,12 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
             const snapshot = await catalogBrowser.current();
             if (!snapshot) return send(res, 503, renderCatalogUnavailable(), html, head);
             const record = snapshot.records.find(item => item.uri === browsePage.recordUri);
-            if (record) return send(res, 200, path.pathname.startsWith('/shows/') ? browsePage.html
-              : catalogRecordPage(snapshot, record, discussionPaths), html, head);
-            return send(res, 404, 'Catalog record not found', undefined, head);
+            if (!record) return send(res, 404, 'Catalog record not found', undefined, head);
+            if (!path.pathname.startsWith('/shows/')) {
+              return send(res, 200, catalogRecordPage(snapshot, record, discussionPaths), html, head);
+            }
+            const page = seasonPage ? navigation.get(path.pathname, verifiedNeuromancerEpisodes(catalogDid, snapshot)) : browsePage;
+            return send(res, 200, page.html, html, head);
           }
           return send(res, 200, browsePage.html, html, head);
         }
@@ -1337,6 +1397,14 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           res.writeHead(308, { Location: canonicalPath + path.search });
           return res.end();
         }
+        if (api && isNeuromancerEpisode(episodePage)) {
+          const media = await discovery.forEpisode(byId.get(episodePage.id));
+          if (!media.episodeAvailable) return publicJson(res, 503, { status: 'mapping-target-unavailable' }, head);
+          const episode = withShareUrl(media.episode);
+          const event = clubEventsByPath.get(episode.canonicalUrl);
+          const events = event ? [{ ...event, episodeUri: episode.uri }] : [];
+          return publicJson(res, 200, summarizeMedia({ ...media, episode }, events), head);
+        }
         if (head && api) return publicJson(res, 200, null, true);
         if (head) return send(res, 200, '', 'text/html; charset=utf-8', true);
         const base = byId.get(episodePage.id);
@@ -1406,7 +1474,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       if (!form || !validCsrf(form.get('_csrf'), browser)) return send(res, 403, 'Form expired. Reload the episode and try again.');
       const id = form.get('episode') || DEFAULT_EPISODE;
       const media = byId.get(id);
-      if (!media) return send(res, 404, 'Episode not found');
+      if (!media || isNeuromancerEpisode(media.episode)) return send(res, 404, 'Episode not found');
       const { episode } = media;
       const back = notice => redirect(res, episodePath(id, notice));
       const viewer = mediaViewer(browser.viewer);
@@ -1584,6 +1652,7 @@ async function startServer(env, log) {
     moderators: env.DIRECTORY_MODERATOR_DIDS?.split(',').map(did => did.trim()), mappingDirectory, mappingPublisherDids, catalogBrowser,
     pilotTester, watchCheck, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, hostedClubSpace, clubAccountOAuth,
     clubProviderSignup: env.TV_CLUB_PROVIDER_SIGNUP === '1',
+    clubHostWaitlist: env.TV_CLUB_HOST_WAITLIST === '1',
     clubRehearsalHostDids: hostedClubSpace ? rehearsalHostDids(env.TV_CLUB_REHEARSAL_HOST_DIDS) : [],
     episodeCatalog, eventDirectory, eventCatalogOrigin, mentionDiscovery });
   server.once('close', () => {

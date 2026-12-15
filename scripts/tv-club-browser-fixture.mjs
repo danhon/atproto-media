@@ -18,6 +18,8 @@ function fixtureTid(index) {
 }
 
 export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = false, rehearseHosts = false, singleRehearsal = false, catalogDid,
+  episodeCatalog,
+  clubHostWaitlist, log,
   registrationAvailable = true, signupSpacesAvailable = true, clubProviderSignup = true } = {}) {
   const accounts = {
     host: profile('a', 'host', 'Host Account'),
@@ -170,7 +172,7 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
       async read(viewer, topic) {
         if (viewer !== authority.did && !roster.has(viewer)) return { state: 'invitation' };
         if (revokedAtProvider.has(viewer)) return { state: 'reauthorize' };
-        return { state: 'ready', posts: topic ? [post] : undefined };
+        return { state: 'ready', canPost: true, posts: topic ? [post] : undefined };
       },
       async inviteRoster(viewer) {
         assert.equal(viewer, authority.did);
@@ -226,7 +228,7 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
       result.creates++;
     };
     result.read = async (viewer, topic) => allowed(viewer)
-      ? { state: 'ready', posts: posts.filter(post => post.topic === topic) } : { state: 'invitation' };
+      ? { state: 'ready', canPost: true, posts: posts.filter(post => post.topic === topic) } : { state: 'invitation' };
     result.post = async (viewer, topic, text, fields) => {
       if (!allowed(viewer)) throw new Error('Invitation required');
       const uri = `${result.uri}/${viewer}/com.verylittlegravitas.media.clubpost/${fixtureTid(posts.length + 1)}`;
@@ -279,8 +281,10 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
 
   app = createEpisodeServer({
     origin: 'https://media.example', clubOrigin: origin, store, catalogDid,
+    episodeCatalog,
     clubAccountOAuth: oauth('/account/oauth/callback', 'account'),
     clubProviderSignup,
+    clubHostWaitlist, log,
     clubRehearsalHostDids: rehearseHosts ? [kai.did, rowan.did] : [],
     pilotTester: singleRehearsal ? secondHost : undefined,
     clubSpace: pilot, tvClubSpace: pilot,

@@ -14,6 +14,7 @@ import { createClubPublication } from '../src/club-publication.mjs';
 import { createClubVisibility } from '../src/club-visibility.mjs';
 import { clubPostKey } from '../src/club-threads.mjs';
 import { createMyClubs } from '../src/my-clubs.mjs';
+import { buildBackfillRecords } from '../src/media.mjs';
 import { openStore } from '../src/store.mjs';
 import { start } from '../src/server.mjs';
 
@@ -305,6 +306,15 @@ test('a private rehearsal club is indistinguishable from an unavailable club to 
   assert.equal(await member.approve(second.path + '/login', { topic: 'episode-1', inviteReturn: exact }), exact);
   assert.match(await member.page(invite), /Welcome to the second fixture discussion/);
 
+  await t.test('only a verified member receives provider guidance, without private details', async t => {
+    t.mock.method(second, 'read', async () => ({ state: 'unsupported' }));
+    const page = await member.page(invite);
+    assert.match(page, /Ask your account provider/);
+    assert.ok(page.includes(`href="/account?${new URLSearchParams({ next: invite })}" data-club-sign-in`));
+    assert.doesNotMatch(page, /Second Club|Welcome to the second fixture discussion|Allow club access/);
+    assert.equal((await stranger.get(invite)).status(), 404);
+  });
+
   await t.test('a private discussion stays unavailable when the provider revokes access during the read', async t => {
     t.mock.method(second, 'read', async (viewer, topic) => {
       const access = await readSpace(viewer, topic);
@@ -355,6 +365,37 @@ test('a private rehearsal club is indistinguishable from an unavailable club to 
   assert.match(await stranger.page(second.path), /Second Club/);
 });
 
+test('a host can sign up before any tester or host is configured but cannot create a club', async t => {
+  const { origin, membershipWrites } = await startTvClubFixture(t, { clubProviderSignup: true });
+  const host = await session(t, origin);
+  assert.match(await host.page('/'), /href="\/clubs\/start">Start a Neuromancer club/);
+  const next = '/clubs/start';
+  const account = await host.location(await host.get(next));
+  assert.match(await host.page(account), /Create an Atmosphere account/);
+  assert.equal(await host.approve('/account/signup', { next }), next);
+  const denied = await host.get(next);
+  assert.equal(denied.status(), 403);
+  assert.match(await denied.text(), /Send your handle or DID privately/);
+  assert.deepEqual(membershipWrites, []);
+});
+
+test('the first additional host can sign up before enrollment without reaching the tester’s setup', async t => {
+  const { origin, accounts, membershipWrites } = await startTvClubFixture(t, { singleRehearsal: true });
+  const host = await session(t, origin);
+  const next = '/clubs/start';
+  const account = await host.location(await host.get(next));
+  assert.equal(account, '/account?next=%2Fclubs%2Fstart');
+  assert.match(await host.page(account), /Create an Atmosphere account/);
+  assert.equal(await host.approve('/account/signup', { next }), next);
+  const enrollment = await host.get(next);
+  assert.equal(enrollment.status(), 403);
+  assert.match(await enrollment.text(), /Send your handle or DID privately/);
+  assert.deepEqual(membershipWrites, []);
+  const owner = await session(t, origin);
+  await owner.signIn(accounts.secondHost);
+  assert.equal(await owner.location(await owner.get(next)), rehearsalClub(accounts.secondHost).path + '/setup');
+});
+
 test('the single-host start link keeps a private destination behind site sign-in', async t => {
   const { origin, store, accounts } = await startTvClubFixture(t, { singleRehearsal: true });
   const guest = await session(t, origin);
@@ -370,6 +411,18 @@ test('the single-host start link keeps a private destination behind site sign-in
   const owner = await session(t, origin);
   await owner.signIn(accounts.secondHost);
   assert.equal(await owner.location(await owner.get('/clubs/start')), club.path);
+});
+
+test('an event feed rechecks club visibility after reading the public episode catalog', async t => {
+  const episodeCatalog = { current: async () => {
+    assert.equal(createClubVisibility(store).set(second.path, 'private', '', () => true), 'saved');
+    return null;
+  } };
+  const { origin, store, second } = await startTvClubFixture(t, { catalogDid: did, episodeCatalog });
+  const guest = await session(t, origin);
+  const feed = await guest.get(second.path + '/events.json');
+  assert.equal(feed.status(), 404);
+  assert.doesNotMatch(await feed.text(), /episodePage|Second Club/);
 });
 
 test('My clubs omits a club whose visibility changed during grant verification', async t => {
@@ -854,12 +907,14 @@ test('My clubs returns only the signed-in account’s hosted and verified member
   assert.doesNotMatch(await (await inFlightGrant).text(), /Second Club/);
   second.oauth.clubGrant = grant;
 
-  second.read = async () => ({ state: 'unavailable' });
-  const unavailable = await browser.page('/my-clubs');
-  assert.doesNotMatch(unavailable, /Second Club/);
-  assert.ok(unavailable.includes(`href="${pilot.path}/manage"`));
-  assert.match(unavailable, /Some clubs could not be checked/);
-  assert.doesNotMatch(unavailable, /open the invitation link/);
+  for (const state of ['unavailable', 'unsupported']) {
+    second.read = async () => ({ state });
+    const unavailable = await browser.page('/my-clubs');
+    assert.doesNotMatch(unavailable, /Second Club/);
+    assert.ok(unavailable.includes(`href="${pilot.path}/manage"`));
+    assert.match(unavailable, /Some clubs could not be checked/);
+    assert.doesNotMatch(unavailable, /open the invitation link/);
+  }
   second.read = verifyMember;
 
   second.roster.delete(accounts.host.did);
@@ -884,7 +939,10 @@ test('My clubs returns only the signed-in account’s hosted and verified member
 
 test('two enrolled hosts publish clubs with the same name and independently authorize their discussions', async t => {
   const catalogDid = 'did:plc:' + 'z'.repeat(24);
-  const { origin, accounts, rehearsalSpaces } = await startTvClubFixture(t, { rehearseHosts: true, catalogDid });
+  const records = buildBackfillRecords('neuromancer', { catalogDid, publicOrigin: 'https://media.example' })
+    .map(({ collection, rkey, record }) => ({ kind: collection.split('.').at(-1), uri: `at://${catalogDid}/${collection}/${rkey}`, value: record }));
+  const episodeCatalog = { current: async () => ({ did: catalogDid, records }) };
+  const { origin, accounts, rehearsalSpaces } = await startTvClubFixture(t, { rehearseHosts: true, catalogDid, episodeCatalog });
   const name = 'Friday Night Neuromancer';
   const kai = await session(t, origin);
   const rowan = await session(t, origin);
@@ -940,6 +998,12 @@ test('two enrolled hosts publish clubs with the same name and independently auth
     const episodePage = `https://media.example/shows/neuromancer/episodes/episode-${index + 1}`;
     const eventUri = `at://${catalogDid}/community.lexicon.calendar.event/${eventKeys[index]}`;
     const release = index === 1 ? 'episode-2' : `release-${Math.max(1, index)}`;
+    const episodeUri = `at://${catalogDid}/com.verylittlegravitas.media.episode/neuromancer-slot-${index + 1}`;
+    assert.equal(event.episodeUri, episodeUri);
+    for (const [browser, { path }] of [[kai, a], [rowan, b]]) {
+      const topic = await browser.page(`${path}/episodes/${index + 1}`);
+      assert.ok(topic.includes(`href="${episodePage}" data-episode-uri="${episodeUri}"`));
+    }
     assert.equal(event.episodePage, episodePage);
     assert.equal(event.uri, eventUri);
     assert.ok(entries[index].includes(`URL:${episodePage}`));

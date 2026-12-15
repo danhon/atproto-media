@@ -48,6 +48,22 @@ html:has(.tv-home) { background: #111512; color-scheme: dark; }
 .tv-home .tv-home-start { color: var(--paper); }
 .tv-home-recent { margin-block-end: 1rem; }
 .tv-home-test { margin-block-start: .55rem; font-size: .86rem; }
+.tv-home-host { margin-block: 1.2rem .5rem; }
+
+.tv-waitlist, .tv-waitlist form {
+  display: grid;
+  gap: 1rem;
+}
+
+.tv-waitlist {
+  max-width: 35rem;
+  padding-block: clamp(2rem, 8vw, 6rem);
+}
+
+.tv-waitlist h1 { font-size: clamp(2.15rem, 6vw, 3rem); font-weight: 720; }
+.tv-waitlist button { justify-self: start; }
+.tv-waitlist [role="alert"] { color: #ffb6a9; }
+.tv-waitlist .ui-input[aria-invalid="true"] { border-color: #ffb6a9; }
 
 .tv-home-feature {
   container-type: inline-size;

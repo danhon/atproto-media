@@ -131,6 +131,31 @@ test('catalog publication dry run reports the intended public records without cr
   assert.equal(records.size, 0);
 });
 
+test('Neuromancer preflight checks the twelve exact addresses, rejects a conflict and resumes a partial catalog', async () => {
+  const { calls, records, state, dryRun, apply } = publicationFixture();
+  const plan = buildBackfillRecords('neuromancer', { catalogDid: did, publicOrigin });
+  state.additionalPaths = new Set(plan.map(pathOf));
+  const options = { scope: 'neuromancer' };
+  const first = await dryRun(options);
+  assert.equal(first.schemas, 0);
+  assert.equal(first.records, 12);
+  assert.equal(first.missing, 12);
+  assert.equal(calls.filter(method => method === 'com.atproto.repo.getRecord').length, 12);
+  assert.deepEqual(await dryRun(options), first);
+  const episode = responseRecord(plan[2]);
+  records.set(pathOf(plan[2]), { ...episode, value: { ...episode.value, title: 'Conflict' } });
+  await assert.rejects(dryRun(options), /disagrees with the manifest/);
+  assert.ok(!calls.some(method => /createSession|applyWrites/.test(method)));
+  records.set(pathOf(plan[2]), episode);
+  assert.equal((await dryRun(options)).missing, 11);
+  assert.equal((await apply(options)).created, 11);
+  assert.equal(state.transaction.swapCommit, initialHead.cid);
+  assert.deepEqual(await dryRun(options), { ...first, missing: 0 });
+  assert.equal((await apply(options)).created, 0);
+  assert.equal(state.transactions.length, 1);
+  for (const entry of plan) assert.deepEqual(records.get(pathOf(entry)), responseRecord(entry));
+});
+
 test('event publication verifies records using the selected catalog origin', async () => {
   const eventCatalogOrigin = 'https://events.example';
   const options = { catalogDid: did, publicOrigin, eventCatalogOrigin };

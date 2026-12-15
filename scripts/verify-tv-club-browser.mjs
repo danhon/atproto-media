@@ -481,6 +481,42 @@ test('TV Club passive membership journey', {
   await observer.finish();
 });
 
+test('TV Club host waitlist works with a keyboard on mobile and desktop, separate from host approval', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const { origin, accounts, authorizations, membershipWrites } = await startTvClubFixture(t, {
+    clubHostWaitlist: true, rehearseHosts: true,
+  });
+  for (const viewport of viewports) {
+    const { page } = await openBrowser(t, browser, viewport, origin);
+    await page.goto(origin);
+    await checkNoHorizontalScroll(page);
+    await expect(link(page, 'Start a Neuromancer club')).toBeVisible();
+    await expect(link(page, 'Joining guide')).toBeVisible();
+    await link(page, 'Join the host waitlist').click();
+    await checkNoHorizontalScroll(page);
+    const email = page.getByRole('textbox', { name: 'Email address' });
+    await email.fill('alex@example.org');
+    await email.press('Tab');
+    await expect(button(page, 'Join the host waitlist')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(heading(page, 'Host request received')).toBeVisible();
+    await expect(page).toHaveURL(origin + '/host-waitlist/received');
+    await checkNoHorizontalScroll(page);
+  }
+  assert.deepEqual(authorizations, []);
+  const { page } = await openBrowser(t, browser, viewports[0], origin);
+  await page.goto(origin);
+  await link(page, 'Start a Neuromancer club').click();
+  await button(page, 'Create an Atmosphere account').click();
+  await approve(page, accounts.morgan, 'atproto');
+  await expect(page).toHaveURL(origin + '/clubs/start');
+  await expect(page.getByText(/Send your handle or DID privately/)).toBeVisible();
+  await expect(link(page, 'return to setup')).toHaveAttribute('href', '/clubs/start');
+  await expect(button(page, 'Allow Space setup')).toHaveCount(0);
+  assert.deepEqual(membershipWrites, []);
+});
+
 test('TV Club signup preserves the exact URL with or without a fragment and copies the new handle', async t => {
   const browser = await chromium.launch();
   t.after(() => browser.close());

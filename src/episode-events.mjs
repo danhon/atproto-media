@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { isStringFormat, l } from '@atproto/lex';
+import { episodeKeyAt } from './episode-share-paths.mjs';
 import { isCalendarDate, mediaCollections, parsePublicRecordUri } from './record-contract.mjs';
 
 export const eventCollection = 'community.lexicon.calendar.event';
@@ -11,17 +12,18 @@ export const neuromancerWatch = neuromancer.watchUrl;
 export const neuromancerEventPublisher = neuromancer.publisher;
 export const neuromancerReleases = neuromancer.releases.map(({ number, ...release }) => {
   const slot = Number(/^\/shows\/neuromancer\/episodes\/episode-([1-9]\d*)$/.exec(release.sharePath)?.[1]);
-  if (!Number.isSafeInteger(slot)) throw new Error(`Invalid Neuromancer share path at ${release.rkey}`);
+  const episodeKey = episodeKeyAt(release.sharePath);
+  if (!episodeKey || !Number.isSafeInteger(slot) || slot > 10) throw new Error(`Invalid Neuromancer binding at ${release.sharePath}`);
   return {
-    ...release, number, slot, path: `${clubPath}/episodes/${slot}`, kind: 'availability', premiere: true,
+    ...release, episodeKey, number, slot, path: `${clubPath}/episodes/${slot}`, kind: 'availability', premiere: true,
     name: `Neuromancer — Episode ${number}`, provider: neuromancer.provider,
     sourceUrl: neuromancerSource, watchUrl: neuromancerWatch, region: 'global',
   };
 });
 const releasesByPilotPath = new Map(neuromancerReleases.map(release => [release.path, release]));
 const releasesByEventKey = new Map(neuromancerReleases.map(release => [release.rkey, release]));
-if (releasesByPilotPath.size !== neuromancerReleases.length || releasesByEventKey.size !== neuromancerReleases.length) {
-  throw new Error('Duplicate Neuromancer share path or event key');
+if (neuromancerReleases.length !== 10 || releasesByPilotPath.size !== 10 || releasesByEventKey.size !== 10) {
+  throw new Error('Missing or duplicate Neuromancer share path or event key');
 }
 export const neuromancerReleaseAtPilotPath = path => releasesByPilotPath.get(path);
 export const neuromancerReleaseForEventKey = rkey => releasesByEventKey.get(rkey);
@@ -98,8 +100,12 @@ function eventView(release, { origin, catalogDid, eventCatalogOrigin, episode, s
   };
 }
 
-export function clubEpisodeEvents(options) {
-  return neuromancerReleases.filter(release => release.date != null).map(release => eventView(release, options));
+export function clubEpisodeEvents({ verifiedEpisodes, ...options }) {
+  return neuromancerReleases.filter(release => release.date != null).map(release => ({
+    ...eventView(release, options),
+    // Bind the AppView response without altering the published event payload.
+    episodeUri: verifiedEpisodes?.get(release.episodeKey)?.uri ?? null,
+  }));
 }
 
 export function catalogEpisodeEvents({ episode, series }, options) {
