@@ -4,7 +4,7 @@
 
 - [Review the proposed Neuromancer catalog](https://media.experiments.verylittlegravitas.com/catalog/review/neuromancer) in a browser. Expand any record to check its address, parent links and JSON.
 - Prepare the *Neuromancer* series, Season 1 and ten episode records for publication. Show the verified episode AT URI across clubs while preserving release links and calendar identities.
-- Add an opt-in, email-only host waitlist to TV Club. Approved hosts can create an account during the signup rehearsal. Existing invitations bypass the list.
+- Add an opt-in, email-only host waitlist to TV Club. The form and receipt show how to leave. Operators can skip pending requests and find a specific address privately. Approved hosts can create an account during the signup rehearsal. Existing invitations bypass the list.
 - Preserve invitation results across restarts without replaying membership changes. Show read-only members their rights before they compose, retain verified posts when a later page is rate-limited and explain confirmed provider limitations.
 - Label *73 Yards* as a Media Discussions proof of concept. Live sign-in requires the configured tester. Without one the PoC stays read-only. TV Club keeps its own sign-in.
 - Separate [project aims](public/docs/project-aims.md) and [TV Club launch requirements](ROADMAP.md#neuromancer-alpha-launch), including canonical episodes before opening and private watch marks by premiere.

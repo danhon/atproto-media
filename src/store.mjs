@@ -44,7 +44,9 @@ export function openStore(path) {
   const list = db.prepare(`SELECT value FROM kv WHERE namespace = ?
     AND (expires IS NULL OR expires > ?) AND (? IS NULL OR json_extract(value, '$.status') = ?) ORDER BY rowid DESC LIMIT ?`);
   const oldest = db.prepare(`SELECT value FROM kv WHERE namespace = ?
-    AND (expires IS NULL OR expires > ?) AND json_extract(value, '$.status') = ? ORDER BY rowid LIMIT 1`);
+    AND (expires IS NULL OR expires > ?) AND json_extract(value, '$.status') = ?
+    AND json_extract(value, '$.id') NOT IN (SELECT value FROM json_each(?))
+    ORDER BY rowid LIMIT 1`);
   const owned = db.prepare(`SELECT value FROM kv WHERE namespace = ?
     AND (expires IS NULL OR expires > ?) AND json_extract(value, '$.status') = ?
     AND json_extract(value, '$.authority') = ? ORDER BY rowid DESC LIMIT ?`);
@@ -83,8 +85,8 @@ export function openStore(path) {
     delete(namespace, key) { remove.run(namespace, key); },
     clearNamespace(namespace) { clearNamespace.run(namespace); },
     list(namespace, limit = 50, status = null) { return list.all(namespace, Date.now(), status, status, limit).map(row => JSON.parse(row.value)); },
-    oldest(namespace, status) {
-      const row = oldest.get(namespace, Date.now(), status);
+    oldest(namespace, status, skippedIds = []) {
+      const row = oldest.get(namespace, Date.now(), status, JSON.stringify(skippedIds));
       return row && JSON.parse(row.value);
     },
     listOwned(namespace, authority, status, limit) {

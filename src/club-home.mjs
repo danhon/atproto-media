@@ -8,7 +8,7 @@ const opening = clubEpisodeTopics[0].date;
 const openingDay = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(opening));
 const description = 'Start a TV club with your friends. Watch on your own time and catch up in episode-by-episode discussions.';
 
-export function renderClubHome({ origin, mediaOrigin, pilotPath, startPath, waitlist, accountMode, signedIn, lastClubPath }) {
+export function renderClubHome({ origin, mediaOrigin, pilotPath, startPath, waitlist, waitlistPaused, accountMode, signedIn, lastClubPath }) {
   const guide = escape(new URL('/docs/club', mediaOrigin).href);
   const canonical = escape(new URL('/', origin).href);
   const returningToPilot = lastClubPath === pilotPath;
@@ -33,6 +33,7 @@ ${clubPwaHead()}<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet
       <p class="tv-home-test">Just your email. No account needed.</p>` : ''}
       ${startPath ? `<p class="tv-home-host">Already approved for rehearsal?</p>
       <a class="ui-button ${waitlist ? 'ui-button--quiet' : 'tv-home-start'}" href="${escape(startPath)}">Start a Neuromancer club</a>` : ''}
+      ${waitlistPaused ? `<p><a href="${waitlistPath}">Leave the host waitlist</a></p>` : ''}
     </section>
     <section class="ui-card tv-home-feature" aria-labelledby="tv-home-feature">
       <p class="tv-home-date">Apple TV <span aria-hidden="true">·</span> <time datetime="${opening}">${openingDay}</time></p>
@@ -49,10 +50,12 @@ ${clubPwaHead()}<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet
 </body></html>`;
 }
 
-export function renderHostWaitlist(state) {
+export function renderHostWaitlist(state, withdrawalEmail) {
+  const mailbox = encodeURIComponent(withdrawalEmail).replace('%40', '@');
   const received = state === 'received';
+  const paused = state === 'paused';
   const invalid = state === 'invalid';
-  const title = received ? 'Host request received' : 'Join the host waitlist';
+  const title = paused ? 'Host waitlist paused' : received ? 'Host request received' : 'Join the host waitlist';
   const error = invalid ? 'Enter one email address, such as alex@example.org.'
     : state === 'busy' ? 'The waitlist is busy. Try again in a minute.' : '';
   return `<!doctype html>
@@ -63,7 +66,8 @@ ${clubPwaHead()}<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet
 <header class="site-header"><div class="site-bar shell"><a class="site-name" href="/">TV Club</a></div></header>
 <main id="main" class="shell tv-waitlist" tabindex="-1">
 <h1>${title}</h1>
-${received ? `<p>Thanks for your interest in hosting a Neuromancer club. We’ll contact you if a place opens up. You only need to submit once.</p>
+${paused ? '<p>We’re taking a break from accepting new requests. You can still leave the list.</p>'
+    : received ? `<p>Thanks for your interest in hosting a Neuromancer club. We’ll contact you if a place opens up. You only need to submit once.</p>
 <p>Hosting still needs approval. If a friend invited you to a club, open their link to join.</p>`
     : `<p>Want to host a Neuromancer club? We’ll use your email only to contact you about hosting. No account needed.</p>
 <form method="post" action="${waitlistPath}">
@@ -74,6 +78,7 @@ aria-describedby="${error ? 'problem ' : ''}privacy"${invalid ? ' aria-invalid="
 <p id="privacy" class="ui-help">TV Club operators keep your request private. Requests expire after 90 days. Joining the list gives you no club access.</p>
 <button class="ui-button tv-home-start" type="submit">Join the host waitlist</button>
 </form>`}
+<p>To leave the waitlist, email <a href="mailto:${escape(mailbox)}">${escape(withdrawalEmail)}</a> from the address you used to join. We’ll remove your address and ignore repeat requests until the original 90 days are up.</p>
 <p><a href="/">Back to TV Club</a></p>
 </main></body></html>`;
 }

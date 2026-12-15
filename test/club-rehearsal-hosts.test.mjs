@@ -22,11 +22,13 @@ const did = 'did:plc:' + 'a'.repeat(24);
 
 test('documentation-only startup ignores disabled club hosting settings', async t => {
   const server = await start({ DOCS_ONLY: '1', PORT: '0', BIND_HOST: '127.0.0.1',
+    TV_CLUB_HOST_WAITLIST: '1', TV_CLUB_WAITLIST_CONTACT: 'unused-placeholder',
     TV_CLUB_REHEARSAL_HOST_DIDS: 'unused-placeholder' });
   t.after(() => new Promise(resolve => server.close(resolve)));
   if (!server.listening) await once(server, 'listening');
   const response = await fetch(`http://127.0.0.1:${server.address().port}/api/healthz`);
   assert.equal(response.status, 200);
+  assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/host-waitlist`)).status, 404);
 });
 
 test('host enrollment accepts explicit DIDs and addresses distinguish both authority and Space key', () => {

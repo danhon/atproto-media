@@ -494,6 +494,9 @@ test('TV Club host waitlist works with a keyboard on mobile and desktop, separat
     await expect(link(page, 'Start a Neuromancer club')).toBeVisible();
     await expect(link(page, 'Joining guide')).toBeVisible();
     await link(page, 'Join the host waitlist').click();
+    const contact = link(page, 'hosts+withdraw@example.org');
+    await expect(contact).toHaveAttribute('href', 'mailto:hosts%2Bwithdraw@example.org');
+    await expect(contact).toBeVisible();
     await checkNoHorizontalScroll(page);
     const email = page.getByRole('textbox', { name: 'Email address' });
     await email.fill('alex@example.org');
@@ -501,6 +504,7 @@ test('TV Club host waitlist works with a keyboard on mobile and desktop, separat
     await expect(button(page, 'Join the host waitlist')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(heading(page, 'Host request received')).toBeVisible();
+    await expect(contact).toBeVisible();
     await expect(page).toHaveURL(origin + '/host-waitlist/received');
     await checkNoHorizontalScroll(page);
   }

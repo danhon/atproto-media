@@ -19,6 +19,12 @@ function key(email) {
   return createHash('sha256').update(email.toLowerCase()).digest('hex');
 }
 
+export function waitlistContact(input) {
+  const email = address(input);
+  if (!email) throw new Error('Set TV_CLUB_WAITLIST_CONTACT to a public withdrawal email before enabling the host waitlist.');
+  return email;
+}
+
 export function createHostWaitlist(store) {
   // Count submissions, including repeats, without retaining visitor identifiers.
   let reset = 0;
@@ -43,8 +49,15 @@ export function createHostWaitlist(store) {
   };
 }
 
-export function nextHostRequest(store) {
-  return store.oldest(requests, 'pending');
+export function nextHostRequest(store, skippedIds) {
+  return store.oldest(requests, 'pending', skippedIds);
+}
+
+export function findHostRequest(store, input) {
+  const email = address(input);
+  if (!email) return;
+  const request = store.get(requests, key(email));
+  if (request?.status === 'pending') return request;
 }
 
 export function retireHostRequest(store, request) {

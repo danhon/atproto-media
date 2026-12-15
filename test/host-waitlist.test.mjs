@@ -5,11 +5,19 @@ import { join } from 'node:path';
 import { request } from 'playwright/test';
 import test from 'node:test';
 import { startTvClubFixture } from '../scripts/tv-club-browser-fixture.mjs';
-import { createHostWaitlist, nextHostRequest, retireHostRequest } from '../src/host-waitlist.mjs';
+import { createHostWaitlist, findHostRequest, nextHostRequest, retireHostRequest, waitlistContact } from '../src/host-waitlist.mjs';
+import { reviewHostWaitlist } from '../src/review-host-waitlist.mjs';
 import { isStoreBusy, openStore } from '../src/store.mjs';
 
 const waitlist = '/host-waitlist';
 const mailbox = 'Alex+club@example.org';
+
+test('waitlist needs one valid public mailbox and never echoes bad configuration', () => {
+  for (const value of [undefined, '', 'bad', 'a@example.org?cc=second@example.org', 'test@example.org\n']) {
+    assert.throws(() => waitlistContact(value), { message: /^Set TV_CLUB_WAITLIST_CONTACT to a public withdrawal email before enabling the host waitlist\.$/ });
+  }
+  assert.equal(waitlistContact(' hosts+withdraw@example.org '), 'hosts+withdraw@example.org');
+});
 
 test('waitlist intake is opt-in, anonymous, same-origin and separate from provider signup', async t => {
   const off = await startTvClubFixture(t);
@@ -55,6 +63,10 @@ test('waitlist intake is opt-in, anonymous, same-origin and separate from provid
   assert.match(receipt.headers.get('cache-control'), /no-store/);
   const html = await receipt.text();
   assert.match(html, /Host request received/);
+  for (const page of [form, html]) {
+    assert.ok(page.includes('To leave the waitlist, email <a href="mailto:hosts%2Bwithdraw@example.org">hosts+withdraw@example.org</a>'));
+    assert.match(page, /from the address you used to join/);
+  }
   assert.doesNotMatch(html, /alex|already registered|duplicate/i);
   const homepage = await (await fetch(origin)).text();
   assert.doesNotMatch(homepage, /alex/i);
@@ -70,6 +82,24 @@ test('waitlist intake is opt-in, anonymous, same-origin and separate from provid
   assert.equal(retireHostRequest(store, request), true);
   assert.equal(nextHostRequest(store), undefined);
   assert.equal((await post(new URLSearchParams({ email: mailbox }))).status, 303);
+  assert.equal(nextHostRequest(store), undefined);
+});
+
+test('pausing intake keeps the contact on both pages and rejects new requests', async t => {
+  const { origin, store } = await startTvClubFixture(t, { clubWaitlistContact: 'help@example.org' });
+  const home = await (await fetch(origin)).text();
+  assert.match(home, /href="\/host-waitlist">Leave the host waitlist/);
+  assert.doesNotMatch(home, /Join the host waitlist/);
+  for (const path of [waitlist, waitlist + '/received']) {
+    const page = await fetch(origin + path);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.match(html, /mailto:help@example.org/);
+    assert.doesNotMatch(html, /<form|Host request received/);
+    assert.equal((await fetch(origin + path, {
+      method: 'POST', headers: { origin }, body: new URLSearchParams({ email: mailbox }),
+    })).status, 405);
+  }
   assert.equal(nextHostRequest(store), undefined);
 });
 
@@ -93,6 +123,83 @@ test('private review preserves queue order, expires old requests and refuses sta
   assert.equal(submit(alex), 'received');
   assert.equal(retireHostRequest(store, first), false);
   assert.equal(nextHostRequest(store).email, mailbox);
+});
+
+test('skip is local to a review session and find can remove a later request privately', async t => {
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const submit = createHostWaitlist(store);
+  const later = 'Ren+host@example.org';
+  for (const email of [mailbox, later, 'third@example.org']) {
+    assert.equal(submit(new URLSearchParams({ email })), 'received');
+  }
+  const first = nextHostRequest(store);
+  const prompts = [];
+  async function run(answers, find = false) {
+    prompts.length = 0;
+    const result = await reviewHostWaitlist(store, message => {
+      prompts.push(message);
+      assert.ok(answers.length);
+      return answers.shift();
+    }, find);
+    assert.deepEqual(answers, []);
+    return result;
+  }
+  assert.match(await run(['SKIP', 'SKIP', 'SKIP']), /End of queue/);
+  assert.ok(prompts[0].includes(mailbox));
+  assert.ok(prompts[1].includes(later));
+  assert.ok(prompts[2].includes('third@example.org'));
+  assert.deepEqual(nextHostRequest(store), first);
+  assert.match(await run(['FIND', later, '']), /left pending/);
+  assert.ok(prompts[2].includes(later));
+  assert.match(await run(['ren@example.org'], true), /No pending/);
+  assert.match(await run(['bad'], true), /No pending/);
+  assert.match(await run([' ' + later.toLowerCase() + ' ', 'REMOVE'], true), /Address removed/);
+  assert.ok(prompts[1].includes(later));
+  assert.ok(!prompts.join('').includes(mailbox));
+  assert.equal(submit(new URLSearchParams({ email: later })), 'received');
+  assert.match(await run([later], true), /No pending/);
+  assert.deepEqual(nextHostRequest(store), first);
+  assert.match(await run(['SKIP', 'REMOVE']), /Address removed/);
+  assert.ok(prompts[1].includes('third@example.org'));
+  assert.deepEqual(nextHostRequest(store), first);
+});
+
+test('skip still sees a new request after SQLite reuses the expired row', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const submit = createHostWaitlist(store);
+  submit(new URLSearchParams({ email: mailbox }));
+  const result = await reviewHostWaitlist(store, message => {
+    if (message.includes(mailbox)) {
+      t.mock.timers.tick(90 * 24 * 60 * 60 * 1000);
+      assert.equal(submit(new URLSearchParams({ email: 'new@example.org' })), 'received');
+      return 'SKIP';
+    }
+    assert.ok(message.includes('new@example.org'));
+    return '';
+  });
+  assert.match(result, /left pending/);
+  assert.equal(nextHostRequest(store).email, 'new@example.org');
+});
+
+test('a lookup cannot remove a replacement request if the original expires during confirmation', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const submit = createHostWaitlist(store);
+  const form = new URLSearchParams({ email: mailbox });
+  submit(form);
+  const result = await reviewHostWaitlist(store, message => {
+    if (!message.includes('REMOVE')) return mailbox;
+    t.mock.timers.tick(90 * 24 * 60 * 60 * 1000);
+    assert.equal(findHostRequest(store, mailbox), undefined);
+    assert.equal(submit(form), 'received');
+    return 'REMOVE';
+  }, true);
+  assert.match(result, /changed since you looked/);
+  assert.equal(findHostRequest(store, mailbox).email, mailbox);
 });
 
 test('contention between operator and server permits a safe retry on both connections', t => {

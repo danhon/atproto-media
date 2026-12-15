@@ -18,6 +18,7 @@ For the two-host rehearsal, run `EXPECTED_CLUB_START=account make verify-live` t
 
 - [Verify the 12 catalog records](launch.md#verify-the-episode-references) and all ten event links. A signed-out visitor should see public release information without any private discussion.
 - On narrow and desktop screens, check the [host waitlist](PILOT.md#host-waitlist) with a keyboard and screen reader. On an isolated candidate, submit a fictional address twice without signing in. Verify one private entry, identical receipts and no address in logs or previews. Check that a newly created account returns to host enrollment and that an enrolled host reaches setup. Follow an invitation straight to a reply without visiting the waitlist.
+- Check the link to leave the list on both pages and verify the operator receives mail there. In the isolated queue, add a second fictional address. Skip the first, find and remove the second, then reopen review. Only the first should remain pending.
 - Repeat the [two-club rehearsal](launch.md#rehearse-with-two-clubs) with independent hosts, real Spaces and [physical iPhones](tv-club-pwa.md#device-acceptance). Check sign-in, Home Screen return to a reply, isolation, revocation and recovery. Use no Media Discussions session.
 
 ### Create an account from a TV Club invitation

@@ -9,6 +9,40 @@ One credit says that a publisher credits one person, group or organization with 
 - [Apple’s Neuromancer announcement](https://www.apple.com/tv-pr/news/2026/07/apple-tvs-highly-anticipated-cyberpunk-series-neuromancer-hacks-into-san-diego-comic-con-with-first-ever-teaser/) supports five claims for JD Dillard. Two belong to the series, as co-creator and executive producer. Three director credits belong to episodes 1, 2 and 3 individually. Leave episodes 4–10 open. The announcement gives no billing positions.
 - [73 Yards](https://www.doctorwho.tv/stories/73-yards) credits Russell T Davies as both writer and executive producer. It also names Vicki Delow as producer and Dylan Holmes Williams as director. Deduplicating by name and episode would lose a job.
 
+## Where each fact belongs
+
+Arrows point to the referenced record. Dashed arrows are optional. Credit and Person are proposals. Each credit chooses exactly one subject.
+
+```mermaid
+flowchart BT
+  E[Episode] -->|seriesUri| S[Show · series]
+  E -. seasonUri .-> T[Season]
+  T -->|seriesUri| S
+  C["Credit · one attribution<br/>role · creditedAs · evidence"] -->|subjectUri| D{One of}
+  D --> E
+  D --> T
+  D --> S
+  C -. contributorUri .-> P["Person · shared identity<br/>display name · identifiers"]
+  classDef proposed stroke-dasharray:5 4
+  class C,P proposed
+```
+
+An [episode](../../lexicons/episode.json) can point to a show even when the publisher has no season record. If both paths exist, [they must agree](../../src/catalog-contract.mjs). To list the episodes of a show, index episodes by `seriesUri`. To list credits for one episode, index credit records by `subjectUri`. A client can separately show series and season credits under their own headings. Neither lookup requires editing the parent.
+
+| Unit | What belongs here | Example change |
+| --- | --- | --- |
+| **Person** | A catalog’s reusable identification of a human, with a display name and supported identifiers. Give organizations and groups their own identities if needed. | Correct the identity link on a credit without rewriting the name printed on screen. Two people with the same name stay separate. |
+| **Job** | An open vocabulary of functions such as director or executive producer. Store the function on the credit. A role can later link to a shared definition if independent clients need translations or crosswalks. | Preserve “Directed by” as supplied while indexing it under director. Keep “Story by” and “Teleplay by” distinct even if both appear under writing in a client. |
+| **Credit** | One publisher’s sourced attribution of one function to one credited party on one subject, qualified by the version it covers. Keep the exact credit line, credited name and source here. | A person who directs three episodes and writes one of them gets four credits. All four can reference the same person. |
+| **Portrayal** | The character or characters a performer plays in that performance. | A performer playing twins can have two character names on one credit. A different performer in a dubbed version gets a separate credit with the audio language. |
+| **Billing** | How credits appear together in a particular list, language or market. | Preserve shared lines and order. A translated label or different billing position alone adds no job. If independent ordered lists need their own provenance, model each list separately with references to its credits. |
+
+**A credit can stand alone.** Start with the credited name even if the identity is unknown. Add an optional `contributorUri` only after disambiguation. If the source names a writing team as a unit, credit that team. If it explicitly names two writers together, give each an attribution and preserve the shared line and order. Never infer a team member’s participation from membership alone.
+
+**Count claims separately from work.** Two catalogs may independently report the same director. Keep both records attributable and group them for display only with adequate identity and scope evidence. One publisher can add corroborating evidence to an existing claim. A credit records what the source says, which may differ from who actually did the work. Treat announced credits as provisional when displaying them alongside final screen credits.
+
+**Do not use the fields as a unique key.** One actor can receive separately billed performances in the same episode. A person may also be identified after publication. Keep distinct source entries distinguishable and use an opaque key for corrections. Replacing one contributor with an unrelated one calls for retracting the mistaken attribution and issuing a new claim.
+
 ## How existing vocabularies represent a credit
 
 The [W3C pattern for qualified relations](https://www.w3.org/TR/swbp-n-aryRelations/) gives the relationship its own resource. This gives us a place to put the character, credited name, order and evidence without making any of them permanent attributes of the person.

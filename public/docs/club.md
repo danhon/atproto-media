@@ -6,6 +6,8 @@ TV Club has its own sign-in. If a host invited you, open their link directly. Yo
 
 Want to host? When the waitlist opens, choose **Join the host waitlist** on the [TV Club homepage](https://tvclub.verylittlegravitas.com/). Enter just your email address. TV Club uses it only to contact you about hosting. You’ll see a receipt even if you submit twice. You can request a place without an account. Hosting still requires approval.
 
+To leave the waitlist, email the address on the form or receipt from the address you used to join. When requests are paused, choose **Leave the host waitlist** on the homepage. Once the operator removes your address, repeat submissions are ignored until 90 days after you first joined. Your club memberships stay the same.
+
 The club follows Apple’s announced release calendar. Two episodes are scheduled for January 22, 2027, followed by one each Friday through March 19. Fans watch when it suits them. Each episode has its own availability event and calendar entry. The calendar records release days without prescribing a meeting time. Apple’s show page is the viewing destination. [Club schedule](/clubs/neuromancer) · [Episode event and app guide](/docs/events.md) · [Apple’s release announcement](https://www.apple.com/tv-pr/news/2026/07/apple-tvs-highly-anticipated-cyberpunk-series-neuromancer-hacks-into-san-diego-comic-con-with-first-ever-teaser/)
 
 At public launch, share the episode page when you want to tell anyone what’s airing. To invite someone to watch with your group, share your club link. To bring a member into a conversation, copy the thread or reply link from your club. [Public launch links](/docs/episode-urls#public-launch-links)

@@ -43,7 +43,7 @@ import { clubStart, hostedClubRoot, rehearsalClub, rehearsalHostDids, renderClub
 import { createClubPublication } from './club-publication.mjs';
 import { clubAlias, clubAliasAt, clubSlug, myClubsPath, pilotClubPath } from './club-address.mjs';
 import { renderClubHome, renderHostWaitlist, renderMyClubs } from './club-home.mjs';
-import { createHostWaitlist, waitlistPath, receiptPath } from './host-waitlist.mjs';
+import { createHostWaitlist, waitlistContact, waitlistPath, receiptPath } from './host-waitlist.mjs';
 import { clubAccountLink, clubAccountReturn, clubInviteReturn, renderClubAccessPage, renderClubAccount, renderClubAuthRetry } from './club-account.mjs';
 import { createClubVisibility } from './club-visibility.mjs';
 import { clubAccountBrowser, clubManageLink, createClubConsent } from './club-consent.mjs';
@@ -249,7 +249,7 @@ async function visibleSelections(entries, check) {
 export function createEpisodeServer({ origin, store, log, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
   inspector, staticInspector = inspectStaticDiscussion, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
   pilotKem = resolvePublisher, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, hostedClubSpace, clubHandleFor = verifiedClubHandle, clubAccountOAuth,
-  clubProviderSignup = false, clubSignupKem = resolvePublisher, clubHostWaitlist = false,
+  clubProviderSignup = false, clubSignupKem = resolvePublisher, clubHostWaitlist = false, clubWaitlistContact,
   clubIdentityFetch = publicRepoFetch, clubRehearsalHostDids = [],
   episodeCatalog, eventDirectory, eventCatalogOrigin, mentionDiscovery, clubInviteAccount = verifiedInviteAccount }) {
   const live = Boolean(at);
@@ -280,7 +280,9 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
   }
   const clubProfiles = createClubProfiles(store, fetchImpl);
   const signupEnabled = clubProviderSignup && Boolean(clubAccountOAuth?.startAccountSignup);
-  const submitHostRequest = clubHostWaitlist && createHostWaitlist(store);
+  const withdrawalEmail = !docsOnly && clubOrigin && (clubHostWaitlist || clubWaitlistContact)
+    ? waitlistContact(clubWaitlistContact) : null;
+  const submitHostRequest = withdrawalEmail && clubHostWaitlist && createHostWaitlist(store);
   const rehearsal = !docsOnly && hostedClubSpace && pilotTester ? rehearsalClub(pilotTester) : null;
   const publication = createClubPublication({ store, hosting: !docsOnly && Boolean(hostedClubSpace), log, rehearsal, requireAccount: signupEnabled,
     hostDids: clubAccountOAuth ? clubRehearsalHostDids : [], draftTtl: BROWSER_TTL });
@@ -1079,16 +1081,20 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       }
       const safeRead = req.method === 'GET' || head;
       if (path.pathname === waitlistPath || path.pathname === receiptPath) {
-        if (docsOnly || !onClubHost || !submitHostRequest || path.search) return send(res, 404, 'Not found', undefined, head);
+        if (docsOnly || !onClubHost || !withdrawalEmail || path.search) return send(res, 404, 'Not found', undefined, head);
         res.setHeader('Referrer-Policy', 'strict-origin');
         const html = 'text/html; charset=utf-8';
-        if (safeRead) return send(res, 200, renderHostWaitlist(path.pathname === receiptPath ? 'received' : 'open'), html, head);
+        if (!submitHostRequest) {
+          if (!safeRead) return send(res, 405, 'The host waitlist is paused.');
+          return send(res, 200, renderHostWaitlist('paused', withdrawalEmail), html, head);
+        }
+        if (safeRead) return send(res, 200, renderHostWaitlist(path.pathname === receiptPath ? 'received' : 'open', withdrawalEmail), html, head);
         if (req.method !== 'POST' || path.pathname !== waitlistPath) return send(res, 405, 'Method not allowed');
         if (req.headers.origin !== clubOrigin) return send(res, 403, 'Open the waitlist on TV Club.');
         const result = submitHostRequest(await readForm(req, 1024));
         if (result === 'received') return redirect(res, receiptPath);
         if (result === 'busy') res.setHeader('Retry-After', '60');
-        return send(res, result === 'busy' ? 429 : 400, renderHostWaitlist(result), html);
+        return send(res, result === 'busy' ? 429 : 400, renderHostWaitlist(result, withdrawalEmail), html);
       }
       const clubRoute = path.pathname === clubPath || path.pathname.startsWith(`${clubPath}/`);
       const permanentPilotRoute = hostedClubRoot(path.pathname) === pilotClubPath;
@@ -1181,7 +1187,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           const lastClub = viewer && myClubs.lastVisit(viewer.did);
           const lastClubAvailable = publication.lookup(lastClub);
           return send(res, 200, renderClubHome({ origin: clubOrigin, mediaOrigin: origin, pilotPath: pilotClubPath,
-            waitlist: clubHostWaitlist,
+            waitlist: clubHostWaitlist, waitlistPaused: !clubHostWaitlist && Boolean(withdrawalEmail),
             startPath: publication.enrollmentOpen && clubStart, accountMode: Boolean(clubAccountOAuth), signedIn: Boolean(viewer),
             lastClubPath: lastClubAvailable && visibility.read(lastClub).visibility !== 'private' ? lastClub : undefined }),
           'text/html; charset=utf-8', head);
@@ -1664,6 +1670,7 @@ async function startServer(env, log) {
     pilotTester, watchCheck, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, hostedClubSpace, clubAccountOAuth,
     clubProviderSignup: env.TV_CLUB_PROVIDER_SIGNUP === '1',
     clubHostWaitlist: env.TV_CLUB_HOST_WAITLIST === '1',
+    clubWaitlistContact: env.TV_CLUB_WAITLIST_CONTACT,
     clubRehearsalHostDids: hostedClubSpace ? rehearsalHostDids(env.TV_CLUB_REHEARSAL_HOST_DIDS) : [],
     episodeCatalog, eventDirectory, eventCatalogOrigin, mentionDiscovery });
   server.once('close', () => {

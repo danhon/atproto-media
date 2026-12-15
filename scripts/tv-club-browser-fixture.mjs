@@ -19,7 +19,7 @@ function fixtureTid(index) {
 
 export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = false, rehearseHosts = false, singleRehearsal = false, catalogDid,
   episodeCatalog,
-  clubHostWaitlist, log,
+  clubHostWaitlist, clubWaitlistContact = clubHostWaitlist ? 'hosts+withdraw@example.org' : undefined, log,
   registrationAvailable = true, signupSpacesAvailable = true, clubProviderSignup = true } = {}) {
   const accounts = {
     host: profile('a', 'host', 'Host Account'),
@@ -284,7 +284,7 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
     episodeCatalog,
     clubAccountOAuth: oauth('/account/oauth/callback', 'account'),
     clubProviderSignup,
-    clubHostWaitlist, log,
+    clubHostWaitlist, clubWaitlistContact, log,
     clubRehearsalHostDids: rehearseHosts ? [kai.did, rowan.did] : [],
     pilotTester: singleRehearsal ? secondHost : undefined,
     clubSpace: pilot, tvClubSpace: pilot,
