@@ -108,8 +108,8 @@ For source analysis, dependency advisories, release inventories, and the nightly
 
 ### Deployment
 
-Deploy from the clean `main` checkout on ubuntuplex with `make deploy-verified`. The fleet deploy pulls `origin/main` with a fast-forward before building. From the Mac, run `ship` from `main` to start the deploy on ubuntuplex. To repeat the signed-out media and TV Club checks, run `make verify-live` from the deployed revision. [Live acceptance](LIVE-ACCEPTANCE.md)
+Deploy from the clean `main` checkout on ubuntuplex with `make deploy-verified`. From the Mac, run `ship` from `main` to start the deploy on ubuntuplex. Repeat the shared and TV Club checks with `make verify-live` from the deployed revision. [Preflight and opening checks](LIVE-ACCEPTANCE.md#public-preflight)
 
 ## Live acceptance checks
 
-Use the [live checklist](LIVE-ACCEPTANCE.md) for real accounts, public reactions, directory visibility, private watch portability, migration and share previews. [Record evidence](LIVE-ACCEPTANCE.md#evidence) separately for each check.
+Follow the [TV Club opening checklist](LIVE-ACCEPTANCE.md#before-opening-tv-club). Defer [PoC acceptance](LIVE-ACCEPTANCE.md#media-discussions-proof-of-concept) until the web alpha opens.

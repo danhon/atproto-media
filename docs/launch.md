@@ -1,10 +1,16 @@
 # Contributing to the Neuromancer web launch
 
-You’re building **TV Club** for invited friends watching at different times. [ATProto Media](../public/docs/project-aims.md) supplies the shared references. Media Discussions tests discovery with *73 Yards* separately. A club member never needs to sign in to that PoC.
+You’re building **TV Club** for invited friends watching at different times. [ATProto Media](../public/docs/project-aims.md) supplies the shared references. The [73 Yards PoC is frozen](../ROADMAP.md#media-discussions-proof-of-concept) through the web alpha opening. Club members never need a PoC sign-in.
 
 Start with the [next checkpoint](../ROADMAP.md#working-back-from-premiere). Check the [launch tracker](https://github.com/danhon/atproto-media/issues/57) and the linked issue for current work. Agree with your collaborator on one outcome, who will change the code and who will try it independently.
 
 ## Pick a task
+
+**A first contribution.** Start [host-written CSS #100](https://github.com/danhon/atproto-media/issues/100) with `npm run dev:club` and the [two-club rehearsal](#rehearse-with-two-clubs). Use the same name, cover and post in both. Write two example stylesheets for identical markup. Turn one club into a dense fansite with a custom grid, tiled background and decorative borders. Give the other a quiet reading layout. Compare the landing pages and threads on a phone and desktop. From a reply link, can the reader identify the club and find the reply and spoiler warning?
+
+Bring the rendered examples to the [December 18 iPhone rehearsal](https://github.com/danhon/atproto-media/issues/59). Start with [the club renderer](../src/club.mjs) and [club styles](../public/club.css). Keep these first examples in the local fixture. Agree on which elements a stylesheet can target before building the [host editor](../src/club-appearance.mjs).
+
+**Parallel work.** Test isolation using those stylesheets and fictional data. Compare a [sandboxed document](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/sandbox) with a parsed and constrained stylesheet. Check what each permits, including responsive layout and local artwork. Use [browser tests](../scripts/verify-tv-club-browser.mjs) to observe network requests, focus, deep links, private club access and recovery to the standard view. Keep host CSS out of the trusted account page. Record unresolved limits in #100 before choosing an implementation. [Portable skins](../ROADMAP.md#club-themes) are outside the alpha.
 
 | Outcome | Start in | Check locally |
 | --- | --- | --- |

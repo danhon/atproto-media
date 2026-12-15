@@ -1,18 +1,29 @@
 # Live acceptance for ATProto Media and TV Club
 
-Check the shared deployment first. Record [TV Club launch readiness](../ROADMAP.md#neuromancer-alpha-launch) separately from [Media Discussions PoC results](#media-discussions-proof-of-concept). The [deployment guide](PILOT.md) covers configuration.
+[TV Club opening](../ROADMAP.md#neuromancer-alpha-launch) and [Media Discussions](#media-discussions-proof-of-concept) have separate acceptance decisions. The 73 Yards PoC is frozen until the web alpha opens. [Deployment guide](PILOT.md)
 
 ## Public preflight
 
-From the deployed checkout with Node.js 22 and development dependencies installed (`npm ci`), run
+Run from the deployed revision with Node.js 22 and development dependencies installed. All checks use anonymous GETs.
+
+| Command | What must pass |
+| --- | --- |
+| `make deploy-verified` | Fleet deployment followed by `make verify-live`. |
+| `make verify-live` or `make verify-live-tv-club` | Both origins report this Git revision and package version. Check the TV Club account OAuth metadata and public key, club redirects, signed-out enrollment and all ten Neuromancer calendar links. |
+| `make verify-live-poc` | Media build, 73 Yards BBC and IMDb resolution, Media Discussions OAuth and Facebook and X crawler responses. Defer during the freeze. |
+| `make verify-live-all` | Both groups, reporting each failure. An optional diagnostic after the freeze. |
+
+A healthy deployment can serve reserved pages before catalog publication. The calendar check reports how many episodes have verified addresses. **Before opening**, require all ten bindings to the approved publisher and check that enrolled hosts reach account choice.
 
 ```sh
-make verify-live
+EXPECTED_CATALOG_DID=did:plc:3hadxdhrffrhzzbgki2tqty5 EXPECTED_CLUB_START=account make verify-live
 ```
 
-`make deploy-verified` runs the fleet deploy followed by this check. Both public origins must serve the checkout’s Git revision and package version. The checker follows the original Neuromancer club link and the designated rehearsal link signed out. The latter must return that club’s setup document with its POST login form, or its own landing page if setup already succeeded. This GET check establishes where a visitor lands. Use the [designated-host rehearsal](https://github.com/danhon/atproto-media/issues/58) for live setup submission, consent and publication. The [browser rehearsal](PILOT.md#browser-rehearsal) covers sign-in and discussion return for published clubs.
+The checker compares the event’s original or corrected episode link with its reserved slot. The opening command allows time for a cold catalog refresh before failing on missing bindings. Verify the public pages, resolver and both clubs independently below. A passing preflight alone cannot approve opening.
 
-For the two-host rehearsal, run `EXPECTED_CLUB_START=account make verify-live` to require the site account sign-in page and its exact return to `/clubs/start`. For another installation, run `EXPECTED_GIT_SHA=$(git rev-parse HEAD) node scripts/check-live-episode.mjs MEDIA_ORIGIN [CLUB_ORIGIN]` from the revision you deployed. Without an expected revision, the command compares the two reported builds to each other. Set `EXPECTED_CLUB_PATH` to the independently assigned permanent path for that installation’s rehearsal club. The default is the designated rehearsal club. Set `EXPECTED_CLUB_STATE=published` once a host has completed setup to catch loss of that club across deployment. An unset state permits either pending setup or a published club. Passing only the media origin checks the episode service. The checker uses anonymous HTTP GETs, compares BBC and IMDb resolver results, checks the OAuth metadata and signing key, and fetches the canonical initial HTML and PNG as the Facebook and X crawlers. Record real-account consent, invite and revocation separately in [the host rehearsal](https://github.com/danhon/atproto-media/issues/58) and Home Screen installation in [the iPhone rehearsal](https://github.com/danhon/atproto-media/issues/59).
+The signed-out rehearsal accepts the designated setup form or the previously published landing page. Set `EXPECTED_CLUB_STATE=published` after publication to detect a lost club, or `pending` before setup. Override the rehearsal path with `EXPECTED_CLUB_PATH` when needed.
+
+For another installation, use `node scripts/check-live-episode.mjs --tv-club MEDIA_ORIGIN CLUB_ORIGIN`. Supply `EXPECTED_GIT_SHA` to compare with a specific build. Otherwise the two origins must agree. Use `--all` with both origins or `--poc` with just the media origin for the other checks. The original single-origin command still checks the PoC.
 
 ## Before opening TV Club
 
@@ -39,6 +50,8 @@ TV Club must offer private watch marks by January 22. Test with an invited membe
 3. Mark all covered episodes. TV-only topics can open directly. Book spoilers still require a warning. Confirm the host, other members and anonymous previews cannot see anyone’s marks.
 
 ## Media Discussions proof of concept
+
+**Frozen until the TV Club web alpha opens.** After [#57](https://github.com/danhon/atproto-media/issues/57) records opening, review [#2](https://github.com/danhon/atproto-media/issues/2) before resuming. Run `make verify-live-poc` independently of TV Club.
 
 Open [*73 Yards*](https://media.experiments.verylittlegravitas.com/shows/doctor-who-2023/episodes/73-yards) signed out. Check the proof-of-concept label and read-only notice. Follow a newly discovered public conversation to its source. Verify BBC and IMDb identify the same episode. The following checks use the designated tester only.
 

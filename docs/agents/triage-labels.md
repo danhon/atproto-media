@@ -9,3 +9,5 @@
 | Won’t fix | `wontfix` | The project has declined the request. |
 
 Use the label that describes the issue’s current triage state. Keep feature and component labels when updating triage.
+
+`paused` marks a scheduling hold. Exclude paused work from both ready queues. After the [TV Club opening](../../ROADMAP.md#media-discussions-proof-of-concept), review the PoC issues and restore the appropriate triage role as each resumes.

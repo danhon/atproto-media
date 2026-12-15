@@ -2,6 +2,10 @@
 
 Use [Semantic Versioning](https://semver.org/) for the software and documented HTTP API. The package version drives the running version at `/docs`, `/docs/lexicons`, and `/api/healthz`.
 
+Both sites ship in one image from `main`. Use [short-lived contributor branches](../CONTRIBUTING.md) targeting `main` and one release tag per approved build. Record the exact tested Git revision and last verified rollback revision alongside the version. A deployment can share a package version with earlier builds.
+
+Use the [TV Club deployment checks](LIVE-ACCEPTANCE.md#public-preflight). Record the opening decision in [#57](https://github.com/danhon/atproto-media/issues/57) and premiere readiness in [#95](https://github.com/danhon/atproto-media/issues/95). The [73 Yards PoC](../ROADMAP.md#media-discussions-proof-of-concept) stays frozen until the web alpha opens. Its results belong to [#2](https://github.com/danhon/atproto-media/issues/2).
+
 Use the [periodic conformance review](../public/docs/conformance/periodic-review.md) for monthly checks and releases that change a Lexicon, record address, OAuth grant, privacy boundary, or interoperability contract.
 
 1. Set the next version with `npm version <version> --no-git-tag-version` and move the [unreleased entries](../CHANGELOG.md#unreleased) under the new version heading. Keep the Unreleased heading for the next change.

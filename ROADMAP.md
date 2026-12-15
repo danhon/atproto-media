@@ -1,6 +1,8 @@
 # ATProto Media roadmap
 
-[Project aims](public/docs/project-aims.md) separate the shared developer tools, the Media Discussions proof of concept and the TV Club alpha. A failure in a shared dependency that TV Club needs can block launch. Unfinished public discovery, share preview experiments and SDK work can proceed independently.
+One roadmap tracks [TV Club](#neuromancer-alpha-launch), the [Media Discussions PoC](#media-discussions-proof-of-concept) and [shared infrastructure](#atproto-media-interoperability). Each has its own GitHub milestone and acceptance criteria. [Project aims](public/docs/project-aims.md)
+
+**Current priority is opening the Neuromancer web alpha.** The 73 Yards PoC is frozen until approved hosts can actually create clubs and the opening is recorded in [#57](https://github.com/danhon/atproto-media/issues/57). A shared defect that breaks the host or member journey belongs in the launch tracker. PoC results have no bearing on opening.
 
 ## Neuromancer alpha launch
 
@@ -20,7 +22,7 @@ The installable web app offers **My clubs**, returns members to a discussion aft
 | --- | --- |
 | **Dec 18** | Install from Safari, sign in from an invitation, post a reply and reopen the thread from the Home Screen. Check offline recovery, expired sessions, keyboard focus, screen reader labels and spoiler guidance. [Device checklist](docs/tv-club-pwa.md#device-acceptance) · [Design work](https://github.com/danhon/atproto-media/issues/61) |
 | **Dec 21–23** | Watch two first-time hosts create clubs, invite members and revoke access. Confirm that a rename preserves the link, a member invited only to one club cannot read the other’s posts, and a host can participate in another club without management rights there. Record difficulties, owners and retests in [#56](https://github.com/danhon/atproto-media/issues/56). |
-| **Dec 28** | On the deployed candidate, repeat the [live checks](docs/LIVE-ACCEPTANCE.md) and [private club rehearsal](docs/PILOT.md#private-club-rehearsal). Verify the 12 catalog records below and check all ten release links and topics across both clubs. Follow each premiere event signed out to its own shared episode page. Confirm who handles reports and how to restore the previous verified release. |
+| **Dec 28** | On the deployed candidate, run the [TV Club preflight with catalog checks](docs/LIVE-ACCEPTANCE.md#public-preflight) and [private club rehearsal](docs/PILOT.md#private-club-rehearsal). Verify the 12 catalog records below and check all ten release links and topics across both clubs. Follow each premiere event signed out to its own shared episode page. Record the candidate revision, report owner and rollback revision in #57. |
 | **Dec 30** | After the checks pass, let approved hosts start clubs and invite friends. Offer other prospective hosts an email-only waitlist. Share the [alpha guide](public/docs/alpha.md). Use Jan 1 as the latest launch date. |
 | **Before Jan 22** | [Verify the double premiere](https://github.com/danhon/atproto-media/issues/95) with [private watch marks](https://github.com/danhon/atproto-media/issues/96) and [spoiler warnings](https://github.com/danhon/atproto-media/issues/97). Recheck both premiere topics, viewing links and release times. [Premiere checks](docs/LIVE-ACCEPTANCE.md#before-the-double-premiere) |
 
@@ -32,6 +34,7 @@ The installable web app offers **My clubs**, returns members to a discussion aft
 
 ### Open launch work
 
+- **Club skins.** [Let hosts write custom CSS](https://github.com/danhon/atproto-media/issues/100). Bring a distinctive fansite and a quieter club to the iPhone rehearsal. Check that members recognize each club and can read and reply in both. [Alpha scope and later portability](#club-themes)
 - **Host onboarding.** Verify the [email-only waitlist](https://github.com/danhon/atproto-media/issues/94) and [how to review requests and withdrawals](docs/research/host-waitlist-options.md) before opening intake. Approved hosts can start a club and create an account during onboarding. Existing invitations bypass the waitlist.
 - **Joining and recovery.** Check [account switching](https://github.com/danhon/atproto-media/issues/67), [unsupported providers](https://github.com/danhon/atproto-media/issues/79), [read-only membership](https://github.com/danhon/atproto-media/issues/74) and [partial history](https://github.com/danhon/atproto-media/issues/78). Retrying a [confirmed invitation after restart](https://github.com/danhon/atproto-media/issues/72) must preserve a later revocation. Keep [provider signup](https://github.com/danhon/atproto-media/issues/86) in rehearsal until verified.
 - **Public addresses.** A release points to a shared episode. An invitation or reply points into one club. Rehearse the [event link cutover](https://github.com/danhon/atproto-media/issues/76) with both old and corrected links, preserving event identities. [Address decision](docs/adr/0004-public-launch-links.md)
@@ -41,7 +44,11 @@ The [native TestFlight beta](https://github.com/danhon/atproto-media/issues/60) 
 
 ## Club themes
 
-**Proposal.** Compare a quiet default and a customizable fansite skin on the same club page, thread and link preview. Keep focus, access and spoiler notices readable. Let members return to the standard theme. Decide which colors, type and backgrounds can travel between clubs and showcases while keeping artwork, content and access separate. [Skinning research](docs/research/tv-club-skinning.md) · [#92](https://github.com/danhon/atproto-media/issues/92)
+**Web alpha.** [#100](https://github.com/danhon/atproto-media/issues/100) gives hosts a stylesheet editor for their own club. Explore how far CSS can take a GeoCities or MySpace-style fansite, including selectors, grids, responsive layout, typography, borders and tiled artwork. Compare two clubs with the same name, cover and episode text. Can a member tell which club they’re in from a direct reply link?
+
+**Before enabling custom CSS**, demonstrate that a host’s stylesheet cannot reach account controls, private data outside its authorized view or another club. Keep real club identity, permissions, spoiler gates, posting, moderation and a switch to standard styling under app control. Test the same restrictions in preview and publication, including network access, private artwork and keyboard navigation. [First contribution](docs/launch.md#pick-a-task)
+
+**After alpha.** Sharing, importing, remixing and publishing portable skins are outside alpha scope. [#92](https://github.com/danhon/atproto-media/issues/92) tracks whether an existing theme format can carry the design across clubs and clients. [Skinning research](docs/research/tv-club-skinning.md)
 
 ## Copy editing and localization
 
@@ -56,9 +63,9 @@ Trial one copy edit through a web refresh and one shared access message through 
 <a id="1-episode-pilot"></a>
 ## Media Discussions proof of concept
 
-Success means a signed-out visitor finds a conversation they missed, can follow it to the source and stops seeing it in the directory if that source restricts it. Only the designated tester signs in for live writes.
+**Frozen until the TV Club web alpha opens.** Keep the existing site available and the regression suite running. Pause feature work, curation, participant sessions and PoC acceptance checks. The target date alone does not lift the freeze. After [#57](https://github.com/danhon/atproto-media/issues/57) records the opening, revisit [#2](https://github.com/danhon/atproto-media/issues/2) and re-triage the [paused issues](https://github.com/danhon/atproto-media/issues?q=is%3Aopen+label%3Apaused).
 
-The [discovery PoC](https://github.com/danhon/atproto-media/issues/2) uses *73 Yards* and *Widow’s Bay* to test discovery across communities. The [local checks](docs/PILOT.md#episode-checks) cover links, identifiers and visibility. Collect live evidence for [BBC and IMDb resolution](https://github.com/danhon/atproto-media/issues/3), [source visibility](https://github.com/danhon/atproto-media/issues/30), [share previews](https://github.com/danhon/atproto-media/issues/4) and [Bluesky participation and private watch portability](https://github.com/danhon/atproto-media/issues/6).
+Success means a signed-out visitor finds a conversation they missed, follows it to the source and stops seeing it if the source restricts it. Only the designated tester signs in for live writes. The [PoC milestone](https://github.com/danhon/atproto-media/milestone/2) retains *73 Yards* and *Widow’s Bay* as examples, with checks for [resolution and attachment](https://github.com/danhon/atproto-media/issues/3), [source visibility](https://github.com/danhon/atproto-media/issues/30), [curator decisions](https://github.com/danhon/atproto-media/issues/73), [share previews](https://github.com/danhon/atproto-media/issues/4) and [participation and watch portability](https://github.com/danhon/atproto-media/issues/6).
 
 <a id="2-post-pilot-interoperability"></a>
 ## ATProto Media interoperability

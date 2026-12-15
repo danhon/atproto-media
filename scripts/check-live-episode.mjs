@@ -1,12 +1,15 @@
 import { mediaCollections, parsePublicRecordUri } from '../src/record-contract.mjs';
+import { createPublicKey } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { clubStart, hostedClubRoot } from '../src/club-onboarding.mjs';
+import { configuredEventCatalogOrigin, eventCollection, neuromancerPublicationOrigin, neuromancerReleases } from '../src/episode-events.mjs';
+import { setTimeout as delay } from 'node:timers/promises';
 import pkg from '../package.json' with { type: 'json' };
 import { pathToFileURL } from 'node:url';
 
 const pilotOrigin = 'https://media.experiments.verylittlegravitas.com';
 const clubPilotOrigin = 'https://tvclub.verylittlegravitas.com';
-// The public rehearsal address verified at the first designated-host deployment.
+// Pin the published address independently of the server's routing constants.
 const pilotClubPath = '/clubs/c-bc5a907b49514fdaa3a1a2cb6a9f9b9a';
 const rehearsalPath = '/clubs/c-8dc5883e3acc6ef1c41a65bcc9d4d792';
 const episodePath = '/episodes/73-yards';
@@ -107,13 +110,40 @@ async function checkResolver(origin) {
   return `${results.length} source URLs resolve to ${episode.uri}`;
 }
 
-async function checkOAuth(origin) {
-  const [client, jwks] = await Promise.all([json(`${origin}${metadataPath}`), json(`${origin}${jwksPath}`)]);
-  requireCheck(client.client_id === `${origin}${metadataPath}` && client.jwks_uri === `${origin}${jwksPath}`
-    && Array.isArray(client.redirect_uris) && client.redirect_uris.includes(`${origin}/oauth/callback`),
+function usableSigningKey(key) {
+  const now = Date.now() / 1000;
+  if (key.revoked != null
+    || (key.exp !== undefined && (!Number.isInteger(key.exp) || now >= key.exp))
+    || (key.nbf !== undefined && (!Number.isInteger(key.nbf) || now < key.nbf))) return false;
+  if (key.kty !== 'EC' || key.crv !== 'P-256' || typeof key.kid !== 'string' || !key.kid.trim()
+    || (key.alg !== undefined && key.alg !== 'ES256') || (key.use !== undefined && key.use !== 'sig')
+    || (key.key_ops !== undefined && !(Array.isArray(key.key_ops) && key.key_ops.includes('verify')))
+    || ![key.x, key.y].every(value => typeof value === 'string' && /^[\w-]{43}$/.test(value))) return false;
+  try {
+    createPublicKey({ key, format: 'jwk' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function checkOAuth(origin, prefix) {
+  const clientUrl = origin + prefix + metadataPath;
+  const [client, jwks] = await Promise.all([json(clientUrl), json(origin + jwksPath)]);
+  requireCheck(client.client_id === clientUrl && client.jwks_uri === origin + jwksPath
+    && Array.isArray(client.redirect_uris) && client.redirect_uris.length === 1
+    && client.redirect_uris[0] === `${origin}${prefix}/oauth/callback`,
   'OAuth endpoints do not match the deployed origin');
   requireCheck(client.token_endpoint_auth_method === 'private_key_jwt' && client.token_endpoint_auth_signing_alg === 'ES256'
     && client.dpop_bound_access_tokens === true, 'Expected confidential ES256 OAuth with DPoP');
+  const privateFields = ['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k'];
+  requireCheck(Array.isArray(jwks.keys) && jwks.keys.every(key => key && !privateFields.some(field => Object.hasOwn(key, field))),
+    'JWKS keys must be public');
+  requireCheck(jwks.keys.some(usableSigningKey), 'No usable P-256 public signing key');
+  if (prefix === '/account') {
+    requireCheck(client.scope === 'atproto', 'TV Club account sign-in requires only the identity scope');
+    return 'account callback, identity scope and public signing key';
+  }
   const scopes = typeof client.scope === 'string' ? client.scope.split(/\s+/) : [];
   requireCheck(scopes.includes('atproto') && scopes.includes(`repo:${mediaCollections.reply}`), 'Required identity or reaction permission is missing');
   const watchScope = scopes.find(scope => scope.startsWith(`space:${mediaCollections.watchspace}?`));
@@ -121,11 +151,6 @@ async function checkOAuth(origin) {
   requireCheck(watch.get('authority') === 'self' && watch.get('skey') === 'self' && watch.get('collection') === mediaCollections.watch
     && ['read_self', 'create', 'delete'].every(action => watch.getAll('action').includes(action)) && watch.get('manage') === 'create',
   'Required Personal Space permissions are missing');
-  const privateFields = ['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k'];
-  requireCheck(Array.isArray(jwks.keys) && jwks.keys.every(key => key && !privateFields.some(field => Object.hasOwn(key, field))),
-    'JWKS keys must be public');
-  requireCheck(jwks.keys.some(key => key.kty === 'EC' && key.crv === 'P-256' && key.kid
-    && [key.x, key.y].every(value => typeof value === 'string' && /^[\w-]{43}$/.test(value))), 'No usable P-256 public signing key');
   return 'public metadata and JWKS, reaction and Personal Space scopes';
 }
 
@@ -235,37 +260,87 @@ export async function checkClub(mediaOrigin, origin, root, expectedState, expect
     : 'Original club and rehearsal sign-in form open signed out';
 }
 
-const usage = 'Usage: node scripts/check-live-episode.mjs [media-origin [club-origin]]';
+async function checkReleases(mediaOrigin, clubOrigin, { EXPECTED_CATALOG_DID: expectedDid, EVENT_CATALOG_ORIGIN }) {
+  const eventOrigin = configuredEventCatalogOrigin(EVENT_CATALOG_ORIGIN);
+  const url = clubOrigin + pilotClubPath + '/events.json';
+  let { events } = await json(url);
+  // A cold AppView returns unbound slots after 1s while its 15s refresh continues.
+  if (expectedDid) {
+    for (const wait of [1000, 3000, 5000, 6000]) {
+      if (events?.length !== neuromancerReleases.length || !events.every(event => event.episodeUri === null)) break;
+      await delay(wait);
+      ({ events } = await json(url));
+    }
+  }
+  requireCheck(Array.isArray(events) && events.length === neuromancerReleases.length, 'Expected ten Neuromancer releases');
+  let bound = 0;
+  for (const { sharePath, path, rkey, episodeKey } of neuromancerReleases) {
+    const event = events.find(item => item.episodePage === mediaOrigin + sharePath);
+    const record = parsePublicRecordUri(event?.uri, eventCollection);
+    requireCheck(record?.rkey === rkey && (expectedDid === undefined || record.did === expectedDid),
+      `Missing or mismatched event for ${sharePath}`);
+    const published = neuromancerPublicationOrigin(record.did, mediaOrigin, eventOrigin);
+    const links = event.record?.uris?.filter(link => link.name === 'Episode page');
+    requireCheck(links?.length === 1 && [published + path, published + sharePath].includes(links[0].uri),
+      `Missing or mismatched published link for ${sharePath}`);
+    // Before publication, reserved pages exist without a verified catalog episode.
+    if (event.episodeUri === null && expectedDid === undefined) continue;
+    const episode = parsePublicRecordUri(event.episodeUri, mediaCollections.episode);
+    requireCheck(episode?.rkey === episodeKey && episode.did === record.did,
+      `Missing or mismatched catalog episode for ${sharePath}`);
+    bound++;
+  }
+  return `${events.length} release links, ${bound}/${events.length} catalog bindings${bound < events.length ? ' (opening blocked)' : ''}`;
+}
+
+const usage = 'Usage: node scripts/check-live-episode.mjs [--tv-club|--poc|--all] [media-origin [club-origin]]';
+
+export async function verifyDeployment(args, env = process.env) {
+  const explicit = args[0]?.startsWith('--');
+  const origins = explicit ? args.slice(1) : args;
+  // Preserve the single-origin invocation used by the public conformance guide.
+  const scope = explicit ? args[0] : origins.length === 1 ? '--poc' : '--tv-club';
+  requireCheck(['--tv-club', '--poc', '--all'].includes(scope), usage);
+  requireCheck(origins.length === 0 || origins.length === (scope === '--poc' ? 1 : 2), usage);
+  const origin = getOrigin(origins[0] ?? pilotOrigin);
+  const clubOrigin = scope === '--poc' ? null : getOrigin(origins[1] ?? clubPilotOrigin);
+  const mediaHealth = checkHealth(origin, env.EXPECTED_GIT_SHA, Boolean(clubOrigin));
+  const checks = [['Shared · media build', mediaHealth.then(buildLabel)]];
+  if (clubOrigin) {
+    checks.push(
+      ['TV Club · build', Promise.all([mediaHealth, checkHealth(clubOrigin, env.EXPECTED_GIT_SHA, true)]).then(([media, club]) => {
+        requireCheck(club.version === media.version && sameRevision(club.sha, media.sha), 'TV Club and media report different builds');
+        return buildLabel(club);
+      })],
+      ['TV Club · account OAuth', checkOAuth(clubOrigin, '/account')],
+      ['TV Club · signed-out links', checkClub(origin, clubOrigin, env.EXPECTED_CLUB_PATH ?? rehearsalPath,
+        env.EXPECTED_CLUB_STATE, env.EXPECTED_CLUB_START)],
+      ['Shared · Neuromancer calendar', checkReleases(origin, clubOrigin, env)],
+    );
+  }
+  if (scope !== '--tv-club') {
+    checks.push(
+      ['PoC · catalog and resolver', checkResolver(origin)],
+      ['PoC · OAuth', checkOAuth(origin, '')],
+      ['PoC · Facebook crawler', checkCard(origin, facebookAgent, 'og')],
+      ['PoC · X crawler', checkCard(origin, xAgent, 'twitter')],
+    );
+  }
+  const results = await Promise.allSettled(checks.map(([, check]) => check));
+  return results.map((result, index) => ({ name: checks[index][0], ...result }));
+}
+
 async function main() {
   if (process.argv.includes('--help')) return console.log(usage);
   try {
-    requireCheck(process.argv.length <= 4, usage);
-    const origin = getOrigin(process.argv[2] ?? pilotOrigin);
-    const clubOrigin = process.argv[3] ? getOrigin(process.argv[3]) : process.argv[2] ? undefined : clubPilotOrigin;
-    const mediaHealth = checkHealth(origin, process.env.EXPECTED_GIT_SHA, Boolean(clubOrigin));
-    const checks = [
-      ['Health', mediaHealth.then(buildLabel)],
-      ['Catalog and resolver', checkResolver(origin)],
-      ['OAuth readiness', checkOAuth(origin)],
-      ['Facebook crawler responses', checkCard(origin, facebookAgent, 'og')],
-      ['X crawler responses', checkCard(origin, xAgent, 'twitter')],
-    ];
-    if (clubOrigin) {
-      checks.push(['TV Club build', Promise.all([mediaHealth, checkHealth(clubOrigin, process.env.EXPECTED_GIT_SHA, true)]).then(([media, club]) => {
-        requireCheck(club.version === media.version && sameRevision(club.sha, media.sha), 'TV Club and media report different builds');
-        return buildLabel(club);
-      })], ['Signed-out TV Club links', checkClub(origin, clubOrigin, process.env.EXPECTED_CLUB_PATH ?? rehearsalPath,
-        process.env.EXPECTED_CLUB_STATE, process.env.EXPECTED_CLUB_START)]);
-    }
-    const results = await Promise.allSettled(checks.map(([, check]) => check));
-    results.forEach((result, index) => {
-      const [name] = checks[index];
-      if (result.status === 'fulfilled') console.log(`PASS ${name}: ${result.value}`);
+    const results = await verifyDeployment(process.argv.slice(2));
+    for (const result of results) {
+      if (result.status === 'fulfilled') console.log(`PASS ${result.name}: ${result.value}`);
       else {
-        console.error(`FAIL ${name}: ${result.reason.message}`);
+        console.error(`FAIL ${result.name}: ${result.reason.message}`);
         process.exitCode = 1;
       }
-    });
+    }
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
