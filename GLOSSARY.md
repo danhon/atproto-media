@@ -51,6 +51,19 @@ An access-controlled place for sharing records. Each **TV Club** has its own **S
 **Host**
 The person who controls membership of a **TV Club** through its **Space**.
 
+**Club skin**
+The visual design of a **TV Club**, from its home page to an individual **Reply**. A club can change skins while keeping the same content.
+
+**Club content**
+The material a **Host** supplies to give a **TV Club** its identity, including its name, welcome message, artwork, badges and optional section names.
+
+**Welcome message**
+The **Host**’s introduction to a **TV Club**. Reading it grants no access to the club’s **Space**.
+_Avoid_ — Invitation for this text.
+
+**Standard appearance**
+The default **Club skin** a member can choose for their own reading experience. It preserves the **Club content** and discussion.
+
 **Invitation**
 A **Host**’s grant of access to a particular **Atmosphere account**. Forwarding the club link leaves the invitation with the original account.
 

@@ -34,7 +34,7 @@ The installable web app offers **My clubs**, returns members to a discussion aft
 
 ### Open launch work
 
-- **Club skins.** [Let hosts write custom CSS](https://github.com/danhon/atproto-media/issues/100). Bring a distinctive fansite and a quieter club to the iPhone rehearsal. Check that members recognize each club and can read and reply in both. [Alpha scope and later portability](#club-themes)
+- **Club skins.** Open with a choice of distinctive, trusted skins. Bring a fansite and a quieter club to the iPhone rehearsal. Check that members recognize each club and can read and reply in both. [Opening and host CSS criteria](#club-themes)
 - **Host onboarding.** Verify the [email-only waitlist](https://github.com/danhon/atproto-media/issues/94) and [how to review requests and withdrawals](docs/research/host-waitlist-options.md) before opening intake. Approved hosts can start a club and create an account during onboarding. Existing invitations bypass the waitlist.
 - **Joining and recovery.** Check [account switching](https://github.com/danhon/atproto-media/issues/67), [unsupported providers](https://github.com/danhon/atproto-media/issues/79), [read-only membership](https://github.com/danhon/atproto-media/issues/74) and [partial history](https://github.com/danhon/atproto-media/issues/78). Retrying a [confirmed invitation after restart](https://github.com/danhon/atproto-media/issues/72) must preserve a later revocation. Keep [provider signup](https://github.com/danhon/atproto-media/issues/86) in rehearsal until verified.
 - **Public addresses.** A release points to a shared episode. An invitation or reply points into one club. Rehearse the [event link cutover](https://github.com/danhon/atproto-media/issues/76) with both old and corrected links, preserving event identities. [Address decision](docs/adr/0004-public-launch-links.md)
@@ -44,13 +44,17 @@ The [native TestFlight beta](https://github.com/danhon/atproto-media/issues/60) 
 
 ## Club themes
 
-**Web alpha.** [#100](https://github.com/danhon/atproto-media/issues/100) gives hosts a stylesheet editor for their own club. Explore how far CSS can take a GeoCities or MySpace-style fansite, including selectors, grids, responsive layout, typography, borders and tiled artwork. Compare two clubs with the same name, cover and episode text. Can a member tell which club they’re in from a direct reply link?
+**Required to open.** Hosts can choose the standard reading design or one of at least two trusted [fansite designs](https://github.com/danhon/atproto-media/issues/100#issuecomment-7748185269). The selection is still open. Apply each skin across the whole club, including schedules, topics, thread lists, discussions, individual replies and member presentation. The default uses the same [versioned styling interface](docs/adr/0006-club-skins-and-content.md). Hosts can set the club name, welcome message, cover and alt text. Members can switch to standard appearance while keeping the host’s content.
+
+**During the web alpha.** Add custom section names, badges, signatures and separate background uploads. Prioritize [host-written CSS and the stylesheet editor](https://github.com/danhon/atproto-media/issues/100). Compare the sandboxed and parsed approaches against all seven fansites. Club creation can open with trusted skins while the host CSS review is pending.
 
 **Before enabling custom CSS**, demonstrate that a host’s stylesheet cannot reach account controls, private data outside its authorized view or another club. Keep real club identity, permissions, spoiler gates, posting, moderation and a switch to standard styling under app control. Test the same restrictions in preview and publication, including network access, private artwork and keyboard navigation. [First contribution](docs/launch.md#pick-a-task)
 
 **After alpha.** Sharing, importing, remixing and publishing portable skins are outside alpha scope. [#92](https://github.com/danhon/atproto-media/issues/92) tracks whether an existing theme format can carry the design across clubs and clients. [Skinning research](docs/research/tv-club-skinning.md)
 
 ## Copy editing and localization
+
+The web alpha can open in English. Every trusted skin must keep controls and content usable with expanded labels, right-to-left layout and non-Latin text. A clipped Reply control blocks opening. An unfinished translation can wait.
 
 Keep one source catalog for app copy, with stable message keys and English values in `copy/en/messages.json`. Translations use the same keys. The AppView supplies structured episode, resolver, and release data and uses the catalog when it renders TV Club HTML. [Localization tracker](https://github.com/danhon/atproto-media/issues/102)
 
