@@ -2,7 +2,7 @@
 
 ## Local review
 
-[Run the demo](../README.md#run-locally) and use the media hostname for PoC checks. The demos need no PDS. The proposed [two-PDS integration suite](../ROADMAP.md#atproto-media-interoperability) is separate from everyday development. For invitations and threads, use the [fictional club](../CONTRIBUTING.md#try-a-club-with-fictional-accounts).
+[Run the demo](../README.md#run-locally) and use the media hostname for PoC checks. The demos need no PDS. Use the [optional two-PDS integration test](../integration/two-pds/README.md) to check Space authorization and private records across servers. For invitations and threads, use the [fictional club](../CONTRIBUTING.md#try-a-club-with-fictional-accounts).
 
 - **Custom settings.** `npm start` builds the guides and reads exported variables. It defaults to the media demo. Set `DB_PATH` for a separate database or `TV_CLUB_PUBLIC_URL=http://localhost:3000` to add the club homepage on the default port.
 - **Documentation only.** With port 3000 free, run `docker compose up --build` and open [the reference](http://127.0.0.1:3000/docs). Compose reads `.env` and defaults to `DOCS_ONLY=1`.

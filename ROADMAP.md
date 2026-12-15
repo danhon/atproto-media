@@ -70,7 +70,7 @@ Success means a signed-out visitor finds a conversation they missed, follows it 
 <a id="2-post-pilot-interoperability"></a>
 ## ATProto Media interoperability
 
-An independent developer should be able to publish a catalog, resolve a link and read the same episode and release records without running either app. Keep routine tests local. Add an optional integration suite with two disposable Spaces-capable PDSes for authorization, private watch portability, cross-server threads and revocation. Keep physical-device and provider checks in the [live rehearsal](docs/LIVE-ACCEPTANCE.md).
+An independent developer should be able to publish a catalog, resolve a link and read the same episode and release records without running either app. Keep routine tests local. Run the [optional integration test with two disposable PDSes](integration/two-pds/README.md) to check authorization, private watch portability, cross-server threads and revocation. Keep physical-device and provider checks in the [live rehearsal](docs/LIVE-ACCEPTANCE.md).
 
 **Proposal.** [Help viewers find the right conversation for an episode](docs/tv-club-episode-discussions.md). Try public atmoBB discussion links and Colibri release announcements while keeping each club’s membership, watch history and posts private.
 

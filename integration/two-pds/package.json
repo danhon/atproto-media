@@ -1,0 +1,9 @@
+{
+  "name": "atproto-media-two-pds",
+  "private": true,
+  "dependencies": {
+    "@atproto-labs/did-resolver": "0.4.1",
+    "@atproto/dev-env": "0.9.1",
+    "@atproto/pds": "0.7.1"
+  }
+}

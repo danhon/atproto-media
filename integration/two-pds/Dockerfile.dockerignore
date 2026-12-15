@@ -1,0 +1,11 @@
+**
+!package.json
+!package-lock.json
+!integration/two-pds/package*.json
+!integration/two-pds/run.mjs
+!src/*.mjs
+!copy/en/messages.json
+!data/episode-events.json
+!data/episode-share-paths.json
+!lexicons/clubpost.json
+!lexicons/clubspace.json
