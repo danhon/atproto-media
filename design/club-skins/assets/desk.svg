@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 660 360" shape-rendering="crispEdges">
+<defs>
+  <pattern id="grill" width="6" height="5" patternUnits="userSpaceOnUse"><rect width="2" height="4" fill="#564f4d"/></pattern>
+  <pattern id="mesh" width="6" height="6" patternUnits="userSpaceOnUse"><path fill="#005d65" d="M0 0H3V3H0ZM3 3H6V6H3Z"/></pattern>
+</defs>
+<rect width="660" height="360" fill="#008487"/>
+<path d="M0 0H660V360H0Z" fill="url(#mesh)"/>
+<g stroke="#202031" stroke-width="5" stroke-linejoin="round">
+  <path d="M107 295L258 231L585 274L419 336L206 333Z" fill="#00474c" stroke="none"/>
+  <path fill="#a49a8c" d="M198 275V213H423L489 188V251L423 275Z"/>
+  <path fill="#e6dec1" d="M198 275V216H423V275Z"/>
+  <path fill="#fffbe2" d="M198 216L269 189H489L423 216Z"/>
+  <path fill="#a49a8c" d="M222 204V52L275 26H429L464 48V177L411 204Z"/>
+  <path fill="#fff8e0" d="M222 52L275 26H429L464 48L411 65Z"/>
+  <rect x="217" y="52" width="194" height="153" rx="7" fill="#e6dec1"/>
+  <rect x="232" y="67" width="163" height="112" rx="9" fill="#888479"/>
+  <rect x="239" y="73" width="151" height="101" rx="8" fill="#14163c"/>
+  <path fill="#fffbe2" d="M132 316L190 277H403L353 316Z"/>
+  <path fill="#a49a8c" d="M132 316H353L403 277V290L353 328H132Z"/>
+  <path fill="none" d="M339 238H409M425 74V138M435 71V135M445 68V132M454 65V129M158 307H351M171 299H361M184 291H373"/>
+  <path fill="#ff79b6" d="M480 313V222H557L572 235V313Z"/>
+  <path fill="#e2e5df" d="M493 224H542V256H493ZM495 313V269H556V313Z"/>
+  <path fill="none" d="M531 228V250M503 281H549M503 292H549"/>
+  <path fill="#f7f7ea" d="M95 223H73V259H101V273H152V210H95ZM97 235V248H85V235Z"/>
+</g>
+<path fill="#39ffff" d="M259 89H293V97H301V120H293V106H285V98H278V106H270V120H262V98H259ZM326 89H360V97H368V120H360V106H352V98H345V106H337V120H329V98H326ZM276 131H285V139H293V147H336V139H344V131H353V147H344V155H285V147H276Z"/>
+<path fill="url(#grill)" d="M211 228H285V263H211ZM230 185H285V195H230Z"/>
+<path fill="#14eb52" d="M369 186H384V194H369ZM301 232H314V242H301Z"/>
+<path stroke="#ff4470" stroke-width="7" d="M121 228V253M109 240H134"/>
+<path stroke="#81ffda" stroke-width="4" fill="none" d="M121 192L133 181L121 167L133 155M106 188L116 180L102 168M100 75H188M149 55L124 112H168Z"/>
+</svg>

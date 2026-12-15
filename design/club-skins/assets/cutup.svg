@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 660 360" >
+<defs>
+  <pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><circle r="2.6" cx="3" cy="3" fill="black"/></pattern>
+  <pattern id="bars" width="90" height="40" patternUnits="userSpaceOnUse"><path d="M3 0V40M11 0V40M28 0V40M39 0V40M54 0V40M58 0V40M76 0V40M82 0V40" stroke="#161414" stroke-width="3"/><path stroke-width="8" stroke="#161414" d="M21 0V40M45 0V40M69 0V40"/></pattern>
+  <clipPath id="lid"><path d="M95 168Q264 -8 530 156Q352 339 95 168Z"/></clipPath>
+</defs>
+<rect width="660" height="360" fill="#eee9cf"/>
+<rect width="660" height="360" fill="url(#dots)" opacity=".37"/>
+<path d="M0 17L310 0L293 12L590 5L554 24L660 18V312L500 315L486 308L474 312L368 319L401 332L0 351Z"/>
+<circle cx="354" cy="185" r="175" fill="#ff4122"/>
+<g transform="rotate(-9 330 180)">
+  <path fill="#efe9ca" d="M36 75L69 93L71 88L612 60L589 204L611 258L291 246L263 254L89 282L93 266L27 257Z"/>
+  <path fill="url(#dots)" d="M36 75L69 93L71 88L612 60L589 204L611 258L291 246L263 254L89 282L93 266L27 257Z"/>
+  <path d="M46 170Q242 -5 549 125L585 104L548 169Q340 349 46 170Z"/>
+  <g clip-path="url(#lid)">
+    <rect width="660" height="360" fill="#fffaed"/>
+    <circle cx="311" cy="145" r="112"/>
+    <circle cx="311" cy="145" r="100" fill="#ff4122"/>
+    <circle cx="311" cy="145" r="92" fill="url(#dots)"/>
+    <circle cx="311" cy="145" r="65"/>
+    <path fill="white" d="M266 90H315V124H266ZM252 130H270V141H252Z"/>
+  </g>
+</g>
+<g transform="translate(38 32) rotate(14)">
+  <rect width="188" height="50" fill="white"/><rect x="6" y="4" width="176" height="40" fill="url(#bars)"/>
+</g>
+<path fill="#fbff17" d="M439 257L629 218L633 238L610 242L643 261L632 264L637 310L449 346Z"/>
+<text x="456" y="331" transform="rotate(-11 456 331)" font-size="72" font-family="monospace" font-weight="bold">#001</text>
+<path stroke="#ff4122" stroke-width="13" d="M48 267L127 339M109 244L65 351M609 18V90M575 54H645"/>
+</svg>

@@ -1,0 +1,25 @@
+[data-club] { background:#008487; font:15px/1.32 Tahoma, Arial,sans-serif; color:#15151a; --out:inset 2px 2px #fff,inset -2px -2px #222,inset 4px 4px #ddd,inset -4px -4px #777; --in:inset 2px 2px #333,inset -2px -2px white }
+:where([data-club]) main { --width:1030px; --gap:18px; grid-template-columns:100px 1.3fr 1fr; grid-template-areas:'menu top top' 'menu art letter' 'menu art badges' 'menu dates episode' 'menu foot foot' }
+header, :where([data-club]) main section, .letter, .badges, footer { padding:6px; background:#c6c6c6; box-shadow:var(--out),3px 3px #00454980 }
+:where([data-club]) main h2, .stamp, figcaption { padding:.3em .45em; background:linear-gradient(90deg,#000078,#1768b7); color:white; font:bold 15px Tahoma,Arial,sans-serif }
+:where([data-club]) main h2::before,.stamp::before { content:'▤ '; color:#a4ffff }
+:where([data-club]) main h1 { padding:.16em .2em; font-size:clamp(30px,5.1vw,60px) }
+.menu { flex-direction:column; align-items:center; color:#fff; text-shadow:1px 1px #13144e; gap:.8em }
+.menu a { color:white; font-size:14px; text-decoration:none }
+.menu a::before { content:''; display:block; width:32px; height:26px; margin:0 auto .55em; background:linear-gradient(#f5ce56 0 22%,#fff 22% 33%,#ffeb80 33%); border:2px outset #ffdc89; box-shadow:2px 2px black }
+.menu a:nth-child(even)::before { background:repeating-linear-gradient(#fff 0 4px,#71717c 4px 5px); border-color:#fff; width:22px }
+.menu a:hover { background:#000078; color:white }
+figure { align-self:center }
+figcaption { font-size:12px; background:#006366; text-align:center }
+.letter { transform:translate(-3%,4px) }
+.letter p, article, ol { background:#fff; box-shadow:var(--in); padding:.85em; margin:.2em 0 }
+.letter p { font:16px/1.4 'Courier New',monospace }
+.signed,.identity,.badges,footer { padding:.7em }
+#episode p, .boundary { margin:.8em }
+:where([data-club]) main a { color:#00009c }
+.cta, .return { display:inline-block; background:#c6c6c6; box-shadow:var(--out); padding:.55em .8em; margin:.3em; font-weight:normal; text-decoration:none; color:black }
+.cta:active { box-shadow:var(--in) }
+#schedule > small,.badges > * { padding:.6em; box-shadow:var(--in); flex:1 }
+li { padding:.5em; border:none }
+li:first-child,li:first-child a { background:#000078; color:#fff }
+@media(max-width:730px){ .menu { gap:0 } .menu a { font-size:12px } .letter { transform:none } }

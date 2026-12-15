@@ -1,0 +1,25 @@
+[data-club] { background:linear-gradient(#75d9eb 0 220px,#baf2f7 220px 280px,#83b9db 280px 300px,transparent 300px),repeating-linear-gradient(135deg,#eee8cf 0 6px,#fff6da 6px 12px); color:#2a2856; font:16px/1.36 'Courier New',monospace; font-weight:bold; --ink:#2a2856 }
+:where([data-club]) main { --width:1140px; --gap:18px; grid-template-columns:1fr 2fr 1fr; grid-template-areas:'top top top' 'letter art dates' 'menu art dates' 'menu episode dates' 'badges episode dates' 'foot foot foot' }
+header { text-align:center }
+.stamp { display:inline-block; padding:.25em 1em; background:var(--ink); color:#fff3b6 }
+:where([data-club]) main h1 { font:900 clamp(38px,6.5vw,86px)/1.15 'Arial Black',Arial,sans-serif; text-transform:uppercase; letter-spacing:-.06em; color:#fff9d1; -webkit-text-stroke:2px var(--ink); text-shadow:0 4px var(--ink),4px 8px #ed4b52 }
+:where([data-club]) main h1 span { color:#ffa38f }
+:where([data-club]) main section, .letter,figure,.badges,.menu a { background:#fffbec; border:3px solid; box-shadow:4px 5px var(--ink); padding:.75em }
+:where([data-club]) main h2 { background:#ff957c; border-bottom:3px solid; margin:-.55em -.55em .5em; padding:.4em .55em; font-size:1.35em }
+:where([data-club]) main h2::before { content:'▣ ' }
+#schedule h2 { background:#88dfbf }
+figure { padding:0; align-self:center }
+figcaption { background:#2a2856; color:white }
+.menu { flex-direction:column; gap:12px }
+.menu a { flex:1; text-decoration:none; padding:.55em; background:#ffd773 }
+.menu a:hover { background:#88dfbf }
+.menu a::before { content:'► ' }
+.badges { background:#82e0c5 }
+#episode { background:#ffe9ac }
+#episode h2 { background:#ffbe5f }
+#thread { margin-top:8px }
+#thread h2 { margin-inline:0; border:2px solid }
+.author b,.cta { background:#87e8e0; border:2px solid; padding:.35em }
+article { border-top:3px dashed; max-width:48rem }
+@media(min-width:731px) and (max-width:930px){:where([data-club]) main{grid-template-columns:1fr 1.5fr 1fr; --gap:12px} :where([data-club]) main h2{font-size:1.15em} }
+@media(max-width:730px){:where([data-club]) main h1{font-size:min(10vw,52px);-webkit-text-stroke:1px var(--ink);text-shadow:0 2px var(--ink),2px 4px #ed4b52} .menu a { flex:1 0 40%; text-align:center } }

@@ -1,0 +1,11 @@
+[data-club] { color:#202622; background:#fffefb; font:1.1rem/1.5 system-ui,sans-serif }
+:where([data-club]) main { --gap:1.6rem; grid-template-columns:1.35fr 1fr; grid-template-areas:'top top' 'menu menu' 'art letter' 'episode dates' 'badges dates' 'foot foot' }
+:where([data-club]) main h1 { font-size:clamp(2rem,6.6vw,4.6rem); margin-top:.15em }
+:where([data-club]) main h1 span, :where([data-club]) main a { color:#99401c }
+.stamp, .signed { color:#625033; font-weight:600 }
+.menu { border-block:1px solid #c8c3b7 }
+:where([data-club]) main section,.letter { padding:0 }
+:where([data-club]) main h2 { font:600 1.7em/1.2 Georgia,serif; letter-spacing:-.03em }
+#episode { border-top:4px solid #a42d13; padding-top:1em }
+.badges { background:#f5ede0; padding:.85em }
+footer { border-top:1px solid #c8c3b7 }

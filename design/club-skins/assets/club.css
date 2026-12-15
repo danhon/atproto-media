@@ -1,0 +1,83 @@
+/* This file supplies the app controls and a common layout for the local fixture. */
+* { box-sizing:border-box }
+body, h1, h2, figure, ol { margin:0 }
+body { background:#f6f4ed; color:#222320; font:1rem/1.45 system-ui,sans-serif; overflow-wrap:anywhere }
+a { color:inherit; text-underline-offset:.15em }
+a:hover, summary:hover { text-decoration-thickness:2px; text-decoration-line:underline }
+:focus-visible { outline:3px solid currentColor; outline-offset:3px }
+p { line-height:1.45; margin:.7em 0 }
+summary { cursor:pointer; text-decoration:underline; text-underline-offset:.2em }
+.app-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:0 1.2em; padding:.4em 3%; border-bottom:1px solid #c8c3b7; font-size:.9rem }
+/* Direct reply links must keep the club identity and reading override in view. */
+.app-bar { position:sticky; inset-block-start:0; z-index:1; background:#f6f4ed; max-height:30vh; overflow:auto }
+html { scroll-padding-block-start:min(9rem,30vh) }
+.app-bar > * { max-width:100% }
+.app-bar .brand { font-weight:800; color:#a42d13; letter-spacing:-.03em }
+.app-bar a, .app-bar summary { display:inline-block; padding:.7em 0 }
+.app-bar details[open] { flex-basis:100% }
+.app-bar small { font:600 .79rem monospace; letter-spacing:.04em }
+.app-actions { border-block:1px solid #c8c3b7; padding:1em 4% 2em }
+.app-actions > * { max-width:42rem; margin-inline:auto }
+.app-actions summary { padding:.6em 0; font-weight:bold }
+.app-actions textarea { display:block; font:inherit; width:100%; padding:.65em; margin:.4em 0 }
+.notice { margin:12vh auto; max-width:32rem; padding:1em }
+.notice a { display:inline-block; margin:.5em 1em .5em 0; font-weight:bold }
+
+/* Skin pages share named grid areas. Unstyled order follows the markup. */
+[data-club] { display:flow-root; min-height:85vh }
+[data-club] main { width:min(94%,var(--width,960px)); margin:2rem auto; display:grid; gap:var(--gap,1rem); align-items:start; overflow-wrap:anywhere }
+main > * { min-width:0 }
+header { grid-area:top }
+.menu { grid-area:menu; display:flex; flex-wrap:wrap; justify-content:space-evenly; align-items:center }
+.menu a { display:inline-block; padding:.6em; max-width:100% }
+.menu [aria-current] { font-weight:900; text-decoration:underline double; text-underline-offset:.22em }
+figure { grid-area:art }
+figure img { display:block; width:100%; height:auto }
+figcaption, .signed, .badges, footer, .stamp, .identity, .boundary { font-size:.9em }
+figcaption, footer, .badges { text-align:center; padding:.45em }
+.letter { grid-area:letter }
+.home #schedule { grid-area:dates }
+.home #episode { grid-area:episode }
+.badges { grid-area:badges }
+footer { grid-area:foot }
+main section, .letter { padding:1em }
+main h1 { font-size:clamp(2rem,7vw,5rem); letter-spacing:-.055em; line-height:1 }
+main h1 span, main h2 small { white-space:nowrap }
+main h2 { font-size:1.35em; line-height:1.15 }
+main h2 small { font-size:.65em }
+ol { padding:0; list-style:none; margin:.7em 0 }
+li, .author, .badges { display:flex; gap:.4em; justify-content:space-between; flex-wrap:wrap; align-items:center }
+li { padding:.15em 0 }
+li + li { border-top:1px dotted }
+#schedule > small { display:block }
+article { margin:1em 0; padding:1em 0; border-top:1px solid }
+article + article { margin-inline-start:1.5em }
+article:target { outline:3px dotted; outline-offset:.28em }
+article { scroll-margin-top:1.5em }
+.author { justify-content:start; gap:.7em }
+.author a:last-child { margin-inline-start:auto }
+.cta { display:inline-block; font-weight:bold; padding:.5em 0 }
+.cta, .badges > * { max-width:100% }
+
+/* Give a single topic or member the full reading column. */
+[data-club] main.reading {
+  max-width:52rem; grid-template-columns:minmax(0,1fr);
+  grid-template-areas:'top' 'menu' 'content' 'foot';
+}
+.reading header { margin-top:0 }
+.reading .menu { flex-direction:row; flex-wrap:wrap }
+.reading section { grid-area:content }
+.reading #thread { border-inline-start:none; margin-inline:0; padding-inline:1rem }
+.reading article p { max-width:64ch }
+@media (max-width:730px) {
+  .app-bar { gap:0 .8em; font-size:.83rem }
+  [data-club] main { width:min(94%,34rem); margin:1rem auto; grid-template-columns:minmax(0,1fr); grid-template-areas:'top' 'menu' 'art' 'letter' 'episode' 'dates' 'badges' 'foot' }
+  body main .menu { flex-direction:row; flex-wrap:wrap }
+  .menu a { padding:.7em .35em }
+  main h1 { font-size:10.5vw }
+  main #schedule ol { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 1em; font-size:.9em }
+  article + article { margin-inline-start:.6em }
+}
+@media (max-width:360px) {
+  main #schedule ol { grid-template-columns:1fr }
+}

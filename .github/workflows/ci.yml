@@ -31,10 +31,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
         env:
           PLAYWRIGHT_SKIP_BROWSER_GC: '1'
       - run: npm run test:browser
+      - run: npm run test:skins
       - uses: actions/setup-node@v4
         with:
           node-version: 22.19.0

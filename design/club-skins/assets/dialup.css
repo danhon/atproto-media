@@ -1,0 +1,15 @@
+[data-club] { background: repeating-linear-gradient(#00000c 0 2px,#090919 2px 4px); color:#6debf3; font: 17px/1.24 'Courier New', monospace; text-shadow: 0 0 8px #28bfc755 }
+:where([data-club]) main { --width:1050px; --gap:12px; grid-template-columns: 1fr 1fr 225px; grid-template-areas:'top top top' 'art art letter' 'art art letter' 'menu menu menu' 'episode episode dates' 'badges badges dates' 'foot foot foot' }
+.stamp, footer, .identity { background:#152781; padding:.35em .6em; color:#fff }
+:where([data-club]) main h1 { text-transform:uppercase; color:#67ffff; text-shadow: 3px 3px #6452f1,6px 6px #472085; margin:.18em 0; font-weight:900; font-size:clamp(2rem,7.3vw,5.25rem) }
+:where([data-club]) main h1 span { color:#ff79bf }
+:where([data-club]) main h2 { text-transform:uppercase; color:#ff7dbd; font-size:1.2em }
+:where([data-club]) main section, .letter { border:4px double #7b74ff; padding:.8em }
+.letter { align-self:stretch; background:#120d44 }
+.letter p::after { content:' ▊'; color:#fff9a4 }
+:where([data-club]) main a,.signed,.author b { color:#ffec64 }
+.menu { background:#3b2796; counter-reset:keys; align-self:stretch }
+.menu a::before { counter-increment:keys; content:'['counter(keys)'] '; color:#6fffff }
+.badges { color:#3cf3a9; border-block: 1px dashed }
+article { border-top:1px dashed #958be9 }
+@media(max-width:730px){ :where([data-club]) main h1 { font-size:11vw } :where([data-club]) main h1 span{display:block} .menu{font-size:14px} }

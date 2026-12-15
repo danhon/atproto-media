@@ -26,6 +26,12 @@ Run `npm run dev:club` on its own. The [fixture](scripts/tv-club-browser-fixture
 
 Ctrl+C clears the rehearsal. Restart after server edits and use the new URL. For real accounts, follow [live acceptance](docs/LIVE-ACCEPTANCE.md).
 
+## Compare club skins
+
+After `npm ci`, run `npm run dev:skins` and open the printed loopback URL. Try **Open reply** or compare the two **Friday Night** clubs. The [skin studies](design/club-skins/README.md) use fictional content and local artwork. They need no sign-in, PDS or running app. Stop with Ctrl+C.
+
+For skin changes, install both browsers with `npx playwright install chromium webkit` and run `npm run test:skins`. The checks start and stop their own server.
+
 ## Test a change
 
 For a quick check, run one file, such as `node --test test/view.test.mjs`. Run `npm run docs:build` first for route tests that read generated guides.

@@ -1,0 +1,19 @@
+[data-club] { background:radial-gradient(#1c1b1460 1px,transparent 1.2px) 0 0/5px 5px,#d7ceb1; color:#10110d; font:bold 16px/1.28 'Courier New',monospace }
+:where([data-club]) main { --width:1050px; grid-template-columns: 1fr 1.12fr .94fr; grid-template-areas:'top top top' 'menu menu menu' 'art art letter' 'dates episode episode' 'dates badges badges' 'foot foot foot'; background:#efe9cc; border:2px solid; padding:2vw; box-shadow:9px 9px black }
+.stamp { border-block:4px solid; text-align:right; padding:.4em; text-transform:uppercase }
+:where([data-club]) main h1, :where([data-club]) main h2, .cta, .badges b { font:900 clamp(2rem,8vw,5.85rem)/.95 Arial,sans-serif; letter-spacing:-.08em; text-transform:uppercase; margin-top:.08em; overflow-wrap:anywhere }
+:where([data-club]) main h1 span { display:inline-block; font-size:.45em; letter-spacing:-.055em; background:#ff4325; padding:.14em; transform:rotate(-7deg) }
+:where([data-club]) main h2 { background:#12110e; color:white; font-size:2em; letter-spacing:-.06em; padding:.15em; width:fit-content }
+.menu { background:#10110d; color:#fff; text-transform:uppercase; transform:rotate(-1deg) }
+figure { transform:rotate(-2deg); border:2px solid; background:#faf7e1 }
+.letter { background:#fcff3b; transform:rotate(2deg); clip-path:polygon(0 0,100% 1%,98% 9%,100% 14%,99% 91%,100% 99%,0 100%,2% 78%) }
+#schedule { border-block:8px solid }
+#episode { border:3px solid; transform:rotate(-1deg) }
+.cta { background:#ff4729; padding:.24em; font-size:1.47em; letter-spacing:-.05em }
+.badges b { padding:.22em; font-size:1.5em; transform:rotate(3deg); border:3px solid }
+#thread { background:#fffbe9; border:2px solid }
+#thread h2 { background:#f2ff27; color:#121212 }
+.author b { color:#aa1800 }
+footer { border-top:4px dashed }
+@media(max-width:850px){:where([data-club]) main h1{font-size:8vw} :where([data-club]) main h2{font-size:1.65em} }
+@media(max-width:730px){ [data-club] main{padding:4vw; box-shadow:4px 4px} :where([data-club]) main h1{font-size:min(10.4vw,4rem)} .menu{font-size:13px} }

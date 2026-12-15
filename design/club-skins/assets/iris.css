@@ -1,0 +1,22 @@
+[data-club] { background:radial-gradient(#fbf3ff 1.5px, transparent 1.6px) 0 0/14px 14px,#ddcee9; color:#573f65; font:16px/1.55 Georgia,'Times New Roman',serif }
+:where([data-club]) main { --width:842px; --gap:0; background:#fffafa; box-shadow:0 0 0 5px #fff9,0 0 24px #67558852; border:1px solid #9d81b5; grid-template-columns: 1fr 2.18fr; grid-template-areas:'art art' 'top top' 'menu letter' 'badges episode' 'dates dates' 'foot foot' }
+figure { position:relative }
+figure img { aspect-ratio:2.4; object-fit:cover; object-position:center 44% }
+figcaption { position:absolute; top:1em; left:1em; font:italic 15px Georgia,serif; background:#fffd; padding:.3em .75em }
+header { text-align:center; position:relative; padding:1rem; margin-top:-2.6rem; background:linear-gradient(transparent,#fffafa 35%); display:flex; flex-direction:column-reverse }
+:where([data-club]) main h1 { font:italic normal clamp(40px,7vw,72px)/1.1 Georgia,serif; color:#683e78; text-shadow:2px 2px white; letter-spacing:-.066em; text-transform:lowercase }
+:where([data-club]) main h1 span { color:#a74479 }
+.stamp, .identity, .signed { color:#6b4b84; font:13px/1.6 Verdana,sans-serif; text-transform:lowercase; letter-spacing:.12em }
+.menu { flex-direction:column; margin:1rem; background:#f8f1ff; border:1px dotted #9677b4 }
+.menu a { border-bottom:1px dotted #c1a3cd; padding:.3em 1em; text-decoration:none; font:italic 19px Georgia,serif }
+.menu a::before, :where([data-club]) main h2::before { content:'✿ '; color:#b45188 }
+:where([data-club]) main section, .letter { margin:1rem; padding:0 }
+:where([data-club]) main h2 { color:#80519d; font:normal italic 1.85em/1.35 Georgia,serif; letter-spacing:-.04em; border-bottom:1px dotted #a68cb9; text-transform:lowercase }
+.letter p::first-letter { font:italic 3.2em/1 Georgia,serif; float:left; margin-right:.08em; color:#af558a }
+.badges { margin:1rem; align-self:center; justify-content:center; flex-direction:column; font-size:.86rem }
+.badges b { background:#e8d7f7; padding:2px 1em; outline:1px dashed #9471b5; outline-offset:3px }
+#thread { border-left:1px dotted #ad7fb9; padding-left:1rem }
+article { border-top:1px dotted #ad7fb9 }
+:where([data-club]) main a,.author b { color:#96366d }
+footer { background:#f7e7f2; font-style:italic }
+@media(max-width:730px){[data-club] main { grid-template-areas:'art' 'top' 'menu' 'letter' 'episode' 'dates' 'badges' 'foot' } header{margin-top:-1.6rem} figure img { aspect-ratio:1.6 } figcaption{font-size:12px;top:.25em;left:.25em} .menu a{font-size:16px;padding:.4em} #thread{border:none;padding:0} }
