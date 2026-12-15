@@ -19,12 +19,24 @@ Rebuild after changes. Keep the network disabled and omit host mounts. The runne
 3. Rowan revokes Kai’s access. TV Club checks the roster again. An independent read with a new Space client must also fail at the authority’s credential exchange. This PDS masks an inaccessible Space with `SpaceNotFound`. Rowan must still be able to read the original post. The runner reports a previously issued credential separately. A warm read may work until that credential expires. Revocation cannot retract prior copies.
 4. [Watch history](../../src/watch.mjs) marks a synthetic episode for Kai. Another client with its own key and a read-and-delete grant reads and clears that mark. The original client checks the deletion. The second client must be denied creation. While each private post, reply and mark exists, unauthenticated public `com.atproto.repo.getRecord` must report `RecordNotFound` and `listRecords` must return an empty collection on the author’s PDS.
 
-Expect `PASS two PDSes, including teardown` and exit code zero. A failed check exits nonzero. Use the last named stage and error code to locate the failure in [the runner](run.mjs). Do not treat an unsupported method or timeout as a successful denial. The runner closes the servers on success or failure. The container exits after at most two minutes and Docker removes its temporary databases and credentials. Ctrl+C also stops the run. The local image remains available for another run.
+Expect `PASS two PDSes, including teardown` and exit code zero. A failed check exits nonzero. Use the last named stage and error code to locate the failure in [the runner](run.mjs). Do not treat an unsupported method or timeout as a successful denial. The runner closes the servers on success or failure. The quick run above has a two-minute timeout. Docker removes its temporary databases and credentials on exit. Ctrl+C also stops the run. The local image remains available for another run.
 
 ## What this covers
 
-Both servers run the same pinned reference PDS. The harness seeds separate OAuth grants directly through each disposable issuer’s token manager. The PDS verifies the resulting DPoP requests and enforces scopes, membership and Space credentials. The test bypasses browser consent and does not exercise public discovery, a live provider, account migration, iPhone installation or credential expiry timing. Keep those checks in [live acceptance](../../docs/LIVE-ACCEPTANCE.md).
-
-On December 15, 2026 with `@atproto/dev-env` 0.9.1 and `@atproto/pds` 0.7.1, a fresh credential exchange failed immediately after removal. The credential obtained just before removal still read the root in the same run. The test did not measure how long that access lasted.
+Both servers run the same pinned reference PDS. The harness seeds separate OAuth grants directly through each disposable issuer’s token manager. The PDS verifies the resulting DPoP requests and enforces scopes, membership and Space credentials. Both runs bypass browser consent and omit public discovery, live providers, account migration and iPhone installation. Keep those checks in [live acceptance](../../docs/LIVE-ACCEPTANCE.md).
 
 After the container exits, [run both sites](../../docs/agents/setup.md#check-both-sites), try the [fictional club](../../CONTRIBUTING.md#try-a-club-with-fictional-accounts) and run `npm test`. All three work independently of this image.
+
+## Measure how long a removed member can still read
+
+The quick check above samples a previously issued credential once. To follow two credentials through expiry, use the same build and replace the run command with this one. Allow about eleven minutes of real time. The longer timeout applies only to this run.
+
+```sh
+docker run --rm --network none --read-only \
+  --tmpfs /tmp:rw,noexec,nosuid,size=128m \
+  --memory 1g --memory-swap 1g --cpus=1 --cap-drop ALL \
+  --security-opt no-new-privileges atproto-media-two-pds:local \
+  timeout 750 node integration/two-pds/run.mjs --measure-revocation
+```
+
+[Measured results and TV Club alpha guidance](revocation.md) explain the three decisions this test distinguishes. The [timing check](timing.mjs) uses the pinned provider's lifetime and explicitly expects expiry. Revisit these expectations after dependency changes, including if a provider starts denying access earlier.

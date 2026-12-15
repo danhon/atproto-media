@@ -8,6 +8,7 @@ import { JoseKey, OAuthSession } from '@atproto/oauth-client-node';
 import { clubPostCollection, clubSpaceType, createClubSpace } from '../../src/club-space.mjs';
 import { mediaCollections } from '../../src/record-contract.mjs';
 import { personalWatch } from '../../src/watch.mjs';
+import { prepareTiming } from './timing.mjs';
 
 const hash = (value, encoding) => createHash('sha256').update(value).digest(encoding);
 let stage = 'isolation';
@@ -126,7 +127,12 @@ async function exercise(net) {
   const readRoot = space => space.get(clubPostCollection, { repo: authority, rkey: root.split('/').at(-1) });
   const warm = freshMember();
   assert.equal((await readRoot(warm)).uri, root);
+  const measure = process.argv.includes('--measure-revocation')
+    ? await prepareTiming({ warm, freshMember, didResolver, readRoot, host, authority, root })
+    : null;
   await club.member(authority, member, false);
+  const removed = Date.now();
+  assert.equal((await club.inviteRoster(authority)).has(member), false);
   assert.deepEqual(await club.read(member, topic), { state: 'invitation' });
   // This provider masks the existence of an invitation-only Space. Check the
   // same record as the authority so an actual deletion cannot pass this test.
@@ -134,6 +140,7 @@ async function exercise(net) {
     error.status === 400 && error.error === 'SpaceNotFound'
       && (error.method?.nsid ?? error.method) === 'com.atproto.space.authorizeSpaceSync';
   await assert.rejects(() => readRoot(freshMember()), denied);
+  if (measure) console.log('Roster, TV Club and fresh credential denied by ms', Date.now() - removed);
   const retained = await club.read(authority, topic);
   assert.ok(retained.posts.some(post => post.uri === root));
   try {
@@ -143,6 +150,19 @@ async function exercise(net) {
     if (!denied(error)) throw error;
     console.log('Previously issued credential required reauthorization and was denied');
   }
+
+  begin('private post after removal');
+  const later = await club.post(authority, topic, 'Posted after removal');
+  await privateOnly(host, authority, clubPostCollection, later.split('/').at(-1));
+  if (measure) {
+    begin('retained credentials until expiry');
+    await measure({ removed, later, denied });
+  }
+  const current = await club.read(authority, topic);
+  for (const uri of [root, later]) assert.ok(current.posts.some(post => post.uri === uri));
+  assert.deepEqual(await club.read(member, topic), { state: 'invitation' });
+  await assert.rejects(() => readRoot(freshMember()), denied);
+  console.log('Authority still reads both posts. TV Club and fresh credentials still deny the member.');
 
   begin('independent Personal Space clients');
   const watch = `space:${mediaCollections.watchspace}?authority=self&skey=self&collection=${mediaCollections.watch}&action=read_self&action=delete`;
@@ -173,7 +193,7 @@ try {
 } catch (error) {
   // Avoid dumping request headers, bodies, tokens or the assertion's values.
   const cause = error.actual ?? error;
-  const location = error.stack?.match(/run\.mjs:\d+:\d+/)?.[0];
+  const location = error.stack?.match(/(?:run|timing)\.mjs:\d+:\d+/)?.[0];
   console.error('FAIL', stage, error.name, location, cause?.error ?? '', cause?.status ?? '');
   process.exitCode = 1;
 }

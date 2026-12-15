@@ -3,6 +3,7 @@
 !package-lock.json
 !integration/two-pds/package*.json
 !integration/two-pds/run.mjs
+!integration/two-pds/timing.mjs
 !src/*.mjs
 !copy/en/messages.json
 !data/episode-events.json
