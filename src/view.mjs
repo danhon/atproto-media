@@ -135,19 +135,22 @@ function showNavigation(episodes, currentShow) {
 function signInForm({ enabled, demo, fields }) {
   if (!enabled) return '';
 
-  return `<section class="utility" aria-labelledby="sign-in-title" id="sign-in"><h2 id="sign-in-title">${demo ? 'Sign in to the demo' : 'Join the discussion'}</h2>
-    ${demo ? '<p>Use a local demo identity to try the forms.</p>' : '<p>Sign in with your Atmosphere account.</p>'}
-    <form method="post" action="/login" class="compact-form">${fields}
+  const form = `<form method="post" action="/login" class="compact-form">${fields}
       ${demo ? `<label for="handle">Demo handle</label>
       <input id="handle" name="handle" autocomplete="username" placeholder="you.example" required maxlength="253" spellcheck="false" autocapitalize="none">`
     : renderActorPicker({ id: 'handle', name: 'handle', label: 'Atmosphere account' })}
       <button class="button" type="submit">${demo ? 'Enter demo' : 'Sign in'}</button>
-    </form>
-  </section>`;
+    </form>`;
+  if (demo) return `<section class="utility" aria-labelledby="sign-in-title" id="sign-in">
+    <h2 id="sign-in-title">Sign in to the demo</h2>
+    <p>Use a fictional handle. Replies and watch marks stay in this local demo.</p>${form}</section>`;
+  return `<details class="utility disclosure" id="sign-in"><summary>Tester sign-in</summary>
+    <p>Only the designated test account can sign in. Replies publish to its public repository. Watch marks go to its private Personal Space.</p>
+    ${form}</details>`;
 }
 
 export function renderEpisodePage({
-  origin, episode, episodes = [], links = [], events = [], replies = [], mentions = [], viewer = null,
+  origin, clubOrigin, episode, episodes = [], links = [], events = [], replies = [], mentions = [], viewer = null,
   notice = '', error = '', csrfToken = '', watching = false, enableWatch = false,
   enableSignIn = true, enableReplies = true, enableMentions = true, demoMode = false,
   reviewQueue = [], moderationEntries = [], canModerate = false, browseLinks = [], automaticReview = false, unavailablePending = 0,
@@ -158,7 +161,7 @@ export function renderEpisodePage({
   const canonical = new URL(canonicalPath, origin).href;
   const fields = contextInputs(slug, csrfToken);
   const title = `${episode.title} · ${episode.seriesTitle}`;
-  const metadataDescription = `Find and join discussions about ${episode.title} from ${episode.seriesTitle}.`;
+  const metadataDescription = `Media Discussions proof of concept. Explore conversations about ${episode.title} from ${episode.seriesTitle} across communities.`;
   const image = slug === '73-yards' ? { path: '/og/73-yards.png', alt: '73 Yards in pale lettering over an abstract indigo landscape' } : undefined;
   const blueskyShare = `https://bsky.app/intent/compose?${new URLSearchParams({ text: `${title}\n\n${canonical}` })}`;
   const episodeNumber = episode.episodeNumber == null ? '' : [
@@ -174,7 +177,6 @@ export function renderEpisodePage({
   const watchHost = watchUrl && new URL(watchUrl).hostname;
   const watchLabel = watchHost === 'tv.apple.com' ? 'Watch on Apple TV'
     : ['primevideo.com', 'www.primevideo.com'].includes(watchHost) ? 'Watch on Prime Video' : 'Watch episode';
-  const discussionHref = viewer ? '#discussion' : enableSignIn ? '#sign-in' : '#discussion';
   const relatedEpisodes = relatedEpisodeList(episodes, episode, slug);
 
   return `<!DOCTYPE html>
@@ -183,8 +185,8 @@ export function renderEpisodePage({
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>${escapeHtml(title)} · Episode threads</title>
-  ${shareMetadata({ canonical, title, description: metadataDescription, image })}
+  <title>${escapeHtml(title)} · Media Discussions proof of concept</title>
+  ${shareMetadata({ canonical, title, description: metadataDescription, siteName: 'Media Discussions', image })}
   <link rel="stylesheet" href="/style.css">
   <script src="/episode.js" defer></script>
   ${!viewer && enableSignIn && !demoMode ? '<link rel="stylesheet" href="/actor-picker.css"><script src="/actor-picker.js" defer></script>' : ''}
@@ -193,11 +195,17 @@ export function renderEpisodePage({
   <a href="#main" class="skip-link">Skip to content</a>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span>Episode threads</span></a>
-      <nav class="header-nav" aria-label="Page">${relatedEpisodes ? '<a href="#other-episodes">Episodes</a>' : ''}<a href="#sources">Sources</a><a href="#discussion">Discussion</a><a href="/docs">Docs</a>${viewer ? '<a href="#account">Account</a>' : enableSignIn ? '<a href="#sign-in">Sign in</a>' : ''}</nav>
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span>Media Discussions</span></a>
+      <nav class="header-nav" aria-label="Page">${relatedEpisodes ? '<a href="#other-episodes">Episodes</a>' : ''}<a href="#sources">Sources</a><a href="#discussion">Discussion</a><a href="/docs">Docs</a>${viewer ? '<a href="#account">Account</a>' : demoMode && enableSignIn ? '<a href="#sign-in">Demo sign-in</a>' : ''}</nav>
     </div>
   </header>
   <main class="page" id="main" tabindex="-1">
+    <aside class="poc-note" aria-label="About this experiment">
+      <strong>${demoMode ? 'Local demo · ' : ''}Proof of concept</strong>
+      <p>Can one episode link help you find conversations across communities? Explore the sources below.
+        ${demoMode ? 'Use fictional accounts here.' : viewer ? 'You’re testing with a real account. Replies are public.' : 'Visitors have read-only access.'}</p>
+      <a href="/docs/project-aims">What we’re testing</a>${clubOrigin ? `<a href="${escapeHtml(clubOrigin)}">Visit TV Club</a>` : ''}
+    </aside>
     ${showNavigation(episodes, episode.seriesTitle)}
     ${browseLinks.length ? `<nav class="show-nav" aria-label="Episode hierarchy">${browseLinks.map(({ label, url }) =>
       `<a href="${escapeHtml(url)}">${escapeHtml(label)}</a>`).join('')}</nav>` : ''}
@@ -246,7 +254,7 @@ export function renderEpisodePage({
             <label for="reply">Your reply</label>
             <textarea id="reply" name="text" rows="4" maxlength="1000" required></textarea>
             <button class="button" type="submit">Post reply</button>
-          </form>` : !viewer && enableSignIn && enableReplies ? `<a class="text-action" href="${discussionHref}">Sign in to reply <span aria-hidden="true">→</span></a>` : ''}
+          </form>` : ''}
         </section>
       </div>
 

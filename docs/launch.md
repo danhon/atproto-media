@@ -1,5 +1,7 @@
 # Contributing to the Neuromancer web launch
 
+You’re building **TV Club** for invited friends watching at different times. [ATProto Media](../public/docs/project-aims.md) supplies the shared references. Media Discussions tests discovery with *73 Yards* separately. A club member never needs to sign in to that PoC.
+
 Start with the [next checkpoint](../ROADMAP.md#working-back-from-premiere). Check the [launch tracker](https://github.com/danhon/atproto-media/issues/57) and the linked issue for current work. Agree with your collaborator on one outcome, who will change the code and who will try it independently.
 
 ## Pick a task
@@ -10,6 +12,7 @@ Start with the [next checkpoint](../ROADMAP.md#working-back-from-premiere). Chec
 | [An invited reader](https://github.com/danhon/atproto-media/issues/59) returns to the exact reply after sign-in. | [Account return](../src/club-account.mjs), [consent](../src/club-consent.mjs) and [web app](../src/club-pwa.mjs) | [Browser rehearsal](PILOT.md#browser-rehearsal) |
 | [Read-only members](https://github.com/danhon/atproto-media/issues/74) can tell whether they can reply before composing. | [Space checks](../src/club-space.mjs) and [discussion forms](../src/club.mjs) | [Member rights](../test/club-space.test.mjs) and [rendered pages](../test/server.test.mjs) |
 | [Premiere links](https://github.com/danhon/atproto-media/issues/76) open two distinct public episodes from either club. | [Release events](../src/episode-events.mjs) and [event directory](../src/event-directory.mjs) | [Old and corrected links](../test/neuromancer-share.test.mjs) |
+| A member who skipped Episode 2 is warned on a direct link to Episode 3. | [Topic boundaries](../src/club-topics.mjs) and [private watch records](../src/watch.mjs) | [Premiere acceptance](LIVE-ACCEPTANCE.md#before-the-double-premiere) (integration pending) |
 
 ## Which PDS does what?
 
@@ -17,20 +20,36 @@ One [Node server](../src/server.mjs) routes by hostname. A release event links t
 
 ```mermaid
 flowchart TB
-    Publisher[Publisher PDS] -->|Public release event| Calendar[Calendar app]
-    Calendar -->|Episode link| Media
+    Publisher[Catalog publisher PDS] -->|Release event| Calendar[Calendar app]
+    Calendar -->|Episode link| Episode
     Link[Club or reply link] --> Club
     subgraph Server[One Node server]
-        Media[Media Discussions] --> Episode[Shared episode page]
-        Club[TV Club] --> Access[Space client]
+        subgraph Shared[ATProto Media]
+            Catalog[Catalog AppView and resolver]
+            Episode[Public episode page]
+        end
+        PoC[Media Discussions PoC] -->|Episode URI| Catalog
+        Club[TV Club] -.->|Planned topic binding| Catalog
+        Club --> Access[Space client]
         Club -->|Sessions and settings| DB[(SQLite)]
     end
+    Publisher -->|Public records| Catalog
+    PoC -->|Tester watch marks| Viewer[Viewer PDS / Personal Space]
+    Club -.->|Planned separate consent| Viewer
     Access -->|Policy, roster and writers| Host[Host PDS]
     Access -->|Delegation and own posts| Member[Member PDS]
     Access -->|Read their posts| Authors[Other authors' PDSes]
 ```
 
 Roles depend on the club and the request. Kai’s account is the authority for Kai’s Space. In Rowan’s club, Rowan’s PDS enforces membership and Kai’s PDS stores Kai’s replies in a separate repository for that Space. TV Club assembles threads from authors’ repositories on demand. The [local fixture](../scripts/tv-club-browser-fixture.mjs) simulates these roles in memory.
+
+## Verify the episode references
+
+The public pages currently use the original release slots. Before opening, verify the [catalog requirements](../ROADMAP.md#what-must-be-ready) against published records, independently of the local manifest.
+
+1. Read back the series, Season 1 and ten distinct episodes from the publisher’s PDS. Check the parent URIs. Follow both January 22 events signed out. Each must resolve to its own episode.
+2. For each original slot, compare the public page’s episode AT URI with the topic binding in two independent clubs. The episode is shared. The Space, roster and replies are separate.
+3. Rehearse a title and display-number correction with fixtures. Compare the episode URI, event AT URI, calendar UID and destinations of old links before and after. A missing or conflicting binding blocks opening.
 
 ## Rehearse with two clubs
 

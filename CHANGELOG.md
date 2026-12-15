@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Label *73 Yards* as a Media Discussions proof of concept. Live sign-in requires the configured tester. Without one the PoC stays read-only. TV Club keeps its own sign-in.
+- Separate [project aims](public/docs/project-aims.md) and [TV Club launch requirements](ROADMAP.md#neuromancer-alpha-launch), including canonical episodes before opening and private watch marks by premiere.
 - Return **Page unavailable** if a member loses access while a private club discussion is loading.
 - Run [both sites locally](README.md#run-locally) with `npm run dev`. Use [`npm run dev:club`](CONTRIBUTING.md#try-a-club-with-fictional-accounts) to rehearse sign-in, invitations, private clubs and replies with fictional accounts.
 - Use `main` for development, deployment and scheduled security checks.

@@ -33,7 +33,7 @@ ${clubPwaHead()}<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet
       <p class="tv-home-date">Apple TV <span aria-hidden="true">·</span> <time datetime="${opening}">${openingDay}</time></p>
       <h2 id="tv-home-feature">Neuromancer</h2>
       <p>Explore the first TV Club. See the release schedule and the conversations planned for before the premiere.</p>
-      <a class="ui-button ui-button--quiet" href="${escape(pilotPath)}">${returningToPilot ? 'Return to last club' : 'Open the pilot club'}</a>
+      <a class="ui-button ui-button--quiet" href="${escape(pilotPath)}">${returningToPilot ? 'Return to last club' : 'Open the Neuromancer club'}</a>
     </section>
   </div>
   <section class="tv-home-join" aria-labelledby="tv-home-join">

@@ -158,7 +158,7 @@ function overview() {
   </section>
   <section aria-labelledby="candidate-lexicons">
     <h2 id="candidate-lexicons">Interoperability candidates</h2>
-    <p>The pilot uses these definitions for public reactions and private watch history. They are candidates for further interoperability testing.</p>
+    <p>The Media Discussions proof of concept uses these definitions for public reactions and private watch history. They are candidates for further interoperability testing.</p>
     ${referenceList(candidateKinds)}
   </section>
   <section aria-labelledby="schema-conventions">

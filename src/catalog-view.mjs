@@ -128,14 +128,14 @@ function page(title, main) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeHtml(title)} | Media Discussions</title>
+  <title>${escapeHtml(title)} | ATProto Media</title>
   <link rel="stylesheet" href="/catalog.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="shell site-bar">
-      <a class="site-name" href="/">Media Discussions</a>
+      <a class="site-name" href="/">ATProto Media</a>
       <nav aria-label="Site"><a href="/catalog">Catalog</a><a href="/docs">Interoperability docs</a></nav>
     </div>
   </header>

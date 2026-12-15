@@ -1,20 +1,20 @@
-# Pilot review and deployment
+# Local review and deployment
 
 ## Local review
 
-[Run the demo](../README.md#run-locally) and use the media hostname for episode checks. For invitations and threads, use the [fictional club](../CONTRIBUTING.md#try-a-club-with-fictional-accounts).
+[Run the demo](../README.md#run-locally) and use the media hostname for PoC checks. The demos need no PDS. The proposed [two-PDS integration suite](../ROADMAP.md#atproto-media-interoperability) is separate from everyday development. For invitations and threads, use the [fictional club](../CONTRIBUTING.md#try-a-club-with-fictional-accounts).
 
 - **Custom settings.** `npm start` builds the guides and reads exported variables. It defaults to the media demo. Set `DB_PATH` for a separate database or `TV_CLUB_PUBLIC_URL=http://localhost:3000` to add the club homepage on the default port.
 - **Documentation only.** With port 3000 free, run `docker compose up --build` and open [the reference](http://127.0.0.1:3000/docs). Compose reads `.env` and defaults to `DOCS_ONLY=1`.
 
 ### Episode checks
 
-1. Open [*Doctor Who: 73 Yards*](http://127.0.0.1:3000/episodes/73-yards) signed out. Check attribution, spoiler guidance and original links. Check that sources without verified anonymous access are absent from both the page and `/api/episodes/73-yards`. FanFare may challenge requests. The pilot lacks approved Reddit API access.
+1. Open [*Doctor Who: 73 Yards*](http://127.0.0.1:3000/episodes/73-yards) signed out. Check attribution, spoiler guidance and original links. Check that sources without verified anonymous access are absent from both the page and `/api/episodes/73-yards`. FanFare may challenge requests. The PoC lacks approved Reddit API access.
 2. Follow the season links from [*Widow’s Bay*](http://127.0.0.1:3000/episodes/widows-bay-s01e01). Each of the ten episodes should link to its own Apple TV page. Check canonical URLs and spoiler-safe preview metadata in the initial HTML.
 3. On *73 Yards*, enter the demo as `pilot-one.example`, post a reaction and choose **Mark watched privately**. Sign out and enter as `pilot-two.example`. Expect the reaction to remain visible and the second viewer to see **Mark watched privately**. Use fresh handles to repeat this check. The demo persists in `.data/demo.sqlite` across restarts.
 4. Resolve `https://www.imdb.com/title/tt28704625/` and the BBC iPlayer link through `/api/resolve?url=…`. Both should resolve to `73-yards`. The AT URI requires a catalog DID.
 5. Compare [Battlestar Galactica](http://127.0.0.1:3000/catalog/franchise/battlestar-galactica), [Power Rangers](http://127.0.0.1:3000/catalog/franchise/power-rangers), [Detective Conan](http://127.0.0.1:3000/catalog/show/detective-conan) and [The Simpsons](http://127.0.0.1:3000/catalog/show/the-simpsons) with the [fixture sources](research/television-edge-case-fixtures.md).
-6. For published events, stop the demo and run `npm start` with `AT_CATALOG_DID` set to the [pilot publisher](RELEASING.md#first-catalog-publication). Filter `/events` by `doctor-who-2023` for the separate BBC and Disney+ releases, or `neuromancer` for inferred starts. Compare titles and event keys across the PDS record, Smoke Signal and atmo.rsvp. [Event guide](../public/docs/events.md)
+6. For published events, stop the demo and run `npm start` with `AT_CATALOG_DID` set to the [catalog publisher](RELEASING.md#first-catalog-publication). Filter `/events` by `doctor-who-2023` for the separate BBC and Disney+ releases, or `neuromancer` for inferred starts. Compare titles and event keys across the PDS record, Smoke Signal and atmo.rsvp. [Event guide](../public/docs/events.md)
 
 ### Browser rehearsal
 
@@ -45,19 +45,19 @@ For the maintainer workflow, use Bash, Git, npm, Python 3 and an authenticated C
 
 | Setting | Purpose |
 | --- | --- |
-| `PUBLIC_URL` | `https://media.experiments.verylittlegravitas.com` for the public pilot. |
-| `AT_CATALOG_DID` | DID of the account publishing the pilot’s catalog records. |
+| `PUBLIC_URL` | `https://media.experiments.verylittlegravitas.com` for the media host. |
+| `AT_CATALOG_DID` | DID of the account publishing the catalog records. |
 | `PUBLIC_CATALOG_DID` | Optional publisher DID for the signed-out `/catalog` browser. It fetches published records from the publisher’s PDS and works in documentation-only mode. Episode resolution and Bluesky attachment use the publisher set by `AT_CATALOG_DID`. |
 | `AT_OAUTH_PRIVATE_JWK` | Private ES256 signing key for the OAuth client. Keep the key in deployment secrets. |
-| `DIRECTORY_MODERATOR_DIDS` | Optional comma-separated list of accounts allowed to moderate the directory. |
-| `PILOT_TEST_DID` and `PILOT_TEST_HANDLE` | Designate the test account for OAuth, reactions, the second private watch client, and self-service club rehearsal on the TV Club origin. With TV Club enabled, the tester starts or resumes a separate invitation-only club at `/clubs/start`. The episode pages remain public. |
+| `DIRECTORY_MODERATOR_DIDS` | Optional comma-separated list of directory moderators. Only a listed DID that is also the designated tester can moderate on the live PoC. |
+| `PILOT_TEST_DID` and `PILOT_TEST_HANDLE` | Set both to enable real Media Discussions sign-in and the second watch client for one tester. The handle starts OAuth and the DID must match on return and on later requests. Without a tester the live PoC stays read-only. The same DID can host a rehearsal at `/clubs/start`. TV Club has separate sign-in and consent. |
 | `TV_CLUB_AUTHORITY_DID` | Enables dedicated OAuth for the Neuromancer TV Club. Configure the DID of its invitation-only Space authority. The public watch schedule works without this setting. |
 | `TV_CLUB_PROVIDER_SIGNUP=1` | Enables Bluesky-hosted account creation from a published club invitation. Leave unset for general use until the [fresh-account rehearsal](LIVE-ACCEPTANCE.md#create-an-account-from-a-tv-club-invitation) passes. |
-| `TV_CLUB_REHEARSAL_HOST_DIDS` | Optional comma-separated account DIDs for additional hosts on the TV Club origin. Each can create one rehearsal club. With additional hosts, a signed-out GET to `/clubs/start` redirects to `/account?next=%2Fclubs%2Fstart`. The account form returns the verified account to its own setup. With only the designated tester, the start link goes directly to its existing setup. The watch and reaction pilot still uses `PILOT_TEST_DID`. |
+| `TV_CLUB_REHEARSAL_HOST_DIDS` | Optional comma-separated account DIDs for additional hosts on the TV Club origin. Each can create one rehearsal club. With additional hosts, a signed-out GET to `/clubs/start` redirects to `/account?next=%2Fclubs%2Fstart`. The account form returns the verified account to its own setup. With only the designated tester, the start link goes directly to its existing setup. Additional hosts get no PoC sign-in rights. |
 | `TV_CLUB_PUBLIC_URL` and `TV_CLUB_PREVIEW_URL` | Optional dedicated club origin and redirect-only preview origin. Serve both through the proxy and verify both certificates before enabling the club move. The legacy club OAuth client remains available for existing sessions. |
 | `MAPPING_PUBLISHER_DIDS` | Up to four trusted publisher DIDs, comma separated. A full live instance defaults to the catalog DID. Its resolver accepts repository snapshots for up to 60 seconds, with up to 1,500 records per publisher. If a selected publisher cannot be checked, the resolver withholds its results and reports unavailable. |
 | `EVENT_PUBLISHER_DIDS` | Optional list of up to four comma-separated public event publisher DIDs. Defaults to `AT_CATALOG_DID` for the read-only AppView at `/events`. |
-| `EVENT_CATALOG_ORIGIN` | Optional HTTPS origin of Neuromancer episode links published by a custom `AT_CATALOG_DID`. Set this when the catalog’s event links name a different host than this AppView. The Very Little Gravitas pilot catalog uses its registered publishing origin. |
+| `EVENT_CATALOG_ORIGIN` | Optional HTTPS origin of Neuromancer episode links published by a custom `AT_CATALOG_DID`. Set this when the catalog’s event links name a different host than this AppView. The Very Little Gravitas catalog uses its registered publishing origin. |
 | `MENTION_INDEX_URL` | Optional public HTTPS Constellation origin for automatic Bluesky review intake. Defaults to `https://constellation.microcosm.blue` in full live mode. Use `off` to disable automatic suggestions. |
 | `DB_PATH` | Path to the SQLite database used by the app. |
 | `PORT` and `BIND_HOST` | Listener settings. Demo mode accepts only a loopback bind. |
@@ -83,7 +83,7 @@ Use a separate hosted club to exercise **Invited members only**. Compare its sig
 
 ### Logging and security
 
-Set `LOG_LEVEL` to `DEBUG`, `INFO`, `WARNING` or `ERROR`. The application defaults to INFO; the pilot explicitly uses DEBUG through launch. Set `LOG_FILE` to an app-writable path on a mounted directory to enable structured file output alongside readable stdout. The fleet operator configures the mount, collector and retention. [Logging specification and release checks](tv-club-logging.md)
+Set `LOG_LEVEL` to `DEBUG`, `INFO`, `WARNING` or `ERROR`. The application defaults to INFO. The live deployment explicitly uses DEBUG through launch. Set `LOG_FILE` to an app-writable path on a mounted directory to enable structured file output alongside readable stdout. The fleet operator configures the mount, collector and retention. [Logging specification and release checks](tv-club-logging.md)
 
 For source analysis, dependency advisories, release inventories, and the nightly browser inspection on the Mac, see the [security checks runbook](security-checks.md).
 

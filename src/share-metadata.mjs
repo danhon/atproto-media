@@ -5,12 +5,12 @@ export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, character => entities[character]);
 }
 
-export function shareMetadata({ canonical, title, description, image = defaultImage }) {
+export function shareMetadata({ canonical, title, description, siteName = 'ATProto Media', image = defaultImage }) {
   const imageUrl = new URL(image.path, canonical).href;
   return `<meta name="description" content="${escapeHtml(description)}">
   <link rel="canonical" href="${escapeHtml(canonical)}">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Media Discussions">
+  <meta property="og:site_name" content="${escapeHtml(siteName)}">
   <meta property="og:locale" content="en_US">
   <meta property="og:url" content="${escapeHtml(canonical)}">
   <meta property="og:title" content="${escapeHtml(title)}">

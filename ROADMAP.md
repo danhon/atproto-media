@@ -1,4 +1,6 @@
-# TV Club and Media Discussions roadmap
+# ATProto Media roadmap
+
+[Project aims](public/docs/project-aims.md) separate the shared developer tools, the Media Discussions proof of concept and the TV Club alpha. A failure in a shared dependency that TV Club needs can block launch. Unfinished public discovery, share preview experiments and SDK work can proceed independently.
 
 ## Neuromancer alpha launch
 
@@ -8,7 +10,7 @@
 
 ### What we already have
 
-Enrolled rehearsal hosts can create separate clubs with the same name. Each has its own permanent link, Space, roster and discussions. Hosts can restrict the landing page and calendar to members. Episode topics support threads and replies. Pre-premiere topics still use standalone messages. [Club guide](public/docs/club.md) · [Pilot limitations](docs/tv-club-threaded-discussions.md#pilot-compatibility)
+Enrolled rehearsal hosts can create separate clubs with the same name. Each has its own permanent link, Space, roster and discussions. Hosts can restrict the landing page and calendar to members. Episode topics support threads and replies. Pre-premiere topics still use standalone messages. [Club guide](public/docs/club.md) · [Current limitations](docs/tv-club-threaded-discussions.md#alpha-compatibility)
 
 The installable web app offers **My clubs**, returns members to a discussion after sign-in and shows a reconnect screen offline. [Browser tests](scripts/verify-tv-club-browser.mjs) use fictional accounts. The launch still depends on [two independent hosts](https://github.com/danhon/atproto-media/issues/58) creating and testing their clubs on [physical iPhones](https://github.com/danhon/atproto-media/issues/59) with real Spaces.
 
@@ -18,11 +20,19 @@ The installable web app offers **My clubs**, returns members to a discussion aft
 | --- | --- |
 | **Dec 18** | Install from Safari, sign in from an invitation, post a reply and reopen the thread from the Home Screen. Check offline recovery, expired sessions, keyboard focus, screen reader labels and spoiler guidance. [Device checklist](docs/tv-club-pwa.md#device-acceptance) · [Design work](https://github.com/danhon/atproto-media/issues/61) |
 | **Dec 21–23** | Watch two first-time hosts create clubs, invite members and revoke access. Confirm that a rename preserves the link, a member invited only to one club cannot read the other’s posts, and a host can participate in another club without management rights there. Record difficulties, owners and retests in [#56](https://github.com/danhon/atproto-media/issues/56). |
-| **Dec 28** | On the deployed candidate, repeat the [live checks](docs/LIVE-ACCEPTANCE.md) and [private club rehearsal](docs/PILOT.md#private-club-rehearsal). Verify all ten releases across both clubs. Follow each premiere event signed out to its own shared episode page. Confirm who handles reports and how to restore the previous verified release. |
-| **Dec 30** | After the checks pass, open self-service creation and invitations. Share the [alpha guide](public/docs/alpha.md). Use Jan 1 as the latest launch date. |
-| **Before Jan 22** | Check that members can return to their conversations. Recheck both premiere topics, viewing links and release times. |
+| **Dec 28** | On the deployed candidate, repeat the [live checks](docs/LIVE-ACCEPTANCE.md) and [private club rehearsal](docs/PILOT.md#private-club-rehearsal). Verify the 12 catalog records below and check all ten release links and topics across both clubs. Follow each premiere event signed out to its own shared episode page. Confirm who handles reports and how to restore the previous verified release. |
+| **Dec 30** | After the checks pass, let approved hosts start clubs and invite friends. Offer other prospective hosts an email-only waitlist. Share the [alpha guide](public/docs/alpha.md). Use Jan 1 as the latest launch date. |
+| **Before Jan 22** | Require [private watch marks and spoiler checks](docs/LIVE-ACCEPTANCE.md#before-the-double-premiere). Recheck both premiere topics, viewing links and release times. |
+
+### What must be ready
+
+**Before opening club creation** publish and read back 12 records on the catalog publisher’s PDS. Create one *Neuromancer* series, its first season and ten episodes linked to both parents. Use provisional titles where necessary. Keep a stable mapping from each original release slot to one canonical episode AT URI. Each club’s corresponding topic and the public episode page must resolve to that same URI. A release date, title, display number or event key cannot identify the episode. Preserve all ten event record keys, existing links and calendar UIDs when metadata changes. [Contributor checks](docs/launch.md#verify-the-episode-references)
+
+**By the January 22 double premiere** TV Club must support private watch marks in the viewer’s Personal Space. Permission is optional for each viewer. Warn before showing spoilers when any covered episode is unwatched or unverified. Allow entry without recording a watch. [Spoiler controls](docs/tv-club-threaded-discussions.md#spoiler-controls)
 
 ### Open launch work
+
+- **Host onboarding.** Give prospective hosts a way to start a club or join the waitlist without creating an account to register interest. Offer account creation during onboarding. Existing invitations bypass the waitlist.
 
 - **Joining and recovery.** Check [account switching](https://github.com/danhon/atproto-media/issues/67), [unsupported providers](https://github.com/danhon/atproto-media/issues/79), [read-only membership](https://github.com/danhon/atproto-media/issues/74) and [partial history](https://github.com/danhon/atproto-media/issues/78). Retrying a [confirmed invitation after restart](https://github.com/danhon/atproto-media/issues/72) must preserve a later revocation. Keep [provider signup](https://github.com/danhon/atproto-media/issues/86) in rehearsal until verified.
 - **Public addresses.** A release points to a shared episode. An invitation or reply points into one club. Rehearse the [event link cutover](https://github.com/danhon/atproto-media/issues/76) with both old and corrected links, preserving event identities. [Address decision](docs/adr/0004-public-launch-links.md)
@@ -36,7 +46,7 @@ The [native TestFlight beta](https://github.com/danhon/atproto-media/issues/60) 
 
 ## Copy editing and localization
 
-**Proposal.** Keep one source catalog for app copy, with stable message keys and English values in `copy/en/messages.json`. Translations use the same keys. The Media Discussions AppView supplies structured episode, resolver and release data. The web and iPhone interfaces supply the wording people see.
+**Proposal.** Keep one source catalog for app copy, with stable message keys and English values in `copy/en/messages.json`. Translations use the same keys. The ATProto Media AppView supplies structured episode, resolver and release data. The web and iPhone interfaces supply the wording people see.
 
 - **Web server.** Format labels, headings and access messages into the initial HTML with FormatJS.
 - **Browser.** Receive ready-to-use labels and the message patterns needed for interactions on that page. The invite button uses the same key on the server and in the browser as the selection changes.
@@ -44,11 +54,17 @@ The [native TestFlight beta](https://github.com/danhon/atproto-media/issues/60) 
 
 Trial one copy edit through a web refresh and one shared access message through an iPhone build. Check zero, one and many invitees, expired sign-in and revoked access. Then move other screens and guides into the shared workspace, preserving URLs. Test longer translations, accessible names and English fallback before choosing a first locale. [Delivery design](docs/research/localization.md#use-the-catalog-across-the-app) · [Library comparison](docs/research/localization.md#edit-to-preview-differential)
 
-## 1. Episode pilot
+<a id="1-episode-pilot"></a>
+## Media Discussions proof of concept
 
-The [episode pilot](https://github.com/danhon/atproto-media/issues/2) uses *73 Yards* and *Widow’s Bay* to test discovery across communities. The [local checks](docs/PILOT.md#episode-checks) cover links, identifiers and visibility. Collect live evidence for [BBC and IMDb resolution](https://github.com/danhon/atproto-media/issues/3), [source visibility](https://github.com/danhon/atproto-media/issues/30), [share previews](https://github.com/danhon/atproto-media/issues/4) and [Bluesky participation and private watch portability](https://github.com/danhon/atproto-media/issues/6).
+Success means a signed-out visitor finds a conversation they missed, can follow it to the source and stops seeing it in the directory if that source restricts it. Only the designated tester signs in for live writes.
 
-## 2. Post-pilot interoperability
+The [discovery PoC](https://github.com/danhon/atproto-media/issues/2) uses *73 Yards* and *Widow’s Bay* to test discovery across communities. The [local checks](docs/PILOT.md#episode-checks) cover links, identifiers and visibility. Collect live evidence for [BBC and IMDb resolution](https://github.com/danhon/atproto-media/issues/3), [source visibility](https://github.com/danhon/atproto-media/issues/30), [share previews](https://github.com/danhon/atproto-media/issues/4) and [Bluesky participation and private watch portability](https://github.com/danhon/atproto-media/issues/6).
+
+<a id="2-post-pilot-interoperability"></a>
+## ATProto Media interoperability
+
+An independent developer should be able to publish a catalog, resolve a link and read the same episode and release records without running either app. Keep routine tests local. Add an optional integration suite with two disposable Spaces-capable PDSes for authorization, private watch portability, cross-server threads and revocation. Keep physical-device and provider checks in the [live rehearsal](docs/LIVE-ACCEPTANCE.md).
 
 **Proposal.** [Help viewers find the right conversation for an episode](docs/tv-club-episode-discussions.md). Try public atmoBB discussion links and Colibri release announcements while keeping each club’s membership, watch history and posts private.
 

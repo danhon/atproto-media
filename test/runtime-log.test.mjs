@@ -236,6 +236,7 @@ test('reaction preflight failure, lost write response and signed-out visibility 
   let writes = 0;
   const site = await fixture(t, { catalogDid: did, staticInspector: async () => false,
     fetchImpl: async () => Response.json({}, { status: 404 }),
+    pilotTester: { did },
     at: { client: { async restore() {
       if (restoreFailed) throw new Error(privateText);
       return { async fetchHandler() {
@@ -317,6 +318,7 @@ test('a native reaction removed during the private watch lookup stays hidden at 
   const did = 'did:plc:' + 'a'.repeat(24);
   const text = 'withheld-reaction-sentinel';
   const site = await fixture(t, { staticInspector: async () => true, catalogDid: did,
+    pilotTester: { did }, pilotKem: async () => ({ hasKem: true }),
     at: { watchSupport: { async get() { started.resolve(); return release.promise; } } },
   });
   const reply = { key: 'reply', author: 'fictional', text, createdAt: new Date().toISOString(), status: 'listed' };
@@ -409,7 +411,7 @@ test('a PDS throttle raises a reaction warning while a validation refusal remain
   const id = 'e'.repeat(64);
   const csrf = 'f'.repeat(64);
   let status = 429;
-  const site = await fixture(t, { catalogDid: did, at: { client: {
+  const site = await fixture(t, { catalogDid: did, pilotTester: { did }, at: { client: {
     restore: async () => ({ fetchHandler: async () => Response.json({ error: 'private-sentinel' }, { status }) }),
   } } });
   site.store.set('browser', id, { id, csrf, viewer: { did } });

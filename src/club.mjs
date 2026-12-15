@@ -43,9 +43,9 @@ export function renderClubAppearance({ appearance, csrf, error, draft, path = cl
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 ${installable ? clubPwaHead() : ''}
-<title>Edit club page | Media Discussions</title><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
+<title>Edit club page | TV Club</title><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
 <script src="/club-appearance.js" defer></script></head><body>
-<a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">Media Discussions</a></div></header>
+<a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">TV Club</a></div></header>
 <main class="shell club-editor" id="main" tabindex="-1">
   <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="${path}">Back to the club</a></nav>
   <h1>Edit club page</h1>
@@ -197,7 +197,7 @@ export function renderClubProfile({ viewer, member, profile, appearance, csrf, e
 ${installable ? clubPwaHead() : ''}
 <title>${escape(title)} · ${escape(appearance.title)}</title><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
 <script src="/club-avatar.js" defer></script></head><body><a class="skip" href="#main">Skip to content</a>
-<header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">Media Discussions</a></div></header>
+<header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">TV Club</a></div></header>
 <main class="shell catalog-body" id="main" tabindex="-1"><nav class="breadcrumbs" aria-label="Breadcrumb">${back}</nav><h1>${escape(title)}</h1>
 <section class="results club-profile">
 ${identity}
@@ -422,7 +422,7 @@ ${privateClub ? '' : `<meta property="og:type" content="website"><meta property=
 ${shareCover ? `<meta property="og:image" content="${escape(shareOrigin + shareCover.src)}"><meta property="og:image:alt" content="${escape(shareCover.alt)}">
 <meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1600"><meta property="og:image:height" content="900">` : ''}
 <meta name="twitter:card" content="${shareCover ? 'summary_large_image' : 'summary'}">`}</head><body${topic ? '' : ' class="club-landing"'}>
-<a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">${accountMode ? 'TV Club' : 'Media Discussions'}</a>
+<a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">TV Club</a>
 ${accountMode && viewer ? `<nav aria-label="Club"><a href="${myClubsPath}">My clubs</a><a href="${escape(accountLink)}">Account</a>${host && !managing ? `<a href="${escape(manageLink)}">Manage club</a>` : ''}</nav>` : ''}</div></header>
 <main id="main" tabindex="-1">
 ${managing ? management : `${topic ? `<div class="intro"><div class="shell">

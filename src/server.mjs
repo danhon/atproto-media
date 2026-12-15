@@ -251,6 +251,12 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
   clubIdentityFetch = publicRepoFetch, clubRehearsalHostDids = [],
   episodeCatalog, eventDirectory, eventCatalogOrigin, mentionDiscovery, clubInviteAccount = verifiedInviteAccount }) {
   const live = Boolean(at);
+  // A saved media session can outlive a change to the designated test account.
+  function mediaViewer(viewer) {
+    if (!live) return viewer;
+    return pilotTester && viewer?.did === pilotTester.did ? viewer : null;
+  }
+  const testerRequired = 'Only the designated Media Discussions test account can sign in.';
   function oauthResult(flow, stage, outcome) {
     log?.emit('oauth.transition', { flow, stage, outcome });
   }
@@ -378,7 +384,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         }
         if (result.state !== browser.id || result.session.did !== pilotTester.did) {
           oauthResult('watch', 'callback', result.state !== browser.id ? 'expired' : 'wrong-account');
-          return send(res, 403, 'The pilot test account is required.');
+          return send(res, 403, testerRequired);
         }
         store.delete(checkBrowser.bucket, browser.id);
         newBrowser(store, res, true, { did: result.session.did }, checkBrowser);
@@ -395,7 +401,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     }
     if (req.method !== 'POST' || !['/watch-check/login', '/watch-check/clear'].includes(pathname)) return send(res, 404, 'Not found');
     if (req.headers.origin !== origin || !validCsrf((await readForm(req))?.get('_csrf'), browser)) return send(res, 403, 'Form expired.');
-    if (!await pilotCanWatch()) return send(res, 503, 'The pilot account’s Spaces key is unavailable.');
+    if (!await pilotCanWatch()) return send(res, 503, 'The test account’s Spaces key is unavailable.');
     if (pathname === '/watch-check/login') {
       store.delete(checkBrowser.bucket, browser.id);
       const attempt = newBrowser(store, res, true, null, checkBrowser);
@@ -403,7 +409,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       oauthResult('watch', 'start', 'started');
       return redirect(res, url.href);
     }
-    if (browser.viewer?.did !== pilotTester.did) return send(res, 403, 'The pilot test account is required.');
+    if (browser.viewer?.did !== pilotTester.did) return send(res, 403, testerRequired);
     await checkPilotWatch(watchCheck.client, pilotTester.did, subject, { clear: true });
     store.set(checkBrowser.bucket, browser.id, { ...browser, cleared: true }, Date.now() + BROWSER_TTL);
     return redirect(res, '/watch-check');
@@ -1272,6 +1278,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           return json(res, 200, at.jwks, head);
         }
         if (path.pathname === '/oauth/callback' && at && !head) {
+          if (!pilotTester) return send(res, 403, testerRequired);
           const browser = readBrowser(req, store);
           if (!browser) {
             oauthResult('media', 'callback', 'expired');
@@ -1283,9 +1290,9 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
               oauthResult('media', 'callback', 'expired');
               return send(res, 400, 'OAuth session mismatch.');
             }
-            if (pilotTester && result.session.did !== pilotTester.did) {
+            if (!mediaViewer(result.session)) {
               oauthResult('media', 'callback', 'wrong-account');
-              return send(res, 403, 'The pilot test account is required.');
+              return send(res, 403, testerRequired);
             }
             store.delete('browser', browser.id);
             newBrowser(store, res, live, { did: result.session.did });
@@ -1350,7 +1357,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
             source: event.sourceUrl, smoke: event.smokeSignalUrl, atmo: event.atmoRsvpUrl,
           }));
         const browser = readBrowser(req, store) ?? newBrowser(store, res, live);
-        const viewer = browser.viewer;
+        const viewer = mediaViewer(browser.viewer);
         const moderator = viewer && (!live || modAccounts.has(viewer.did));
         const nativeCandidates = store.list(repliesFor(episode.id), 25, 'listed');
         const [listing, { replies: verifiedReplies, watching, watchAvailable, review }] = await Promise.all([
@@ -1377,6 +1384,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           episode: { ...withShareUrl(episode), slug: episode.id, atUri: episode.uri, seriesKey: series.key,
             seriesTitle: series.title, seriesReferences: series.referenceSources },
           showDescription: series.description,
+          clubOrigin, enableSignIn: !live || Boolean(pilotTester),
           episodes: episodeNavigation,
           browseLinks: navigation.episodeLinks(episode.id),
           links: discussions.map(link => ({ ...link, spoilerPolicy: link.spoilers })),
@@ -1401,12 +1409,12 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       if (!media) return send(res, 404, 'Episode not found');
       const { episode } = media;
       const back = notice => redirect(res, episodePath(id, notice));
-      const viewer = browser.viewer;
+      const viewer = mediaViewer(browser.viewer);
       if (path.pathname === '/login') {
         const handle = parseHandle(form.get('handle'));
         if (!handle) return back('invalid-handle');
         if (at) {
-          if (pilotTester && handle !== pilotTester.handle) return send(res, 403, 'The pilot test account is required.');
+          if (!pilotTester || handle !== pilotTester.handle) return send(res, 403, testerRequired);
           store.delete('browser', browser.id);
           const attempt = newBrowser(store, res, live);
           store.set('browser', attempt.id, { ...attempt, episodeId: id }, Date.now() + BROWSER_TTL);
@@ -1539,7 +1547,7 @@ async function startServer(env, log) {
   const store = docsOnly ? null : openStore(env.DB_PATH || `.data/${live ? 'live' : 'demo'}.sqlite`);
   const at = live && !docsOnly ? await buildAtproto({ origin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, watchSupport: personalWatch }) : null;
   const pilotTester = at && env.PILOT_TEST_DID ? { did: env.PILOT_TEST_DID, handle: parseHandle(env.PILOT_TEST_HANDLE) } : undefined;
-  if (pilotTester && (!isActorDid(pilotTester.did) || !pilotTester.handle)) throw new Error('Pilot tester must have a DID and a valid handle');
+  if (pilotTester && (!isActorDid(pilotTester.did) || !pilotTester.handle)) throw new Error('The PoC tester must have a DID and a valid handle');
   const watchCheck = pilotTester ? await buildAtproto({ origin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, watchCheck: true }) : undefined;
   const clubAuthority = at && env.TV_CLUB_AUTHORITY_DID;
   const clubSpace = clubAuthority ? createClubSpace({ authority: clubAuthority,

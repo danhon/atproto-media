@@ -1,6 +1,6 @@
 # Posts, replies and threads in TV Club
 
-This specification describes the full product for a club of 8–20 people who watch on their own schedules. The conversation model, reading and writing experiences, and spoiler controls are agreed. We will select the December alpha subset separately. Voting and moderation remain proposals. The [club guide](../public/docs/club.md) describes the current pilot.
+This specification describes the full product for a club of 8–20 people who watch on their own schedules. The conversation model, reading and writing experiences, and spoiler controls are agreed. The [roadmap](../ROADMAP.md#what-must-be-ready) sets the December and January requirements. Voting and moderation remain proposals. The [club guide](../public/docs/club.md) describes the current alpha.
 
 ## Conversation model
 
@@ -17,9 +17,10 @@ In Introductions, Noor posts “I’m new here” without a title. Jules welcome
 
 If Sam posts “Who’s coming on Friday?” in General, that starts a separate thread. The event can be discussed without opening an episode topic. A reply in General cannot target Noor’s introduction.
 
-### Pilot compatibility
+<a id="pilot-compatibility"></a>
+### Alpha compatibility
 
-The web pilot supports threads only in episode topics. Its three pre-premiere topics have standalone messages and no direct replies. General is new. The two-host rehearsal currently calls for a reply in Introductions. Until that topic supports replies, use an episode topic with spoiler-free test text to exercise a direct reply and record the gap separately.
+The web alpha supports threads only in episode topics. Its three pre-premiere topics have standalone messages and no direct replies. General is new. The two-host rehearsal currently calls for a reply in Introductions. Until that topic supports replies, use an episode topic with spoiler-free test text to exercise a direct reply and record the gap separately.
 
 Preserve existing posts and their addresses. The [draft compatibility rules](drafts/tv-club/README.md#what-to-settle-before-adoption) keep existing pre-premiere keys flat while older clients can write to them. Before enabling threaded replies there, decide how to transition those clients and topics. A flat presentation alone does not establish that a client can preserve reply relationships.
 
@@ -78,7 +79,7 @@ Remember which posts a member has read across their devices. Keep progress priva
 
 For example, Noor reads replies 1–23 on a phone, then follows a direct link to reply 47. The link opens 47. When Noor resumes the thread on a laptop, take Noor to reply 24. Replies 24–46 remain unread until read. The numbers describe the order in this example. The same posts keep their read state if a new reply changes their position.
 
-The web pilot currently lists episode threads by title or first line and shows chronological replies. The opening-post feed, Latest, nested view, saved branch choices and cross-device reading progress describe the target experience.
+The web alpha currently lists episode threads by title or first line and shows chronological replies. The opening-post feed, Latest, nested view, saved branch choices and cross-device reading progress describe the target experience.
 
 Guest pages, share previews and calendar entries carry no thread names, replies, authors, counts or moderation messages. [Club guide](../public/docs/club.md) · [Discussion visibility decision](adr/0002-directory-entries-preserve-source-visibility.md)
 
@@ -121,7 +122,7 @@ Cross-device drafts are a product goal subject to a separate privacy and storage
 
 ### Compatibility checks
 
-The pilot accepts plain text up to 1,000 graphemes and 4,000 UTF-8 bytes. The [rich-post draft](drafts/tv-club/README.md#reader-and-writer-agreement) proposes a separate body and a spoiler-safe plain-text fallback. Its first trial covers only part of the agreed formatting. The 20,000-character goal applies to the full contribution. Keep the existing fallback within its limits.
+The web alpha accepts plain text up to 1,000 graphemes and 4,000 UTF-8 bytes. The [rich-post draft](drafts/tv-club/README.md#reader-and-writer-agreement) proposes a separate body and a spoiler-safe plain-text fallback. Its first trial covers only part of the agreed formatting. The 20,000-character goal applies to the full contribution. Keep the existing fallback within its limits.
 
 Before settling the portable format, agree how to count characters, captions and quotations. Test a long illustrated reply in both directions between web and iPhone, including every formatting control, a link after an emoji and two linked quotations. Check that an older client shows a safe fallback and that an editor unable to preserve the full post cannot silently discard content. [Rich-post research](research/tv-club-rich-posts.md)
 
@@ -170,7 +171,7 @@ Show an attributed excerpt only if the destination topic permits everything the 
 | Sam quotes Episode 3 in Episode 1. | Readers see a labelled link. Quoting Episode 1 in Episode 3 can show the excerpt when source access and both policies allow it. |
 | A reader has marked every episode watched. | A topic that also permits novel spoilers still warns about the book. |
 
-The pilot currently shows topic reminders. The entry check is a TV Club reading preference within a shared Space. Other authorized clients can display the same posts differently. See the [watch log cases](drafts/tv-club/flair-and-watch-log.md#spoiler-behavior) and [draft topic rules](drafts/tv-club/README.md#topic-spoiler-policy).
+TV Club currently shows topic reminders. [Private watch marks and these entry checks](LIVE-ACCEPTANCE.md#before-the-double-premiere) are required by the double premiere. If a viewer declines access, treat progress as unknown. The entry check is a TV Club reading preference within a shared Space. Other authorized clients can display the same posts differently. See the [watch log cases](drafts/tv-club/flair-and-watch-log.md#spoiler-behavior) and [draft topic rules](drafts/tv-club/README.md#topic-spoiler-policy).
 
 ## Voting
 
@@ -234,17 +235,17 @@ Name a reviewer, backup, staffed hours, and an appeal contact who took no part i
 
 ## Space records and hosted policy
 
-Keep the current invitation-only `memberspace`, authority DID and Space key. In the pilot, existing standalone episode posts serve as opening posts in place. The `clubpost` record allows an optional short subject on an opening post. A reply carries two full Space record URIs. Its `root` identifies the opening post and its `parent` identifies the post it answers. When someone replies directly to the opening post, both references identify that post.
+Keep the current invitation-only `memberspace`, authority DID and Space key. In the web alpha, existing standalone episode posts serve as opening posts in place. The `clubpost` record allows an optional short subject on an opening post. A reply carries two full Space record URIs. Its `root` identifies the opening post and its `parent` identifies the post it answers. When someone replies directly to the opening post, both references identify that post.
 
 Use the URI for a stable post or thread link and, where a report needs a specific version, retain the CID separately. Validate that parents and roots resolve within the same Space, topic, and thread. Reject new cross-topic references and cycles. A reader encountering a missing root or parent can keep accessible replies under a placeholder with a link when the target becomes available. Preserve existing public topic links and gate thread and reply links through Space membership. [Post Lexicon](../lexicons/clubpost.json) · [Spaces Data](https://atproto.com/guides/spaces-data#addressing-space-records)
 
 Authors write to their own Space repos. Compatible authorized clients can read posts and use the thread fields once they know the contract. Older clients may display those records flat. A Space controls its audience and does not encrypt records or impose per-topic spoiler barriers. Another authorized client can see any topic within it, and readers can keep their own copies. Keep ballots, report cases, and case evidence in the hosted database with distinct access controls. Writing them into the member Space would make them available to other authorized readers. Gate private reads and mutations on the current applicable membership or case role, including retries. After Space access ends, use the alternate contact for an appeal or report follow-up. [Spaces guide](https://atproto.com/guides/spaces) · [Club reader and membership code](../src/club-space.mjs)
 
-The first hosted moderation action hides a specific post in this app. The author's record remains in their repo. An authority can revoke membership in the existing pilot, and the official moderation guide describes authority-issued `!takedown` labels that compatible clients and sync services are expected to honor. Test the label, its reversal, and warm versus fresh credentials in two clients before relying on cross-client removals. The pilot's authority is one DID, so backup review and app-level hiding do not convey authority over Space access. Rehearse how an urgent access change gets applied during a recusal or absence. Keep app hiding available to the alternate and make the limits of a hosted decision clear in the notice. Private votes and reports can stay outside any future shared thread contract. [Moderating Spaces](https://atproto.com/guides/moderating-spaces) · [Club reader and membership code](../src/club-space.mjs)
+The first hosted moderation action hides a specific post in this app. The author's record remains in their repo. An authority can revoke membership in the current alpha, and the official moderation guide describes authority-issued `!takedown` labels that compatible clients and sync services are expected to honor. Test the label, its reversal, and warm versus fresh credentials in two clients before relying on cross-client removals. The pilot's authority is one DID, so backup review and app-level hiding do not convey authority over Space access. Rehearse how an urgent access change gets applied during a recusal or absence. Keep app hiding available to the alternate and make the limits of a hosted decision clear in the notice. Private votes and reports can stay outside any future shared thread contract. [Moderating Spaces](https://atproto.com/guides/moderating-spaces) · [Club reader and membership code](../src/club-space.mjs)
 
 ## Prototype and growth checks
 
-The pilot scans up to six pages of 25 writer entries and four pages of 50 records per writer across all topics. The scan retains up to 2,000 matching posts. Flat pre-premiere topics show only the latest 50. Test replies across page boundaries, late arrivals, an unavailable writer and a missing parent. Check that readers see a partial history notice when the app cannot load the full conversation. Consider a private Space sync index, with membership checked on reads, when direct reads can no longer keep up. [Club reader](../src/club-space.mjs) · [Space sync](https://atproto.com/guides/space-sync)
+The web alpha scans up to six pages of 25 writer entries and four pages of 50 records per writer across all topics. The scan retains up to 2,000 matching posts. Flat pre-premiere topics show only the latest 50. Test replies across page boundaries, late arrivals, an unavailable writer and a missing parent. Check that readers see a partial history notice when the app cannot load the full conversation. Consider a private Space sync index, with membership checked on reads, when direct reads can no longer keep up. [Club reader](../src/club-space.mjs) · [Space sync](https://atproto.com/guides/space-sync)
 
 Start with one club of 8–20 invitees and check it across two releases, including a double release or similarly busy window. Ask late readers to find an early thread and reply in context. Simulate a split vote and have participants explain what a badge, its absence, and a downvote reveal. Compare the badge view with a view that shows only the member's own vote. If readers treat a missing badge as disapproval or can infer a particular friend's vote, keep the shared badge off and test whether voting still earns its place. A quiet queue could mean few problems or a report path people distrust. Have members find the alternate, then rehearse a report about the host, a hidden post with replies, and an appeal after removal.
 

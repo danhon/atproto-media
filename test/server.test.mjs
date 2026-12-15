@@ -1123,7 +1123,7 @@ test('TV Club public and preview hosts preserve the old OAuth client and publish
   const home = await atHost('tvclub.example', '/');
   assert.equal(home.status, 200);
   assert.match(home.body, /Watch together\./);
-  assert.ok(home.body.includes(`href="${pilotClubPath}">Open the pilot club`));
+  assert.ok(home.body.includes(`href="${pilotClubPath}">Open the Neuromancer club`));
   assert.ok(home.body.includes(`rel="canonical" href="${clubOrigin}/"`));
   assert.equal(home.cookie, undefined);
   assert.equal((await atHost('tvclub.example', '/tvclub-home.css')).status, 200);
@@ -1667,7 +1667,7 @@ test('account fields suggest public Bluesky actors with only permitted avatar UR
   const imageOrigin = 'https://cdn.bsky.app';
   const avatar = `${imageOrigin}/img/avatar/plain/${did}/${cid}`;
   const calls = [];
-  const { origin } = await pilot(t, { at: {}, clubSpace: { oauth: {} }, fetchImpl: async (url, options) => {
+  const { origin } = await pilot(t, { at: {}, pilotTester: { did, handle: 'tester.example' }, clubSpace: { oauth: {} }, fetchImpl: async (url, options) => {
     calls.push({ url: new URL(url), options });
     return Response.json({ actors: [
       { did, handle: 'dan.example.com', displayName: 'Dan Example', labels: [], avatar },
@@ -1830,6 +1830,65 @@ test('owned episode URLs outrank external claims in the resolver and the discuss
   snapshot = { available: false, claims: [] };
   assert.equal((await (await resolve(alias)).json()).episode.uri, original);
   assert.ok((await guest.page()).html.includes(post.url));
+});
+
+test('the live proof of concept reserves media sign-in for the configured handle and DID', async t => {
+  const tester = { did: 'did:plc:' + 'a'.repeat(24), handle: 'tester.example' };
+  const other = 'did:plc:' + 'b'.repeat(24);
+  let state;
+  let authorizedAs = other;
+  const attempts = [];
+  const at = { scope: 'atproto', client: {
+    async authorize(handle, options) {
+      attempts.push(handle);
+      state = options.state;
+      return new URL('https://provider.example/authorize');
+    },
+    async callback() { return { state, session: { did: authorizedAs } }; },
+  } };
+  const { origin } = await pilot(t, { at, pilotTester: tester, pilotKem: async () => ({ hasKem: false }) });
+  const visitor = browser(origin);
+  const home = await visitor.page('/');
+  assert.match(home.html, /Media Discussions · Proof of concept[\s\S]*Doctor Who · 73 Yards/);
+  const { html } = await visitor.page();
+  assert.match(html, /Proof of concept[\s\S]*Visitors have read-only access/);
+  assert.match(html, /<details[^>]*><summary>Tester sign-in/);
+  assert.doesNotMatch(html, /Join the discussion|Sign in to reply|action="\/episode\/(reply|mention|watch)"/);
+  const shared = await visitor.page('/shows/neuromancer/episodes/episode-1');
+  assert.match(shared.html, /property="og:site_name" content="ATProto Media"/);
+  assert.doesNotMatch(shared.html, /Media Discussions|Proof of concept|Tester sign-in/);
+  assert.equal((await visitor.post('/login', { handle: 'someone.example' })).status, 403);
+  assert.deepEqual(attempts, []);
+  assert.equal((await visitor.post('/login', { handle: tester.handle })).status, 303);
+  assert.equal((await visitor.page('/oauth/callback?state=fixture', 'manual')).response.status, 403);
+  assert.doesNotMatch((await visitor.page()).html, /action="\/episode\/reply"/);
+  authorizedAs = tester.did;
+  assert.equal((await visitor.post('/login', { handle: tester.handle })).status, 303);
+  assert.equal((await visitor.page('/oauth/callback?state=fixture', 'manual')).response.status, 303);
+  assert.match((await visitor.page()).html, /Replies are public[\s\S]*action="\/episode\/reply"/);
+});
+
+test('a removed or replaced PoC tester cannot use a saved media session', async t => {
+  const did = 'did:plc:' + 'a'.repeat(24);
+  const id = 'b'.repeat(64);
+  const csrf = 'c'.repeat(64);
+  const calls = [];
+  const at = { client: { async authorize() { calls.push('authorize'); }, async restore() { calls.push('restore'); } },
+    watchSupport: { async get() { calls.push('watch'); } } };
+  for (const pilotTester of [undefined, { did: 'did:plc:' + 'd'.repeat(24), handle: 'replacement.example' }]) {
+    const { origin, store } = await pilot(t, { at, pilotTester, pilotKem: async () => ({ hasKem: true }) });
+    store.set('browser', id, { id, csrf, viewer: { did } });
+    const headers = { cookie: 'media_pilot=' + id, origin };
+    const html = await (await fetch(origin + '/episodes/73-yards', { headers })).text();
+    assert.doesNotMatch(html, /Your account|action="\/episode\//);
+    if (!pilotTester) assert.doesNotMatch(html, /Tester sign-in|action="\/login"/);
+    for (const path of ['/login', '/episode/reply', '/episode/watch', '/episode/mention', '/episode/moderate']) {
+      const body = new URLSearchParams({ _csrf: csrf, handle: 'tester.example', text: 'Example', watched: 'true' });
+      const response = await fetch(origin + path, { method: 'POST', headers, body, redirect: 'manual' });
+      assert.equal(response.status, path === '/login' ? 403 : 401);
+    }
+  }
+  assert.deepEqual(calls, []);
 });
 
 test('the full app homepage stays at root and links to all eight Blade Runner episodes through the catalog', async t => {
@@ -2547,7 +2606,7 @@ test('the second watch client has a separate browser session and rejects an anon
   const cookie = response.headers.get('set-cookie');
   assert.match(cookie, /^media_watch_check=/);
   assert.match(cookie, /Path=\/watch-check;/);
-  assert.match(html, /Sign in as the pilot test account/);
+  assert.match(html, /Sign in as the PoC tester/);
   const csrf = /name="_csrf" value="([a-f0-9]+)"/.exec(html)[1];
   const clear = await fetch(`${origin}/watch-check/clear`, {
     method: 'POST', headers: { origin, cookie: cookie.split(';')[0] }, body: new URLSearchParams({ _csrf: csrf }),

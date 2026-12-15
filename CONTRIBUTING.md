@@ -1,4 +1,4 @@
-# Contributing to TV Club and Media Discussions
+# Contributing to ATProto Media
 
 [Run both sites](README.md#prerequisites) · [Launch tasks and architecture](docs/launch.md) · [Club overview](docs/tv-club-overview.md) · [Glossary](GLOSSARY.md) · [Decisions](docs/adr/)
 

@@ -1,96 +1,80 @@
 # Project aims
 
-Help people find conversations about a TV episode and watch a show together. The public catalog gives a show or episode a stable reference people can share wherever they already talk. TV Club gives an invited group a place to start a conversation, watch on their own schedules, and come back to an older episode discussion.
+**ATProto Media** gives developers a common way to identify a television episode, describe its releases and link to it from different apps. Two applications use that infrastructure for different purposes.
 
-TV Club also gives us a real place to test what an app can build with media records and AT Protocol Spaces. Use what we learn from the club to decide which conventions belong in the interface, which data other apps need to understand, and which access decisions belong to the Space. [Neuromancer TV Club](https://tvclub.verylittlegravitas.com/clubs/neuromancer) · [Roadmap](https://github.com/danhon/atproto-media/blob/main/ROADMAP.md)
+| | Media Discussions | TV Club |
+| --- | --- | --- |
+| Who comes here? | Someone who finished *Doctor Who: 73 Yards* and wants to find conversations they missed. | Friends watching *Neuromancer* at different times who want to catch up together. |
+| What do we want to learn? | Can a shared episode reference connect discussions across communities while respecting each source’s visibility? | Can a host bring friends together and keep them coming back each week without spoiling later episodes? |
+| What counts as success? | A visitor finds a relevant conversation and follows it to the original source. Independent clients resolve the same episode. | Two hosts can run separate clubs, invite and remove members, and return to the right conversation from a phone. |
+
+## Media Discussions proof of concept
+
+[Explore *73 Yards*](https://media.experiments.verylittlegravitas.com/shows/doctor-who-2023/episodes/73-yards). Compare the BBC and IMDb links using the [resolver example](https://media.experiments.verylittlegravitas.com/docs#try-it). Both identify the same episode. Its BBC broadcast and Disney+ release are distinct events.
+
+Visitors can read the directory and follow links. A curator reviews public discussions. The app rechecks visibility before displaying them. The designated tester can publish real public replies and test private watch marks with a second authorized client. Cross-client portability still needs live verification. [Run the local demo with fictional accounts](https://github.com/danhon/atproto-media#run-locally)
+
+## TV Club alpha
+
+[TV Club](https://tvclub.verylittlegravitas.com/) is an app for invited groups. A host chooses who can participate. Each club has its own Space, topics and discussions. Members can read and reply from the web or the installed web app. They can use their Atmosphere account without ever signing in to Media Discussions.
+
+Club creation is currently in rehearsal. The planned host waitlist asks for an email address. Hosts can create an account during onboarding. An invitation from an existing host goes straight to that club’s joining process. [Club guide](https://media.experiments.verylittlegravitas.com/docs/club) · [Launch milestones](https://github.com/danhon/atproto-media/blob/main/ROADMAP.md#neuromancer-alpha-launch)
 
 ## How the pieces fit
 
 ```text
-PUBLIC MEDIA
-
-Public publisher PDSes
-  ├── catalog records ──► Search and resolver ──► Episode pages
-  └── release events ───► Calendar apps
-
-Public Bluesky links ── review ──► Episode discussion directory
-
-Catalog episode reference ┄┄┄┄┄┄► Club topic
-
-INVITATION-ONLY TV CLUB
-
-Club authority’s PDS ── grants access ──┐
-                                       ▼
-Members’ PDSes ◄── read and write ─── TV Club
-Store authors’ Space posts               ├──► Website and installable web app
-                                         └┄┄► Native iPhone app
+Applications       Media Discussions PoC      TV Club alpha
+                            │                      │
+                            └──────────┬───────────┘
+                                       │
+ATProto Media            Episode references and links
+                         Catalog AppView and resolver
+                         Release events and Lexicons
+                                       │
+AT Protocol          Identity, OAuth, repositories and Spaces
 ```
 
-The dotted lines mark proposed work. The pilot associates club topics with episodes in app configuration. A portable reference would let other clients interpret that association. Calendar apps read the same public release records, and an authorized club client reads each author’s posts from their Space repository. [Public event records](https://media.experiments.verylittlegravitas.com/docs/events#independent-event-apps) · [TV Club candidate contracts](https://media.experiments.verylittlegravitas.com/docs/club#candidate-contracts) · [AT Protocol Space sync](https://atproto.com/guides/space-sync)
+The two apps share public references. Each app requests the account permissions it needs directly. A personal data server (PDS) can serve several roles.
 
-The catalog search and resolver play the role of an AppView for television data. The pilot reads selected publishers’ repositories directly. A public Relay could feed a broader catalog index as more publishers participate. Club conversations use the separate Spaces access and sync model. [Bluesky PBC’s architecture diagram](https://bsky.social/about/bluesky-and-the-at-protocol-usable-decentralized-social-media-martin-kleppmann.pdf#page=4) · [The AT Stack](https://atproto.com/guides/the-at-stack) · [The Spaces model](https://atproto.com/guides/spaces)
-
-| Piece | Responsibility |
+| Who controls the data? | Where it lives |
 | --- | --- |
-| **Media Lexicons** | `series`, `season`, and `episode` describe catalog records. `mapping` describes a publisher’s claim about an external URL or identifier. An episode’s DID-based AT URI can remain stable when a title, numbering scheme, or browse path changes. |
-| **Media catalog and resolver** | Read published records, surface provenance, and help people and apps find the right episode. Browse by franchise, production, and season. Resolve a known episode URL to its AT URI and share page. The resolver reports ambiguity when trusted mappings point to different episodes. |
-| **TV Club and its Space** | The `clubspace` and `clubpost` Lexicons describe the club’s Space and posts. The authority grants access. Authors keep posts in their own Space repositories. TV Club presents topics, threads, and spoiler guidance. |
-| **Clients** | The website is the pilot. The PWA extends the same web app. A future native iPhone client will have its own repo and use the same club and conversation with the member’s authorization. Shared API contracts belong with the service that implements them. |
+| Catalog publisher | Its PDS holds public series, season, episode, mapping and release records. The AppView reads selected publishers and resolves links. |
+| Club host | The host’s PDS enforces the Space policy and roster. A club can restrict its schedule too. |
+| Post author | The author’s PDS stores private club posts in the club’s Space and public reactions in the author’s public repository. |
+| Viewer | The viewer’s Personal Space holds private watch marks. Each app needs its own permission. Club membership grants no access to that history. |
 
-[Catalog Lexicon reference](https://media.experiments.verylittlegravitas.com/docs/reference) · [Resolver example](https://media.experiments.verylittlegravitas.com/docs#try-it) · [Episode URLs and browse routes](https://media.experiments.verylittlegravitas.com/docs/episode-urls) · [Spaces visual guide](https://atproto.com/guides/spaces)
+A viewer who belongs to two clubs should mark the same episode once. The watch mark refers to the episode’s AT URI. Reading a thread never marks an episode watched. By the January 22, 2027 premiere, TV Club must offer private watch marks and warn before showing a topic when any covered episode is unmarked or its status is unknown. Members can enter without sharing their watch history. [Watch contract](https://media.experiments.verylittlegravitas.com/docs#watch)
 
 ## Public origins
 
-One `atproto-media` deployment serves both origins. The reverse proxy sends both hosts to the same application, which selects routes by hostname. Both health endpoints report the deployed revision. [Media Discussions health](https://media.experiments.verylittlegravitas.com/api/healthz) · [TV Club health](https://tvclub.verylittlegravitas.com/api/healthz)
+One deployment serves both sites. Their sign-in sessions and OAuth permissions are separate.
 
-| Origin | Role | Routes |
-| --- | --- | --- |
-| **Media Discussions** (`media.experiments.verylittlegravitas.com`) | Public reference for what a show or episode is, where it airs, and where people already discuss it. It serves the catalog, resolver, episode share pages, public release calendar, discussion directory, and protocol docs. | `/catalog`, `/shows/{show}/episodes/{episode}`, `/api/resolve`, `/events`, `/docs` |
-| **TV Club** (`tvclub.verylittlegravitas.com`) | The web app and Home Screen app for watching with a particular group. It handles account sign-in, club setup, invitations, member access, topics, and threads. The Space authority controls access, and authors’ PDSes hold their posts. | `/account`, `/my-clubs`, `/clubs/start`, `/clubs/{id}`, `/manifest.webmanifest` |
+- **Media host** — [catalog](https://media.experiments.verylittlegravitas.com/catalog), [calendar](https://media.experiments.verylittlegravitas.com/events), public episode pages, developer docs and the discussion PoC. A release link opens its shared episode page signed out.
+- **TV Club host** — [account](https://tvclub.verylittlegravitas.com/account), clubs, invitations and discussions. A reply link returns an authorized member to one reply in one club.
 
-Media Discussions has its own OAuth client for actions such as watch history. TV Club signs in an Atmosphere account on its own origin and requests separate authorization for the selected club’s Space. [Private watch history](https://media.experiments.verylittlegravitas.com/docs#watch) · [TV Club access](https://media.experiments.verylittlegravitas.com/docs/club#joining-and-catching-up)
-
-Share a media episode URL for a public reference or release event. Share a TV Club URL for an invitation, thread, or reply in a particular club. Clubs watching the same episode can share one public episode URL while each keeps its own Space and discussion links. The release calendar on Media Discussions is public. A club’s schedule follows that club’s visibility. [Public release calendar](https://media.experiments.verylittlegravitas.com/events) · [TV Club homepage](https://tvclub.verylittlegravitas.com/) · [Episode and club URL examples](https://media.experiments.verylittlegravitas.com/docs/episode-urls)
-
-TV Club redirects public media routes such as `/catalog`, `/events`, and `/docs` to Media Discussions. Signed-out visitors opening old media-host club links go to the permanent TV Club address. The original bare episode URLs stored in published release records go to their public media episode pages. Existing media-host club OAuth callbacks and signed-in pilot sessions retain their compatibility routes. [Launch link and redirect rules](https://media.experiments.verylittlegravitas.com/docs/episode-urls#public-launch-links)
-
-## Choosing curators
-
-People should be able to choose whose view of a show they use. Catalog curators can build on published media records and offer different coverage, descriptions, groupings, and viewing orders. A viewer could use a studio catalog for release dates and a fan catalog for arranging shorts, specials, and alternate cuts. Curators can offer those views using the same episode AT URIs.
-
-| Choice | What the curator decides |
-| --- | --- |
-| **Media catalog** | Which shows and episodes to include, which sources to credit, and how to present or group the records. |
-| **Resolver** | Which publishers’ mapping claims to trust for an external URL or identifier. When trusted claims point to different episodes, show the choices and where they came from. |
-| **Discussion directory** | Which conversations to surface for an episode. Public listings still depend on the source’s signed-out visibility. |
-
-Someone should be able to change any of these choices independently. Keep the original episode AT URI in posts and watch history when someone switches catalogs. If two publishers issue separate records, an attributed crosswalk can describe how they relate. Preserve the original references so readers can choose how to interpret that relationship. [Catalog and mapping evolution](https://media.experiments.verylittlegravitas.com/docs/evolution) · [Source visibility](https://media.experiments.verylittlegravitas.com/docs#discussions)
-
-### A club’s shared choices
-
-Let the host choose the curators the club follows. The catalog and viewing order give members a shared plan. The resolver supplies trusted mappings for links used in the club, and the discussion directory supplies public conversations the club chooses to surface. A member can use different curators for personal browsing and still land in the club’s shared episode topic. Keep each existing topic bound to its chosen episode AT URI when the host changes curators. Use the updated choices when browsing or setting up future topics.
-
-### Reference curator implementation
-
-The pilot uses operator-configured trusted sources. The reference implementation should give other operators a curator they can run, with a documented policy for choosing sources, ordering releases, trusting mapping claims, and reviewing public discussions. Label which curator supplied each view and credit the publishers behind its records and claims. Host and member curator selection are planned. [Portable show curation issue](https://github.com/danhon/atproto-media/issues/9)
-
-Demonstrate two curators arranging the same episodes differently, such as broadcast order and a viewing order that includes shorts. Ask a viewer to save an episode in one view, switch catalogs, and reopen the saved episode at the same AT URI. Then change the resolver or discussion directory separately and confirm that the other preferences and saved references hold. Have a host switch the club catalog after an episode thread has started and verify that members still reach the same thread and episode. [Independent implementation guide](https://media.experiments.verylittlegravitas.com/docs/conformance/agents)
-
-## Interoperability to demonstrate
-
-| Path | What we have and what to check next |
-| --- | --- |
-| **Outside discussion into the episode directory** | A public Bluesky post can link to the episode page. The directory can put that post in the review queue and show approved sources that still pass signed-out visibility checks. The same episode reference gives another app a way to connect a conversation back to the episode. |
-| **Release event out to another app** | The release calendar and compatible event apps can read the same `community.lexicon.calendar.event` record. The event references the episode page and includes an episode AT URI when available. Check that different readers preserve the release identity, source, and timing basis. |
-| **A club conversation in a second client** | The web pilot has verified invitation, posting, and revocation with two accounts. The next check is to read a thread and reply through an independently authorized client, then verify that a revoked account loses fresh access. |
-| **A catalog record used without a club** | The public catalog and resolver can serve an episode picker or a watch log. Test that a separate app can find a special, choose the right production when titles repeat, and preserve the episode’s identity when it shares the result. |
-
-[Discussion visibility](https://media.experiments.verylittlegravitas.com/docs#discussions) · [Event app examples](https://media.experiments.verylittlegravitas.com/docs/events#check-external-views) · [Recorded club acceptance test](https://github.com/danhon/atproto-media/issues/33#issuecomment-7445276888) · [Independent implementation guide](https://media.experiments.verylittlegravitas.com/docs/conformance/agents)
+The ten *Neuromancer* release pages currently identify announced slots. Before opening club creation, publish and verify one series, Season 1 and ten episodes. Bind each slot and its club topic to the corresponding episode AT URI. Keep existing event identities and web links stable through title and numbering changes. [Addresses and redirects](https://media.experiments.verylittlegravitas.com/docs/episode-urls#public-launch-links)
 
 ## What belongs at each layer
 
-- **Keep interface choices in the app.** A spoiler warning, the default sort order, and how the club presents an older thread can evolve with what members need.
-- **Put a convention in a Lexicon when independent apps need to exchange it.** Start with the exact question two clients need to answer, such as which episode a club topic refers to. Test both clients against the same records before treating the change as proven. Preserve working record addresses through compatible evolution and rehearse migrations when a new address is needed.
-- **Use the Space for access.** Invite people to the conversation and check their current authorization when serving posts. Public schedules and episode directories can circulate independently. A second authorized client can apply its own presentation rules within that access boundary.
+A developer should be able to deploy the catalog and resolver, publish records and build an independent client without adopting either app. Start with the [Lexicons](https://media.experiments.verylittlegravitas.com/docs/reference), [publication guide](https://github.com/danhon/atproto-media/blob/main/docs/RELEASING.md) and [conformance checks](https://media.experiments.verylittlegravitas.com/docs/conformance/agents). A reusable [read-only SDK](https://media.experiments.verylittlegravitas.com/docs/sdk/spec-and-roadmap) and optional two-PDS test environment are planned.
 
-[Lexicon evolution and migrations](https://media.experiments.verylittlegravitas.com/docs/evolution) · [Periodic conformance review](https://media.experiments.verylittlegravitas.com/docs/conformance/periodic-review)
+Keep interface choices such as spoiler warnings in the app. Add a shared record convention when independent clients need to exchange it. Check both implementations against the same records and preserve existing references. [Evolution and migration](https://media.experiments.verylittlegravitas.com/docs/evolution)
+
+## Choosing curators
+
+The deployment currently uses operator-selected sources. Catalog curators decide what to include and in what order. Resolvers decide which mappings to trust and report ambiguity. Directory curators decide which eligible public conversations to surface.
+
+### A club’s shared choices
+
+A future host could select a viewing order while members use other catalogs for personal browsing. Keep existing threads and watch marks attached to their original episode AT URIs. Preserve both references when different publishers describe the same work.
+
+### Reference curator implementation
+
+Document those choices so another operator can run a curator. Test switching between broadcast order and a sequence with shorts, then changing the directory independently. A saved episode and its existing threads must still open. [Curator proposal](https://github.com/danhon/atproto-media/issues/9)
+
+## Interoperability to demonstrate
+
+- Resolve the same episode from an outside link and an independent client. Withdraw a listed discussion when its source restricts it.
+- Follow each premiere event from an independent calendar to the correct episode. Preserve both events even though they share a date.
+- Read and clear a private watch mark with a separately authorized client. Verify the viewer retains their history after leaving a club.
+- Read a club thread across PDSes and test fresh access after revocation. Record the lifetime of existing credentials separately. [Earlier club rehearsal](https://github.com/danhon/atproto-media/issues/33#issuecomment-7445276888) · [Periodic review](https://media.experiments.verylittlegravitas.com/docs/conformance/periodic-review)

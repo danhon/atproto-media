@@ -57,12 +57,12 @@ function renderPage(page, source) {
   <link rel="canonical" href="{{ORIGIN}}${page.path}">
   <link rel="alternate" type="text/markdown" href="${page.raw}">
   <link rel="stylesheet" href="/docs/style.css">
-  <title>${escape(title)} | Media Discussions</title>
+  <title>${escape(title)} | ATProto Media</title>
 </head>
 <body class="docs-site">
   <a class="docs-skip" href="#main">Skip to content</a>
   <header class="docs-top">
-    <div><a class="docs-wordmark" href="/docs">Media Discussions</a><span class="docs-version">{{VERSION}}</span>
+    <div><a class="docs-wordmark" href="/docs">ATProto Media</a><span class="docs-version">{{VERSION}}</span>
       <a class="docs-source" href="https://github.com/danhon/atproto-media">GitHub</a></div>
   </header>
   <div class="docs-layout">

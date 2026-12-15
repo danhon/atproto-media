@@ -1,13 +1,13 @@
-# Media Discussions
+# ATProto Media
 
-> Open AT Protocol interoperability prototype, version {{VERSION}}.
+> Shared media references for the Media Discussions proof of concept, TV Club and independent AT Protocol apps, version {{VERSION}}.
 
 ## Implementation resources
 
 - [Implementation guide for agents]({{ORIGIN}}/docs/agents.md): Ordered implementation steps, expected results, and visibility rules.
 - [Human-readable specification]({{ORIGIN}}/docs): Identity, records, discussion linking, private watch history, and API behavior.
 - [Project aims and architecture]({{ORIGIN}}/docs/project-aims.md): How the media catalog, TV Club, and independent Atmosphere apps fit together.
-- [Lexicon JSON index]({{ORIGIN}}/docs/lexicons): The seven machine-readable schemas served by this version.
+- [Lexicon JSON index]({{ORIGIN}}/docs/lexicons): The machine-readable schemas served by this version.
 - [Lexicon field reference]({{ORIGIN}}/docs/reference): Record keys, field requirements, examples, and publication status.
 - [Lexicon evolution and catalog export]({{ORIGIN}}/docs/evolution.md): Compatibility, schema-version migration, and export rules.
 - [Independent implementation guide]({{ORIGIN}}/docs/conformance/agents.md): Build and verify a compatible server in one pass.

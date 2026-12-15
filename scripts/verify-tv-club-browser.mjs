@@ -122,7 +122,7 @@ async function rehearseAccountRoles(t, browser, viewport) {
   const { origin, pilot, second, accounts: { host, secondHost }, authorizations, membershipWrites } = fixture;
   const { page } = await openBrowser(t, browser, viewport, origin);
   await signIn(page, origin, host);
-  await link(page, 'Open the pilot club').click();
+  await link(page, 'Open the Neuromancer club').click();
   await expect(page).toHaveURL(origin + pilot.path);
   await expect(link(page, 'Manage club')).toBeVisible();
   await expect(heading(page, 'Manage the Space')).toHaveCount(0);
@@ -130,7 +130,7 @@ async function rehearseAccountRoles(t, browser, viewport) {
   await checkNoHorizontalScroll(page);
   await page.goto(origin);
   await expect(link(page, 'Return to last club')).toHaveAttribute('href', pilot.path);
-  await expect(link(page, 'Open the pilot club')).toHaveCount(0);
+  await expect(link(page, 'Open the Neuromancer club')).toHaveCount(0);
 
   const threadKey = clubPostKey(second.post.uri);
   const discussion = `${origin}${second.path}/episodes/1?thread=${threadKey}&message=${threadKey}&sort=oldest#message-${threadKey}`;

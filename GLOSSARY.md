@@ -1,6 +1,6 @@
-# Media discussions
+# ATProto Media
 
-Fans use a shared television reference to find and join discussions across communities.
+**ATProto Media** provides the shared media records and services. **Media Discussions** is a proof of concept for finding public conversations across communities. **TV Club** is the app for watching and discussing a show with an invited group. [Project aims](public/docs/project-aims.md)
 
 ## Media
 
@@ -91,7 +91,7 @@ A person or community that selects which sources and **Directory entries** reade
 The parts of a work that a **Discussion** may reveal. In a **TV Club**, the host sets one policy for a **Topic** and all its **Posts**.
 
 **Watch history**
-A person’s private record of the media they have watched.
+A person’s private record of the media they have watched. A watch mark refers to an episode’s canonical AT URI and belongs to the viewer across clubs and apps.
 
 **Episode rating**
 A fan’s assessment of an episode on a star scale.

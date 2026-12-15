@@ -116,9 +116,9 @@ export function renderEventCalendar({ events, show, snapshot, catalogAvailable }
     : unavailable || !catalogAvailable ? 'Some releases could not be checked. The calendar may be incomplete.' : '';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Episode release calendar · Media Discussions</title><link rel="stylesheet" href="/catalog.css"></head>
+<title>Episode release calendar · ATProto Media</title><link rel="stylesheet" href="/catalog.css"></head>
 <body><a class="skip" href="#content">Skip to content</a>
-<header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">Media Discussions</a>
+<header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">ATProto Media</a>
 <nav aria-label="Site"><a href="/shows">Shows</a><a href="/franchises">Franchises</a><a href="/events" aria-current="page">Calendar</a><a href="/docs/events">Docs</a></nav></div></header>
 <main id="content"><div class="intro"><div class="shell">
 <h1>Episode release calendar</h1><p>Broadcasts and streaming releases published on AT Protocol. Open any event in an independent calendar app or inspect its original record.</p>

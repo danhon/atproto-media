@@ -2,7 +2,7 @@
 
 **Product proposal · 14 December 2026**
 
-Based on the [Colibri](research/tv-club-colibri-comparison.md) and [atmoBB](research/tv-club-atmobb-comparison.md) comparisons. The [alpha launch plan](launch.md) and [agreed discussion design](tv-club-threaded-discussions.md) remain in effect.
+Based on the [Colibri](research/tv-club-colibri-comparison.md) and [atmoBB](research/tv-club-atmobb-comparison.md) comparisons. The [launch plan](../ROADMAP.md#what-must-be-ready) requires canonical episodes before opening and private watch marks with spoiler checks by premiere. The discovery integrations below are proposals.
 
 Give fans a reason to use our episode links even if their whole group already talks elsewhere. Media Discussions can help them find public conversations. TV Club can help invited friends catch up privately, each at their own pace. Both use the [same episode identity](adr/0004-public-launch-links.md).
 
@@ -12,7 +12,7 @@ Two *Neuromancer* episodes premiered on Friday. On Monday, Noor has watched only
 
 | Where Noor looks | What to show |
 | --- | --- |
-| Public Media Discussions page | The release date, viewing link and reviewed public discussions. Label each source and its spoiler policy, including “Unknown” when necessary. Link to the original thread or exact reply. |
+| Public ATProto Media episode page | The release date and viewing link. Optionally link to reviewed public conversations via the Media Discussions PoC. Label each source and its spoiler policy, including “Unknown” when necessary. Link to the original thread or exact reply. |
 | Signed-in TV Club view of the episode | Noor’s private watch marks and a way back to each club’s topic after checking current access. Keep those details off the public page and out of previews. |
 | Latest in one club | Show Episode 1 activity. Collapse Episode 2 behind a safe topic label. A direct reply link goes through the same topic warning. |
 

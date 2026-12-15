@@ -54,7 +54,7 @@ function page(title, parents, sections, metadata = '') {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeHtml(title)} | Media Discussions</title>
+  <title>${escapeHtml(title)} | ATProto Media</title>
   ${metadata}
   <link rel="stylesheet" href="/catalog.css">
 </head>
@@ -62,7 +62,7 @@ function page(title, parents, sections, metadata = '') {
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="shell site-bar">
-      <a class="site-name" href="/">TV Discussions</a>
+      <a class="site-name" href="/">ATProto Media</a>
       <nav aria-label="Site"><a href="/shows">Shows</a><a href="/franchises">Franchises</a><a href="/events">Calendar</a><a href="/docs">Docs</a></nav>
     </div>
   </header>
@@ -283,9 +283,9 @@ export function createFranchiseNavigation(allMedia, { origin, showCatalog = fals
       const recent = orderedShows.filter(show => show.latestRelease).sort((left, right) =>
         right.latestRelease.localeCompare(left.latestRelease)).slice(0, 4);
       const sample = episodesByPath.get('/episodes/73-yards');
-      const pilot = sample ? [{ label: 'Doctor Who · 73 Yards', url: episodeSharePath(sample) }] : [];
-      return { html: page('TV discussions', [], [
-        section('Featured discussion', pilot),
+      const poc = sample ? [{ label: 'Doctor Who · 73 Yards', url: episodeSharePath(sample) }] : [];
+      return { html: page('Explore television', [], [
+        section('Media Discussions · Proof of concept', poc),
         section('TV clubs', [{ label: 'Neuromancer TV Club', url: clubUrl }]),
         section('Recently released shows', recent.map(show => ({ label: show.label, url: seriesPath(show), date: show.latestRelease }))),
         section('Browse TV', [{ label: 'All shows', url: '/shows' }, ...[...franchises.keys()].map(franchiseLink)]),

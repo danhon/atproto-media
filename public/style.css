@@ -75,6 +75,20 @@ button { cursor: pointer; }
 }
 .header-nav a:hover { color: var(--accent); text-decoration: underline; }
 .page { width: min(calc(100% - 2rem), 72rem); margin: 1.75rem auto 4.25rem; }
+.poc-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  margin-bottom: 1.25rem;
+  padding: .9rem 1.1rem;
+  border-left: .25rem solid var(--accent);
+  background: var(--tint);
+  font-size: .94rem;
+}
+.poc-note strong { color: var(--accent-dark); }
+.poc-note p { flex: 1 1 25rem; margin: 0; }
+.poc-note a { font-weight: 650; }
 .show-nav { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .85rem; }
 .show-nav a {
   padding: .32rem .68rem;
