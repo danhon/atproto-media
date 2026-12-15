@@ -1,0 +1,18 @@
+{
+  "com.verylittlegravitas.media.series": {
+    "file": "schema/series.json",
+    "cid": "bafyreie4s5otjfhjuzl3dnkumjk6pafd25rstghbt5d6d44ykitmvsy66q"
+  },
+  "com.verylittlegravitas.media.season": {
+    "file": "schema/season.json",
+    "cid": "bafyreie7f6ntraonxyumxzpk7y7h5ijvrt7cp5ual5tzcmcdp6id2xqm2m"
+  },
+  "com.verylittlegravitas.media.episode": {
+    "file": "schema/episode.json",
+    "cid": "bafyreigyqbriea5vgp7m5iletwxhgjsq7viozeb37wkmbtraspvojaw76q"
+  },
+  "com.verylittlegravitas.media.mapping": {
+    "file": "schema/mapping.json",
+    "cid": "bafyreibbkncxzqd4bg2syqr5dbhwbbvp55nk7os3we5rhhlfc5qoxphn44"
+  }
+}

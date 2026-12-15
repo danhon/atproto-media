@@ -1,0 +1,32 @@
+{
+  "now": 1797360000000,
+  "publisher": "did:web:catalog.example",
+  "coverage": "Synthetic catalog with two episode keys, a shared season and a shared series",
+  "urls": [
+    ["https://www.bbc.co.uk/iplayer/episode/m001zpzs/doctor-who-season-1-4-73-yards", "bbc:m001zpzs"],
+    ["https://www.bbc.com/programmes/m001zpzs?ref=test", "bbc:m001zpzs"],
+    ["https://www.imdb.com/title/tt28704625/?x=1#discussion", "imdb:tt28704625"],
+    ["https://tv.apple.com/us/episode/lodging/umc.cmc.4r38lqta57d7elcn17jadr9q2?showId=x", "apple-tv:umc.cmc.4r38lqta57d7elcn17jadr9q2"],
+    ["https://tv.apple.com/gb/episode/alias/umc.cmc.4r38lqta57d7elcn17jadr9q2", "apple-tv:umc.cmc.4r38lqta57d7elcn17jadr9q2"],
+    ["https://app.example/episodes/73-yards", "episode-page:https://app.example/episodes/73-yards"],
+    ["https://other.example/episodes/73-yards", null],
+    ["https://imdb.com.example/title/tt28704625", null],
+    ["https://imdb.com:8443/title/tt28704625", null],
+    ["https://imdb.com/other/%2e%2E/title/tt28704625", null],
+    ["https://example@imdb.com/title/tt28704625", null],
+    ["http://www.bbc.com/programmes/m001zpzs", null],
+    ["https://www.bbc.com/programmes/m001zpzs/more", null]
+  ],
+  "claims": [
+    [[], "unresolved"],
+    [["A"], "matched"],
+    [["A", "A"], "matched"],
+    [["A", "a"], "ambiguous"],
+    [["A", "old"], "unavailable"],
+    [["A", "a", "old"], "ambiguous"]
+  ],
+  "distinctSubjects": [
+    ["album", "standard", "deluxe"],
+    ["film", "theatrical", "directors-cut"]
+  ]
+}

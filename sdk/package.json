@@ -1,0 +1,48 @@
+{
+  "name": "atproto-media-reader",
+  "version": "0.1.0-alpha.1",
+  "description": "Anonymous ATProto Media catalog reader",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "exports": {
+    ".": "./dist/index.js",
+    "./lexicons": "./dist/lexicons/com/verylittlegravitas/media.js"
+  },
+  "imports": {
+    "#transport": {
+      "types": "./src/browser.ts",
+      "node": "./dist/node.js",
+      "default": "./dist/browser.js"
+    }
+  },
+  "files": [
+    "dist",
+    "schema",
+    "lexicons.json",
+    "fixtures",
+    "LICENSE"
+  ],
+  "scripts": {
+    "generate": "node generate.mjs && lex build --lexicons schema --out src/lexicons --clear --lib @atproto/lex-schema",
+    "build": "npm run generate && tsc",
+    "test": "npm run build && node --test checks/reader.mjs checks/conformance.mjs",
+    "prepack": "npm run build",
+    "check:package": "node checks/package.mjs"
+  },
+  "dependencies": {
+    "@atproto-labs/fetch-node": "0.6.0",
+    "@atproto/lex-cbor": "0.1.12",
+    "@atproto/lex-client": "0.7.2",
+    "@atproto/lex-schema": "0.4.1"
+  },
+  "devDependencies": {
+    "@atproto/lex": "0.8.1",
+    "@types/node": "22.20.1",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}
