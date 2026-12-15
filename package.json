@@ -32,6 +32,8 @@
     "@atproto/lex-space": "0.1.0",
     "@atproto/oauth-client-node": "0.5.23",
     "@atproto/xrpc-server": "0.13.22",
+    "@formatjs/icu-messageformat-parser": "3.5.23",
+    "intl-messageformat": "12.2.1",
     "markdown-it": "15.0.3",
     "sharp": "0.35.6"
   },

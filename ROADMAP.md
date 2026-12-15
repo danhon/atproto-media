@@ -52,13 +52,13 @@ The [native TestFlight beta](https://github.com/danhon/atproto-media/issues/60) 
 
 ## Copy editing and localization
 
-**Proposal.** Keep one source catalog for app copy, with stable message keys and English values in `copy/en/messages.json`. Translations use the same keys. The ATProto Media AppView supplies structured episode, resolver and release data. The web and iPhone interfaces supply the wording people see.
+Keep one source catalog for app copy, with stable message keys and English values in `copy/en/messages.json`. Translations use the same keys. The AppView supplies structured episode, resolver, and release data and uses the catalog when it renders TV Club HTML. [Localization tracker](https://github.com/danhon/atproto-media/issues/102)
 
 - **Web server.** Format labels, headings and access messages into the initial HTML with FormatJS.
 - **Browser.** Receive ready-to-use labels and the message patterns needed for interactions on that page. The invite button uses the same key on the server and in the browser as the selection changes.
-- **iPhone.** Generate a versioned Xcode String Catalog (`.xcstrings`) from the keys the SwiftUI app uses. Keep any iPhone-specific wording in the same source catalog.
+- **iPhone after the web alpha opens or concludes.** Generate a versioned Xcode String Catalog (`.xcstrings`) from the keys the SwiftUI app uses. Keep iPhone-specific wording in the same source catalog.
 
-Trial one copy edit through a web refresh and one shared access message through an iPhone build. Check zero, one and many invitees, expired sign-in and revoked access. Then move other screens and guides into the shared workspace, preserving URLs. Test longer translations, accessible names and English fallback before choosing a first locale. [Delivery design](docs/research/localization.md#use-the-catalog-across-the-app) · [Library comparison](docs/research/localization.md#edit-to-preview-differential)
+Start with the invitation copy trial. Edit one label and the confirmation message and refresh the web page. Check zero, one, and several invitees, expired sign-in, revoked access, and English fallback. Use stable IDs, typed arguments, and explicit plural rules so the native export can preserve the same meaning. Then move other screens and guides into the shared workspace, preserving URLs. [Invitation trial](https://github.com/danhon/atproto-media/issues/103) · [Delivery design](docs/research/localization.md#use-the-catalog-across-the-app) · [Library comparison](docs/research/localization.md#edit-to-preview-differential)
 
 <a id="1-episode-pilot"></a>
 ## Media Discussions proof of concept

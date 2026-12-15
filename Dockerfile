@@ -4,6 +4,7 @@ RUN apk upgrade --no-cache && mkdir /data && chown node:node /data
 COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY --chown=node:node src/ ./src/
+COPY --chown=node:node copy/ ./copy/
 COPY --chown=node:node public/ ./public/
 COPY --chown=node:node scripts/build-docs.mjs ./scripts/
 RUN npm run docs:build

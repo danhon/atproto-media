@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { pilotClubPath } from '../src/club-address.mjs';
 import { createEpisodeServer } from '../src/server.mjs';
 import { openStore } from '../src/store.mjs';
+import { createCopyReader } from '../src/copy.mjs';
 
 const secondClubPath = '/clubs/c-' + 'b'.repeat(32);
 const secondClubAlias = '/@secondhost.example/second-club';
@@ -18,7 +19,7 @@ function fixtureTid(index) {
 }
 
 export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = false, rehearseHosts = false, singleRehearsal = false, catalogDid,
-  episodeCatalog,
+  episodeCatalog, copyFile,
   clubHostWaitlist, clubWaitlistContact = clubHostWaitlist ? 'hosts+withdraw@example.org' : undefined, log,
   registrationAvailable = true, signupSpacesAvailable = true, clubProviderSignup = true } = {}) {
   const accounts = {
@@ -281,7 +282,7 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
 
   app = createEpisodeServer({
     origin: 'https://media.example', clubOrigin: origin, store, catalogDid,
-    episodeCatalog,
+    episodeCatalog, clubCopy: createCopyReader({ file: copyFile, reload: true }),
     clubAccountOAuth: oauth('/account/oauth/callback', 'account'),
     clubProviderSignup,
     clubHostWaitlist, clubWaitlistContact, log,

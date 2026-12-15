@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { chromium, expect } from 'playwright/test';
 import { clubPostKey } from '../src/club-threads.mjs';
+import { englishCopyFile } from '../src/copy.mjs';
 import { startTvClubFixture } from './tv-club-browser-fixture.mjs';
 import { markPassiveStage, startPassiveObserver } from './security/passive-observer.mjs';
 
@@ -67,10 +72,11 @@ async function revokeAccount(page, origin, space, actor) {
   await page.getByRole('combobox', { name: 'Member account' }).fill(actor.handle);
   await button(page, 'Revoke access').click();
   await expect(page).toHaveURL(origin + space.path + '/manage?notice=revoked');
+  await expect(page.getByRole('status').filter({ hasText: 'Member access revoked.' })).toBeVisible();
 }
 
-async function addByTypeahead(page, query, actor, keyboard = false) {
-  const search = page.getByRole('combobox', { name: 'Search people' });
+async function addByTypeahead(page, query, actor, keyboard = false, label = 'Search people') {
+  const search = page.getByRole('combobox', { name: label });
   await search.fill(query);
   const option = page.getByRole('option', { name: named(actor) });
   await expect(option).toBeVisible();
@@ -84,6 +90,64 @@ async function addByTypeahead(page, query, actor, keyboard = false) {
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
 }
+
+test('catalog-only edits reach the rendered invitation form and its browser updates on refresh', { timeout: 60_000 }, async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'tvclub-copy-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const file = pathToFileURL(join(directory, 'messages.json'));
+  const messages = JSON.parse(await readFile(englishCopyFile, 'utf8'));
+  await writeFile(file, JSON.stringify(messages));
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const fixture = await startTvClubFixture(t, { copyFile: file });
+  const { origin, pilot, accounts: { host, kai, morgan } } = fixture;
+  const { page, newPage } = await openBrowser(t, browser, viewports[0], origin);
+  await signIn(page, origin, host);
+  await manageClub(page, origin, pilot, host, 'neuromancer:host');
+  await expect(button(page, 'Invite people')).toBeDisabled();
+
+  const label = 'Find invitees <&"';
+  messages['club.invites.searchPeople'] = label;
+  messages['club.invites.confirm'] = '{count, plural, =0 {Review invitations} one {Review # invitation} other {Review # invitations}}';
+  await writeFile(file, JSON.stringify(messages));
+  const response = await page.reload();
+  assert.match(await response.text(), /disabled>Review invitations<\/button>/);
+  assert.match(await response.text(), /Find invitees &lt;&amp;&quot;/);
+  const payload = JSON.parse(await page.locator('[data-invite-messages]').getAttribute('data-invite-messages'));
+  assert.deepEqual(payload['club.invites.confirm'], { locale: 'en', pattern: messages['club.invites.confirm'] });
+  assert.ok(Object.keys(payload).every(id => id === 'club.invites.confirm' || id.startsWith('club.invites.interaction.')));
+  await expect(button(page, 'Review invitations')).toBeDisabled();
+  await addByTypeahead(page, 'Kai', kai, false, label);
+  await expect(button(page, 'Review 1 invitation')).toBeEnabled();
+  await addByTypeahead(page, 'Morgan', morgan, true, label);
+  await expect(button(page, 'Review 2 invitations')).toBeEnabled();
+  await button(page, 'Remove Morgan Chen').click();
+  await expect(status(page)).toHaveText('Morgan Chen removed from the selection.');
+  await button(page, 'Remove Kai Ortiz').click();
+  await expect(button(page, 'Review invitations')).toBeDisabled();
+
+  const account = await newPage();
+  await account.goto(origin + '/account');
+  await button(account, 'Sign out of TV Club').click();
+  const search = page.getByRole('combobox', { name: label });
+  await search.fill(kai.did);
+  await button(page, 'Add account').click();
+  await expect(status(page)).toHaveText('Club sign-in expired. Reopen Manage club and sign in again.');
+  assert.deepEqual(fixture.inviteAttempts, []);
+
+  messages['club.invites.interaction.removeAccount'] = 'Remove {name}';
+  await writeFile(file, JSON.stringify(messages));
+  const invalid = await page.request.get(origin + pilot.path);
+  assert.equal(invalid.status(), 500);
+  assert.match(await invalid.text(), /messages\.json: club\.invites\.interaction\.removeAccount: unexpected string argument name/);
+
+  messages['club.invites.interaction.removeAccount'] = 'Remove {account}';
+  delete messages['club.invites.interaction.checkingAccount'];
+  await writeFile(file, JSON.stringify(messages));
+  const missing = await page.request.get(origin + pilot.path);
+  assert.equal(missing.status(), 500);
+  assert.match(await missing.text(), /messages\.json: missing message club\.invites\.interaction\.checkingAccount/);
+});
 
 function confirmations(page, origin, space) {
   const requests = [];

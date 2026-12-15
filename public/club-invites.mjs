@@ -1,4 +1,16 @@
+import { IntlMessageFormat } from '/assets/intl-messageformat.mjs';
+
 function enableClubInvites(panel) {
+  const messages = JSON.parse(panel.dataset.inviteMessages);
+  const formatters = new Map();
+  function format(id, values) {
+    if (!formatters.has(id)) {
+      const { locale, pattern } = messages[id];
+      formatters.set(id, new IntlMessageFormat(pattern, locale));
+    }
+    return formatters.get(id).format(values);
+  }
+  const text = (key, values) => format(`club.invites.interaction.${key}`, values);
   const accountForm = panel.querySelector('[data-invite-search]');
   const search = accountForm.elements.account;
   const sourceForm = panel.querySelector('[data-invite-source]');
@@ -51,10 +63,10 @@ function enableClubInvites(panel) {
   }
 
   function accessNote(actor) {
-    if (actor.status === 'existing') return 'Already has access';
-    if (actor.status === 'restricted') return 'Reading disabled. Change access individually.';
-    if (actor.status === 'host') return 'Club host';
-    if (actor.status === 'check') return 'Check current access';
+    if (actor.status === 'existing') return text('alreadyHasAccess');
+    if (actor.status === 'restricted') return text('readingDisabled');
+    if (actor.status === 'host') return text('host');
+    if (actor.status === 'check') return text('checkAccess');
     return '';
   }
 
@@ -106,29 +118,28 @@ function enableClubInvites(panel) {
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'ui-button ui-button--quiet';
-      remove.textContent = 'Remove';
-      remove.setAttribute('aria-label', 'Remove ' + accountName(actor));
+      remove.textContent = text('remove');
+      remove.setAttribute('aria-label', text('removeAccount', { account: accountName(actor) }));
       remove.disabled = writing;
       remove.addEventListener('click', () => {
         const index = [...selected.keys()].indexOf(actor.did);
         selected.delete(actor.did);
         updateSelection();
         (selection.querySelectorAll('button')[index] ?? search).focus();
-        announce(accountName(actor) + ' removed from the selection.');
+        announce(text('accountRemoved', { account: accountName(actor) }));
       });
-      item.append(accountRow(actor, actor.unconfirmed ? 'Access not confirmed. You can retry.' : ''), remove);
+      item.append(accountRow(actor, actor.unconfirmed ? text('unconfirmedAccount') : ''), remove);
       return item;
     });
     for (const actor of pending.values()) {
       const item = document.createElement('li');
-      item.append(accountRow(actor, 'Checking account…'));
+      item.append(accountRow(actor, text('checkingAccount')));
       rows.push(item);
     }
     selection.replaceChildren(...rows);
     empty.hidden = rows.length > 0;
     confirm.disabled = writing || selected.size === 0 || pending.size > 0 || loadingSource;
-    confirm.textContent = writing ? 'Granting access…' : selected.size === 1 ? 'Invite 1 person'
-      : selected.size > 1 ? 'Invite ' + selected.size + ' people' : 'Invite people';
+    confirm.textContent = writing ? text('grantingAccess') : format('club.invites.confirm', { count: selected.size });
     updateSource();
   }
 
@@ -152,17 +163,18 @@ function enableClubInvites(panel) {
     try {
       const result = await request(accountForm, [['account', value]]);
       const actor = result.actors?.[0];
-      if (actor?.status === 'eligible' && addActor(actor)) announce(accountName(actor) + ' added to the selection.');
-      else if (actor?.status === 'eligible' && selected.has(actor.did)) announce(accountName(actor) + ' is already selected.');
-      else if (actor?.status === 'eligible') announce('You can select up to ' + maxSelection + ' people at a time.', true);
-      else if (actor?.status === 'existing') announce(accountName(actor) + ' already has access.');
-      else if (actor?.status === 'restricted') announce(accountName(actor) + ' has reading disabled. Change access individually.');
-      else if (actor?.status === 'host') announce('The club host already has access.');
-      else if (result.status === 'expired') announce('Club sign-in expired. Reopen Manage club and sign in again.', true);
-      else if (result.status === 'unavailable') announce('Could not check club access. Try adding this account again.', true);
-      else announce('Enter a complete Atmosphere handle or DID for the account.', true);
+      const account = actor && accountName(actor);
+      if (actor?.status === 'eligible' && addActor(actor)) announce(text('accountAdded', { account }));
+      else if (actor?.status === 'eligible' && selected.has(actor.did)) announce(text('accountAlreadySelected', { account }));
+      else if (actor?.status === 'eligible') announce(text('selectionLimit', { count: maxSelection }), true);
+      else if (actor?.status === 'existing') announce(text('accountAlreadyHasAccess', { account }));
+      else if (actor?.status === 'restricted') announce(text('accountReadingDisabled', { account }));
+      else if (actor?.status === 'host') announce(text('hostAlreadyHasAccess'));
+      else if (result.status === 'expired') announce(text('signInExpired'), true);
+      else if (result.status === 'unavailable') announce(text('accessUnavailable'), true);
+      else announce(text('completeAccountRequired'), true);
     } catch {
-      announce('Could not check the account. Try adding it again.', true);
+      announce(text('accountCheckFailed'), true);
     } finally {
       pending.delete(key);
       updateSelection();
@@ -184,7 +196,7 @@ function enableClubInvites(panel) {
       checkbox.type = 'checkbox';
       checkbox.addEventListener('change', () => {
         if (!checkbox.checked) selected.delete(actor.did);
-        else if (!addActor(actor)) announce('You can select up to ' + maxSelection + ' people at a time.', true);
+        else if (!addActor(actor)) announce(text('selectionLimit', { count: maxSelection }), true);
         updateSelection();
       });
       label.append(checkbox, accountRow(actor, accessNote(actor)));
@@ -198,11 +210,11 @@ function enableClubInvites(panel) {
     if (writing || loadingFollowing) return;
     loadingFollowing = true;
     updateSource();
-    followingStatus.textContent = 'Loading people you follow…';
+    followingStatus.textContent = text('loadingFollowing');
     try {
       const result = await request(followingForm, [['following', '1'], ['query', query], ['cursor', cursor]]);
       if (result.status === 'expired') {
-        followingStatus.textContent = 'Club sign-in expired. Reopen Manage club and sign in again.';
+        followingStatus.textContent = text('signInExpired');
         return;
       }
       if (result.status !== 'ready' || result.source !== 'following') throw new Error('Following is unavailable');
@@ -215,14 +227,14 @@ function enableClubInvites(panel) {
       appendCandidates(result.actors, followingRows, followingOptions);
       followingMore.hidden = !followingCursor;
       if (followingRows.size) {
-        followingStatus.textContent = followingRows.size + (followingRows.size === 1 ? ' person shown.' : ' people shown.');
+        followingStatus.textContent = text('followingCount', { count: followingRows.size });
       } else if (followingCursor) {
-        followingStatus.textContent = 'No matches yet. Show more people to keep looking.';
+        followingStatus.textContent = text('followingMoreMatches');
       } else {
-        followingStatus.textContent = query ? 'No people you follow match that search.' : 'No public follows were found.';
+        followingStatus.textContent = query ? text('followingNoMatches') : text('noPublicFollows');
       }
     } catch {
-      followingStatus.textContent = 'Could not load Following. Try again or use Search people.';
+      followingStatus.textContent = text('followingUnavailable');
     } finally {
       loadingFollowing = false;
       updateSource();
@@ -243,10 +255,10 @@ function enableClubInvites(panel) {
   function renderSource(result) {
     sourceRows.clear();
     const counts = [
-      result.label || (result.source === 'list' ? 'Bluesky list' : 'Bluesky starter pack'),
-      result.partial ? 'Showing the first 500 entries.' : '',
-      result.skipped > 0 ? 'Skipped ' + result.skipped + ' duplicate or unavailable accounts.' : '',
-      result.actors.length === 0 ? 'No accounts are available to preview.' : '',
+      result.label || (result.source === 'list' ? text('blueskyList') : text('blueskyStarterPack')),
+      result.partial ? text('partialSource') : '',
+      result.skipped > 0 ? text('skippedSourceAccounts', { count: result.skipped }) : '',
+      result.actors.length === 0 ? text('emptySource') : '',
     ];
     sourceLabel.textContent = counts.filter(Boolean).join(' ');
     options.replaceChildren();
@@ -261,21 +273,21 @@ function enableClubInvites(panel) {
     loadingSource = true;
     sourceButton.disabled = true;
     updateSelection();
-    announce('Loading accounts from Bluesky…');
+    announce(text('loadingSource'));
     try {
       const result = await request(sourceForm, [['source', sourceForm.elements.source.value]]);
       if (result.status === 'ready') {
         renderSource(result);
-        announce('Bluesky preview ready. Choose the accounts you want to invite.');
+        announce(text('previewReady'));
       } else if (result.status === 'invalid') {
-        announce('Enter a Bluesky list or starter pack link.', true);
+        announce(text('sourceLinkRequired'), true);
       } else if (result.status === 'expired') {
-        announce('Club sign-in expired. Reopen Manage club and sign in again.', true);
+        announce(text('signInExpired'), true);
       } else {
-        announce('Could not load this source. Check that it is a public Bluesky list or starter pack and try again.', true);
+        announce(text('sourceUnavailable'), true);
       }
     } catch {
-      announce('Could not load this Bluesky source. Try again.', true);
+      announce(text('sourceLoadFailed'), true);
     } finally {
       loadingSource = false;
       sourceButton.disabled = writing;
@@ -291,7 +303,7 @@ function enableClubInvites(panel) {
     }
     updateSelection();
     if (all.indeterminate && selected.size === maxSelection) {
-      announce('You can select up to ' + maxSelection + ' people at a time.', true);
+      announce(text('selectionLimit', { count: maxSelection }), true);
     }
   });
 
@@ -302,7 +314,7 @@ function enableClubInvites(panel) {
     search.disabled = true;
     sourceButton.disabled = true;
     updateSelection();
-    announce('Granting access to the selected accounts…');
+    announce(text('grantingSelection'));
     try {
       const selection = JSON.stringify([...selected.keys()].sort());
       if (confirmation?.selection !== selection) confirmation = { selection, id: crypto.randomUUID() };
@@ -310,11 +322,11 @@ function enableClubInvites(panel) {
       const result = await request(confirmForm, entries);
       if (result.status !== 'ready') {
         if (result.status === 'expired' || result.status === 'invalid-selection') {
-          announce('This selection expired. Reopen Manage club, then select accounts again.', true);
+          announce(text('selectionExpired'), true);
         } else if (result.status === 'pending') {
-          announce('This invitation is still processing. Try again to check its result.');
+          announce(text('invitePending'));
         } else {
-          announce('Could not confirm the original invitation. Reopen Manage club and check who still needs access.', true);
+          announce(text('originalInviteUnconfirmed'), true);
         }
         return;
       }
@@ -334,14 +346,14 @@ function enableClubInvites(panel) {
         if (selected.has(did)) selected.get(did).unconfirmed = true;
       }
       announce([
-        result.replayed ? 'This invitation was already processed. Reopen Manage club to check current access.'
-          : result.invited.length ? 'Access granted to ' + result.invited.length + '. Share the club link with them.' : '',
-        !result.replayed && result.existing.length ? 'Already had access: ' + result.existing.length + '.' : '',
-        !result.replayed && restricted.size ? 'Reading disabled for ' + restricted.size + '. Change access individually.' : '',
-        result.unconfirmed.length ? 'Could not confirm access for ' + result.unconfirmed.length + '. Retry the remaining selection.' : '',
+        result.replayed ? text('inviteAlreadyProcessed')
+          : result.invited.length ? text('accessGrantedCount', { count: result.invited.length }) : '',
+        !result.replayed && result.existing.length ? text('existingAccessCount', { count: result.existing.length }) : '',
+        !result.replayed && restricted.size ? text('restrictedAccessCount', { count: restricted.size }) : '',
+        result.unconfirmed.length ? text('unconfirmedAccessCount', { count: result.unconfirmed.length }) : '',
       ].filter(Boolean).join(' '), result.unconfirmed.length > 0);
     } catch {
-      announce('Could not confirm access. Check the result by retrying this selection.', true);
+      announce(text('confirmationFailed'), true);
     } finally {
       writing = false;
       search.disabled = false;

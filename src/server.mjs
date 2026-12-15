@@ -49,6 +49,7 @@ import { createClubVisibility } from './club-visibility.mjs';
 import { clubAccountBrowser, clubManageLink, createClubConsent } from './club-consent.mjs';
 import { clubManifest, clubManifestPath, clubPwaAssets } from './club-pwa.mjs';
 import { createMyClubs } from './my-clubs.mjs';
+import { CopyCatalogError, englishCopy } from './copy.mjs';
 
 const DEFAULT_EPISODE = '73-yards';
 const catalogIndexes = new Map([['/catalog/show', 'series'], ['/catalog/season', 'season'], ['/catalog/episode', 'episode']]);
@@ -61,6 +62,8 @@ const tvClubBrowser = { ...legacyTvClubBrowser, cookie: 'media_tvclub', path: '/
 const standaloneClubBrowser = { ...tvClubBrowser, bucket: clubBrowser.bucket };
 const clubResumePath = `${clubPath}/resume`;
 const BROWSER_TTL = 7 * 24 * 60 * 60 * 1000;
+const messageFormatPath = '/assets/intl-messageformat.mjs';
+const messageFormatAsset = new URL('./intl-messageformat.iife.js', import.meta.resolve('intl-messageformat'));
 const patternAssets = new Map([
   ['/patterns.css', 'text/css; charset=utf-8'],
   ['/pattern-library.css', 'text/css; charset=utf-8'],
@@ -77,7 +80,8 @@ const assets = new Map([
   ['/club-account.js', 'text/javascript; charset=utf-8'],
   ['/club-avatar.js', 'text/javascript; charset=utf-8'],
   ['/club-resume.js', 'text/javascript; charset=utf-8'],
-  ['/club-invites.js', 'text/javascript; charset=utf-8'],
+  ['/club-invites.mjs', 'text/javascript; charset=utf-8'],
+  [messageFormatPath, 'text/javascript; charset=utf-8'],
   ['/tvclub-home.css', 'text/css; charset=utf-8'],
   ['/og/73-yards.png', 'image/png'],
   ['/og/episode.png', 'image/png'],
@@ -85,13 +89,16 @@ const assets = new Map([
 const mutationPaths = new Set(['/login', '/logout', '/episode/reply', '/episode/mention', '/episode/watch', '/episode/moderate']);
 const clubActions = new Set(['login', 'logout', 'create', 'member', 'post', 'manage', 'invite-preview', 'invite-members']);
 const clubNotices = new Map([
-  ['created', 'The invitation-only Space is ready.'], ['invited', 'Member access granted. Share the club link so they can sign in.'],
-  ['revoked', 'Member access revoked.'], ['posted', 'Posted in the club Space.'],
+  ['created', 'The invitation-only Space is ready.'], ['posted', 'Posted in the club Space.'],
   ['appearance-saved', 'The public club page was updated.'],
   ['create-failed', 'Space setup could not be confirmed. Sign out and use Host sign-in to renew your permissions before trying again.'],
-  ['member-failed', 'The membership change could not be confirmed. Check the account handle and Space status, then try again.'],
   ['post-failed', 'The Space could not confirm your post. Check the thread before trying again.'],
   ['authorization-declined', 'You can try again when you’re ready to allow access.'],
+]);
+const clubMembershipNotices = new Map([
+  ['invited', 'club.access.granted'],
+  ['revoked', 'club.access.revoked'],
+  ['member-failed', 'club.access.membershipUnconfirmed'],
 ]);
 const messages = {
   'signed-in': 'You’re signed in.',
@@ -251,7 +258,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
   pilotKem = resolvePublisher, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, hostedClubSpace, clubHandleFor = verifiedClubHandle, clubAccountOAuth,
   clubProviderSignup = false, clubSignupKem = resolvePublisher, clubHostWaitlist = false, clubWaitlistContact,
   clubIdentityFetch = publicRepoFetch, clubRehearsalHostDids = [],
-  episodeCatalog, eventDirectory, eventCatalogOrigin, mentionDiscovery, clubInviteAccount = verifiedInviteAccount }) {
+  episodeCatalog, eventDirectory, eventCatalogOrigin, mentionDiscovery, clubInviteAccount = verifiedInviteAccount, clubCopy = englishCopy }) {
   const live = Boolean(at);
   // A saved media session can outlive a change to the designated test account.
   function mediaViewer(viewer) {
@@ -828,7 +835,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       if (oauth && (hosted || root === clubPath) && action === 'oauth/callback' && !head) {
         const result = await consent.complete(path.searchParams);
         consentResult('club', 'callback', result.status);
-        if (result.status === 'invalid-state') return send(res, 400, 'Club sign-in expired.');
+        if (result.status === 'invalid-state') return send(res, 400, clubCopy.current().format('club.access.signInExpired'));
         if (result.status === 'accepted') {
           if (accountMode) {
             setBrowser(res, null, live, browserScope);
@@ -844,7 +851,8 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           if (result.retry) return sendConsentRetry(res, clubNotices.get('authorization-declined'), result.retry, separateHost);
           return redirect(res, clubReturn(result.location));
         }
-        const message = result.status === 'changed' ? 'Club sign-in expired.' : 'Your account provider could not finish club authorization.';
+        const message = result.status === 'changed' ? clubCopy.current().format('club.access.signInExpired')
+          : 'Your account provider could not finish club authorization.';
         return accountMode ? sendConsentRetry(res, message, result.retry, separateHost) : send(res, 400, message);
       }
       const selected = clubTopicAt(pathname, root);
@@ -878,7 +886,6 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         return privateConsent(topic, host && canManage && access?.state === 'setup');
       }
       const notice = path.searchParams.get('notice');
-      const status = (notice === 'authorization-declined' || (viewer && (notice !== 'appearance-saved' || host))) ? clubNotices.get(notice) : '';
       const appearance = readClubAppearance(store, appearanceKey, hosted?.title);
       const posts = access?.state === 'ready' ? access.posts : undefined;
       const threadView = posts && episodeTopic ? clubThreadView(posts, threadQuery) : undefined;
@@ -927,13 +934,17 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       const consentReturn = signupHere && signupAddress.pathname + signupAddress.search === currentLink ? signupNext : undefined;
       const returnToDiscussion = managing ? discussionReturn(path.searchParams.get('next')) : undefined;
       const accountLink = accountMode && viewer ? clubAccountLink(managing ? manageLink(returnToDiscussion) : discussionLink ?? root) : undefined;
+      const copy = clubCopy.current();
+      const membershipNotice = clubMembershipNotices.get(notice);
+      const status = (notice === 'authorization-declined' || (viewer && (notice !== 'appearance-saved' || host)))
+        ? membershipNotice ? copy.format(membershipNotice) : clubNotices.get(notice) : '';
       return send(res, 200, renderClub({ origin: appOrigin, shareOrigin: clubOrigin ?? appOrigin, topic, episodes, appearance,
         path: root, sharePath: permanentPath, startClub: !hosted && publication.hasRehearsals ? new URL(clubStart, clubOrigin ?? origin).href : undefined,
         resumePath: !hosted && root === pilotClubPath && oauth && !viewer && mayAdoptLegacy
             && browser?.hostLogin === undefined ? clubResumePath : undefined,
         canSignIn: Boolean(oauth), canEditProfile, csrf: state?.csrf, viewer, host, access, accountMode, installable: separateHost, managing, canManage, canBulkInvite, accountLink,
         manageLink: manageLink(discussionLink), returnToDiscussion, signupReturn, consentReturn, newAccount, signupMissingKem, privateClub,
-        spaceUri: posts && space.uri, event: clubEventAt(pathname.slice(root.length)), status, threadQuery, threadView, profiles }), 'text/html; charset=utf-8');
+        spaceUri: posts && space.uri, event: clubEventAt(pathname.slice(root.length)), status, threadQuery, threadView, profiles, copy }), 'text/html; charset=utf-8');
     }
     if (!oauth || req.method !== 'POST' || !clubActions.has(action) || (action === 'manage' && !accountMode)) return send(res, 404, 'Not found');
     const limit = action === 'invite-members' ? clubInviteFormBytes : action === 'post' ? 64_000 : undefined;
@@ -1253,7 +1264,8 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         const assetType = (docsOnly ? patternAssets : assets).get(path.pathname);
         if (assetType) {
           res.setHeader('Cache-Control', 'public, max-age=300');
-          const asset = await readFile(new URL(`../public${path.pathname}`, import.meta.url));
+          const file = path.pathname === messageFormatPath ? messageFormatAsset : new URL(`../public${path.pathname}`, import.meta.url);
+          const asset = await readFile(file);
           return send(res, 200, asset, assetType, head);
         }
         if (!docsOnly && path.pathname === '/events/') {
@@ -1597,7 +1609,10 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         clubResult('watch', 'saved');
         return back('watch-saved');
       }
-    } catch {
+    } catch (error) {
+      if (clubCopy.diagnostics && error instanceof CopyCatalogError && !res.headersSent) {
+        return send(res, 500, error.message, undefined, head);
+      }
       log?.emit('service.failed', { reason: 'request' });
       if (!res.headersSent) return send(res, 502, 'This request could not be completed. Please try again.', undefined, head);
       res.end();
@@ -1611,6 +1626,7 @@ export async function start(env = process.env) {
   process.umask(0o077);
   const log = createAppLog({ level: env.LOG_LEVEL, file: env.LOG_FILE, build: process.env.GIT_SHA ?? 'dev' });
   try {
+    englishCopy.current();
     return await startServer(env, log);
   } catch (error) {
     log.emit('service.failed', { reason: error?.syscall === 'listen' ? 'listen' : 'startup' });
