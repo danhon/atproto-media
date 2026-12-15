@@ -181,12 +181,12 @@ export function createPdsProvider(options: Transport & { publishers?: readonly s
     const records: Evidence[] = [];
     const seen = new Map<string, string>();
     const cursors = new Set<string>();
-    // Match the AppView's 1,500-row budget. A full last page may need
+    // Match the AppView's 3,000-row budget. A full last page may need
     // one more request to establish that its cursor leads to no rows.
-    for (let page = 0; page <= 15; page++) {
-      const limit = page === 15 ? 1 : 100;
+    for (let page = 0; page <= 30; page++) {
+      const limit = page === 30 ? 1 : 100;
       const result = await repo.listRecords(mapping.$nsid, { repo: did, limit, cursor, signal });
-      if (result.body.records.length > limit || (page === 15 && result.body.records.length)) {
+      if (result.body.records.length > limit || (page === 30 && result.body.records.length)) {
         throw new Error('Mapping budget exceeded');
       }
       for (const record of result.body.records) {

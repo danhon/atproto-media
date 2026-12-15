@@ -10,7 +10,7 @@ import { lexiconCollection, mediaCollections, parsePublicRecordUri } from './rec
 export { lexiconCollection } from './record-contract.mjs';
 
 const writeBatchSize = 100;
-const backfillCollectionLimit = 3_000;
+const backfillCollectionLimit = 4_000;
 
 function recordMatches(entry, current, did) {
   const { collection, rkey, record } = entry;

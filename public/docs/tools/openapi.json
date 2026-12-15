@@ -312,8 +312,8 @@
         "summary": "Compare candidate episode numbers by provider",
         "description": "Use episode AT URIs for identity. A season alone lists the season. Supply a season when requesting an episode number. The proposed claims are unpublished.",
         "parameters": [
-          { "name": "series", "in": "query", "required": true, "schema": { "type": "string", "enum": ["saturday-night-live"] } },
-          { "name": "provider", "in": "query", "schema": { "type": "string", "enum": ["tvmaze", "peacock"] } },
+          { "name": "series", "in": "query", "required": true, "schema": { "type": "string", "enum": ["saturday-night-live", "the-simpsons"] } },
+          { "name": "provider", "in": "query", "schema": { "type": "string", "enum": ["tvmaze", "peacock", "tvdb"] } },
           { "name": "season", "in": "query", "schema": { "type": "integer", "minimum": 0, "maximum": 2147483647 } },
           { "name": "episode", "in": "query", "schema": { "type": "integer", "minimum": 0, "maximum": 2147483647 } }
         ],
@@ -335,7 +335,7 @@
           {
             "name": "scope",
             "in": "query",
-            "schema": { "type": "string", "enum": ["saturday-night-live", "bbc-election-2024", "independent-lens", "doctor-who", "star-trek", "blade-runner-2099", "television-fixtures", "neuromancer", "bbc", "episode-events"] },
+            "schema": { "type": "string", "enum": ["the-simpsons", "saturday-night-live", "bbc-election-2024", "independent-lens", "doctor-who", "star-trek", "blade-runner-2099", "television-fixtures", "neuromancer", "bbc", "episode-events"] },
             "description": "Request a scoped additive television, BBC identifier, or calendar event manifest. Omit for the original pilot manifest."
           }
         ],
@@ -488,7 +488,7 @@
         "type": "object",
         "required": ["source", "externalId", "url", "episodeId", "episodeUri", "publisherDid"],
         "properties": {
-          "source": { "type": "string", "examples": ["bbc", "imdb", "apple-tv", "episode-page", "tvmaze", "peacock", "pbs"] },
+          "source": { "type": "string", "examples": ["bbc", "imdb", "apple-tv", "episode-page", "tvmaze", "peacock", "tvdb", "pbs"] },
           "externalId": { "type": "string" },
           "url": { "type": "string", "format": "uri" },
           "episodeId": { "type": "string" },

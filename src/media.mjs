@@ -104,9 +104,13 @@ const episodeLinkFields = new Map([
   ['independent-lens', ['sourceUrl']],
 ]);
 
-function episodeSources(row) {
-  return (episodeLinkFields.get(row.seriesKey) ?? []).map(field => {
-    const url = row[field];
+function episodeSources(row, scope) {
+  const urls = (episodeLinkFields.get(row.seriesKey) ?? []).map(field => row[field]);
+  if (scope === 'the-simpsons') {
+    if (row.sourceIds.tvmaze) urls.push(row.tvmazeUrl ?? row.sourceUrl);
+    if (row.sourceIds.tvdb) urls.push('https://thetvdb.com/series/the-simpsons/episodes/' + row.sourceIds.tvdb);
+  }
+  return urls.map(url => {
     const identity = normalizeEpisodeLink(url);
     if (!identity || identity.externalId !== String(row.sourceIds[identity.source])) {
       throw new TypeError(`Invalid episode source at ${row.key}`);
@@ -126,6 +130,7 @@ function episodeNote(row) {
 }
 
 const backfillFiles = {
+  'the-simpsons': ['../data/television-fixtures/the-simpsons-full.json'],
   'saturday-night-live': ['../data/television-fixtures/saturday-night-live.json'],
   'bbc-election-2024': ['../data/television-fixtures/bbc-election-2024.json'],
   'independent-lens': ['../data/television-fixtures/independent-lens.json'],
@@ -149,6 +154,7 @@ export const catalogBackfillScopes = Object.freeze([...backfills.keys(), 'bbc', 
 const existingEpisodeKeys = new Set(pilotEpisodes.map(({ key }) => key));
 const referenceLabels = new Map([
   ['www.tvmaze.com', 'TVmaze'],
+  ['thetvdb.com', 'TheTVDB'],
   ['www.peacocktv.com', 'Peacock'],
   ['www.pbs.org', 'PBS'],
   ['www.bbc.co.uk', 'BBC'],
@@ -165,7 +171,9 @@ function references(...urls) {
   });
 }
 
-function catalogEpisodes({ series, seasons, episodes }) {
+function catalogEpisodes([scope, { series, seasons, episodes }]) {
+  // Keep the original three-subject export stable. Route the expanded listings once.
+  if (scope === 'television-fixtures') episodes = episodes.filter(row => row.seriesKey !== 'the-simpsons');
   const parentSeries = new Map(series.map(({ key, title, officialUrl, memoryAlphaUrl, franchise }) =>
     [key, { id: key, key, title, referenceSources: references(officialUrl, memoryAlphaUrl), ...(franchise ? { franchise } : {}) }]));
   if (parentSeries.has(doctorWho.key)) parentSeries.set(doctorWho.key, doctorWho);
@@ -178,7 +186,7 @@ function catalogEpisodes({ series, seasons, episodes }) {
       seasonNumber: parentSeasons.get(seasonKey)?.number, episodeNumber: number, airDate: firstAired,
       ...(watchUrl ? { watchUrl } : {}),
       ...(description && { description }),
-      kind, sources: episodeSources(row),
+      kind, sources: episodeSources(row, scope),
       referenceSources: [
         ...references(sourceUrl, storyUrl, officialUrl, memoryAlphaUrl),
         ...(row.filmUrl ? [{ label: 'Standalone film distribution', url: row.filmUrl }] : []),
@@ -189,7 +197,7 @@ function catalogEpisodes({ series, seasons, episodes }) {
 }
 
 const episodesById = new Map();
-for (const episode of [...pilotEpisodes, ...Array.from(backfills.values()).flatMap(catalogEpisodes)]) {
+for (const episode of [...pilotEpisodes, ...Array.from(backfills).flatMap(catalogEpisodes)]) {
   if (episodesById.has(episode.id)) throw new Error(`Duplicate catalog episode route ${episode.id}`);
   episodesById.set(episode.id, episode);
 }
@@ -345,7 +353,7 @@ export function buildBackfillRecords(scope, { catalogDid, publicOrigin, eventCat
         airDate: row.firstAired,
       });
     }),
-    ...catalog.episodes.flatMap(row => episodeSources(row).map(({ source, externalId, url }) => {
+    ...catalog.episodes.flatMap(row => episodeSources(row, scope).map(({ source, externalId, url }) => {
       const hash = createHash('sha256').update(externalId).digest('hex').slice(0, 24);
       return entry('mapping', `${source}-${hash}`, {
         source, externalId, url, episodeUri: atUri(catalogDid, 'episode', row.key),

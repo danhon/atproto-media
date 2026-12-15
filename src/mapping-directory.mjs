@@ -4,7 +4,7 @@ import { listRepositoryRecords, publicRepoFetch, readRepositoryHead, resolvePubl
 import { isActorDid, mediaCollections } from './record-contract.mjs';
 
 const MAX_PUBLISHERS = 4;
-const MAX_RECORDS = 1500;
+const MAX_RECORDS = 3000;
 const MAX_AGE_MS = 60_000;
 const RETRY_DELAY_MS = 5000;
 const unavailable = Object.freeze({ available: false, claims: Object.freeze([]) });

@@ -66,3 +66,46 @@ test('reject missing, contradictory, foreign or misdirected numbering evidence',
   graph.set(record.mappingUri, { ...records.get(record.mappingUri), externalId: 'different' });
   assert.throws(() => validateNumberingClaim(record, catalogDid, graph));
 });
+
+test('The Simpsons preserves existing addresses, all regular slots and distinct special orders', () => {
+  const full = buildNumberingPreview(options, 'the-simpsons');
+  const find = (season, episode, provider) => lookupNumbering(full, { season, episode, provider }).candidates;
+  assert.equal(full.records.size, 2640);
+  assert.equal(full.claims.length, 1715);
+  assert.equal(new Set(full.claims.map(c => c.rkey)).size, 1715);
+  assert.equal(full.claims.filter(c => !c.record.numbered).length, 3);
+  assert.equal(full.claims.filter(c => c.record.scheme === 'specials').length, 15);
+  const legacy = buildBackfillRecords('television-fixtures', options).filter(r => r.rkey.startsWith('the-simpsons'));
+  assert.equal(legacy.length, 5);
+  for (const { collection, rkey, record } of legacy) {
+    assert.deepEqual(full.records.get(`at://${catalogDid}/${collection}/${rkey}`), record);
+  }
+  const all = find();
+  assert.equal(all.length, 886);
+  const slots = new Map();
+  for (const { episodeUri, claims } of all) {
+    const { seasonNumber, episodeNumber } = full.records.get(episodeUri);
+    if (episodeNumber === undefined) continue;
+    if (!slots.has(seasonNumber)) slots.set(seasonNumber, []);
+    slots.get(seasonNumber).push(episodeNumber);
+    assert.deepEqual(claims.map(c => c.record.provider).sort(), ['tvdb', 'tvmaze']);
+    for (const { record } of claims) {
+      assert.equal(record.seasonNumber, seasonNumber);
+      assert.equal(record.episodeNumber, episodeNumber);
+    }
+  }
+  assert.equal(slots.size, 38);
+  assert.equal([...slots.values()].flat().length, 812);
+  for (const numbers of slots.values()) {
+    assert.deepEqual(numbers.sort((a, b) => a - b), numbers.map((_, i) => i + 1));
+  }
+  for (const [season, episode, scheme] of [[1, 1, 'specials'], [2021, 2, 'default']]) {
+    const { record } = find(season, episode, 'tvmaze')[0].claims[0];
+    assert.throws(() => validateNumberingClaim({ ...record, scheme }, catalogDid, full.records));
+  }
+  assert.equal(find(38, 11)[0].title, 'Bog');
+  assert.equal(find(38, 12).length, 0);
+  assert.equal(find(0, 50).length, 0);
+  assert.equal(find(0, 57)[0].episodeUri.endsWith('-5554'), true);
+  assert.equal(find(0, 66, 'tvdb')[0].episodeUri, find(2021, 2, 'tvmaze')[0].episodeUri);
+});

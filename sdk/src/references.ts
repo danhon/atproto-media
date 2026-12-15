@@ -84,6 +84,9 @@ export function normalizeUrl(input: string, episodeOrigins: readonly string[] = 
   } else if (url.hostname === 'www.pbs.org') {
     source = 'pbs';
     externalId = /^\/video\/([a-z0-9-]+)\/?$/.exec(url.pathname)?.[1];
+  } else if (url.hostname === 'thetvdb.com') {
+    source = 'tvdb';
+    externalId = /^\/series\/[a-z0-9-]+\/episodes\/([1-9]\d*)\/?$/.exec(url.pathname)?.[1];
   } else if (url.hostname === 'www.tvmaze.com') {
     source = 'tvmaze';
     externalId = /^\/episodes\/([1-9]\d*)\/[a-z0-9-]+\/?$/.exec(url.pathname)?.[1];

@@ -325,10 +325,15 @@ test('a PDS scan checks later pages for competing claims before accepting a matc
     const value = values.get(address);
     return Response.json({ uri: address, cid: await cid(value), value });
   });
-  const reader = createCatalogReader({ provider: createPdsProvider({ publishers: [did], fetch }), mappingPolicy: policy });
+  const freshReader = () => createCatalogReader({ provider: createPdsProvider({ publishers: [did], fetch }), mappingPolicy: policy });
+  const reader = freshReader();
   assert.equal((await reader.resolveUrl(input)).status, 'ambiguous');
-  lastPage = 20;
+  lastPage = 30;
+  // The existing reader rejects a changed inventory at the same revision.
   assert.equal((await reader.resolveUrl(input)).status, 'unavailable');
+  assert.equal((await freshReader().resolveUrl(input)).status, 'ambiguous');
+  lastPage = 31;
+  assert.equal((await freshReader().resolveUrl(input)).status, 'unavailable');
 });
 
 test('AppView candidate must match the requested external episode origin', async () => {

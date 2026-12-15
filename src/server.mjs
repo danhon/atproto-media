@@ -383,7 +383,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
   }));
   const modAccounts = new Set(moderators);
   const mediaOptions = { catalogDid, publicOrigin: origin, eventCatalogOrigin };
-  let numberingPreview;
+  const numberingPreviews = new Map();
   let kem;
   async function pilotCanWatch() {
     if (!pilotTester) return true;
@@ -1421,8 +1421,10 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           if (publishedEpisodeCatalog && snapshot?.did !== catalogDid) {
             return publicJson(res, 503, { status: 'evidence-unavailable' }, head);
           }
-          numberingPreview ??= buildNumberingPreview(mediaOptions);
-          const result = lookupNumbering(numberingPreview, query, snapshot);
+          if (!numberingPreviews.has(query.series)) {
+            numberingPreviews.set(query.series, buildNumberingPreview(mediaOptions, query.series));
+          }
+          const result = lookupNumbering(numberingPreviews.get(query.series), query, snapshot);
           const code = { ambiguous: 409, unresolved: 404, 'evidence-unavailable': 503 }[result.status] ?? 200;
           return publicJson(res, code, result, head);
         }

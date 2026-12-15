@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { LexiconIterableIndexer, LexiconSchemaBuilder } from '@atproto/lex-document';
 import schema from '../lexicons/numbering.json' with { type: 'json' };
+import simpsons from '../data/television-fixtures/the-simpsons-full.json' with { type: 'json' };
 import snl from '../data/television-fixtures/saturday-night-live.json' with { type: 'json' };
 import { buildBackfillRecords } from './media.mjs';
 import { normalizeMappingClaim } from './mappings.mjs';
@@ -9,16 +10,20 @@ import { mediaCollections, parsePublicRecordUri } from './record-contract.mjs';
 const { numbering, mapping, episode, series } = mediaCollections;
 const validators = await LexiconSchemaBuilder.buildAll(new LexiconIterableIndexer([schema]));
 const validator = validators.get(numbering + '#main');
-const seriesKey = snl.series[0].key;
-const seasons = new Map(snl.seasons.map(row => [row.key, row.number]));
-const installments = new Map(snl.episodes.map(row => [row.key, row]));
+const imports = new Map([
+  ['saturday-night-live', { catalog: snl, providers: ['tvmaze', 'peacock'] }],
+  ['the-simpsons', { catalog: simpsons, providers: ['tvmaze', 'tvdb'] }],
+]);
+
+const companionIds = new Set(simpsons.episodes.filter(row => row.tvmazeSeason !== undefined)
+  .map(row => String(row.sourceIds.tvmaze)));
 
 // Validate evidence separately from the Lexicon's field types. The preview
-// supports only the catalog owner's own mappings and primary provider lists.
+// supports only the catalog owner's own mappings and reviewed provider lists.
 export function validateNumberingClaim(record, did, records) {
   if (record?.$type !== numbering || !validator.safeParse(record).success
     || (record.numbered ? !Number.isInteger(record.episodeNumber) : Object.hasOwn(record, 'episodeNumber'))
-    || record.scheme !== 'default' || !['tvmaze', 'peacock'].includes(record.provider)) {
+    || !imports.get(parsePublicRecordUri(record.seriesUri, series)?.rkey)?.providers.includes(record.provider)) {
     throw new TypeError('Invalid or unsupported numbering claim');
   }
   const target = (uri, collection) => {
@@ -31,7 +36,9 @@ export function validateNumberingClaim(record, did, records) {
   target(record.seriesUri, series);
   const subject = target(record.episodeUri, episode);
   const evidence = target(record.mappingUri, mapping);
-  if (subject.seriesUri !== record.seriesUri || evidence.episodeUri !== record.episodeUri
+  const companion = evidence.source === 'tvmaze' && companionIds.has(evidence.externalId);
+  if (record.scheme !== (companion ? 'specials' : 'default')
+    || subject.seriesUri !== record.seriesUri || evidence.episodeUri !== record.episodeUri
     || evidence.source !== record.provider || !normalizeMappingClaim(evidence)) {
     throw new TypeError('Inconsistent numbering evidence');
   }
@@ -39,7 +46,10 @@ export function validateNumberingClaim(record, did, records) {
 
 // The record key uses the existing provider mapping and the ordering scheme.
 // Neither a changed ordinal nor a second broadcast creates a new address.
-export function buildNumberingPreview(options) {
+export function buildNumberingPreview(options, seriesKey = 'saturday-night-live') {
+  const { catalog } = imports.get(seriesKey);
+  const seasons = new Map(catalog.seasons.map(row => [row.key, row.number]));
+  const installments = new Map(catalog.episodes.map(row => [row.key, row]));
   const { catalogDid } = options;
   const records = new Map(buildBackfillRecords(seriesKey, options).map(({ collection, rkey, record }) =>
     [`at://${catalogDid}/${collection}/${rkey}`, record]));
@@ -48,12 +58,14 @@ export function buildNumberingPreview(options) {
     if (evidence.$type !== mapping) continue;
     const { episodeUri, source: provider } = evidence;
     const row = installments.get(parsePublicRecordUri(episodeUri, episode).rkey);
-    const episodeNumber = provider === 'peacock' ? row.peacockNumber : row.number;
+    const companion = provider === 'tvmaze' && row.tvmazeSeason !== undefined;
+    const seasonNumber = row[provider + 'Season'] ?? seasons.get(row.seasonKey);
+    const episodeNumber = provider === 'tvmaze' && !companion ? row.number : row[provider + 'Number'];
     const numbered = !(provider === 'tvmaze' && row.tvmazeUnnumbered === true);
     if (numbered !== (episodeNumber !== undefined)) throw new TypeError('Missing or conflicting source ordinal');
     const record = {
       $type: numbering, seriesUri: records.get(episodeUri).seriesUri, episodeUri, mappingUri,
-      provider, scheme: 'default', seasonNumber: seasons.get(row.seasonKey), numbered,
+      provider, scheme: companion ? 'specials' : 'default', seasonNumber, numbered,
       ...(numbered && { episodeNumber }),
     };
     validateNumberingClaim(record, catalogDid, records);
@@ -71,7 +83,7 @@ export function parseNumberingQuery(params) {
     if (!fields.has(key) || params.getAll(key).length !== 1) return null;
   }
   const query = Object.fromEntries(params);
-  if (query.series !== seriesKey || (query.provider !== undefined && !['peacock', 'tvmaze'].includes(query.provider))
+  if (!imports.has(query.series) || (query.provider !== undefined && !imports.get(query.series).providers.includes(query.provider))
     || (query.season !== undefined && !ordinal(query.season))
     || (query.episode !== undefined && (query.season === undefined || !ordinal(query.episode)))) return null;
   return query;
