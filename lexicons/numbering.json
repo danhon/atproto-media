@@ -1,0 +1,25 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.numbering",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "A catalog publisher’s claim about one episode in a provider’s numbering scheme.",
+      "record": {
+        "type": "object",
+        "required": ["seriesUri", "episodeUri", "mappingUri", "provider", "scheme", "seasonNumber", "numbered"],
+        "properties": {
+          "seriesUri": { "type": "string", "format": "at-uri", "description": "The series within which this provider numbers episodes." },
+          "episodeUri": { "type": "string", "format": "at-uri", "description": "The stable episode address, including for a special." },
+          "mappingUri": { "type": "string", "format": "at-uri", "description": "An exact episode mapping in the publisher’s repository. Its source and episode must match this claim." },
+          "provider": { "type": "string", "minLength": 1, "maxLength": 100, "knownValues": ["peacock", "tvmaze"], "description": "Source identifier from the mapping." },
+          "scheme": { "type": "string", "minLength": 1, "maxLength": 64, "knownValues": ["default"], "description": "Provider-specific ordering. Default means the provider’s primary season listing." },
+          "seasonNumber": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Season in this provider’s scheme." },
+          "numbered": { "type": "boolean", "description": "False only for a confirmed unnumbered listing. Omit the entire claim if the number is unknown." },
+          "episodeNumber": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Required when numbered is true and absent when false." }
+        }
+      }
+    }
+  }
+}

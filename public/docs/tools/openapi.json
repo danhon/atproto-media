@@ -306,6 +306,26 @@
         }
       }
     },
+    "/api/catalog/numbering": {
+      "get": {
+        "operationId": "previewEpisodeNumbering",
+        "summary": "Compare candidate episode numbers by provider",
+        "description": "Use episode AT URIs for identity. A season alone lists the season. Supply a season when requesting an episode number. The proposed claims are unpublished.",
+        "parameters": [
+          { "name": "series", "in": "query", "required": true, "schema": { "type": "string", "enum": ["saturday-night-live"] } },
+          { "name": "provider", "in": "query", "schema": { "type": "string", "enum": ["tvmaze", "peacock"] } },
+          { "name": "season", "in": "query", "schema": { "type": "integer", "minimum": 0, "maximum": 2147483647 } },
+          { "name": "episode", "in": "query", "schema": { "type": "integer", "minimum": 0, "maximum": 2147483647 } }
+        ],
+        "responses": {
+          "200": { "description": "A list or a single matched episode", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NumberingPreview" } } } },
+          "400": { "description": "Unsupported, repeated or invalid parameter" },
+          "404": { "description": "No matching episode", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NumberingPreview" } } } },
+          "409": { "description": "Multiple distinct episodes. Ask which provider the viewer means.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NumberingPreview" } } } },
+          "503": { "description": "Missing catalog identity or unavailable or inconsistent evidence" }
+        }
+      }
+    },
     "/api/catalog": {
       "get": {
         "operationId": "getMediaCatalogManifest",
@@ -520,6 +540,33 @@
               "createdAt": { "type": "string", "format": "date-time" },
               "startsAt": { "type": "string", "format": "date-time" },
               "endsAt": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      },
+      "NumberingPreview": {
+        "type": "object", "required": ["status", "preview", "evidence", "candidates"],
+        "properties": {
+          "status": { "enum": ["listed", "matched", "unresolved", "ambiguous"] },
+          "preview": { "const": true },
+          "evidence": { "enum": ["published-catalog", "local-import"] },
+          "candidates": {
+            "type": "array", "items": {
+              "type": "object", "required": ["episodeUri", "title", "claims"],
+              "properties": {
+                "episodeUri": { "type": "string" }, "title": { "type": "string" },
+                "claims": {
+                  "type": "array", "items": {
+                    "type": "object", "required": ["collection", "rkey", "record", "sourceUrl"],
+                    "properties": {
+                      "collection": { "const": "com.verylittlegravitas.media.numbering" },
+                      "rkey": { "type": "string" },
+                      "record": { "type": "object", "description": "Validate with /docs/lexicons/com.verylittlegravitas.media.numbering.json" },
+                      "sourceUrl": { "type": "string", "format": "uri" }
+                    }
+                  }
+                }
+              }
             }
           }
         }

@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { buildBackfillRecords, buildCatalogRecords, catalogBackfillScopes, listEpisodes, isActorDid } from './media.mjs';
+import { buildNumberingPreview, lookupNumbering, parseNumberingQuery } from './numbering.mjs';
 import { blueskyAvatarSource, searchBlueskyActors } from './bluesky.mjs';
 import { createBlueskyDirectory } from './bluesky-directory.mjs';
 import { inspectStaticDiscussion } from './discussion-visibility.mjs';
@@ -382,6 +383,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
   }));
   const modAccounts = new Set(moderators);
   const mediaOptions = { catalogDid, publicOrigin: origin, eventCatalogOrigin };
+  let numberingPreview;
   let kem;
   async function pilotCanWatch() {
     if (!pilotTester) return true;
@@ -1410,6 +1412,19 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           if (status === 'matched') return publicJson(res, 200, { mapping, episode: withShareUrl(episode) }, head);
           const code = status === 'unresolved' ? 404 : status === 'ambiguous' ? 409 : 503;
           return publicJson(res, code, { status }, head);
+        }
+        if (path.pathname === '/api/catalog/numbering') {
+          const query = parseNumberingQuery(path.searchParams);
+          if (!query) return publicJson(res, 400, { status: 'invalid-numbering-query' }, head);
+          if (!catalogDid) return publicJson(res, 503, { status: 'catalog-identity-unconfigured' }, head);
+          const snapshot = await publishedEpisodeCatalog?.current();
+          if (publishedEpisodeCatalog && snapshot?.did !== catalogDid) {
+            return publicJson(res, 503, { status: 'evidence-unavailable' }, head);
+          }
+          numberingPreview ??= buildNumberingPreview(mediaOptions);
+          const result = lookupNumbering(numberingPreview, query, snapshot);
+          const code = { ambiguous: 409, unresolved: 404, 'evidence-unavailable': 503 }[result.status] ?? 200;
+          return publicJson(res, code, result, head);
         }
         if (path.pathname === '/api/catalog') {
           const scope = path.searchParams.get('scope');

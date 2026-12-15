@@ -29,6 +29,10 @@ On Linux, add `--with-deps` to the install command if system libraries are missi
 
 The [browser suite](../scripts/verify-tv-club-browser.mjs) starts its own fixtures. It covers phone and desktop sign-in, invitations, recovery, private links and offline navigation. Verify Home Screen installation and standalone consent separately on a [physical iPhone](tv-club-pwa.md#device-acceptance).
 
+### Check provider numbering
+
+On a full instance with a catalog DID, open `/api/catalog/numbering?series=saturday-night-live&season=50&episode=13`. Expect HTTP 409 and two candidates. Append `&provider=peacock` for the anniversary or `&provider=tvmaze` for Shane Gillis and Tate McRae. Both lookups must return HTTP 200 with different episode addresses. Check the backing mapping URLs through `/api/resolve`. The preview requires no publication credentials. [Compatibility checks](research/provider-numbering.md)
+
 ### Review staged changes
 
 For a “must make zero calls” test, count calls to the provider and assert the count after the operation returns. Production code may catch an assertion thrown inside a provider stub. The [publication replay test](../test/club-publication.test.mjs) exercises both the returned result and the call count.

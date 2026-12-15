@@ -7,12 +7,13 @@ const titles = {
   season: 'Season',
   episode: 'Episode',
   mapping: 'External mapping',
+  numbering: 'Provider numbering',
   reply: 'Public reaction',
   watch: 'Private watch record',
   watchspace: 'Personal watch Space',
 };
 const catalogKinds = ['series', 'season', 'episode', 'mapping'];
-const candidateKinds = ['reply', 'watch', 'watchspace'];
+const candidateKinds = ['numbering', 'reply', 'watch', 'watchspace'];
 const lexicons = new Map(await Promise.all(Object.keys(titles).map(async kind => {
   const json = await readFile(new URL(`../lexicons/${kind}.json`, import.meta.url), 'utf8');
   return [kind, JSON.parse(json)];
@@ -79,6 +80,14 @@ const notes = {
     example: { source: 'episode-page', externalId: 'first-signal', url: 'https://shows.example/episodes/first-signal', episodeUri },
     address: `at://${catalogDid}/${mediaCollections.mapping}/first-signal-episode-page`,
   },
+  numbering: {
+    fields: {},
+    key: 'Keep the key stable for a mapping and scheme when correcting a number.',
+    use: 'Group matching claims by episode AT URI. Ask the viewer to choose when different providers identify different episodes. <a href="/api/catalog/numbering?series=saturday-night-live&amp;season=50&amp;episode=13">Compare SNL Season 50, Episode 13</a> on a full instance.',
+    example: { seriesUri, episodeUri, mappingUri: `at://${catalogDid}/${mediaCollections.mapping}/first-signal-tvmaze`,
+      provider: 'tvmaze', scheme: 'default', seasonNumber: 1, numbered: true, episodeNumber: 1 },
+    address: `at://${catalogDid}/${mediaCollections.numbering}/default-first-signal-tvmaze`,
+  },
   reply: {
     fields: { episode: `Complete DID-based AT URI of the ${referenceLink('episode', 'episode')} being discussed.`, text: 'The nonblank reaction text.', createdAt: 'When the author created the reaction.' },
     key: 'Choose a unique key within the author’s reaction collection.',
@@ -110,6 +119,7 @@ function constraints(field) {
   }
   if (field.maxGraphemes !== undefined) values.push(`At most ${field.maxGraphemes} graphemes`);
   if (field.minimum !== undefined) values.push(`Minimum ${field.minimum}`);
+  if (field.maximum !== undefined) values.push(`Maximum ${field.maximum}`);
   if (field.knownValues) values.push(`Known values (open set) ${field.knownValues.map(code).join(', ')}`);
   return values.map(value => `<li>${value}</li>`).join('');
 }
@@ -158,7 +168,7 @@ function overview() {
   </section>
   <section aria-labelledby="candidate-lexicons">
     <h2 id="candidate-lexicons">Interoperability candidates</h2>
-    <p>The Media Discussions proof of concept uses these definitions for public reactions and private watch history. They are candidates for further interoperability testing.</p>
+    <p>These proposals cover provider numbering, public reactions and private watch history. The numbering preview uses existing catalog records and has no network writes.</p>
     ${referenceList(candidateKinds)}
   </section>
   <section aria-labelledby="schema-conventions">

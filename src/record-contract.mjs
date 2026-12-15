@@ -6,6 +6,7 @@ export const mediaCollections = Object.freeze({
   series: `${mediaNamespace}.series`,
   season: `${mediaNamespace}.season`,
   episode: `${mediaNamespace}.episode`,
+  numbering: `${mediaNamespace}.numbering`,
   mapping: `${mediaNamespace}.mapping`,
   reply: `${mediaNamespace}.reply`,
   watch: `${mediaNamespace}.watch`,

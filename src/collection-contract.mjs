@@ -7,7 +7,7 @@ const collection = mediaNamespace + '.collection';
 const member = mediaNamespace + '.collectionMember';
 const televisionSubjects = new Set([mediaCollections.series, mediaCollections.season, mediaCollections.episode]);
 const nonSubjects = new Set([
-  mediaCollections.mapping, mediaCollections.reply, mediaCollections.watch, mediaCollections.watchspace,
+  mediaCollections.numbering, mediaCollections.mapping, mediaCollections.reply, mediaCollections.watch, mediaCollections.watchspace,
   mediaNamespace + '.clubpost', mediaNamespace + '.clubspace', member,
 ]);
 

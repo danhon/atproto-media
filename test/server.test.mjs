@@ -2503,7 +2503,7 @@ test('guests can discover the versioned public specification and download each c
   assert.ok(html.includes(health.version));
   const index = await fetch(`${origin}/docs/lexicons`).then(result => result.json());
   assert.equal(index.version, health.version);
-  assert.equal(index.lexicons.length, 7);
+  assert.equal(index.lexicons.length, 8);
   for (const { id, href } of index.lexicons) {
     const schema = await fetch(`${origin}${href}`);
     assert.equal(schema.status, 200);
@@ -2698,4 +2698,46 @@ test('a withdrawn SNL mapping stays absent when the publisher supplies live clai
   });
   const url = 'https://www.tvmaze.com/episodes/33128/saturday-night-live-1x01-george-carlin-billy-preston-janis-ian';
   assert.equal((await fetch(origin + '/api/resolve?' + new URLSearchParams({ url }))).status, 404);
+});
+
+test('SNL numbering preview keeps both S50E13 candidates and checks current published evidence', async t => {
+  const catalogDid = 'did:web:catalog.example';
+  const entries = buildBackfillRecords('saturday-night-live', { catalogDid, publicOrigin: 'https://media.example' });
+  let snapshot = { did: catalogDid, records: entries.map(({ collection, rkey, record }) =>
+    ({ uri: `at://${catalogDid}/${collection}/${rkey}`, value: record })) };
+  const { origin } = await pilot(t, { catalogDid, episodeCatalog: { current: async () => snapshot } });
+  const base = origin + '/api/catalog/numbering?series=saturday-night-live';
+  const slot = base + '&season=50&episode=13';
+  const all = await (await fetch(base)).json();
+  assert.equal(all.preview, true);
+  assert.equal(all.evidence, 'published-catalog');
+  assert.equal(all.candidates.length, 22);
+  const response = await fetch(slot);
+  assert.equal(response.status, 409);
+  const result = await response.json();
+  assert.equal(result.status, 'ambiguous');
+  assert.equal(result.candidates.length, 2);
+  for (const [provider, title] of [['peacock', 'SNL50: The Anniversary Special'], ['tvmaze', 'Shane Gillis / Tate McRae']]) {
+    const one = await (await fetch(slot + '&provider=' + provider)).json();
+    assert.equal(one.status, 'matched');
+    assert.equal(one.candidates[0].title, title);
+    assert.ok(result.candidates.some(item => item.episodeUri === one.candidates[0].episodeUri));
+  }
+  assert.equal((await fetch(base + '&season=50&episode=22')).status, 404);
+  for (const bad of ['&episode=13', '&season=-1', '&season=50&episode=1.5', '&provider=other', '&season=50&season=1', '&extra=x']) {
+    assert.equal((await fetch(base + bad)).status, 400);
+  }
+  const season = snapshot.records.find(row => row.uri.endsWith('/saturday-night-live-season-50'));
+  const original = season.value;
+  season.value = { ...original, number: 99 };
+  assert.equal((await fetch(slot)).status, 503);
+  snapshot.records = snapshot.records.filter(row => row !== season);
+  assert.equal((await fetch(slot)).status, 503);
+  snapshot.records.push({ ...season, value: original });
+  assert.equal((await fetch(slot)).status, 409);
+  const missing = result.candidates[0].claims[0].record.mappingUri;
+  snapshot.records = snapshot.records.filter(item => item.uri !== missing);
+  assert.equal((await fetch(slot)).status, 503);
+  snapshot = null;
+  assert.equal((await fetch(slot)).status, 503);
 });
