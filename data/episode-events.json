@@ -116,6 +116,84 @@
       "date": "2024-12-25",
       "startsAt": "2024-12-25T12:10:00-05:00",
       "sourceUrl": "https://abc.com/news/eaeb6fa0-0fe0-4638-b047-4d3b61031c19/category/2743918"
+    },
+    {
+      "rkey": "3n4qgovcv3k2u",
+      "createdAt": "2026-12-15T21:51:38.623Z",
+      "episodeId": "saturday-night-live-tvmaze-33128",
+      "kind": "broadcast",
+      "provider": "NBC",
+      "region": "US",
+      "date": "1975-10-11",
+      "startsAt": "1975-10-11T23:30:00-04:00",
+      "sourceUrl": "https://www.tvmaze.com/episodes/33128/saturday-night-live-1x01-george-carlin-billy-preston-janis-ian"
+    },
+    {
+      "rkey": "3n4qgovcw2s2u",
+      "createdAt": "2026-12-15T21:51:38.623Z",
+      "episodeId": "saturday-night-live-tvmaze-33128",
+      "kind": "broadcast",
+      "provider": "NBC",
+      "region": "US",
+      "date": "2025-02-15",
+      "startsAt": "2025-02-15T23:30:00-05:00",
+      "repeat": true,
+      "sourceUrl": "https://www.peacocktv.com/blog/snl50-anniversary-special-guest-list"
+    },
+    {
+      "rkey": "3n4qgs4ddg22l",
+      "createdAt": "2026-12-15T21:53:26.640Z",
+      "episodeId": "bbc-election-2024-m0020rwf",
+      "kind": "broadcast",
+      "provider": "BBC One London",
+      "region": "GB",
+      "date": "2024-07-04",
+      "startsAt": "2024-07-04T21:55:00+01:00",
+      "sourceUrl": "https://www.bbc.co.uk/schedules/p00fzl6p/2024/07/04"
+    },
+    {
+      "rkey": "3n4qgs4ddg32l",
+      "createdAt": "2026-12-15T21:53:26.640Z",
+      "episodeId": "bbc-election-2024-m0020rwh",
+      "kind": "broadcast",
+      "provider": "BBC One London",
+      "region": "GB",
+      "date": "2024-07-05",
+      "startsAt": "2024-07-05T02:00:00+01:00",
+      "sourceUrl": "https://www.bbc.co.uk/schedules/p00fzl6p/2024/07/04"
+    },
+    {
+      "rkey": "3n4qgs4ddg42l",
+      "createdAt": "2026-12-15T21:53:26.640Z",
+      "episodeId": "bbc-election-2024-m0020rsz",
+      "kind": "broadcast",
+      "provider": "BBC One London",
+      "region": "GB",
+      "date": "2024-07-05",
+      "startsAt": "2024-07-05T06:00:00+01:00",
+      "sourceUrl": "https://www.bbc.co.uk/schedules/p00fzl6p/2024/07/05"
+    },
+    {
+      "rkey": "3n4qgs4ddg52l",
+      "createdAt": "2026-12-15T21:53:26.640Z",
+      "episodeId": "bbc-election-2024-m0020rt1",
+      "kind": "broadcast",
+      "provider": "BBC One London",
+      "region": "GB",
+      "date": "2024-07-05",
+      "startsAt": "2024-07-05T08:00:00+01:00",
+      "sourceUrl": "https://www.bbc.co.uk/schedules/p00fzl6p/2024/07/05"
+    },
+    {
+      "rkey": "3n4qgs4ddg62l",
+      "createdAt": "2026-12-15T21:53:26.640Z",
+      "episodeId": "bbc-election-2024-m0020rt7",
+      "kind": "broadcast",
+      "provider": "BBC One London",
+      "region": "GB",
+      "date": "2024-07-05",
+      "startsAt": "2024-07-05T14:00:00+01:00",
+      "sourceUrl": "https://www.bbc.co.uk/schedules/p00fzl6p/2024/07/05"
     }
   ]
 }

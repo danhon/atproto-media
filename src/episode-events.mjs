@@ -71,10 +71,11 @@ function eventView(release, { origin, catalogDid, eventCatalogOrigin, episode, s
   const subjectName = release.name ?? `${series.title} — ${episode.title}`;
   const timingNote = inferred ? ' Inferred start for calendar apps: midnight US Eastern time. The provider announced a date only.'
     : startsAt ? '' : ' Release time unspecified.';
+  const broadcastLabel = release.repeat ? 'rebroadcast' : 'broadcast';
   const record = calendarEvent.build({
     createdAt: release.createdAt ?? createdAt,
-    name: `${subjectName} · ${provider} ${kind === 'broadcast' ? 'broadcast' : 'release'}`,
-    description: kind === 'broadcast' ? `Scheduled television broadcast on ${provider} in the ${location}.`
+    name: `${subjectName} · ${provider} ${kind === 'broadcast' ? broadcastLabel : 'release'}`,
+    description: kind === 'broadcast' ? `Scheduled television ${broadcastLabel} on ${provider} in the ${location}.`
       : `Announced ${provider} streaming release on ${date} (${location}).${timingNote}`,
     ...(startsAt ? { startsAt } : {}),
     ...(endsAt ? { endsAt } : {}),

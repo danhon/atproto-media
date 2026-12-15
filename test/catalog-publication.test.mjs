@@ -161,7 +161,8 @@ test('event publication verifies records using the selected catalog origin', asy
   const options = { catalogDid: did, publicOrigin, eventCatalogOrigin };
   const events = buildBackfillRecords('episode-events', options);
   const targets = new Set(events.flatMap(entry => entry.record.uris.map(link => link.uri)));
-  const episodes = [...catalog, ...buildBackfillRecords('doctor-who', options)]
+  const episodes = [...catalog, ...['doctor-who', 'saturday-night-live', 'bbc-election-2024']
+    .flatMap(scope => buildBackfillRecords(scope, options))]
     .filter(entry => targets.has(`at://${did}/${pathOf(entry)}`));
   const entries = [...events, ...episodes];
   const { records, state, dryRun } = publicationFixture();

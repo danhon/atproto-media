@@ -9,7 +9,7 @@ const kinds = {
   mapping: { label: 'Mapping claim', plural: 'Mappings' },
   schema: { label: 'Lexicon schema', plural: 'Schemas' },
 };
-const providerNames = { 'apple-tv': 'Apple TV', bbc: 'BBC', 'episode-page': 'Episode page', imdb: 'IMDb' };
+const providerNames = { 'apple-tv': 'Apple TV', bbc: 'BBC', 'episode-page': 'Episode page', imdb: 'IMDb', tvmaze: 'TVmaze', peacock: 'Peacock', pbs: 'PBS' };
 const browsePaths = { series: '/catalog/show', season: '/catalog/season', episode: '/catalog/episode' };
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const htmlEntities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };

@@ -81,6 +81,15 @@ export function normalizeUrl(input: string, episodeOrigins: readonly string[] = 
   } else if (['imdb.com', 'www.imdb.com'].includes(url.hostname)) {
     source = 'imdb';
     externalId = /^\/title\/(tt\d{7,})\/?$/.exec(url.pathname)?.[1];
+  } else if (url.hostname === 'www.pbs.org') {
+    source = 'pbs';
+    externalId = /^\/video\/([a-z0-9-]+)\/?$/.exec(url.pathname)?.[1];
+  } else if (url.hostname === 'www.tvmaze.com') {
+    source = 'tvmaze';
+    externalId = /^\/episodes\/([1-9]\d*)\/[a-z0-9-]+\/?$/.exec(url.pathname)?.[1];
+  } else if (url.hostname === 'www.peacocktv.com') {
+    source = 'peacock';
+    externalId = /^\/watch-online\/tv\/[a-z0-9-]+\/\d+\/seasons\/\d+\/episodes\/[a-z0-9-]+\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/?$/.exec(url.pathname)?.[1];
   } else if (url.hostname === 'tv.apple.com') {
     source = 'apple-tv';
     externalId = /^\/[a-z]{2}\/episode\/[a-z0-9-]+\/(umc\.cmc\.[a-z0-9]+)\/?$/.exec(url.pathname)?.[1];

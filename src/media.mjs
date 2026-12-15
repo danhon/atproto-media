@@ -97,7 +97,38 @@ const pilotEpisodes = [{
   ],
 }, ...widowsBayEpisodes];
 
+// Only reviewed installment links can become exact claims. Other URLs remain evidence.
+const episodeLinkFields = new Map([
+  ['saturday-night-live', ['sourceUrl', 'officialUrl']],
+  ['bbc-election-2024', ['sourceUrl']],
+  ['independent-lens', ['sourceUrl']],
+]);
+
+function episodeSources(row) {
+  return (episodeLinkFields.get(row.seriesKey) ?? []).map(field => {
+    const url = row[field];
+    const identity = normalizeEpisodeLink(url);
+    if (!identity || identity.externalId !== String(row.sourceIds[identity.source])) {
+      throw new TypeError(`Invalid episode source at ${row.key}`);
+    }
+    return { source: identity.source, externalId: identity.externalId, url, label: referenceLabels.get(new URL(url).hostname) };
+  });
+}
+
+function episodeNote(row) {
+  if (row.bbcVersions) {
+    const versions = row.bbcVersions.map(({ pid, label, seconds }) => `${pid} (${label}, ${seconds} s)`);
+    return `BBC versions include ${versions.join(', ')}. The broadcast link identifies the programme.`;
+  }
+  if (row.peacockNumber == null || row.peacockNumber === row.number) return '';
+  const listing = row.number == null ? 'an unnumbered special' : `episode ${row.number}`;
+  return `TVmaze lists this as ${listing}. Peacock lists it as episode ${row.peacockNumber}.`;
+}
+
 const backfillFiles = {
+  'saturday-night-live': ['../data/television-fixtures/saturday-night-live.json'],
+  'bbc-election-2024': ['../data/television-fixtures/bbc-election-2024.json'],
+  'independent-lens': ['../data/television-fixtures/independent-lens.json'],
   'doctor-who': ['../data/doctor-who/catalog.json'],
   'star-trek': ['../data/star-trek/television.json'],
   'blade-runner-2099': ['../data/blade-runner-2099/catalog.json'],
@@ -118,6 +149,9 @@ export const catalogBackfillScopes = Object.freeze([...backfills.keys(), 'bbc', 
 const existingEpisodeKeys = new Set(pilotEpisodes.map(({ key }) => key));
 const referenceLabels = new Map([
   ['www.tvmaze.com', 'TVmaze'],
+  ['www.peacocktv.com', 'Peacock'],
+  ['www.pbs.org', 'PBS'],
+  ['www.bbc.co.uk', 'BBC'],
   ['www.doctorwho.tv', 'Doctor Who official site'],
   ['www.startrek.com', 'Star Trek official site'],
   ['memory-alpha.fandom.com', 'Memory Alpha'],
@@ -137,12 +171,18 @@ function catalogEpisodes({ series, seasons, episodes }) {
   if (parentSeries.has(doctorWho.key)) parentSeries.set(doctorWho.key, doctorWho);
   const parentSeasons = new Map(seasons.map(season => [season.key, season]));
   return episodes.filter(({ key }) => !existingEpisodeKeys.has(key)).map(row => {
+    const description = episodeNote(row);
     const { key, title, firstAired, kind, seriesKey, seasonKey, number, sourceUrl, storyUrl, officialUrl, memoryAlphaUrl, watchUrl } = row;
     return {
       id: key, key, title, show: parentSeries.get(seriesKey), seasonKey,
       seasonNumber: parentSeasons.get(seasonKey)?.number, episodeNumber: number, airDate: firstAired,
       ...(watchUrl ? { watchUrl } : {}),
-      kind, sources: [], referenceSources: references(sourceUrl, storyUrl, officialUrl, memoryAlphaUrl),
+      ...(description && { description }),
+      kind, sources: episodeSources(row),
+      referenceSources: [
+        ...references(sourceUrl, storyUrl, officialUrl, memoryAlphaUrl),
+        ...(row.filmUrl ? [{ label: 'Standalone film distribution', url: row.filmUrl }] : []),
+      ],
       bbcStories: bbcProgrammeLinks('story', storyUrl), discussions: [],
     };
   });
@@ -298,13 +338,19 @@ export function buildBackfillRecords(scope, { catalogDid, publicOrigin, eventCat
     ...catalog.episodes.map(row => {
       const season = seasons.get(row.seasonKey);
       return entry('episode', row.key, {
-        title: row.title, description: describeSource(row.sourceUrl),
+        title: row.title, description: [episodeNote(row), describeSource(row.sourceUrl)].filter(Boolean).join(' '),
         seriesUri: atUri(catalogDid, 'series', row.seriesKey),
         ...(season ? { seasonUri: atUri(catalogDid, 'season', season.key), seasonNumber: season.number } : {}),
         ...(row.number === undefined ? {} : { episodeNumber: row.number }),
         airDate: row.firstAired,
       });
     }),
+    ...catalog.episodes.flatMap(row => episodeSources(row).map(({ source, externalId, url }) => {
+      const hash = createHash('sha256').update(externalId).digest('hex').slice(0, 24);
+      return entry('mapping', `${source}-${hash}`, {
+        source, externalId, url, episodeUri: atUri(catalogDid, 'episode', row.key),
+      });
+    })),
   ].filter(({ collection, rkey }) => !existing.has(`${collection}/${rkey}`));
   validateCatalogGraph(new Map([...pilot, ...records].map(({ collection, rkey, record }) =>
     [`at://${catalogDid}/${collection}/${rkey}`, record])));

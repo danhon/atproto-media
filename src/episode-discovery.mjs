@@ -5,8 +5,8 @@ const targetUnavailable = { status: 'mapping-target-unavailable' };
 
 export function createEpisodeDiscovery({ origin, catalogDid, bySubject, resolveFirstParty, episodeCatalog,
   mappingDirectory, mappingPublisherDids }) {
-  const fixtureClaims = [...bySubject.values()].flatMap(({ episode, mappings }) =>
-    !mappingPublisherDids.includes(catalogDid) || episode.kind ? mappings : []);
+  const fixtureClaims = mappingPublisherDids.includes(catalogDid) ? []
+    : [...bySubject.values()].flatMap(({ mappings }) => mappings);
   const trustedPublishers = [catalogDid ?? null, ...mappingPublisherDids];
 
   async function readMappings() {

@@ -315,7 +315,7 @@
           {
             "name": "scope",
             "in": "query",
-            "schema": { "type": "string", "enum": ["doctor-who", "star-trek", "blade-runner-2099", "television-fixtures", "neuromancer", "bbc", "episode-events"] },
+            "schema": { "type": "string", "enum": ["saturday-night-live", "bbc-election-2024", "independent-lens", "doctor-who", "star-trek", "blade-runner-2099", "television-fixtures", "neuromancer", "bbc", "episode-events"] },
             "description": "Request a scoped additive television, BBC identifier, or calendar event manifest. Omit for the original pilot manifest."
           }
         ],
@@ -468,7 +468,7 @@
         "type": "object",
         "required": ["source", "externalId", "url", "episodeId", "episodeUri", "publisherDid"],
         "properties": {
-          "source": { "type": "string", "examples": ["bbc", "imdb", "apple-tv", "episode-page"] },
+          "source": { "type": "string", "examples": ["bbc", "imdb", "apple-tv", "episode-page", "tvmaze", "peacock", "pbs"] },
           "externalId": { "type": "string" },
           "url": { "type": "string", "format": "uri" },
           "episodeId": { "type": "string" },

@@ -1,0 +1,14 @@
+{
+  "series": [
+    {"key":"independent-lens","title":"Independent Lens","sourceUrl":"https://www.pbs.org/show/independent-lens/","officialUrl":"https://www.pbs.org/independentlens/"}
+  ],
+  "seasons": [
+    {"key":"independent-lens-season-19","seriesKey":"independent-lens","title":"Season 19","number":19,"sourceUrl":"https://www.pbs.org/video/new-season-independent-lens-trailer-wdc03d/"}
+  ],
+  "episodes": [
+    {"key":"independent-lens-pbs-qdjjnd","seriesKey":"independent-lens","seasonKey":"independent-lens-season-19","number":1,"title":"Chasing Trane: The John Coltrane Documentary","firstAired":"2017-11-06","kind":"episode","sourceIds":{"pbs":"chasing-trane-the-john-coltrane-documentary-qdjjnd"},"sourceUrl":"https://www.pbs.org/video/chasing-trane-the-john-coltrane-documentary-qdjjnd/","officialUrl":"https://www.pbs.org/independentlens/documentaries/chasing-trane/","filmUrl":"https://www.prnewswire.com/news-releases/john-coltranes-music-and-life-explored-and-honored-in-chasing-trane-the-john-coltrane-documentary-300531619.html"},
+    {"key":"independent-lens-pbs-8mh6zo","seriesKey":"independent-lens","seasonKey":"independent-lens-season-19","number":6,"title":"I Am Not Your Negro","firstAired":"2018-01-15","kind":"episode","sourceIds":{"pbs":"i-am-not-your-negro-8mh6zo"},"sourceUrl":"https://www.pbs.org/video/i-am-not-your-negro-8mh6zo/","officialUrl":"https://www.pbs.org/independentlens/documentaries/i-am-not-your-negro/","filmUrl":"https://www.magpictures.com/iamnotyournegro/share/watch-at-home/"},
+    {"key":"independent-lens-pbs-lpunqb","seriesKey":"independent-lens","seasonKey":"independent-lens-season-19","number":7,"title":"The Force","firstAired":"2018-01-22","kind":"episode","sourceIds":{"pbs":"the-force-lpunqb"},"sourceUrl":"https://www.pbs.org/video/the-force-lpunqb/","officialUrl":"https://www.pbs.org/independentlens/documentaries/the-force/","filmUrl":"https://kinolorber.com/film/theforce"},
+    {"key":"independent-lens-pbs-jhnajm","seriesKey":"independent-lens","seasonKey":"independent-lens-season-19","number":12,"title":"Dolores","firstAired":"2018-03-27","kind":"episode","sourceIds":{"pbs":"dolores-jhnajm"},"sourceUrl":"https://www.pbs.org/video/dolores-jhnajm/","officialUrl":"https://www.pbs.org/independentlens/documentaries/dolores-huerta/","filmUrl":"https://rocofilms.com/films/dolores/"}
+  ]
+}

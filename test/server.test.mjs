@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { TokenRefreshError } from '@atproto/oauth-client-node';
 import { openStore } from '../src/store.mjs';
 import { createEpisodeServer } from '../src/server.mjs';
-import { buildBackfillRecords, resolveEpisodeLink } from '../src/media.mjs';
+import { buildBackfillRecords, catalogBackfillScopes, resolveEpisodeLink } from '../src/media.mjs';
 import { catalogEpisodeEvents, clubEpisodeEvents, clubPath, eventCollection } from '../src/episode-events.mjs';
 import { mediaCollections } from '../src/record-contract.mjs';
 import { createBlueskyMentionDiscovery } from '../src/mention-discovery.mjs';
@@ -1253,7 +1253,7 @@ test('calendar events describe individual episodes and preserve the precision of
     assert.ok(event.record.uris.some(link => link.uri === detail.episode.uri));
   }
   const { records } = await fetch(`${origin}/api/catalog?scope=episode-events`).then(response => response.json());
-  assert.equal(records.length, 14);
+  assert.equal(records.length, 21);
   assert.ok(records.every(entry => entry.collection === calendarType));
   assert.equal(records.find(entry => entry.rkey === '3n3v4k34hvn6b').record.name, broadcast.record.name);
   assert.equal(records.find(entry => entry.rkey === '3n3v4k34hvm6b').record.name, streaming.record.name);
@@ -1274,6 +1274,8 @@ test('the OpenAPI episode schema covers canonical URLs and the event start basis
     get('/api/resolve?' + new URLSearchParams({ url: `${origin}/episodes/73-yards` })),
     get(pilotClubPath + '/events.json'),
   ]);
+  const scope = schema.paths['/api/catalog'].get.parameters.find(parameter => parameter.name === 'scope');
+  assert.deepEqual(scope.schema.enum, catalogBackfillScopes);
   assert.equal(schema.paths['/clubs/{id}/events.json'].get.parameters[0].schema.example, pilotClubPath.split('/').at(-1));
   assert.ok(schema.paths['/clubs/neuromancer/events.json'].get.responses['308'].headers.Location);
   const { Episode, EpisodeEvent } = schema.components.schemas;
@@ -2623,4 +2625,77 @@ test('the second watch client has a separate browser session and rejects an anon
   const signedIn = await tester.page('/watch-check/oauth/callback' + params, 'manual');
   assert.equal(signedIn.response.status, 303, signedIn.html);
   assert.equal(signedIn.response.headers.get('location'), '/watch-check');
+});
+
+test('SNL resolves both numbering conventions and keeps the NBC repeat on the premiere', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const { origin } = await pilot(t, { catalogDid });
+  const json = path => fetch(origin + path).then(response => response.json());
+  const { records } = await json('/api/catalog?scope=saturday-night-live');
+  const episodes = records.filter(row => row.collection === mediaCollections.episode);
+  const season = episodes.filter(({ record }) => record.seasonNumber === 50);
+  assert.equal(episodes.length, 22);
+  assert.equal(season.length, 21);
+  assert.deepEqual(season.flatMap(({ record }) => record.episodeNumber ?? []), Array.from({ length: 20 }, (_, i) => i + 1));
+  const claims = records.filter(row => row.collection === mediaCollections.mapping);
+  assert.equal(new Set(claims.map(row => row.rkey)).size, 44);
+  for (const { record } of claims) {
+    const resolved = await json('/api/resolve?' + new URLSearchParams({ url: record.url }));
+    assert.equal(resolved.episode.uri, record.episodeUri);
+  }
+  const special = season.find(row => row.rkey.endsWith('-3076855')).record;
+  assert.equal(special.episodeNumber, undefined);
+  assert.match(special.description, /Peacock lists it as episode 13/);
+  const regular = season.find(row => row.rkey.endsWith('-3079460')).record;
+  assert.equal(regular.episodeNumber, 13);
+  assert.match(regular.description, /Peacock lists it as episode 14/);
+  const { episode, events } = await json('/api/episodes/saturday-night-live-tvmaze-33128');
+  assert.equal(episode.airDate, '1975-10-11');
+  assert.deepEqual(events.map(event => event.record.startsAt), ['1975-10-11T23:30:00-04:00', '2025-02-15T23:30:00-05:00']);
+  assert.equal(new Set(events.map(event => event.uri)).size, 2);
+  assert.ok(events.every(event => event.episodeUri === episode.uri));
+  assert.match(events[1].record.name, /rebroadcast/);
+});
+
+test('BBC guide days and PBS films keep programme and edition evidence separate', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const { origin } = await pilot(t, { catalogDid });
+  const json = path => fetch(origin + path).then(response => response.json());
+  const resolve = url => fetch(origin + '/api/resolve?' + new URLSearchParams({ url }));
+  for (const [scope, count] of [['bbc-election-2024', 5], ['independent-lens', 4]]) {
+    const { records } = await json('/api/catalog?scope=' + scope);
+    const claims = records.filter(row => row.collection === mediaCollections.mapping);
+    assert.equal(claims.length, count);
+    for (const { record } of claims) {
+      const { episode } = await (await resolve(record.url)).json();
+      assert.equal(episode.uri, record.episodeUri);
+    }
+  }
+  const part = await json('/api/episodes/bbc-election-2024-m0020rwh');
+  assert.match(part.episode.description, /m0020vkw .Shortened, 1800 s/);
+  assert.equal(part.episode.airDate, '2024-07-05');
+  assert.equal(part.season, null);
+  assert.equal(part.events[0].record.startsAt, '2024-07-05T02:00:00+01:00');
+  assert.match(part.events[0].sourceUrl, /2024\/07\/04$/);
+  const film = await json('/api/episodes/independent-lens-pbs-8mh6zo');
+  assert.equal(film.episode.title, 'I Am Not Your Negro');
+  assert.equal(film.episode.seasonNumber, 19);
+  assert.equal(film.episode.episodeNumber, 6);
+  assert.ok(film.episode.referenceSources.some(link => link.label === 'Standalone film distribution'));
+  for (const url of [
+    'https://www.bbc.co.uk/programmes/m001zzb0',
+    'https://www.bbc.co.uk/programmes/m0020vkw',
+    'https://www.pbs.org/video/new-season-independent-lens-trailer-wdc03d/',
+    'https://www.magpictures.com/iamnotyournegro/share/watch-at-home/',
+  ]) assert.equal((await resolve(url)).status, 404);
+});
+
+test('a withdrawn SNL mapping stays absent when the publisher supplies live claims', async t => {
+  const catalogDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
+  const { origin } = await pilot(t, {
+    catalogDid, mappingPublisherDids: [catalogDid],
+    mappingDirectory: { current: async () => ({ available: true, claims: [] }) },
+  });
+  const url = 'https://www.tvmaze.com/episodes/33128/saturday-night-live-1x01-george-carlin-billy-preston-janis-ian';
+  assert.equal((await fetch(origin + '/api/resolve?' + new URLSearchParams({ url }))).status, 404);
 });

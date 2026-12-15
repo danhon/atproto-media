@@ -1,0 +1,13 @@
+{
+  "series": [
+    {"key":"bbc-election-2024","title":"Election 2024","sourceUrl":"https://www.bbc.co.uk/programmes/m001zzb0"}
+  ],
+  "seasons": [],
+  "episodes": [
+    {"key":"bbc-election-2024-m0020rwf","seriesKey":"bbc-election-2024","title":"Part 1","firstAired":"2024-07-04","kind":"episode","sourceIds":{"bbc":"m0020rwf"},"sourceUrl":"https://www.bbc.co.uk/programmes/m0020rwf","bbcVersions":[{"pid":"m0020rwd","seconds":14400,"label":"Original version"},{"pid":"m0020tzz","seconds":14400,"label":"Original version"},{"pid":"m0020xxr","seconds":3600,"label":"Original version"}]},
+    {"key":"bbc-election-2024-m0020rwh","seriesKey":"bbc-election-2024","title":"Part 2","firstAired":"2024-07-05","kind":"episode","sourceIds":{"bbc":"m0020rwh"},"sourceUrl":"https://www.bbc.co.uk/programmes/m0020rwh","bbcVersions":[{"pid":"m0020rwg","seconds":1800,"label":"Original version"},{"pid":"m0020vkw","seconds":1800,"label":"Shortened"},{"pid":"m0021780","seconds":13440,"label":"Original version"}]},
+    {"key":"bbc-election-2024-m0020rsz","seriesKey":"bbc-election-2024","title":"Part 3","firstAired":"2024-07-05","kind":"episode","sourceIds":{"bbc":"m0020rsz"},"sourceUrl":"https://www.bbc.co.uk/programmes/m0020rsz","bbcVersions":[{"pid":"m0020rsy","seconds":6300,"label":"Original version"},{"pid":"m0021781","seconds":6720,"label":"Original version"}]},
+    {"key":"bbc-election-2024-m0020rt1","seriesKey":"bbc-election-2024","title":"Part 4","firstAired":"2024-07-05","kind":"episode","sourceIds":{"bbc":"m0020rt1"},"sourceUrl":"https://www.bbc.co.uk/programmes/m0020rt1","bbcVersions":[{"pid":"m0020rt0","seconds":15300,"label":"Original version"},{"pid":"m0020w6q","seconds":3120,"label":"Shortened"},{"pid":"m00217h8","seconds":12600,"label":"Shortened"}]},
+    {"key":"bbc-election-2024-m0020rt7","seriesKey":"bbc-election-2024","title":"Part 5","firstAired":"2024-07-05","kind":"episode","sourceIds":{"bbc":"m0020rt7"},"sourceUrl":"https://www.bbc.co.uk/programmes/m0020rt7","bbcVersions":[{"pid":"m0020rt6","seconds":8760,"label":"Original version"},{"pid":"m00217hc","seconds":9000,"label":"Shortened"}]}
+  ]
+}
