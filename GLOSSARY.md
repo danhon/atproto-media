@@ -31,6 +31,9 @@ A distinguishable version of a work or installment, such as a restored cut or a 
 **Mapping claim**
 A **Catalog** publisher’s assertion that an external identifier or URL refers to a particular media record.
 
+**Credit**
+A separate record in which a **Catalog** publisher attributes one job on a **Show**, **Season** or **Episode** to a person, group or organization.
+
 ## Discussion
 
 **Atmosphere account**
