@@ -70,13 +70,18 @@ function repoReadUnavailable(error, signal) {
     && (unavailableRepositories.has(error.error) || error.status === 429 || error.status >= 500));
 }
 
-function accessState(error, host, authorityCheck = false) {
-  if (!(error instanceof XrpcResponseError)) return 'unavailable';
+export function unsupportedSpaceMethod(error) {
+  if (!(error instanceof XrpcResponseError)) return false;
   // Lex also synthesizes these codes from bare HTTP responses. Require the provider's own XRPC error.
   const method = error.method?.nsid ?? error.method;
-  if (/^com\.atproto\.(?:space|memberspace)\./.test(method) && isXrpcErrorPayload(error.payload)
+  return /^com\.atproto\.(?:space|memberspace)\./.test(method) && isXrpcErrorPayload(error.payload)
     && ((error.status === 501 && error.error === 'MethodNotImplemented')
-      || (error.status === 404 && error.error === 'XRPCNotSupported'))) return 'unsupported';
+      || (error.status === 404 && error.error === 'XRPCNotSupported'));
+}
+
+function accessState(error, host, authorityCheck = false) {
+  if (!(error instanceof XrpcResponseError)) return 'unavailable';
+  if (unsupportedSpaceMethod(error)) return 'unsupported';
   if (error.error === 'SpaceNotFound') return host ? 'setup' : 'invitation';
   if (!authorityCheck && error.error === 'AccountNotAuthorized') return host ? 'unavailable' : 'invitation';
   if ((error.error === 'AppNotAuthorized' && (!authorityCheck || host)) || (host && error.error === 'NotAuthorized')) {

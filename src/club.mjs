@@ -390,7 +390,9 @@ export function renderClub({ origin, shareOrigin = origin, topic, episodes, appe
   const currentEpisodes = episodes.filter(episode => episode.date === current);
   const firstRelease = releaseDays[0];
   const firstEpisodes = firstRelease ? episodes.filter(episode => episode.date === firstRelease) : [];
-  const premiere = firstEpisodes.length > 1 ? `Episodes ${releaseList.format(firstEpisodes.map(episode => String(episode.number)))} premiere`
+  const premiereNumbers = firstEpisodes.map(episode => String(episode.number));
+  const premiere = new Set(premiereNumbers).size < premiereNumbers.length ? 'Multiple episodes premiere'
+    : firstEpisodes.length > 1 ? `Episodes ${releaseList.format(premiereNumbers)} premiere`
     : `${firstEpisodes[0]?.label ?? ''} releases`;
   const membership = viewer && access?.state === 'ready';
   const hero = renderClubHero(appearance, {

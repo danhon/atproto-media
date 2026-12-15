@@ -1,7 +1,7 @@
 import { TokenInvalidError, TokenRefreshError, TokenRevokedError } from '@atproto/oauth-client-node';
 import { pilotClubPath } from './club-address.mjs';
 import { clubForSpace, rehearsalClub } from './club-onboarding.mjs';
-import { clubSpaceRef } from './club-space.mjs';
+import { clubSpaceRef, unsupportedSpaceMethod } from './club-space.mjs';
 import { hasLegacyHostedClubOAuth } from './atproto.mjs';
 
 const hostedClubs = 'hosted-club';
@@ -101,11 +101,11 @@ export function createClubPublication({ store, hosting, rehearsal, hostDids = []
 
     // The PDS can commit before its response is lost. Retrying create verifies the same Space.
     let verified = false;
-    let denied = false;
+    let failure;
     try {
       await space.create(viewer);
       verified = true;
-    } catch (error) { denied = grantDenied(error); }
+    } catch (error) { failure = error; }
 
     const result = store.transaction(() => {
       if (!isCurrent()) return 'expired';
@@ -114,7 +114,8 @@ export function createClubPublication({ store, hosting, rehearsal, hostDids = []
       if (current.status === 'ready') return resume(current);
       if (current.status !== 'pending') return 'conflict';
       if (!verified) {
-        if (!accountId || !denied) return 'unconfirmed';
+        if (unsupportedSpaceMethod(failure)) return 'unsupported';
+        if (!accountId || !grantDenied(failure)) return 'unconfirmed';
         saveDraft(path, accountId, title, true);
         return 'renew';
       }

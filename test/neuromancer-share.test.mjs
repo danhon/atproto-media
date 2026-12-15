@@ -121,6 +121,7 @@ test('a slow publisher leaves the club, topics and releases available without ve
 });
 
 test('the 12-record manifest binds each original slot only after public readback confirms both parents', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-21T12:00:00Z') });
   const published = { did: catalogDid, records: [] };
   const claims = [];
   const episodeCatalog = { current: async () => published };
@@ -204,6 +205,8 @@ test('the 12-record manifest binds each original slot only after public readback
   assert.equal(corrected.episode.airDate, '2027-01-23');
   assert.equal((await json('/api/episodes/neuromancer-slot-1')).episode.airDate, '2027-01-23');
   const landing = await (await read(pilotClubPath)).text();
+  assert.match(landing, /Multiple episodes premiere/);
+  assert.doesNotMatch(landing, /Episodes 2 and 2 premiere/);
   assert.ok(landing.includes(`href="${pilotClubPath}/episodes/1">An example &lt;correction&gt;</a>`));
   assert.doesNotMatch(landing, /<correction>/);
   const seasonPage = async () => (await read(show + '/seasons/1')).text();

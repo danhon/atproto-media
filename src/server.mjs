@@ -682,6 +682,10 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         case 'invalid-title': return display(400, formBrowser, 'Enter a club name of up to 80 characters.', title?.slice(0, 80));
         case 'unauthorized': return send(res, 401, 'Authorize Space setup before creating a club.');
         case 'expired': return send(res, 403, 'Club sign-in expired. Return to setup and sign in again.');
+        case 'unsupported':
+          res.setHeader('Referrer-Policy', 'no-referrer');
+          return send(res, 422, renderClubAccessPage({ next: root + '/setup', installable: separateHost, unsupported: true }),
+            'text/html; charset=utf-8');
         case 'renew': return display(403, formBrowser, 'Allow Space setup again to continue with this club name.', title, true);
         case 'conflict': return display(409, formBrowser, 'Club setup changed since you opened this page. Open your club to review its current name.');
         default: return display(503, formBrowser, 'Club creation could not be confirmed. Try again to resume setup.', title);

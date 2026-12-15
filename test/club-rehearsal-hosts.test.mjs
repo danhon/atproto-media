@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import test from 'node:test';
 import { JoseKey } from '@atproto/oauth-client-node';
-import { isStringFormat } from '@atproto/lex';
+import { isStringFormat, XrpcResponseError } from '@atproto/lex';
 import { request } from 'playwright';
 import { buildAtproto } from '../src/atproto.mjs';
 import { startTvClubFixture } from '../scripts/tv-club-browser-fixture.mjs';
@@ -935,6 +935,32 @@ test('My clubs returns only the signed-in account’s hosted and verified member
   const empty = await browser.page('/my-clubs');
   assert.match(empty, /open (?:the|your) invitation link/i);
   assert.doesNotMatch(empty, /Second Club|Neuromancer TV Club/);
+});
+
+test('host setup distinguishes missing Spaces support from a transient provider failure', async t => {
+  const { origin, accounts, rehearsalSpaces } = await startTvClubFixture(t, { rehearseHosts: true });
+  const host = await session(t, origin);
+  await host.signIn(accounts.kai);
+  const setup = await host.location(await host.get('/clubs/start'));
+  const path = setup.slice(0, -'/setup'.length);
+  await host.page(setup);
+  await host.approve(path + '/login');
+  await host.page(setup);
+  const space = rehearsalSpaces.get(path);
+  const create = space.create;
+  const submit = () => host.post(setup, { title: 'Fixture club' });
+  space.create = async () => { throw new XrpcResponseError('com.atproto.space.getSpace', new Response(null, { status: 501 }),
+    { encoding: 'application/json', body: { error: 'MethodNotImplemented' } }); };
+  const unsupported = await submit();
+  assert.equal(unsupported.status(), 422);
+  const html = await unsupported.text();
+  assert.match(html, /Spaces support/);
+  assert.doesNotMatch(html, /Try again|Create club/);
+  assert.equal((await host.get(path)).status(), 404);
+  space.create = async () => { throw new Error('Temporary failure'); };
+  assert.equal((await submit()).status(), 503);
+  space.create = create;
+  assert.equal(await host.location(await submit()), path);
 });
 
 test('two enrolled hosts publish clubs with the same name and independently authorize their discussions', async t => {

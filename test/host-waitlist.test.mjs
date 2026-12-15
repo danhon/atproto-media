@@ -59,7 +59,10 @@ test('waitlist intake is opt-in, anonymous, same-origin and separate from provid
   const homepage = await (await fetch(origin)).text();
   assert.doesNotMatch(homepage, /alex/i);
   assert.ok(homepage.includes(`property="og:image" content="${origin}/tvclub/v1/icon-512.png"`));
-  assert.ok(logs.some(([kind]) => kind === 'http.completed'));
+  const intake = logs.filter(([kind, fields]) => kind === 'http.completed' && fields.route === 'waitlist');
+  assert.ok(intake.some(([, fields]) => fields.method === 'POST' && fields.status === 303));
+  assert.ok(intake.some(([, fields]) => fields.method === 'POST' && fields.status === 400));
+  assert.equal(intake.filter(([, fields]) => fields.method === 'GET' && fields.status === 200).length, 2);
   assert.doesNotMatch(JSON.stringify(logs), /alex|example\.org/i);
   assert.deepEqual([authorizations, membershipWrites], [[], []]);
   const request = nextHostRequest(store);

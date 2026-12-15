@@ -6,7 +6,7 @@ const httpStatus = value => value === 0 || (count(value) && value >= 100 && valu
 const outcomes = words => words.split(' ');
 const invites = outcomes('ready replayed pending unconfirmed expired rejected unavailable');
 const serviceMode = outcomes('docs demo live');
-const routes = outcomes('health asset picker account club catalog resolver release episode watch docs oauth home unknown');
+const routes = outcomes('health asset picker account club waitlist catalog resolver release episode watch docs oauth home unknown');
 const registry = {
   'service.started': ['INFO', 'Service started', { mode: serviceMode, threshold: levels }],
   'service.stopped': ['INFO', 'Service stopped', {}],
@@ -15,7 +15,7 @@ const registry = {
   'http.recovered': ['INFO', 'Route returned a successful response after a server error', { route: routes, status: httpStatus }],
   'http.suppressed': ['DEBUG', 'Routine HTTP records suppressed', { count }],
   'oauth.transition': ['DEBUG', 'OAuth transition completed', { flow: outcomes('site club media watch'), stage: outcomes('start callback'), outcome: outcomes('started accepted declined expired superseded wrong-account unavailable reused rejected') }],
-  'club.publish': ['DEBUG', 'Club publication processed', { outcome: outcomes('reserved published replayed conflict renew unconfirmed expired rejected') }],
+  'club.publish': ['DEBUG', 'Club publication processed', { outcome: outcomes('reserved published replayed conflict renew unsupported unconfirmed expired rejected') }],
   'invite.preview': ['DEBUG', 'Invitation preview completed', { outcome: invites }],
   'invite.confirm': ['DEBUG', 'Invitation operation completed', { outcome: invites }],
   'club.operation': ['DEBUG', 'Club operation completed', { operation: outcomes('read post member-change profile appearance watch reaction setup'), outcome: outcomes('ready verified saved invited revoked partial unavailable denied conflict expired unconfirmed rejected') }],

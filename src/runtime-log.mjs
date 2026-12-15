@@ -6,6 +6,7 @@ export function routeFamily(path, asset) {
   if (path === '/api/actors/typeahead') return 'picker';
   if (asset) return 'asset';
   if (path === '/') return 'home';
+  if (path === '/host-waitlist' || path === '/host-waitlist/received') return 'waitlist';
   if (path === '/api/resolve') return 'resolver';
   if (path === myClubsPath || path.startsWith('/@') || /^\/clubs?(\/|$)/.test(path)) return 'club';
   if (/^\/account(\/|$)/.test(path)) return 'account';
