@@ -1,4 +1,6 @@
-import { parsePublicRecordUri } from './record-contract.mjs';
+import { createHash } from 'node:crypto';
+import { mediaCollections, parsePublicRecordUri } from './record-contract.mjs';
+import { neuromancerReleases, neuromancerSource } from './episode-events.mjs';
 
 const kinds = {
   series: { label: 'Show', plural: 'Shows' },
@@ -270,7 +272,66 @@ function searchResults(catalog, selected, query, matches, page) {
   return shows + additional;
 }
 
-export function renderCatalogPage({ snapshot, kind = '', query = '', page: requestedPage = 1, showNavigation = false, paths }) {
+export function renderNeuromancerReview(records, did) {
+  const uri = entry => `at://${did}/${entry.collection}/${entry.rkey}`;
+  const series = records.find(entry => entry.collection === mediaCollections.series);
+  const season = records.find(entry => entry.collection === mediaCollections.season);
+  const episodes = records.filter(entry => entry.collection === mediaCollections.episode);
+  const releases = new Map(neuromancerReleases.map(release => [release.episodeKey, release]));
+  const linked = episodes.filter(({ record }) => record.seriesUri === uri(series) && record.seasonUri === uri(season)
+    && season.record.seriesUri === uri(series)).length;
+  const dates = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+  const hash = createHash('sha256').update(JSON.stringify(records)).digest('hex');
+
+  function row(entry, label) {
+    const { rkey, record } = entry;
+    const release = releases.get(rkey);
+    const date = record.airDate;
+    const timing = date ? `<time datetime="${escapeHtml(date)}">${dates.format(new Date(date))}</time>` : 'Date pending';
+    return `<details class="review-row" id="${escapeHtml(rkey)}">
+      <summary><span class="review-type${release ? ' review-slot' : ''}">${escapeHtml(label)}</span><strong>${escapeHtml(record.title)}</strong>
+        <span>${release ? timing : ''}</span><code>${escapeHtml(rkey)}</code></summary>
+      <div class="review-fields">
+        <dl class="metadata">
+          <div><dt>Proposed AT URI</dt><dd><code>${escapeHtml(uri(entry))}</code></dd></div>
+          ${record.seriesUri ? `<div><dt>Series</dt><dd><code>${escapeHtml(record.seriesUri)}</code></dd></div>` : ''}
+          ${record.seasonUri ? `<div><dt>Season</dt><dd><code>${escapeHtml(record.seasonUri)}</code></dd></div>` : ''}
+        </dl>
+        ${release ? `<a href="${escapeHtml(release.sharePath)}">Open the shared episode page</a>` : ''}
+        <details class="payload"><summary>Exact JSON for ${escapeHtml(record.title)}</summary>
+          <pre><code>${escapeHtml(JSON.stringify(entry, null, 2))}</code></pre></details>
+      </div>
+    </details>`;
+  }
+
+  return page('Review Neuromancer records', `
+    <div class="intro"><div class="shell intro-grid">
+      <div><p class="record-kind">Catalog review · Read only</p>
+        <h1>${escapeHtml(series.record.title)}</h1>
+        <p>${records.length} proposed records for ${escapeHtml(season.record.title)}. Check the titles and air dates against
+          <a href="${escapeHtml(neuromancerSource)}">Apple’s announcement</a>. Episode titles and numbers are provisional.</p>
+      </div>
+      <div class="publisher">
+        <strong>${linked} of ${episodes.length} episodes link to the series and season</strong>
+        <p>This page checks the proposal only. It can’t publish records or confirm what’s live.</p>
+        <div class="event-links"><a href="#episodes">Jump to episodes</a><a href="/api/catalog?scope=neuromancer">View JSON</a></div>
+      </div>
+    </div></div>
+    <div class="shell catalog-body review">
+      <h2>Series and season</h2>
+      <p>Expand any row to inspect its proposed address, parent links and exact JSON.</p>
+      ${row(series, 'Series')}${row(season, 'Season')}
+      <h2 id="episodes">Episodes</h2>
+      <p>Each record key stays with its original slot, even if the title, number or date changes.</p>
+      ${episodes.map(entry => row(entry, 'Slot ' + releases.get(entry.rkey).slot)).join('')}
+      <dl class="metadata">
+        <div><dt>Publisher DID</dt><dd><code>${escapeHtml(did)}</code></dd></div>
+        <div><dt>Manifest SHA-256 for comparison with the dry run</dt><dd><code>${hash}</code></dd></div>
+      </dl>
+    </div>`);
+}
+
+export function renderCatalogPage({ snapshot, kind = '', query = '', page: requestedPage = 1, showNavigation = false, paths, showReview = false }) {
   const selected = Object.hasOwn(kinds, kind) ? kind : '';
   const catalog = organize(snapshot.records, paths);
   const matches = matchingRecords(snapshot.records, query, catalog);
@@ -284,6 +345,7 @@ export function renderCatalogPage({ snapshot, kind = '', query = '', page: reque
         <h1>Media catalog</h1>
         <p>Browse the shows, episodes, mapping claims, and Lexicon schemas published on AT Protocol.</p>
         ${showNavigation ? '<p><a href="/catalog/franchises">Browse franchises and shows</a></p>' : ''}
+        ${showReview ? '<p><a href="/catalog/review/neuromancer">Review the proposed Neuromancer records</a></p>' : ''}
         ${catalog.byKind.series.some(({ rkey }) => rkey === 'doctor-who-1963') ? '<p>Doctor Who catalog data adapted from <a href="https://www.tvmaze.com/api">TVmaze</a> under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. <a href="https://github.com/danhon/atproto-media/tree/v0.1.0-alpha.5/data/doctor-who">Coverage and sources</a></p>' : ''}
         ${catalog.byKind.series.some(({ rkey }) => rkey === 'star-trek-original-series') ? '<p>Star Trek television data adapted from <a href="https://www.tvmaze.com/api">TVmaze</a> under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. <a href="https://github.com/danhon/atproto-media/tree/v0.1.0-alpha.6/data/star-trek">Coverage and sources</a></p>' : ''}
       </div>

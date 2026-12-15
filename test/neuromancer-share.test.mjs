@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import test from 'node:test';
+import { JSDOM } from 'jsdom';
 import { createFranchiseNavigation } from '../src/franchise-navigation.mjs';
 import { clubEpisodeEvents, eventCollection, neuromancerEventPublisher, neuromancerReleaseAtPilotPath } from '../src/episode-events.mjs';
 import { pilotClubPath } from '../src/club-address.mjs';
@@ -26,6 +28,46 @@ async function start(t, options) {
   const request = (path, init) => fetch(address + path, { redirect: 'manual', ...init });
   return { read: (path, headers) => request(path, { headers }), request, store };
 }
+
+test('the read-only review shows the exact Neuromancer proposal independently of the live catalog', async t => {
+  const path = '/catalog/review/neuromancer';
+  let reads = 0;
+  const { read, request } = await start(t, { catalogDid, catalogBrowser: {
+    did: catalogDid, current: async () => { reads++; return { did: catalogDid, records: [] }; },
+  } });
+  const review = await read(path);
+  assert.equal(review.status, 200);
+  assert.match(review.headers.get('content-type'), /^text\/html/);
+  assert.equal(review.headers.get('set-cookie'), null);
+  assert.equal(review.headers.get('x-robots-tag'), 'noindex');
+  const { document } = new JSDOM(await review.text()).window;
+  assert.equal(document.querySelector('form, script'), null);
+  assert.match(document.body.textContent, /10 of 10 episodes link to the series and season/);
+  const json = '/api/catalog?scope=neuromancer';
+  assert.ok(document.querySelector(`a[href="${json}"]`));
+  const { records } = await (await read(json)).json();
+  const hash = createHash('sha256').update(JSON.stringify(records)).digest('hex');
+  assert.ok(document.body.textContent.includes(hash));
+  const rows = [...document.querySelectorAll('details.review-row')];
+  assert.equal(rows.length, 12);
+  assert.deepEqual(rows.map(row => JSON.parse(row.querySelector('pre').textContent)), records);
+  assert.equal(document.querySelectorAll('time[datetime="2027-01-22"]').length, 2);
+  for (const { record, collection, rkey } of records) {
+    const row = document.getElementById(rkey);
+    assert.equal(row.querySelector('summary strong').textContent, record.title);
+    assert.equal(row.querySelector('dd code').textContent, `at://${catalogDid}/${collection}/${rkey}`);
+    if (record.airDate) {
+      assert.equal(row.querySelector('time').dateTime, record.airDate);
+      assert.equal(row.querySelector('a').getAttribute('href'), show + '/episodes/episode-' + rkey.split('-').at(-1));
+    }
+  }
+  assert.equal((await request(path, { method: 'HEAD' })).status, 200);
+  assert.equal((await request(path, { method: 'POST' })).status, 404);
+  assert.equal(reads, 0);
+  assert.ok((await (await read('/catalog')).text()).includes(`href="${path}"`));
+  assert.equal((await (await start(t, {})).read(path)).status, 503);
+  assert.equal((await (await start(t, { docsOnly: true, catalogDid })).read(path)).status, 404);
+});
 
 test('signed-out readers can browse ten distinct Neuromancer release slots on the media host', async t => {
   const publications = clubEpisodeEvents({ origin, catalogDid });

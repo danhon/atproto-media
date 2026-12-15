@@ -20,7 +20,7 @@ import { createEpisodeDiscovery } from './episode-discovery.mjs';
 import { createBlueskyMentionDiscovery } from './mention-discovery.mjs';
 import { isStringFormat } from '@atproto/lex';
 import { catalogBrowserKinds, createCatalogBrowser } from './catalog-browser.mjs';
-import { renderCatalogPage, renderCatalogRecord, renderCatalogUnavailable } from './catalog-view.mjs';
+import { renderCatalogPage, renderCatalogRecord, renderCatalogUnavailable, renderNeuromancerReview } from './catalog-view.mjs';
 import { createFranchiseNavigation, episodeSharePath } from './franchise-navigation.mjs';
 import { bbcProgrammeLinks } from './bbc-programmes.mjs';
 import { checkPilotWatch, renderWatchCheck } from './watch-check.mjs';
@@ -1263,6 +1263,12 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           return send(res, status, renderEventCalendar({ events, show, snapshot, catalogAvailable: Boolean(catalog) }),
             'text/html; charset=utf-8', head);
         }
+        if (!docsOnly && path.pathname === '/catalog/review/neuromancer') {
+          res.setHeader('X-Robots-Tag', 'noindex');
+          if (!catalogDid) return send(res, 503, 'Configure the catalog publisher DID to review the proposed records.', undefined, head);
+          const records = buildBackfillRecords('neuromancer', mediaOptions);
+          return send(res, 200, renderNeuromancerReview(records, catalogDid), 'text/html; charset=utf-8', head);
+        }
         if (path.pathname.startsWith('/catalog/') && path.pathname.endsWith('/')) {
           const canonical = path.pathname.slice(0, -1);
           if ((catalogBrowser && catalogIndexes.has(canonical)) || (!docsOnly && navigation.get(canonical))) {
@@ -1326,6 +1332,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
             const page = Number(path.searchParams.get('page') || 1);
             return send(res, 200, renderCatalogPage({
               snapshot, kind, query, page, showNavigation: !docsOnly, paths: navigation.catalogPaths,
+              showReview: !docsOnly && catalogDid === snapshot.did && path.pathname === '/catalog',
             }), html, head);
           }
           const record = snapshot.records.find(record => record.kind === detail[1] && record.rkey === rkey);

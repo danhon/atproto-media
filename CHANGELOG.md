@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- [Review the proposed Neuromancer catalog](https://media.experiments.verylittlegravitas.com/catalog/review/neuromancer) in a browser. Expand any record to check its address, parent links and JSON.
 - Prepare the *Neuromancer* series, Season 1 and ten episode records for publication. Show the verified episode AT URI across clubs while preserving release links and calendar identities.
 - Add an opt-in, email-only host waitlist to TV Club. Approved hosts can create an account during the signup rehearsal. Existing invitations bypass the list.
 - Preserve invitation results across restarts without replaying membership changes. Show read-only members their rights before they compose, retain verified posts when a later page is rate-limited and explain confirmed provider limitations.
