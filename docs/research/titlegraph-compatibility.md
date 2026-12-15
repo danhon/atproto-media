@@ -1,10 +1,22 @@
 # TitleGraph catalog compatibility
 
-Research spike · 2026-12-04
+Last checked 2026-12-15 · [Reader](../../src/titlegraph.mjs) · [TitleGraph 0.1.16][npm] · [`d530c4b87dd4425464e19f710444094a31b3982e`][commit]
 
-Keep the pilot’s own publication format and add a pinned, read-only TitleGraph adapter. TitleGraph represents the pilot’s numbered TV hierarchy, and an independent validator accepted locally generated records for both shows. Public TitleGraph episode records are discoverable and directly readable on two PDS providers. The catalog DNS authority currently returns NXDOMAIN, and neither publisher’s sampled episode conforms to the current catalog schema. Preserve existing episode AT URIs and use independent mapping claims for existing references. [Episode identity decision](../adr/0001-episode-records-are-portable-identifiers.md) · [Prior art](prior-art.md)
+Keep the pilot’s own publication format and the read-only TitleGraph adapter at 0.1.16. Eight sampled Filmograph episodes now translate successfully. The two earlier examples still fail validation and the catalog DNS authority still returns NXDOMAIN. Preserve existing episode AT URIs and use independent mapping claims for existing references. [Episode identity decision](../adr/0001-episode-records-are-portable-identifiers.md) · [Prior art](prior-art.md)
 
-## Source and network checks
+## Compatibility review on December 15
+
+GitHub `main` and npm `latest` still point to the revision and version above. The four [archived documents](../../test/fixtures/titlegraph/0.1.16/) from the Git commit match the npm tarball as parsed JSON. The package’s [Apache 2.0 license](../../test/fixtures/titlegraph/LICENSE) applies to those files. No changes to record keys, parent links, provider IDs, timestamps, status, field requirements or other fields were found. No reader migration is needed.
+
+The [reader tests](../../test/titlegraph.test.mjs) built independent validators from each set using `@atproto/lex-document`. Both accepted the complete graph with three publisher DIDs. The reader retained the addresses, parent links, offset, status and publisher of each unverified claim. The checks rejected descriptive keys and both sets of missing episode fields below. As a negative control, making `durationSeconds` required in a temporary copy flagged a requirement change and failed the candidate episode check. The pinned graph still passed.
+
+| Public read | Coverage and result |
+| --- | --- |
+| [Google DNS][dns-google] and [Cloudflare][dns-cloudflare] | Both returned HTTP 200 and DNS status 3 for the authority TXT record. Discovery still stops before a schema DID is available. |
+| [Circuit Cinema][circuit-did] and [Bluesky-hosted publisher][fou-did] | Both DID documents still pointed to the sampled PDS hosts. All six direct reads below returned HTTP 200 with the expected URIs and consistent parent links. Circuit Cinema still used descriptive keys and lacked season and episode status. The other episode still lacked `openGraphType` and `schemaUrl`. |
+| [Filmograph episode page][filmograph-episodes] and [season page][filmograph-seasons] | The first page of each collection (limit 100) returned eight episodes and one season. A direct read of their shared series succeeded. All ten bodies and TIDs passed validation and the reader translated all eight graphs with their original URIs. Their series differs from the [Breaking Bad sample][filmograph-series], which still validated. Both list responses carried cursors. Coverage is limited to these pages. |
+
+## Original source and network checks on December 4
 
 - GitHub `main` was at `d530c4b87dd4425464e19f710444094a31b3982e`, dated 2026-11-28. The npm 0.1.16 artifact’s catalog `core`, `series`, `season`, and `episode` definitions match that revision as parsed JSON. The project’s website identifies Moonstone as maintainer and describes catalog syndication by PDS operators. Public documentation leaves guidance on seasonless specials, alternative episode orders, and registry acceptance of third-party imports open. [Pinned commit][commit] · [Package manifest][package] · [Registry artifact][npm] · [TitleGraph documentation][upstream-docs]
 - All four TV documents resolve through the same authority under the AT Protocol NSID rules. Google Public DNS and Cloudflare both returned DNS status 3 (NXDOMAIN) for the TXT query at `_lexicon.catalog.titlegraph.org` on December 4. With no authority DID, standard resolution cannot reach the four `com.atproto.lexicon.schema` records. GitHub and npm provide a usable explicit schema pin. Lexicon Garden search also returned zero results for the three record NSIDs. [Lexicon publication and resolution][resolution] · [Google DNS answer][dns-google] · [Cloudflare DNS query][dns-cloudflare] · [Lexicon Garden search][garden]
@@ -35,11 +47,22 @@ Converted the existing fixtures locally to 15 TitleGraph records with test-only 
 | *73 Yards* | The pilot’s 2024 *Doctor Who* catalog, Season 1, episode 4 | `bbc` / `m001zpzs`, `imdb` / `tt28704625` | 2024-05-25. [Doctor Who][doctor-who] · [BBC iPlayer][bbc] · [IMDb][imdb] |
 | *Welcome to Widow’s Bay!* | *Widow’s Bay*, Season 1, episode 1 | `apple-tv` / `umc.cmc.66qky4nskhbw2mdz0dt3oc0gu` | 2026-04-29. [Apple TV episode][apple-episode] · [Apple TV series][apple-show] |
 
-This check used public reads and a local serialize/validate/read round trip. The target fixtures have yet to round-trip from a live PDS through Filmograph or another running catalog application, and maintainer guidance on specials, alternate orderings, and third-party catalogs remains unconfirmed. Before adopting TitleGraph for publication, verify DNS-backed schema resolution and a conforming live episode graph, then test a second catalog client and retain the existing episode addresses and references. [TitleGraph documentation][upstream-docs] · [Episode identity decision](../adr/0001-episode-records-are-portable-identifiers.md)
+This check used public reads and a local serialize/validate/read round trip. The target fixtures have yet to round-trip from a live PDS through Filmograph or another running catalog application, and maintainer guidance on specials, alternate orderings, and third-party catalogs remains unconfirmed. Before adopting TitleGraph for publication, verify DNS-backed schema resolution, test a second catalog client and retain the existing episode addresses and references. [TitleGraph documentation][upstream-docs] · [Episode identity decision](../adr/0001-episode-records-are-portable-identifiers.md)
 
 The standalone reader accepts a map of AT URI to public PDS record value and a selected episode URI. The caller fetches the three values from the publishers’ PDSes. The reader validates the pinned catalog schema and hierarchy, and returns display metadata with each originating URI and DID. Provider IDs, EIDR, and the primary URL remain unverified assertions. Run the deterministic reader checks with `node --test test/titlegraph.test.mjs`. [Reader](../../src/titlegraph.mjs) · [Reader tests](../../test/titlegraph.test.mjs)
 
-On an upstream or local catalog schema change, compare the same four definitions and re-run the old and new fixtures before changing the adapter pin. Check record keys, parent links, provider attribution, status, and date handling separately. Archive the exact schema inputs, record the new source revision, and repeat public authority and PDS checks. Keep a compatible reader for previously supported data. Report partial and unsupported exports with their original source references. [Export and migration policy](../../public/docs/evolution.md) · [Translation maintenance issue](https://github.com/danhon/atproto-media/issues/19)
+## Reviewing a schema change
+
+For every local or upstream catalog change, record the proposed Git commit and npm version. Use the `lexicons/org/titlegraph/catalog` directory from that checkout or unpacked package. Run the comparison against each source separately.
+
+```sh
+TITLEGRAPH_CANDIDATE=/path/to/lexicons/org/titlegraph/catalog \
+  node --test test/titlegraph.test.mjs
+```
+
+The command reads local files only. It fails on any difference in `series`, `season`, `episode` or `core`, reporting the path, category and old and new values. Review unfamiliar changes under `other`. Run the old and proposed fixtures through both profiles, adding cases for new fields. Check the reader and the local catalog tests even if the four documents are unchanged.
+
+Repeat the authority queries, confirm PDS origins from the DID documents and read the sample records above. Validate the keys and decoded bodies, follow both parent links and compare the resulting URIs and publisher claims. Record coverage and failures here before changing the pin. Archive each supported profile alongside its license. Update the reader, tests, report and [release notes](../../CHANGELOG.md) together. Preserve the prior reader or document a migration for incompatible records. Report partial and unsupported exports with their original source references. [Export and migration policy](../../public/docs/evolution.md) · [Translation maintenance issue](https://github.com/danhon/atproto-media/issues/19)
 
 [commit]: https://github.com/titlegraph/standard/commit/d530c4b87dd4425464e19f710444094a31b3982e
 [package]: https://github.com/titlegraph/standard/blob/d530c4b87dd4425464e19f710444094a31b3982e/package.json
@@ -60,6 +83,7 @@ On an upstream or local catalog schema change, compare the same four definitions
 [fou-episode]: https://mottlegill.us-west.host.bsky.network/xrpc/com.atproto.repo.getRecord?repo=did%3Aplc%3Askgq7jdzqtjcp5nxnmd64xh7&collection=org.titlegraph.catalog.episode&rkey=3mhrhrvydgl2k
 [filmograph-series]: https://pds.filmograph.io/xrpc/com.atproto.repo.getRecord?repo=did%3Aplc%3A5fjrdzfgixx64ropkczrp7au&collection=org.titlegraph.catalog.series&rkey=3n2ur3d43vc2d
 [filmograph-episodes]: https://pds.filmograph.io/xrpc/com.atproto.repo.listRecords?repo=did%3Aplc%3A5fjrdzfgixx64ropkczrp7au&collection=org.titlegraph.catalog.episode
+[filmograph-seasons]: https://pds.filmograph.io/xrpc/com.atproto.repo.listRecords?repo=did%3Aplc%3A5fjrdzfgixx64ropkczrp7au&collection=org.titlegraph.catalog.season
 [core]: https://github.com/titlegraph/standard/blob/d530c4b87dd4425464e19f710444094a31b3982e/lexicons/org/titlegraph/catalog/core.json
 [series]: https://github.com/titlegraph/standard/blob/d530c4b87dd4425464e19f710444094a31b3982e/lexicons/org/titlegraph/catalog/series.json
 [season]: https://github.com/titlegraph/standard/blob/d530c4b87dd4425464e19f710444094a31b3982e/lexicons/org/titlegraph/catalog/season.json

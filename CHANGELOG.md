@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- [Check TitleGraph schema changes](docs/research/titlegraph-compatibility.md#reviewing-a-schema-change) against the read-only 0.1.16 adapter. The comparison flags changed fields and tests episode addresses, parent links and provider claims with archived Lexicons.
 - Separate TV Club deployment checks from 73 Yards discovery checks. Pause PoC work until the Neuromancer web alpha opens.
 - [Review the proposed Neuromancer catalog](https://media.experiments.verylittlegravitas.com/catalog/review/neuromancer) in a browser. Expand any record to check its address, parent links and JSON.
 - Prepare the *Neuromancer* series, Season 1 and ten episode records for publication. Show the verified episode AT URI across clubs while preserving release links and calendar identities.

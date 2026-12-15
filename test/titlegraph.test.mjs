@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import { jsonToLex } from '@atproto/lex';
+import { LexiconIterableIndexer, LexiconSchemaBuilder } from '@atproto/lex-document';
 import { readTitleGraphEpisode } from '../src/titlegraph.mjs';
 
 const seriesDid = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -8,6 +14,109 @@ const episodeDid = 'did:plc:cccccccccccccccccccccccc';
 const seriesType = 'org.titlegraph.catalog.series';
 const seasonType = 'org.titlegraph.catalog.season';
 const episodeType = 'org.titlegraph.catalog.episode';
+
+// Keep the raw upstream documents independent of the reader's handwritten constraints.
+function catalog(directory) {
+  return Object.fromEntries(['series', 'season', 'episode', 'core'].map(kind => {
+    const doc = JSON.parse(readFileSync(join(directory, kind + '.json'), 'utf8'));
+    assert.equal(doc.id, 'org.titlegraph.catalog.' + kind);
+    return [kind, doc];
+  }));
+}
+
+const pinned = catalog(fileURLToPath(new URL('./fixtures/titlegraph/0.1.16/', import.meta.url)));
+const profiles = { pinned };
+if (process.env.TITLEGRAPH_CANDIDATE) profiles.candidate = catalog(process.env.TITLEGRAPH_CANDIDATE);
+
+// A changed field outside these categories must still appear in the review.
+function changes(before, after, path = []) {
+  if (isDeepStrictEqual(before, after)) return [];
+  if ([before, after].every(value => value && typeof value === 'object' && !Array.isArray(value))) {
+    const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+    return [...keys].flatMap(key => changes(before[key], after[key], [...path, key]));
+  }
+  const categories = {
+    key: ['key'],
+    parent: ['seriesRef', 'seasonRef'],
+    provider: ['proprietaryId', 'proprietaryIds', 'eidr'],
+    datetime: ['releaseDate', 'releaseYear', 'createdAt', 'updatedAt'],
+    status: ['productionStatus'],
+    requirement: ['required', 'nullable'],
+  };
+  const fields = new Set(path);
+  if (categories.requirement.includes(path.at(-1))) {
+    const oldFields = new Set(Array.isArray(before) ? before : []);
+    const newFields = new Set(Array.isArray(after) ? after : []);
+    for (const field of oldFields.symmetricDifference(newFields)) fields.add(field);
+  }
+  const labels = Object.keys(categories).filter(label => categories[label].some(field => fields.has(field)));
+  return [{ field: path.join('.'), categories: labels.length ? labels : ['other'], before, after }];
+}
+
+test('classifies candidate changes, including unfamiliar fields', () => {
+  const proposed = structuredClone(pinned);
+  proposed.series.defs.main.key = 'any';
+  const episode = proposed.episode.defs.main.record;
+  episode.properties.seriesRef.format = 'uri';
+  episode.required.push('durationSeconds');
+  const metadata = proposed.core.defs.metadata.properties;
+  delete metadata.eidr;
+  delete metadata.releaseDate.format;
+  metadata.productionStatus.enum.push('planned');
+  metadata.example = { type: 'string' };
+  proposed.season.defs.main.record.required = ['displayLabel', 'displayNumber', 'metadata', 'schemaUrl'];
+  assert.deepEqual(changes(pinned, proposed).flatMap(c => c.categories).sort(),
+    ['datetime', 'key', 'other', 'parent', 'parent', 'provider', 'requirement', 'requirement', 'status']);
+});
+
+if (profiles.candidate) {
+  test('review any change to the four pinned TitleGraph documents before adoption', t => {
+    const diff = changes(pinned, profiles.candidate);
+    for (const change of diff) t.diagnostic(JSON.stringify(change));
+    assert.equal(diff.length, 0, 'Review the schema changes and fixture results before changing the pin');
+  });
+}
+
+for (const [name, docs] of Object.entries(profiles)) {
+  test(name + ' TitleGraph Lexicons and the reader agree on complete and incomplete records', async () => {
+    const validators = await LexiconSchemaBuilder.buildAll(new LexiconIterableIndexer(Object.values(docs)));
+    const { records, seriesUri, seasonUri, episodeUri } = fixture();
+    const series = records.get(seriesUri);
+    series.metadata.proprietaryIds = [{ system: 'imdb', id: 'series-claim' }];
+    const episode = records.get(episodeUri);
+    episode.metadata.releaseDate = '2024-05-25T00:00:00+01:00';
+    for (const [uri, value] of records) {
+      const schema = validators.get(value.$type + '#main');
+      assert.ok(schema.keySchema.safeParse(uri.split('/').at(-1)).success, uri);
+      assert.ok(schema.safeParse(jsonToLex(value)).success, uri);
+    }
+    const result = readTitleGraphEpisode(records, episodeUri);
+    for (const [kind, uri] of Object.entries({ series: seriesUri, season: seasonUri, episode: episodeUri })) {
+      assert.equal(result[kind].uri, uri);
+      assert.equal(result[kind].publisherDid, uri.split('/')[2]);
+      assert.deepEqual(result[kind].unverifiedProviderIds, records.get(uri).metadata.proprietaryIds ?? []);
+    }
+    assert.equal(result.episode.seriesUri, result.season.seriesUri);
+    assert.equal(result.season.seriesUri, seriesUri);
+    assert.equal(result.episode.seasonUri, seasonUri);
+    assert.equal(result.episode.productionStatus, 'released');
+    assert.equal(result.episode.releaseDate, episode.metadata.releaseDate);
+
+    const schema = validators.get(episodeType + '#main');
+    assert.equal(schema.keySchema.safeParse('rolling-soldier-s1-e1').success, false);
+    // Reproduce the two providers' missing fields separately with synthetic records.
+    for (const omit of [
+      value => { delete value.metadata.productionStatus; },
+      value => { delete value.schemaUrl; delete value.openGraphType; },
+    ]) {
+      const incomplete = structuredClone(episode);
+      omit(incomplete);
+      records.set(episodeUri, incomplete);
+      assert.equal(schema.safeParse(jsonToLex(incomplete)).success, false);
+      assert.throws(() => readTitleGraphEpisode(records, episodeUri), { code: 'TITLEGRAPH_INVALID_RECORD' });
+    }
+  });
+}
 
 function fixture({ seriesTitle = 'Doctor Who', title = '73 Yards', episodeNumber = 4, proprietaryIds = [
   { system: 'bbc', id: 'm001zpzs' },
