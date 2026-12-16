@@ -1050,13 +1050,17 @@ test('an older club request cannot replace a newer homepage return link', async 
     },
   });
   const serve = app.listeners('request')[0];
-  function visit(path) {
+  function visit(path, extraHeaders = {}) {
     const headers = new Map();
     const response = { destroyed: false, headers, setHeader: (name, value) => headers.set(name, value),
       writeHead() {}, end(body) { this.body = body; } };
-    const finished = serve({ method: 'GET', url: path, headers: { host: 'tvclub.example', cookie: `tvclub_account=${session}` } }, response);
+    const finished = serve({ method: 'GET', url: path, headers: { host: 'tvclub.example', cookie: `tvclub_account=${session}`, ...extraHeaders } }, response);
     return { response, finished };
   }
+  // Site sign-in can be enabled without configuring a default club Space.
+  const missingSpace = visit(pilotClubPath + '/profile');
+  await missingSpace.finished;
+  assert.match(missingSpace.response.body, /Club membership is required/);
   for (const disconnected of [true, false]) {
     blockedRead = { started: Promise.withResolvers(), release: Promise.withResolvers() };
     const delayed = visit(slowClub);
@@ -1071,6 +1075,12 @@ test('an older club request cannot replace a newer homepage return link', async 
     assert.ok(home.response.body.includes(`href="${openedClub}">Return to last club`));
     assert.equal(Boolean(delayed.response.body), !disconnected);
   }
+  const refresh = visit(slowClub, { 'x-tv-club-design': 'refresh' });
+  await refresh.finished;
+  assert.match(refresh.response.body, /data-preference=/);
+  const afterRefresh = visit('/');
+  await afterRefresh.finished;
+  assert.ok(afterRefresh.response.body.includes(`href="${openedClub}">Return to last club`));
   for (const route of [`people/${encodeURIComponent(did)}`, 'profile', 'appearance']) {
     await visit(openedClub).finished;
     const editor = visit(`${slowClub}/${route}`);
@@ -1401,7 +1411,7 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
       pauseProfileLookup.waiting.resolve();
       await pauseProfileLookup.resume.promise;
     }
-    return Response.json({ did, handle: host ? 'host.example' : 'member.example', labels: [],
+    return Response.json({ did, handle: host ? 'Handle.Invalid' : 'member.example', labels: [],
       avatar: host || publicMemberAvatar ? avatar(did) : undefined,
       displayName: host ? 'Public Host Name' : 'Public Member Name', description: 'Bluesky bio' });
   }, clubSpace: {
@@ -1495,6 +1505,8 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.equal((await otherBrowser.post(path + '/create', {})).headers.get('location'), path + '?notice=created');
   const { html: hostPage, response: hostResponse } = await otherBrowser.page(path);
   assert.match(hostPage, /Space ready/);
+  assert.ok(hostPage.includes(`Hosted by ${authority}`));
+  assert.doesNotMatch(hostPage, /Hosted by @handle\.invalid/i);
   assert.match(hostResponse.headers.get('content-security-policy'), /img-src 'self' https:\/\/cdn\.bsky\.app\/img\/avatar\/plain\//);
   assert.match(hostPage, /<input[^>]+name="member"[^>]+data-actor-query/);
   assert.ok(hostPage.includes(`value="${origin}${pilotClubPath}"`));

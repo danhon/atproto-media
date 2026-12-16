@@ -68,6 +68,20 @@ Use the [scoped dry run](RELEASING.md#neuromancer-launch-catalog) and [original 
 4. Open the same link as Sam. Choose **Allow club access** and **Approve fixture authorization**. Expect **Invitation required** with neither post visible. This checks the roster after Sam has granted consent.
 5. Have Rowan revoke Kai. Reload Rowan’s discussion as Kai without signing out. Expect **Invitation required** with neither post visible. Kai should still be able to manage the original club.
 
+## Check the same reply in two designs
+
+On each club’s **Manage club** page, choose **Edit club page**. Publish Night Shift in one club and Glass Garden in the other, with the same name and welcome message. Follow a direct reply link in each. Check the club name, host and short ID. Switch just one to standard appearance, reload and return to the host’s design. The selected message and URL should stay the same. See [the iPhone rehearsal](tv-club-pwa.md#device-acceptance).
+
+The [v1 styling interface](adr/0006-club-skins-and-content.md) uses `data-club-ui="1"` and `data-skin` on the document root. The [bundled choices](../src/club-skins.mjs) are `standard`, `dialup` and `iris`. The following `data-club-part` values are shared across designs.
+
+| View | Parts |
+| --- | --- |
+| Club home | `hero`, `resources`, `topics`, `schedule` |
+| Topic and thread | `topic`, `thread-list`, `history`, `discussion`, `post` |
+| People | `member`, `profile` |
+
+Keep `data-control="identity"` and `data-control="reset"` under app control. The [contract tests](../test/club-trusted-skins.test.mjs) check these hooks and the [browser rehearsal](../scripts/verify-tv-club-browser.mjs) exercises the switch. Internal wrappers may change. Provide a migration or compatibility fix before retiring a hook used by a published design.
+
 ## Trace a private thread from read to reply
 
 If Rowan chooses **Invited members only**, a signed-in Kai needs a verified invitation even to see the schedule. Follow Kai opening Rowan’s post for the first time. Rowan is both host and author here. The diagram groups Kai’s OAuth provider with Kai’s PDS and shows the first credential exchange.

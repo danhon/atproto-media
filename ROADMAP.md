@@ -44,7 +44,7 @@ The [native TestFlight beta](https://github.com/danhon/atproto-media/issues/60) 
 
 ## Club themes
 
-**Required to open.** Hosts can choose the standard reading design or one of two to five trusted [fansite designs](https://github.com/danhon/atproto-media/issues/100#issuecomment-7748185269). The selection is still open. Apply each skin across the whole club, including schedules, topics, thread lists, discussions, individual replies and member presentation. The default uses the same [versioned styling interface](docs/adr/0006-club-skins-and-content.md). Hosts can set the club name, welcome message, cover and alt text. Members can switch to standard appearance while keeping the host’s content.
+**Required to open.** Hosts can choose the standard reading design or one of two to five trusted [fansite designs](https://github.com/danhon/atproto-media/issues/100#issuecomment-7748185269). Night Shift and Glass Garden are available for rehearsal. Choose the opening set after comparing the seven designs on phones. Apply each skin across the whole club, including schedules, topics, thread lists, discussions, individual replies and member presentation. The default uses the same [versioned styling interface](docs/adr/0006-club-skins-and-content.md). Hosts can set the club name, welcome message, cover and alt text. Members can switch to standard appearance while keeping the host’s content.
 
 **Host uploads for alpha.** Store uploaded covers, tiles and decorations on the [host’s PDS](docs/adr/0007-host-uploaded-club-artwork.md). Verify member reads, signed-out behavior and revocation on a real PDS in [#110](https://github.com/danhon/atproto-media/issues/110). Existing covers still use SQLite. Migration timing remains open.
 

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 660 360" >
+<defs>
+  <linearGradient id="petal" x2=".24" y2="1"><stop stop-color="#fff7fc"/><stop offset="1" stop-color="#f395c9"/></linearGradient>
+  <linearGradient id="hair" x2=".8" y2=".6"><stop stop-color="#252045"/><stop offset=".55" stop-color="#534177"/><stop offset="1" stop-color="#a68bda"/></linearGradient>
+  <g id="flower">
+    <path transform="rotate(0)" fill="url(#petal)" stroke="#fff" stroke-width="1" d="M0 0Q-25 -20 -4 -31L0 -25L4 -31Q25 -20 0 0Z"/><path transform="rotate(72)" fill="url(#petal)" stroke="#fff" stroke-width="1" d="M0 0Q-25 -20 -4 -31L0 -25L4 -31Q25 -20 0 0Z"/><path transform="rotate(144)" fill="url(#petal)" stroke="#fff" stroke-width="1" d="M0 0Q-25 -20 -4 -31L0 -25L4 -31Q25 -20 0 0Z"/><path transform="rotate(216)" fill="url(#petal)" stroke="#fff" stroke-width="1" d="M0 0Q-25 -20 -4 -31L0 -25L4 -31Q25 -20 0 0Z"/><path transform="rotate(288)" fill="url(#petal)" stroke="#fff" stroke-width="1" d="M0 0Q-25 -20 -4 -31L0 -25L4 -31Q25 -20 0 0Z"/>
+    <circle r="5" fill="#fff7b7"/>
+  </g>
+</defs>
+<rect width="660" height="360" fill="#b5a4d9"/>
+<circle cx="364" cy="147" r="226" fill="#f9e8f7"/>
+<path fill="#fff" d="M0 28Q320 90 660 342V360H0Z" opacity=".35"/>
+<g stroke="#3c2857" stroke-width="2" stroke-linejoin="round">
+  <path fill="url(#hair)" d="M170 362Q274 268 311 127Q334 -38 501 -9Q601 -12 604 116T692 266Q562 240 578 146Q558 312 669 340Q490 338 469 257L508 372Z"/>
+  <path fill="#fff1ec" d="M387 31Q302 64 302 139L288 180L295 207L268 238L288 244L288 256L300 262L295 268Q314 281 312 298Q316 314 370 287Q399 310 377 370H534Q451 315 472 199L507 67Z"/>
+  <path fill="#f9cedb" stroke="none" d="M370 287Q413 268 425 246L390 318Z"/>
+  <path fill="#3b2754" d="M307 180Q342 156 371 181Q339 167 307 180ZM304 187Q315 207 358 191Q341 205 317 202L309 215L310 201Z"/>
+  <path fill="#c0528a" stroke="none" d="M288 256L315 257L296 263Z"/>
+  <path fill="url(#hair)" d="M297 174Q246 81 353 10Q462 -61 539 30Q589 83 540 216Q547 253 588 296Q517 272 505 214Q504 312 544 371H487Q413 280 451 172Q422 225 447 301Q386 249 410 130Q399 180 366 203Q390 146 369 89Q338 160 272 168Q314 140 323 104Q278 140 258 125Q283 109 300 82Z"/>
+  <path fill="#cdb5ee" stroke="none" d="M307 76Q401 24 469 56L448 62L488 75L431 69L445 84L382 62L367 77L362 63Z"/>
+  <path fill="none" d="M422 58Q539 145 462 310M458 21Q543 70 519 156M511 27Q559 76 559 110M364 37Q242 92 251 177M397 92Q407 154 347 187"/>
+  <path fill="#625485" d="M478 149Q511 20 436 0L477 -8Q553 31 515 169Z"/>
+  <ellipse cx="477" cy="184" rx="54" ry="59" fill="#fff6fb"/>
+  <ellipse cx="484" cy="181" rx="41" ry="45" fill="#a99ad8"/>
+  <circle cx="488" cy="181" r="32" fill="#645386"/>
+  <path stroke="#fffcef" stroke-width="6" fill="none" d="M476 236Q441 299 486 365"/>
+</g>
+<use xlink:href="#flower" transform="translate(488 181) scale(0.75) rotate(181)"/>
+<use xlink:href="#flower" transform="translate(554 69) scale(0.91) rotate(69)"/>
+<use xlink:href="#flower" transform="translate(594 120) scale(0.5) rotate(120)"/>
+<use xlink:href="#flower" transform="translate(57 51) scale(0.83) rotate(51)"/>
+<use xlink:href="#flower" transform="translate(115 27) scale(0.4) rotate(27)"/>
+<use xlink:href="#flower" transform="translate(178 106) scale(1.46) rotate(106)"/>
+<use xlink:href="#flower" transform="translate(89 155) scale(0.6) rotate(155)"/>
+<use xlink:href="#flower" transform="translate(164 269) scale(0.8) rotate(269)"/>
+<use xlink:href="#flower" transform="translate(183 301) scale(0.44) rotate(301)"/>
+<use xlink:href="#flower" transform="translate(40 305) scale(1.6) rotate(305)"/>
+<use xlink:href="#flower" transform="translate(600 294) scale(1.66) rotate(294)"/>
+<use xlink:href="#flower" transform="translate(636 242) scale(0.65) rotate(242)"/>
+<path fill="white" d="M233 31L236 56L248 58L236 60L233 85L230 60L218 58L230 56ZM87 193L90 218L102 220L90 222L87 247L84 222L72 220L84 218Z"/>
+</svg>

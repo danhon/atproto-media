@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { clubPath } from './episode-events.mjs';
+import { isClubSkin } from './club-skins.mjs';
 
 export const coverLimit = 4 * 1024 * 1024;
 const namespace = 'club-appearance';
@@ -9,10 +10,13 @@ const defaults = {
   title: 'Neuromancer TV Club',
   invitation: 'Watch on your own time, then come talk about it. We’ll go one episode at a time.',
   coverKind: 'none',
+  skin: 'standard',
 };
 
 export function readClubAppearance(store, path = clubPath, title = defaults.title) {
-  return store.get(namespace, path) ?? { ...defaults, title };
+  const saved = store.get(namespace, path);
+  if (!saved) return { ...defaults, title };
+  return isClubSkin(saved.skin) ? saved : { ...saved, skin: defaults.skin };
 }
 
 export function readClubTitle(store, path = clubPath, title = defaults.title) {
@@ -77,8 +81,12 @@ export async function saveClubAppearance(store, form, path = clubPath, canWrite)
   const title = textInput(form, 'title', 80);
   const invitation = textInput(form, 'invitation', 240);
   const alt = textInput(form, 'alt', 160);
+  // An edit form opened before the skin picker shipped can still save other fields.
+  const choices = form.getAll('skin');
+  const skin = choices[0] ?? (isClubSkin(current.skin) ? current.skin : defaults.skin);
+  if (choices.length > 1 || !isClubSkin(skin)) return { code: 400, error: 'Choose an available club design.' };
   if (!title || title.length > 80 || !invitation || invitation.length > 240) {
-    return { code: 400, error: 'Enter a club name of up to 80 characters and an invitation of up to 240 characters.' };
+    return { code: 400, error: 'Enter a club name of up to 80 characters and a welcome message of up to 240 characters.' };
   }
   const mode = form.get('coverMode');
   if (!['keep', 'none'].includes(mode)) return { code: 400, error: 'Choose a cover option.' };
@@ -103,7 +111,7 @@ export async function saveClubAppearance(store, form, path = clubPath, canWrite)
   const save = () => {
     if (canWrite && !canWrite()) return { code: 403, error: 'Club sign-in changed. Reopen the club and try again.' };
     const saved = store.setIfRevision(namespace, path, stored ? revision : undefined, {
-      title, invitation, revision: randomUUID(), coverKind, cover,
+      title, invitation, skin, revision: randomUUID(), coverKind, cover,
     });
     return saved ? { code: 200 } : stale;
   };

@@ -17,6 +17,7 @@ function showDraftImage() {
 }
 
 form.addEventListener('input', () => {
+  preview.dataset.skin = form.elements.skin.value;
   title.textContent = form.elements.title.value.trim() || 'Club name';
   invitation.textContent = form.elements.invitation.value.trim();
   showDraftImage();

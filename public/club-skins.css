@@ -1,0 +1,246 @@
+/* TV Club UI v1. Host choices change the reading surface only. */
+.club-design-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+  padding-block: .45rem;
+}
+[data-control="identity"] {
+  font: 600 .9rem/1.5 var(--font-body);
+  overflow-wrap: anywhere;
+}
+[data-control="reset"][hidden] { display: none; }
+[data-skin-status]:not(:empty) { font-size: .9rem; flex-basis: 100%; }
+.club-thread-post [data-control="identity"] {
+  background: #f6f4ec;
+  color: #172927;
+  padding: .4rem .65rem;
+  text-shadow: none;
+}
+.club-thread-post--target { border-inline-start-width: .3rem; }
+.club-thread-list li, .club-release { padding: .75rem; }
+.club-thread-list { overflow: visible; }
+.club-form label, .club-profile-form label, .club-thread-post, .results > * { min-width: 0; }
+.club-form .ui-input { max-width: 100%; }
+.ui-input[type="file"] { text-overflow: ellipsis; }
+.ui-input::file-selector-button { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
+.club-person strong { min-width: 0; }
+.club-thread-post summary { padding-block: .55rem; }
+
+/* These styles share the same hooks in the editor preview and published club. */
+[data-club-ui="1"][data-skin="dialup"] {
+  --club-art: url('/club-dialup.svg');
+  --club-wall: repeating-linear-gradient(#00000c 0 2px, #090919 2px 4px);
+  --club-width: 66rem;
+  --club-panel: #120d44;
+  --club-border: 4px double #8f86ff;
+  --club-heading: #ff91c7;
+}
+[data-club-ui="1"][data-skin="iris"] {
+  --club-art: url('/club-iris.svg');
+  --club-wall: radial-gradient(#fbf3ff 1.5px, transparent 1.6px) 0 0/14px 14px, #ddcee9;
+  --club-width: 53rem;
+  --club-panel: #fffafa;
+  --club-border: 1px solid #9d81b5;
+  --club-heading: #754891;
+}
+html:is([data-skin="dialup"], [data-skin="iris"]) body { background: var(--club-wall); }
+html:is([data-skin="dialup"], [data-skin="iris"]) :is(.site-header, .club-design-bar) {
+  background: var(--paper);
+  color: var(--ink);
+}
+html:is([data-skin="dialup"], [data-skin="iris"]) .club-design-bar {
+  width: 100%;
+  padding-inline: max(1rem, (100% - var(--club-width)) / 2);
+}
+html:is([data-skin="dialup"], [data-skin="iris"]) .site-name { color: var(--ink); }
+html:is([data-skin="dialup"], [data-skin="iris"]) .club-landing .site-header a:focus-visible {
+  outline-color: var(--focus);
+}
+html:is([data-skin="dialup"], [data-skin="iris"]) main {
+  width: min(100%, var(--club-width));
+  margin: 1rem auto 4rem;
+  overflow-wrap: anywhere;
+}
+:is([data-skin="dialup"], [data-skin="iris"]) [data-club-part] { color: var(--ink); }
+:is([data-skin="dialup"], [data-skin="iris"]) :is([data-club-part="hero"], [data-club-part="topic"]) {
+  background: var(--club-panel);
+  border: var(--club-border);
+}
+:is([data-skin="dialup"], [data-skin="iris"]) .club-hero::after { content: none; }
+:is([data-skin="dialup"], [data-skin="iris"]) .club-hero::before {
+  content: "";
+  display: block;
+  background: var(--club-art) center 44% / cover;
+}
+:is([data-skin="dialup"], [data-skin="iris"]) .club-hero:has(.club-hero-cover:not([hidden]))::before { display: none; }
+:is([data-skin="dialup"], [data-skin="iris"]) .club-hero-cover {
+  position: static;
+  z-index: auto;
+  min-height: 0;
+}
+:is([data-skin="dialup"], [data-skin="iris"]) .club-hero-inner { padding: 1.35rem; }
+:is([data-skin="dialup"], [data-skin="iris"]) .club-hero-copy { max-width: none; }
+:is([data-skin="dialup"], [data-skin="iris"]) .club-hero :is(p, strong) { color: inherit; }
+:is([data-skin="dialup"], [data-skin="iris"]) .club-hero-actions a:not(.ui-button) { color: var(--green); }
+:is([data-skin="dialup"], [data-skin="iris"]) .club-hero-actions a:focus-visible { outline-color: var(--focus); }
+:is([data-skin="dialup"], [data-skin="iris"]) [data-club-part="topic"] {
+  padding-block: 0 1.5rem;
+}
+:is([data-skin="dialup"], [data-skin="iris"]) [data-club-part="topic"]::before {
+  content: "";
+  display: block;
+  height: clamp(4rem, 12vw, 9rem);
+  background: var(--club-art) center 45% / cover;
+  margin-block-end: 1.25rem;
+}
+:is([data-skin="dialup"], [data-skin="iris"]) :is([data-club-part="resources"], .results) {
+  border: var(--club-border);
+  padding: clamp(.75rem, 2vw, 1.25rem);
+  margin-block: 1rem;
+  background: var(--club-panel);
+}
+/* Account, status, and membership actions stay in the app's own palette. */
+:is([data-skin="dialup"], [data-skin="iris"]) .results:not([data-club-part], .club-profile),
+:is([data-skin="dialup"], [data-skin="iris"]) .catalog-body > details {
+  background: var(--paper);
+  color: var(--ink);
+  padding: 1rem;
+}
+:is([data-skin="dialup"], [data-skin="iris"]) .club-thread-post {
+  background: var(--surface);
+  gap: .7rem;
+}
+:is([data-skin="dialup"], [data-skin="iris"]) .club-thread-post--target {
+  outline: 2px solid var(--focus);
+}
+:is([data-skin="dialup"], [data-skin="iris"]) [data-club-part] h2 { color: var(--club-heading); }
+:is([data-skin="dialup"], [data-skin="iris"]) .club-thread-post summary { font-weight: bold; }
+:is([data-skin="dialup"], [data-skin="iris"]) [data-club-part="profile"] {
+  background: var(--club-panel);
+  border: var(--club-border);
+}
+:is([data-skin="dialup"], [data-skin="iris"]) .club-profile { max-width: none; }
+:is([data-skin="dialup"], [data-skin="iris"]) .ui-notice--error { color: #8a2624; }
+
+/* Night Shift */
+[data-skin="dialup"] [data-club-part] {
+  --ink: #85f5ff;
+  --muted: #c7c9f1;
+  --green: #ffec64;
+  --primary-action: #5035b7;
+  --surface: #090922;
+  --tint: #26204e;
+  --line: #857ade;
+  --control-border: #b3a7ff;
+  --focus: #3cf3a9;
+  --font-heading: 'Courier New', monospace;
+  --radius: 0;
+  font-family: var(--font-heading);
+  font-size: 1.0625rem;
+}
+[data-skin="dialup"] [data-club-part="hero"] {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: stretch;
+}
+[data-skin="dialup"] .club-hero-inner { margin-block: auto; }
+[data-skin="dialup"] .club-hero::before { min-height: 13rem; }
+[data-skin="dialup"] .club-hero-cover { max-height: 32rem; }
+[data-skin="dialup"] :is(h1, .club-hero-title) {
+  text-shadow: 3px 3px #6452f1, 6px 6px #472085;
+  font: 900 clamp(2rem, 5vw, 3.9rem)/1.05 'Courier New', monospace;
+  text-transform: uppercase;
+  letter-spacing: -.04em;
+}
+[data-skin="dialup"] .club-hero-invitation::after {
+  content: "";
+  display: inline-block;
+  background: #fff9a4;
+  width: .6em;
+  height: 1em;
+  vertical-align: text-bottom;
+  margin-inline-start: .2em;
+}
+[data-skin="dialup"] [data-club-part] h2 {
+  text-transform: uppercase;
+  font-size: 1.4rem;
+  font-weight: bold;
+  letter-spacing: .04em;
+}
+[data-skin="dialup"] [data-club-part="resources"] { background: #3b2796; counter-reset: link; }
+[data-skin="dialup"] [data-club-part="resources"] a::before {
+  counter-increment: link;
+  content: "[" counter(link) "] " / "";
+  color: var(--ink);
+}
+[data-skin="dialup"] .club-avatar { border-radius: 0; border: 1px solid var(--ink); }
+[data-skin="dialup"] .club-thread-post header { border-bottom: 1px dashed var(--line); padding-bottom: .5rem; }
+.club-editor-preview[data-skin="dialup"] .club-hero {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 46rem) {
+  [data-skin="dialup"] [data-club-part="hero"] { grid-template-columns: minmax(0, 1fr); }
+  [data-skin="dialup"] .club-hero-cover { height: auto; max-height: 14rem; }
+}
+
+/* Glass Garden */
+html[data-skin="iris"] main {
+  background: #fffafa;
+  box-shadow: 0 0 0 5px #fff9, 0 0 24px #67558852;
+  border: 1px solid #9d81b5;
+}
+[data-skin="iris"] [data-club-part] {
+  --ink: #573f65;
+  --muted: #6b4b84;
+  --green: #96366d;
+  --surface: #fffafa;
+  --tint: #f8f1ff;
+  --line: #ad7fb9;
+  --focus: #844986;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+[data-skin="iris"] .club-hero::before, [data-skin="iris"] .club-hero-cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2.4;
+}
+[data-skin="iris"] .club-hero-inner {
+  z-index: 1;
+  margin-block-start: -2.6rem;
+  /* Finish the fade within the 1.35rem padding, even on a tall welcome. */
+  background: linear-gradient(transparent, var(--club-panel) 1.25rem);
+  text-align: center;
+}
+[data-skin="iris"] .club-hero-copy { max-width: 39rem; margin-inline: auto; }
+[data-skin="iris"] :is(h1, .club-hero-title) {
+  font: italic normal clamp(2.5rem, 7vw, 4.5rem)/1.08 Georgia, serif;
+  color: #683e78;
+  letter-spacing: -.055em;
+}
+[data-skin="iris"] .club-hero-actions { justify-content: center; }
+[data-skin="iris"] .club-hero-invitation { text-align: start; margin-inline: auto; }
+[data-skin="iris"] .club-hero-invitation::first-letter {
+  float: inline-start;
+  font: italic 3em/1 Georgia, serif;
+  margin-inline-end: .1em;
+  color: #af558a;
+}
+[data-skin="iris"] [data-club-part="resources"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  background: #f8f1ff;
+  border-style: dotted;
+}
+[data-skin="iris"] :is([data-club-part="resources"] a, [data-club-part] h2)::before {
+  content: "✿ " / "";
+  color: #ac477f;
+}
+[data-skin="iris"] [data-club-part] h2 {
+  font: italic normal 1.85rem/1.35 Georgia, serif;
+  letter-spacing: -.04em;
+  border-bottom: 1px dotted #a68cb9;
+}
+[data-skin="iris"] .club-thread-post { border-style: dotted; }
+[data-skin="iris"] .club-avatar { outline: 2px dotted var(--line); outline-offset: 2px; }

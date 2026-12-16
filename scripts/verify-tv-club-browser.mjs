@@ -368,6 +368,15 @@ async function rehearseLostResponse(t, browser, viewport) {
   await expect(memberPage.getByText(pilot.introduction.text, { exact: true })).toHaveCount(0);
 }
 
+async function chooseDesign(page, url, skin) {
+  await page.goto(url + '/appearance');
+  await page.getByRole('combobox', { name: 'Club design', exact: true }).selectOption(skin);
+  await expect(page.locator('.club-editor-preview')).toHaveAttribute('data-skin', skin);
+  await button(page, 'Publish changes').click();
+  await expect(page).toHaveURL(url + '?notice=appearance-saved');
+  await expect(page.locator('html')).toHaveAttribute('data-skin', skin);
+}
+
 async function rehearseDiscussions(t, browser, viewport) {
   const { origin, rehearsalSpaces, accounts: { kai, rowan, sam } } = await startTvClubFixture(t, { rehearseHosts: true });
   async function createClub(actor, invitees) {
@@ -414,8 +423,13 @@ async function rehearseDiscussions(t, browser, viewport) {
   const { page: host, space: first } = await createClub(kai, [sam, rowan]);
   const { page: friend, space: other } = await createClub(rowan, [sam]);
   const { page: member } = await openBrowser(t, browser, viewport, origin);
-  await signIn(member, origin, sam);
   const club = origin + first.path;
+  await chooseDesign(host, club, 'dialup');
+  await chooseDesign(friend, origin + other.path, 'iris');
+  await member.goto(club);
+  await expect(member.locator('html')).toHaveAttribute('data-skin', 'dialup');
+  await expect(member.locator('[data-preference], [data-control="identity"]')).toHaveCount(0);
+  await signIn(member, origin, sam);
   const subject = 'New to Friday Night';
   const intro = 'Hello, I am watching with my cat.';
   const question = 'What is your cat called?';
@@ -425,6 +439,7 @@ async function rehearseDiscussions(t, browser, viewport) {
   await button(member, 'Allow club access').click();
   await approve(member, sam, first.oauth.memberScope);
   await expect(heading(member, 'Introductions')).toBeVisible();
+  await expect(member.locator('.club-design-bar')).toContainText(first.path.slice(-8));
   await startThread(member, subject, intro);
   await friend.goto(club + '/kickoff');
   await button(friend, 'Allow club access').click();
@@ -452,6 +467,38 @@ async function rehearseDiscussions(t, browser, viewport) {
   await approve(returning, sam, first.oauth.memberScope);
   await expect(returning).toHaveURL(exact);
   await expect(returning.locator('article:target')).toContainText(answer);
+  await expect(returning.locator('html')).toHaveAttribute('data-skin', 'dialup');
+  await member.goto(exact);
+  await button(member, 'Standard appearance').click();
+  await expect(member.locator('html')).toHaveAttribute('data-skin', 'standard');
+  await expect(member.locator('article:target')).toBeFocused();
+  await expect(member.locator('article:target')).toBeInViewport();
+  await expect(member).toHaveURL(exact);
+  await expect(member.locator('article:target')).toContainText(answer);
+  await member.reload();
+  await expect(member.locator('html')).toHaveAttribute('data-skin', 'standard');
+  await returning.reload();
+  await expect(returning.locator('html')).toHaveAttribute('data-skin', 'dialup');
+  await member.goto(origin + other.path);
+  await button(member, 'Allow club access').click();
+  await approve(member, sam, other.oauth.memberScope);
+  await expect(member.locator('html')).toHaveAttribute('data-skin', 'iris');
+  await expect(member.locator('.club-design-bar')).toContainText(other.path.slice(-8));
+  await checkNoHorizontalScroll(member);
+  await member.goto(exact);
+  await expect(member.locator('html')).toHaveAttribute('data-skin', 'standard');
+  const secondTab = await member.context().newPage();
+  await secondTab.goto(exact);
+  await expect(secondTab.locator('html')).toHaveAttribute('data-skin', 'standard');
+  await chooseDesign(host, club, 'iris');
+  await button(member, 'Use club design').click();
+  await expect(member.locator('html')).toHaveAttribute('data-skin', 'iris');
+  await expect(secondTab.locator('html')).toHaveAttribute('data-skin', 'iris');
+  await secondTab.close();
+  await expect(member.locator('article:target')).toBeFocused();
+  await expect(member.locator('article:target')).toBeInViewport();
+  await expect(member.locator('article:target')).toContainText(answer);
+  await checkNoHorizontalScroll(member);
 
   for (const [path, topic, title, text, response] of [
     ['/teaser', 'Teaser impressions', 'Teaser lighting', 'I loved the lighting.', 'The colours stood out.'],
@@ -472,8 +519,6 @@ async function rehearseDiscussions(t, browser, viewport) {
     await expect(member.getByRole('article')).toHaveCount(0);
   }
   await member.goto(exact.replace(first.path, other.path));
-  await button(member, 'Allow club access').click();
-  await approve(member, sam, other.oauth.memberScope);
   await expect(heading(member, 'Thread unavailable')).toBeVisible();
   await expect(member.getByRole('article')).toHaveCount(0);
 
@@ -746,6 +791,8 @@ test('a forwarded private club link stays generic and opens the exact reply for 
   const owner = (await openBrowser(t, browser, viewports[1], origin)).page;
   await signIn(owner, origin, accounts.secondHost);
   await manageClub(owner, origin, second, accounts.secondHost, 'second:host');
+  await chooseDesign(owner, origin + second.path, 'iris');
+  await link(owner, 'Manage club').click();
   await link(owner, 'Edit club page').click();
   await owner.getByLabel('Who can see this club’s page?').selectOption('private');
   await button(owner, 'Save visibility').click();
@@ -760,6 +807,7 @@ test('a forwarded private club link stays generic and opens the exact reply for 
   const guest = (await openBrowser(t, browser, viewports[0], origin)).page;
   await guest.goto(invite);
   await expect(heading(guest, 'Page unavailable')).toBeVisible();
+  await expect(guest.locator('[data-skin], [data-preference], [data-control="identity"]')).toHaveCount(0);
   await expect(guest.getByText('Second Club', { exact: true })).toHaveCount(0);
   await link(guest, 'Sign in to TV Club').click();
   await guest.getByRole('combobox', { name: 'Atmosphere account' }).fill(accounts.host.handle);
@@ -772,6 +820,7 @@ test('a forwarded private club link stays generic and opens the exact reply for 
   assert.equal(consentResponse.status(), 303, `Club consent received Origin ${await consentResponse.request().headerValue('origin')}`);
   await approve(guest, accounts.host, 'second:member');
   await expect(guest).toHaveURL(invite);
+  await expect(guest.locator('html')).toHaveAttribute('data-skin', 'iris');
   await expect(guest.getByText('Welcome to the second fixture discussion.')).toBeVisible();
 });
 

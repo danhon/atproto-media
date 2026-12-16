@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { saveClubAppearance } from '../src/club-appearance.mjs';
+import { readClubAppearance, saveClubAppearance } from '../src/club-appearance.mjs';
 import { createClubProfiles } from '../src/club-profile.mjs';
 import { openStore } from '../src/store.mjs';
 
@@ -57,7 +57,34 @@ test('an appearance without a revision can be edited and gains a revision', asyn
   assert.equal((await saveClubAppearance(editor, edit)).code, 200);
   const saved = editor.get(namespace, club);
   assert.equal(saved.title, 'Revised club page');
+  assert.equal(saved.skin, 'standard');
   assert.ok(saved.revision);
+});
+
+test('trusted designs share the page revision and survive edits from an older form', async t => {
+  const { editor } = stores(t);
+  const input = form({ revision: '', title: 'Friday Night', invitation: 'Welcome', coverMode: 'none' });
+  assert.equal(readClubAppearance(editor, club).skin, 'standard');
+  for (const invalid of ['constructor', '__proto__', '', 'url(https://example.org)', 'DIALUP']) {
+    input.set('skin', invalid);
+    assert.equal((await saveClubAppearance(editor, input, club)).code, 400);
+  }
+  input.set('skin', 'dialup');
+  input.append('skin', 'iris');
+  assert.equal((await saveClubAppearance(editor, input, club)).code, 400);
+  input.set('skin', 'dialup');
+  assert.equal((await saveClubAppearance(editor, input, club)).code, 200);
+  input.set('skin', 'iris');
+  assert.equal((await saveClubAppearance(editor, input, club)).code, 409);
+  const current = readClubAppearance(editor, club);
+  assert.equal(current.skin, 'dialup');
+  input.set('revision', current.revision);
+  input.delete('skin');
+  input.set('title', 'Saturday Night');
+  assert.equal((await saveClubAppearance(editor, input, club)).code, 200);
+  assert.equal(readClubAppearance(editor, club).skin, 'dialup');
+  editor.set('club-appearance', club, { ...current, skin: 'unavailable' });
+  assert.equal(readClubAppearance(editor, club).skin, 'standard');
 });
 
 test('cover processing cannot publish an edit after the host session ends', async t => {
@@ -72,7 +99,7 @@ test('cover processing cannot publish an edit after the host session ends', asyn
     other.delete('test-browser', 'host');
     return buffer;
   };
-  const upload = { get: name => name === 'image' ? file : inputs.get(name) };
+  const upload = { get: name => name === 'image' ? file : inputs.get(name), getAll: name => inputs.getAll(name) };
   const result = await saveClubAppearance(editor, upload, club, () => Boolean(editor.get('test-browser', 'host')));
   assert.equal(result.code, 403);
   assert.equal(editor.get('club-appearance', club), undefined);

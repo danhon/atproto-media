@@ -2,7 +2,7 @@ import { replyAccessMethod, nativeReplyAccess } from './native-reply-access.mjs'
 import { OAuthCallbackError } from '@atproto/oauth-client-node';
 import { createAppLog } from './app-log.mjs';
 import { createRequestObserver, routeFamily } from './runtime-log.mjs';
-import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -78,6 +78,10 @@ const assets = new Map([
   ['/style.css', 'text/css; charset=utf-8'],
   ['/episode.js', 'text/javascript; charset=utf-8'],
   ['/club-appearance.js', 'text/javascript; charset=utf-8'],
+  ['/club-skin.js', 'text/javascript; charset=utf-8'],
+  ['/club-skins.css', 'text/css; charset=utf-8'],
+  ['/club-dialup.svg', 'image/svg+xml'],
+  ['/club-iris.svg', 'image/svg+xml'],
   ['/club-account.js', 'text/javascript; charset=utf-8'],
   ['/club-avatar.js', 'text/javascript; charset=utf-8'],
   ['/club-resume.js', 'text/javascript; charset=utf-8'],
@@ -621,7 +625,9 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         return false;
       }
       if (!viewer) return true;
-      const current = accountMode && spaceAccessVerified && req.method === 'GET'
+      // A preference change can refresh several background tabs at once.
+      const visit = req.method === 'GET' && req.headers['x-tv-club-design'] !== 'refresh';
+      const current = accountMode && spaceAccessVerified && visit
         ? store.transaction(() => {
           if (!browserIsCurrent()) return false;
           myClubs.recordVisit(viewer, permanentPath, visitStartedAt);
@@ -648,6 +654,17 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     };
     const threadAddressKey = (topic, key) => `${space?.uri ?? ''}/${topic}/${key}`;
     const profileScope = space?.uri;
+    // Only expose the host and the local preference key on authorized pages.
+    // Permanent paths keep the same choice across aliases and club renames.
+    function skinControls(hostProfile) {
+      if (!viewer || !space?.authority) return {};
+      const handle = hostProfile?.handle;
+      const hostName = handle && handle.toLowerCase() !== 'handle.invalid' ? '@' + handle : space.authority;
+      return {
+        clubIdentity: `Hosted by ${hostName} · Club ${permanentPath.slice(-8)}`,
+        skinPreferenceKey: createHash('sha256').update(JSON.stringify([permanentPath, viewer])).digest('base64url'),
+      };
+    }
     const hasLiveClubGrant = async () => {
       const access = await space.read(viewer).catch(() => undefined);
       return access?.state === 'ready' && browserIsCurrent();
@@ -675,7 +692,8 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       const draft = unpublished ? publication.draft(root, accountId) : undefined;
       const display = (code, state, error = '', title = draft?.title ?? hosted.title, renew = draft?.renew) => send(res, code,
         renderClubSetup({ path: root, handle: (host && state?.viewer?.handle) || hosted.handle || hosted.authority, signedIn: host, csrf: state?.csrf, title, error,
-          accountMode, hasViewer: Boolean(viewer), canCreate: canManage && !renew, accountLink: clubAccountLink(root + '/setup'), installable: separateHost }),
+          accountMode, hasViewer: Boolean(viewer), canCreate: canManage && !renew,
+          accountLink: clubAccountLink(publication.start().kind === 'sign-in' ? clubStart : root + '/setup'), installable: separateHost }),
         'text/html; charset=utf-8', head);
       if (req.method === 'GET' || head) {
         if (!unpublished) return redirect(res, root);
@@ -712,14 +730,17 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       const edit = action === 'profile';
       const denied = () => privateClub ? unavailable()
         : send(res, edit ? 403 : 404, edit ? 'Club membership is required to edit your profile.' : 'Not found', undefined, head);
-      if (!viewer) return denied();
+      if (!viewer || !space?.authority) return denied();
       if (!edit && req.method !== 'GET' && !head) return send(res, 405, 'Use GET.');
       let member;
       try { member = edit ? viewer : decodeURIComponent(action.slice('people/'.length)); } catch { /* Invalid profile route. */ }
       if (!isActorDid(member)) return send(res, 404, 'Profile not found', undefined, head);
       async function profilePage(code, error = '', draft) {
         const imported = edit && req.method === 'GET' && path.searchParams.get('import') === 'bluesky';
-        const source = head ? null : await clubProfiles.bluesky(member, imported, AbortSignal.timeout(2000));
+        const [source, hostProfile] = head ? [] : await Promise.all([
+          clubProfiles.bluesky(member, imported, AbortSignal.timeout(2000)),
+          member === space.authority ? null : clubProfiles.bluesky(space.authority, false, AbortSignal.timeout(2000)),
+        ]);
         if (!await canUseClubProfiles()) return denied();
         headers(res, live, { blueskyAvatars: true, clubAvatars: true, installable: separateHost });
         if (head) return send(res, code, '', 'text/html; charset=utf-8', true);
@@ -729,6 +750,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           : edit && path.searchParams.get('saved') === '1' ? 'Club profile saved.' : '';
         if (req.method === 'GET' && !allowClubView(true)) return;
         return send(res, code, renderClubProfile({ viewer, member, profile: current, appearance: readClubAppearance(store, appearanceKey, hosted?.title),
+          ...skinControls(member === space.authority ? source : hostProfile),
           path: root, csrf: formBrowser.csrf, edit, importedAvatar: Boolean(imported && source?.avatar), status,
           installable: separateHost,
           error: error || (imported && !source ? 'No public Bluesky profile was available to import.' : ''),
@@ -902,7 +924,10 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         const parents = new Map(threadView.selected.posts.map(post => [post.uri, post.author]));
         for (const post of threadView.current.items) if (parents.has(post.parent)) authors.add(parents.get(post.parent));
       }
+      const showSkinControls = viewer && access?.state === 'ready' && !managing;
+      if (showSkinControls && space?.authority) authors.add(space.authority);
       const profiles = await clubProfiles.publicViews(authors);
+      const memberControls = showSkinControls ? skinControls(profiles.get(space.authority)) : {};
       const canEditProfile = access?.state === 'ready' && await canUseClubProfiles();
       if (privateClub && !canEditProfile) return unavailable();
       if (canEditProfile) {
@@ -945,6 +970,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       const status = (notice === 'authorization-declined' || (viewer && (notice !== 'appearance-saved' || host)))
         ? membershipNotice ? copy.format(membershipNotice) : clubNotices.get(notice) : '';
       return send(res, 200, renderClub({ origin: appOrigin, shareOrigin: clubOrigin ?? appOrigin, topic, episodes, appearance,
+        ...memberControls,
         path: root, sharePath: permanentPath, startClub: !hosted && publication.hasRehearsals ? new URL(clubStart, clubOrigin ?? origin).href : undefined,
         resumePath: !hosted && root === pilotClubPath && oauth && !viewer && mayAdoptLegacy
             && browser?.hostLogin === undefined ? clubResumePath : undefined,
