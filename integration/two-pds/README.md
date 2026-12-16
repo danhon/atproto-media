@@ -24,9 +24,21 @@ Expect `PASS two PDSes, including teardown` and exit code zero. A failed check e
 
 ## What this covers
 
-Both servers run the same pinned reference PDS. The harness seeds separate OAuth grants directly through each disposable issuer’s token manager. The PDS verifies the resulting DPoP requests and enforces scopes, membership and Space credentials. Both runs bypass browser consent and omit public discovery, live providers, account migration and iPhone installation. Keep those checks in [live acceptance](../../docs/LIVE-ACCEPTANCE.md).
+Both servers run the same pinned reference PDS. The harness seeds separate OAuth grants directly through each disposable issuer’s token manager. The PDS verifies the resulting DPoP requests and enforces scopes, membership and Space credentials. All runs bypass browser consent and omit public discovery, live providers, account migration and iPhone installation. Keep those checks in [live acceptance](../../docs/LIVE-ACCEPTANCE.md).
 
 After the container exits, [run both sites](../../docs/agents/setup.md#check-both-sites), try the [fictional club](../../CONTRIBUTING.md#try-a-club-with-fictional-accounts) and run `npm test`. All three work independently of this image.
+
+## Reproduce the departure blocker
+
+Use the build above. Run this separately from the quick and timing checks. A zero exit means the experiment reproduced the [documented results](departure.md), **including three unsafe deletes**. Revisit the expectations when a provider supports conditional deletion.
+
+```sh
+docker run --rm --network none --read-only \
+  --tmpfs /tmp:rw,noexec,nosuid,size=128m \
+  --memory 1g --memory-swap 1g --cpus=1 --cap-drop ALL \
+  --security-opt no-new-privileges atproto-media-two-pds:local \
+  timeout 120 node integration/two-pds/run.mjs --departure
+```
 
 ## Measure how long a removed member can still read
 

@@ -3,6 +3,8 @@
 !package-lock.json
 !integration/two-pds/package*.json
 !integration/two-pds/run.mjs
+!integration/two-pds/departure.mjs
+!integration/two-pds/rejoin.mjs
 !integration/two-pds/timing.mjs
 !integration/two-pds/covers.mjs
 !integration/two-pds/clubasset.json

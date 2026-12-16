@@ -10,6 +10,7 @@ import { mediaCollections } from '../../src/record-contract.mjs';
 import { personalWatch } from '../../src/watch.mjs';
 import { prepareTiming } from './timing.mjs';
 import { exerciseCovers } from './covers.mjs';
+import { exerciseDeparture } from './departure.mjs';
 
 const hash = (value, encoding) => createHash('sha256').update(value).digest(encoding);
 let stage = 'isolation';
@@ -46,7 +47,10 @@ async function authorize(pds, did, name, permission) {
   return new OAuthSession({
     dpopKey, dpopNonces: new Map(), serverMetadata: provider.metadata,
     runtime: { sha256: value => hash(value, 'base64url') },
-  }, did, { getSession: async () => ({ tokenSet: { ...grant, aud: pds.url } }) });
+  }, did, {
+    getSession: async () => ({ tokenSet: { ...grant, aud: pds.url } }),
+    async delStored() {}, // The fixture has no persistent session store.
+  });
 }
 
 function client(...sessions) {
@@ -81,12 +85,15 @@ async function exercise(net) {
   const authority = await account(host, 'rowan.test');
   const member = await account(guest, 'kai.test2');
   assert.notEqual(member, authority);
+  const didResolver = createDidResolver({ plcDirectoryUrl: net.plc.url });
+  if (process.argv.includes('--departure')) {
+    return exerciseDeparture({ begin, net, authorize, client, didResolver, authority, member });
+  }
   begin('separate club grants');
   const key = 'fixture';
   const clubScope = `space:${clubSpaceType}?skey=${key}&collection=${clubPostCollection}&action=read&action=create&authority=`;
   const hostSession = await authorize(host, authority, 'host', clubScope + 'self&manage=create&manage=update');
   const memberSession = await authorize(guest, member, 'member', clubScope + encodeURIComponent(authority));
-  const didResolver = createDidResolver({ plcDirectoryUrl: net.plc.url });
   let freshMember;
   const club = createClubSpace({
     authority, key, oauth: { client: client(hostSession, memberSession) },
@@ -193,11 +200,13 @@ try {
   } finally {
     await net.close();
   }
-  console.log('PASS two PDSes, including teardown');
+  console.log(process.argv.includes('--departure')
+    ? 'DONE departure experiment, including teardown. Unsafe deletion reproduced. Alpha blocked.'
+    : 'PASS two PDSes, including teardown');
 } catch (error) {
   // Avoid dumping request headers, bodies, tokens or the assertion's values.
   const cause = error.actual ?? error;
-  const location = error.stack?.match(/(?:run|timing|covers)\.mjs:\d+:\d+/)?.[0];
+  const location = error.stack?.match(/(?:run|timing|covers|departure|rejoin)\.mjs:\d+:\d+/)?.[0];
   console.error('FAIL', stage, error.name, location, cause?.error ?? '', cause?.status ?? '');
   process.exitCode = 1;
 }

@@ -51,6 +51,8 @@ For each check, record the build SHA, device and browser, club visibility, resul
 
 Use synthetic contributions and [ADR 0009](adr/0009-club-departure-and-deletion.md). Keep the privacy wording in draft until these checks pass. Record aggregate results without identifiers, private links or content.
 
+**Blocked.** The [two-PDS experiment](../integration/two-pds/departure.md) confirmed author cleanup after removal but reproduced deletion of both a concurrent edit and a later membership’s replacement Post. Require both to survive before opening.
+
 - [ ] On [two disposable PDSes](../integration/two-pds/README.md), test leaving and Host removal. Include another client, multiple Topics, records beyond the reader’s scan limit and control records by another author and in another club. Verify the Host warning, immediate denial, anonymous placeholders and removal of the club profile without a public profile fallback.
 - [ ] Inventory and verify deletion from the author’s PDS before and after revocation in separate runs. Test unavailable servers, revoked permission, incomplete scans, a lost response, a concurrent edit and key reuse. Require pending status on uncertainty. Verify that retries preserve later contributions and all control records.
 - [ ] Block rejoining while cleanup is pending. After confirmation, compare two clubs over equal intervals. Post again in only one. Check both for earlier contributions, profile details and linked quotations. Repeat the verified writer behavior in the browser fixture.
