@@ -3,66 +3,109 @@ import test from 'node:test';
 import { cidForLex, cidForRawBytes } from '@atproto/lex';
 import { checkConditionalDelete } from '../integration/two-pds/conditional-delete.mjs';
 
-// This exercises the qualification checks, not a PDS.
-function memory() {
+// Exercise the qualification checks with a model, without any provider calls.
+function memory(repositoryWide = false, deleteDespiteDenial = false) {
   const rows = new Map();
-  const version = '00000000-0000-4000-8000-000000000001';
+  let sequence = 0;
+  const revisions = new Map();
+  const owner = location => location === 'otherOwner' ? 'other' : 'author';
+  function read(location) {
+    const row = rows.get(location);
+    if (!row) return null;
+    return repositoryWide ? { ...row, revision: revisions.get(owner(location)) } : row;
+  }
   return {
-    async put(location, bytes, alt) {
-      const image = { $type: 'blob', ref: await cidForRawBytes(bytes), mimeType: 'image/jpeg', size: bytes.length };
-      const recordCid = (await cidForLex({ image, version, alt })).toString();
-      rows.set(location, { recordCid, version, alt, bytes });
+    async put(location, value) {
+      const record = value.bytes
+        ? { image: { $type: 'blob', ref: await cidForRawBytes(value.bytes), mimeType: 'image/jpeg', size: value.bytes.length },
+            version: value.version, alt: value.alt }
+        : value;
+      const recordCid = (await cidForLex(record)).toString();
+      const revision = String(++sequence);
+      revisions.set(owner(location), revision);
+      rows.set(location, { recordCid, revision, value });
     },
-    read: location => rows.get(location) ?? null,
+    read,
     remove(location, expected) {
-      if (location !== 'club') return 'denied';
-      const saved = rows.get(location);
-      if (saved && saved.recordCid !== expected) return 'conflict';
-      rows.delete(location);
+      const saved = read(location);
+      if (location !== 'club') {
+        if (deleteDespiteDenial && saved?.revision === expected.revision) rows.delete(location);
+        return 'denied';
+      }
+      if (saved && (saved.recordCid !== expected.recordCid || saved.revision !== expected.revision)) return 'conflict';
+      if (rows.delete(location)) revisions.set(owner(location), String(++sequence));
       return 'ok';
     },
   };
 }
 
-test('the conditional deletion contract accepts an isolated in-memory implementation', async () => {
-  await checkConditionalDelete(memory());
-});
+for (const kind of ['cover', 'post']) {
+  test(kind + ' conditional deletion accepts an isolated in-memory implementation', async () => {
+    await checkConditionalDelete(memory(), kind);
+  });
 
-test('the contract requires permission before reporting absence or a version conflict', async () => {
-  for (const outcome of ['absent', 'mismatch']) {
+  test(kind + ' contract allows repository revisions shared across Spaces', async () => {
+    await checkConditionalDelete(memory(true), kind);
+  });
+
+  test(kind + ' contract checks the record immediately after a denied matching deletion', async () => {
+    await assert.rejects(checkConditionalDelete(memory(false, true), kind), assert.AssertionError);
+  });
+
+  test(kind + ' deletion requires permission before reporting absence or a version conflict', async () => {
+    for (const outcome of ['absent', 'mismatch', 'stale revision']) {
+      const adapter = memory();
+      const { remove, read } = adapter;
+      adapter.remove = (location, expected) => {
+        const saved = read(location);
+        if (outcome === 'absent' && !saved) return 'ok';
+        if (outcome === 'mismatch' && saved && saved.recordCid !== expected.recordCid) return 'conflict';
+        if (outcome === 'stale revision' && saved?.recordCid === expected.recordCid
+          && saved.revision !== expected.revision) return 'conflict';
+        return remove(location, expected);
+      };
+      await assert.rejects(checkConditionalDelete(adapter, kind), assert.AssertionError);
+    }
+  });
+
+  test(kind + ' contract catches a misleading conflict after a replacement was removed', async () => {
     const adapter = memory();
     const { remove, read } = adapter;
     adapter.remove = (location, expected) => {
+      const result = remove(location, expected);
+      if (result === 'conflict') remove(location, read(location));
+      return result;
+    };
+    await assert.rejects(checkConditionalDelete(adapter, kind), assert.AssertionError);
+  });
+
+  test(kind + ' contract catches a lost-response retry that removes a new record', async () => {
+    const adapter = memory();
+    const { remove, read } = adapter;
+    let removed;
+    adapter.remove = (location, expected) => {
+      const current = read(location);
+      if (current && expected.revision === removed) return remove(location, current);
+      const result = remove(location, expected);
+      if (current && result === 'ok') removed = expected.revision;
+      return result;
+    };
+    await assert.rejects(checkConditionalDelete(adapter, kind), assert.AssertionError);
+  });
+
+  test(kind + ' contract rejects CID-only deletion of an identical recreation', async () => {
+    const adapter = memory();
+    const { remove, read } = adapter;
+    let repeated = false;
+    adapter.remove = (location, expected) => {
       const saved = read(location);
-      if (outcome === 'absent' && !saved) return 'ok';
-      if (outcome === 'mismatch' && saved && saved.recordCid !== expected) return 'conflict';
+      if (location === 'club' && saved?.recordCid === expected.recordCid && saved.revision !== expected.revision) {
+        repeated = true;
+        return remove(location, saved);
+      }
       return remove(location, expected);
     };
-    await assert.rejects(checkConditionalDelete(adapter), assert.AssertionError);
-  }
-});
-
-test('the contract catches a misleading conflict after a replacement was removed', async () => {
-  const adapter = memory();
-  const { remove, read } = adapter;
-  adapter.remove = (location, expected) => {
-    const result = remove(location, expected);
-    if (result === 'conflict') remove(location, read(location).recordCid);
-    return result;
-  };
-  await assert.rejects(checkConditionalDelete(adapter), assert.AssertionError);
-});
-
-test('the contract catches a lost-response retry that removes a new record', async () => {
-  const adapter = memory();
-  const { remove, read } = adapter;
-  let removed;
-  adapter.remove = (location, expected) => {
-    const current = read(location);
-    if (current && expected === removed) return remove(location, current.recordCid);
-    const result = remove(location, expected);
-    if (current && result === 'ok') removed = expected;
-    return result;
-  };
-  await assert.rejects(checkConditionalDelete(adapter), assert.AssertionError);
-});
+    await assert.rejects(checkConditionalDelete(adapter, kind), assert.AssertionError);
+    assert.equal(repeated, true);
+  });
+}

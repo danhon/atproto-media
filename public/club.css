@@ -1,6 +1,23 @@
 .club-landing .site-header { background: #10182a; border-color: #313a50; }
 .club-landing .site-name { color: #f4f6ff; }
 .club-landing .site-header a:focus-visible { outline-color: #c5d9fd; }
+.club-audiences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1.25rem;
+  padding-block: .55rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+.club-audience {
+  display: flex;
+  gap: .4rem;
+  align-items: baseline;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 600 .9rem/1.5 var(--font-body);
+}
+.club-audience svg { flex: none; align-self: start; margin-block-start: .2em; }
 .club-hero {
   position: relative;
   isolation: isolate;

@@ -48,13 +48,23 @@ export function renderClubHero(appearance, { titleTag = 'h1', release = '', link
 }
 
 function coverNotice(status) {
-  if (status?.pendingPublic) return '<p role="alert">A public cover may still be on your PDS. Open Edit club page to check removal or retry.</p>';
-  if (status?.withdrawn) return '<p role="status">Your PDS confirmed removal of the previous public cover. Saved copies may still exist.</p>';
-  return '';
+  if (!status) return '';
+  const warning = (state, detail) => state ? `<p role="alert"><strong>${state === 'remote'
+    ? 'Removed from TV Club, PDS deletion pending' : 'Removal pending'}.</strong> ${detail}</p>` : '';
+  const publicDetail = status.actions?.withdraw
+    ? 'An earlier public cover may still be on your PDS. The current public cover still has your approval.'
+    : 'A public cover may still be on your PDS.';
+  const shared = status.publicRemoval === 'confirmed'
+    ? '<p role="status"><strong>Deletion confirmed.</strong> Your PDS confirmed removal of the previous public cover. Saved copies may still exist.</p>'
+    : warning(status.publicRemoval, publicDetail);
+  const member = warning(status.memberRemoval, 'An earlier members-only image may still be available to Space members.');
+  return shared + member;
 }
 
 function coverSharing(appearance, status, path, csrf, visibility) {
-  if (!status || (!status.enabled && !status.pendingPublic && !appearance.publicCover)) return '';
+  if (!status) return '';
+  const { actions } = status;
+  if (!status.enabled && !actions.withdraw && !status.publicRemoval && !status.memberRemoval) return '';
   const action = (name, label) => `<form method="post" action="${path}/appearance" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="${escape(csrf)}">
     <input type="hidden" name="revision" value="${escape(appearance.revision)}">
@@ -66,23 +76,22 @@ function coverSharing(appearance, status, path, csrf, visibility) {
     <img data-saved-cover src="${escape(cover.src)}" alt="${escape(cover.alt)}" width="320">
     <figcaption>Saved description — ${escape(cover.alt)}</figcaption></figure>` : '';
   let choice = '';
-  if (appearance.publicCover) {
+  if (actions.withdraw) {
     choice = (status.enabled ? '<p>Anyone can see this saved image and description. Changing either withdraws the public copy.</p>'
       : '<p>Your public record may still be on your PDS. Withdraw approval now to queue removal when PDS covers resume.</p>')
       + action('withdraw', 'Withdraw public cover');
-  } else if (appearance.coverKind === 'upload' && status.enabled) {
+  } else if (actions.migrate) {
     choice = '<p>This earlier upload is still stored in TV Club. Moving it to your PDS makes it available to members only.</p>'
       + action('migrate', 'Move saved cover to my PDS');
   } else if (appearance.coverKind === 'pds' && status.enabled) {
     choice = '<p>Only members can see this saved cover through TV Club.</p>';
-    if (visibility?.visibility !== 'private') {
+    if (actions.publish) {
       choice += '<p>Publishing puts this exact saved image and description in a public record on your PDS. They can spread beyond the club link. Copies may persist after you withdraw the cover or make the club private.</p>'
         + action('publish', 'Publish saved image and description publicly');
     }
   }
   return `<section class="results"><h2>Saved cover and sharing</h2>${coverNotice(status)}
-    ${status.pendingMember ? '<p role="alert">TV Club has stopped serving an earlier members-only image. Your PDS may still make it available to Space members. TV Club will check again when you open this editor.</p>' : ''}
-    ${(status.pendingMember || status.pendingPublic) && status.enabled ? action('retry', 'Retry removal') : ''}
+    ${actions.retry ? action('retry', 'Retry removal') : ''}
     ${saved}${choice}</section>`;
 }
 
@@ -297,8 +306,15 @@ function spoilerRule(topic) {
   return 'Keep episode and book spoilers out of this discussion.';
 }
 
-function renderClubMessageField(descriptionId, topic) {
-  return `<p class="ui-help" id="${escape(descriptionId)}">${spoilerRule(topic)}</p><label class="ui-field">Your message <textarea class="ui-input" name="text" rows="4" maxlength="4000" aria-describedby="${escape(descriptionId)}" required></textarea></label>`;
+function audienceLabel(label, linked = false) {
+  const icon = linked
+    ? '<path d="m9 15 6-6m-4-2 2-2a4.25 4.25 0 0 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 0 1-6-6l2-2"/>'
+    : '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>';
+  return `<span class="club-audience"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${icon}</svg>${label}</span>`;
+}
+
+function renderClubMessageField(descriptionId, topic, audience) {
+  return `<p class="ui-help" id="${escape(descriptionId)}">${spoilerRule(topic)}</p><label class="ui-field">Your message ${audience}<textarea class="ui-input" name="text" rows="4" maxlength="4000" aria-describedby="${escape(descriptionId)}" required></textarea></label>`;
 }
 
 function threadTitle(thread) {
@@ -317,13 +333,13 @@ function discussionPages(page, link) {
   </nav>`;
 }
 
-function renderClubDiscussion({ topic, identity = '', partial, form, button, query, view, profiles, linkTo, shareLinkTo = linkTo, heading = 'h2', spoilerIdPrefix = '', path = clubPath }) {
+function renderClubDiscussion({ topic, identity = '', composerAudience = '', partial, form, button, query, view, profiles, linkTo, shareLinkTo = linkTo, heading = 'h2', spoilerIdPrefix = '', path = clubPath }) {
   const { sort, thread: key, message } = query;
   const link = options => escape(linkTo(options));
   const { current, selected: thread } = view;
   const history = partial ? '<p class="ui-notice" role="status">Some club history may be missing.</p>' : '';
   if (!key) {
-    const messageField = renderClubMessageField(`${spoilerIdPrefix}start-thread-spoilers`, topic);
+    const messageField = renderClubMessageField(`${spoilerIdPrefix}start-thread-spoilers`, topic, composerAudience);
     const start = form?.('post', `<label>Thread title (optional) <input class="ui-input" name="subject"></label>${messageField}${button('Post thread')}`);
     return `<section class="results" data-club-part="thread-list"><${heading}>Threads</${heading}>${history}
       ${start ? `<details><summary>Start a thread</summary>${start}</details>` : ''}
@@ -352,7 +368,7 @@ function renderClubDiscussion({ topic, identity = '', partial, form, button, que
     const messageOptions = { thread: key, message: id, sort };
     const localLink = linkTo(messageOptions);
     const shareLink = shareLinkTo(messageOptions);
-    const reply = thread.root && form?.('post', `<input type="hidden" name="root" value="${escape(thread.root.uri)}"><input type="hidden" name="parent" value="${escape(post.uri)}">${renderClubMessageField(`${spoilerIdPrefix}reply-${id}-spoilers`, topic)}${button('Post reply')}`);
+    const reply = thread.root && form?.('post', `<input type="hidden" name="root" value="${escape(thread.root.uri)}"><input type="hidden" name="parent" value="${escape(post.uri)}">${renderClubMessageField(`${spoilerIdPrefix}reply-${id}-spoilers`, topic, composerAudience)}${button('Post reply')}`);
     return `<article id="message-${id}" class="club-thread-post${message === id ? ' club-thread-post--target' : ''}" data-club-part="post">
       ${message === id ? identity : ''}
       <header class="ui-actions">${renderClubIdentity(post.author, profiles.get(post.author), true, path)} <time datetime="${escape(post.createdAt)}">${escape(post.createdAt.slice(0, 10))}</time></header>
@@ -451,7 +467,14 @@ export function renderClub({ coverStatus, origin, shareOrigin = origin, topic, e
       <p>Messages from the original discussion are read-only.${postForm ? ' Start a thread above to continue the conversation.' : ''}</p>
       ${renderClubMessages(view.legacyPosts, false, profiles, true, path)}
     </section>` : '';
-  const discussion = posts ? renderClubDiscussion({ topic, identity: design?.identity, partial: access.partial, form: postForm, button, query: threadQuery,
+  const discussionAudience = audienceLabel(text('club.access.discussion'));
+  const audience = design ? `<div class="shell club-audiences">
+    ${audienceLabel(text(privateClub ? 'club.access.pagePrivate' : 'club.access.pageUnlisted'), !privateClub)}
+    ${discussionAudience}
+  </div>` : '';
+  const discussion = posts ? renderClubDiscussion({ topic, identity: (design?.identity ?? '') + discussionAudience,
+    composerAudience: audienceLabel(text(threadQuery.thread ? 'club.access.replyAudience' : 'club.access.postAudience')),
+    partial: access.partial, form: postForm, button, query: threadQuery,
     path, view, profiles, linkTo: options => clubThreadLink(topic.path, options),
     shareLinkTo: shareOrigin !== origin || sharePath !== path
       ? options => clubThreadLink(shareOrigin + sharePath + topic.path.slice(path.length), options) : undefined,
@@ -502,12 +525,12 @@ ${shareCover ? `<meta property="og:image" content="${escape(shareOrigin + shareC
 <meta name="twitter:card" content="${shareCover ? 'summary_large_image' : 'summary'}">`}</head><body${topic ? '' : ' class="club-landing"'}>
 <a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">TV Club</a>
 ${accountMode && viewer ? `<nav aria-label="Club"><a href="${myClubsPath}">My clubs</a><a href="${escape(accountLink)}"${threadQuery.thread ? ' data-club-sign-in' : ''}>Account</a>${host && !managing ? `<a${threadQuery.thread ? ' data-club-manage' : ''} href="${escape(manageLink)}">Manage club</a>` : ''}</nav>` : ''}</div></header>
-${design?.bar ?? ''}<main id="main" tabindex="-1">
+${design?.bar ?? ''}<main id="main" tabindex="-1">${audience}
 ${managing ? management : `${topic ? `<div class="intro" data-club-part="topic"><div class="shell">
   <nav class="breadcrumbs" aria-label="Breadcrumb">${topicCover ? `<img width="80" height="45" src="${escape(topicCover.src)}" alt="${escape(topicCover.alt)}"> ` : ''}<a href="${path}">${escape(appearance.title)}</a></nav>
   <h1>${escape(topic.label)}</h1>
   ${topic.date ? `<p>Apple TV release <time datetime="${topic.date}">${dateText(topic.date)}</time></p>` : ''}
-  ${topic.episodeUri ? `<p><a href="${escape(topic.episodePage)}" data-episode-uri="${escape(topic.episodeUri)}" referrerpolicy="no-referrer">Shared episode page</a></p>` : ''}
+  ${topic.episodeUri ? `<p><a href="${escape(topic.episodePage)}" data-episode-uri="${escape(topic.episodeUri)}" referrerpolicy="no-referrer">${text('club.access.publicEpisode')}</a></p>` : ''}
   <div class="club-links"><a href="${neuromancerWatch}">Open on Apple TV</a>${episodeTopic ? eventLinks : `<a href="${path}#before-premiere">All pre-premiere discussions</a>`}</div>
 </div></div>` : hero}
 <div class="shell catalog-body">

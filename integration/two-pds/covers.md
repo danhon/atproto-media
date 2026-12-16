@@ -39,23 +39,7 @@ The application check also passed on December 15 with a synthetic purple JPEG an
 
 On December 16, 2026, the latest published [PDS 0.7.1](https://www.npmjs.com/package/@atproto/pds/v/0.7.1) matched the fixture. Its [Space delete handler](https://github.com/bluesky-social/atproto/blob/a0c2f47a56d4fb335e5f93a60a6cab85a19a0b7d/packages/pds/src/api/com/atproto/space/deleteRecord.ts) checks only existence inside the transaction. The [batch handler](https://github.com/bluesky-social/atproto/blob/a0c2f47a56d4fb335e5f93a60a6cab85a19a0b7d/packages/pds/src/api/com/atproto/space/applyWrites.ts) accepts no record or commit precondition. Upgrading `@atproto/lex-space` from 0.1.0 to [0.1.2](https://www.npmjs.com/package/@atproto/lex-space/v/0.1.2) cannot fix this. Both clients send only the address for a delete. Adding `swapRecord` to the options leaves the [request body](https://github.com/bluesky-social/atproto/blob/a0c2f47a56d4fb335e5f93a60a6cab85a19a0b7d/packages/lex/lex-space/src/space-client.ts) unchanged. The [public repository procedure](https://github.com/bluesky-social/atproto/blob/a0c2f47a56d4fb335e5f93a60a6cab85a19a0b7d/lexicons/com/atproto/repo/deleteRecord.json) cannot address a Space.
 
-### Upstream request for [#133](https://github.com/danhon/atproto-media/issues/133) · Support conditional deletion of a Space record
-
-Rae removes a club cover. Before the queued delete reaches the PDS, another client edits its description under the same key. A preliminary read cannot protect that edit. The blob CID and application version can both stay the same.
-
-Please provide a distinct Space deletion procedure requiring the expected **record CID** so an older provider rejects the operation. Apply normal Space delete authorization before disclosing whether a record exists. Within one write transaction, look up the exact Space, repository, collection and key, compare the CID and delete only on a match. Return an identifiable conflict on mismatch and preserve the replacement and its blob references. Permit safe repetition when the record is already absent. Never fall back to a key-only delete.
-
-### How to check a future implementation
-
-Run `node --test test/club-cover-conditional-delete.test.mjs` to exercise the [contract](conditional-delete.mjs) with an [in-memory model and deliberately faulty implementations](../../test/club-cover-conditional-delete.test.mjs). These tests make no provider calls. Start with empty locations. A caller without permission must receive the same denial whether the record is absent, matches the expected CID or has changed. The lost-response case discards the acknowledgement after a completed delete and retries after another owner client reuses the key.
-
-A future provider test can call `checkConditionalDelete({ put, read, remove })` in an isolated fixture with disposable accounts. Verify the provider build, authenticated writer DID, grants and actual record addresses during setup. Use one collection, UUID key and version across three locations. Bind `club` to Rae’s Space, `otherSpace` to a second Space owned by Rae, and `otherOwner` to Jo’s Space with the first Space’s key. Clean up the fixture even on failure.
-
-- `put(location, bytes, alt)` creates or replaces through an independent owner client.
-- `read(location)` independently verifies the complete address and blob, returning a fresh `{ recordCid, version, bytes, alt }` with a CID string and JPEG Buffer. Return `null` only for verified record absence.
-- `remove(location, expectedRecordCid)` always uses Rae’s grant limited to the first Space. Map documented outcomes to `ok` (deleted or already absent), `conflict` or `denied`. Propagate unexpected failures. The signal must come from the provider, never from a client-side comparison.
-
-Passing these examples cannot establish atomicity alone. Verify the provider’s comparison and mutation share a transaction, including under a competing writer, before the [provider rehearsal](../../docs/club-cover-rehearsal.md#qualify-a-provider-for-automatic-removal).
+The [shared provider request and qualification procedure](conditional-delete.md) covers members-only artwork and Posts. A record CID repeats on identical recreation. Require the provider to distinguish those writes before enabling automatic removal in [#133](https://github.com/danhon/atproto-media/issues/133).
 
 Until that passes, keep [the current host grant](../../src/club-cover-pds.mjs) and check only for absence. A version string alone cannot establish support on a host’s PDS. Before enabling deletion, verify the signed-in host and Space on the host’s current PDS, obtain fresh host consent for `delete` on the cover collection and leave reader grants unchanged. Never retry by key alone. Keep cleanup pending until an authorized read confirms `RecordNotFound`.
 

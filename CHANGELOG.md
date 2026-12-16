@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Show who can see the club page and discussion, including before posting or replying. Recheck membership after delayed viewer authorization and before showing clubs in My clubs.
+- Keep cover removal controls consistent with current publication status and reject stale retries. [Safe deletion of Space covers and Posts](integration/two-pds/conditional-delete.md) still requires provider support.
+
 - Retry a complete but initially unbound Neuromancer calendar while the catalog refreshes. The [opening check](docs/LIVE-ACCEPTANCE.md#public-preflight) still requires ten verified bindings to the expected publisher.
 
 - Keep a newer cover cleanup check pending when an older retry finishes late. A previous public withdrawal can no longer confirm removal of a newly published cover. [Automatic removal of members-only records](integration/two-pds/covers.md#provider-requirement-for-safe-member-removal) still requires provider support.

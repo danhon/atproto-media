@@ -50,24 +50,27 @@ export function createCoverPublication({ store, path, pds, viewer, privateClub, 
 
   // Journal each new key before creating its record. An interrupted write
   // can then be removed without deleting the current or a newer publication.
-  async function retry() {
+  const due = item => !(item.preparingUntil > now());
+  async function retry(unchanged = () => true) {
     if (!pds) return false;
     // Rotate failed attempts so an unreachable record cannot starve older work.
-    const batch = store.list(pending, -1).filter(item => !(item.preparingUntil > now()))
+    const batch = store.list(pending, -1).filter(due)
       .sort((a, b) => (a.attempted ?? 0) - (b.attempted ?? 0) || Number(b.audience === 'public') - Number(a.audience === 'public'))
       .slice(0, 4);
+    let attemptedRemoval = false;
     for (const { ref: { version } } of batch) {
       // Another tab can finish a check while this batch waits on the PDS.
       // Only the most recently started check may change the queued record.
       const entry = store.transaction(() => {
         const current = store.get(pending, version);
         const attempted = now();
-        if (!current || current.preparingUntil > attempted) return;
+        if (!current || current.preparingUntil > attempted || !unchanged()) return;
         const attempt = { ...current, attempted, attemptId: randomUUID() };
         store.set(pending, version, attempt);
         return attempt;
       });
       if (!entry) continue;
+      attemptedRemoval = true;
       const { ref, audience } = entry;
       try {
         if (audience === 'public') await pds.withdraw(ref);
@@ -85,17 +88,33 @@ export function createCoverPublication({ store, path, pds, viewer, privateClub, 
         });
       } catch { /* Leave unconfirmed records queued for another check. */ }
     }
-    return batch.length > 0;
+    return attemptedRemoval;
   }
 
-  function status() {
+  // Editor and submission use the same decision. An upload journal can still
+  // be waiting for a write, so it cannot by itself prove local withdrawal.
+  function status(current = read()) {
     const items = store.list(pending, -1);
-    const pendingPublic = items.some(item => item.audience === 'public');
+    function removal(audience) {
+      const queued = items.filter(item => item.audience === audience);
+      if (!queued.length) return;
+      return queued.some(item => item.preparingUntil || item.confirmAfter) ? 'pending' : 'remote';
+    }
+    const publicRemoval = removal('public');
+    const memberRemoval = removal('member');
+    const withdrawn = !publicRemoval && !current.publicCover && Boolean(store.get('club-cover-withdrawn', path));
+    const enabled = Boolean(pds);
+    const withdraw = Boolean(current.publicCover);
     return {
-      enabled: Boolean(pds),
-      pendingPublic,
-      pendingMember: items.some(item => item.audience === 'member'),
-      withdrawn: !pendingPublic && store.get('club-cover-withdrawn', path),
+      enabled, withdrawn,
+      pendingPublic: Boolean(publicRemoval), pendingMember: Boolean(memberRemoval),
+      publicRemoval: withdrawn ? 'confirmed' : publicRemoval, memberRemoval,
+      actions: {
+        withdraw,
+        migrate: enabled && !withdraw && current.coverKind === 'upload' && Boolean(current.cover),
+        publish: enabled && !withdraw && !privateClub && current.coverKind === 'pds' && Boolean(current.cover),
+        retry: enabled && items.some(due),
+      },
     };
   }
 
@@ -174,19 +193,19 @@ export function createCoverPublication({ store, path, pds, viewer, privateClub, 
     const action = form.get('coverAction');
     const current = read();
     if (form.get('revision') !== current.revision || form.get('visibilityRevision') !== visibilityRevision) return conflict;
+    const { actions } = status(current);
+    if (form.getAll('coverAction').length !== 1 || typeof action !== 'string' || actions[action] !== true) {
+      return { code: 400, error: 'Choose an available cover action.' };
+    }
     if (action === 'retry') {
       if (!await canManage()) return denied;
-      await retry();
-      return { code: 200 };
+      const unchanged = () => isCurrent() && read().revision === current.revision;
+      return await retry(unchanged) && unchanged() ? { code: 200 } : conflict;
     }
-    if (action === 'withdraw' && current.publicCover) return save(current, { ...current }, { action });
-    if (action === 'publish' && !privateClub && current.coverKind === 'pds' && !current.publicCover) {
-      return save(current, { ...current }, { action, alt: current.cover.alt });
-    }
-    if (action === 'migrate' && current.coverKind === 'upload' && pds) {
+    if (action === 'migrate') {
       return save(current, { ...current, coverKind: 'pds' }, { alt: current.cover.alt });
     }
-    return { code: 400, error: 'Choose an available cover action.' };
+    return save(current, { ...current }, { action, alt: current.cover?.alt });
   }
 
   return { page, image, status, save, decide, retry };

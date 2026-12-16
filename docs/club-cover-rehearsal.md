@@ -38,12 +38,13 @@ Use an isolated TV Club instance and disposable clubs on a Spaces-capable provid
 
 ## Qualify a provider for automatic removal
 
-Use a documented conditional operation and disposable records only. If the provider offers no such operation, record the blocker in [#133](https://github.com/danhon/atproto-media/issues/133). Continue other rehearsals with member deletion disabled.
+Use the [shared qualification checks](../integration/two-pds/conditional-delete.md) with disposable records. Track provider support in [#137](https://github.com/danhon/atproto-media/issues/137) and cover integration in [#133](https://github.com/danhon/atproto-media/issues/133). Continue other rehearsals with member deletion disabled.
 
 | Case | Required observation |
 | --- | --- |
-| Matching record | The host authorizes deletion of the exact record CID. The record is absent on a fresh read. A same-key record in another club still reads correctly. |
+| Matching record | The host authorizes deletion of the exact write, including its provider revision. The record is absent on a fresh read. A same-key record in another club still reads correctly. |
 | Concurrent replacement | Pause after TV Club reads the record. Another owner client replaces the bytes under the same key, version and description. The provider rejects the stale delete and the replacement record and bytes still match the second client’s edit. |
+| Identical recreation | Restore the exact image, version and alt text under the deleted key. The CID repeats. The old request must fail and the restored bytes must remain readable. |
 | Lost response | Interrupt the response and retry from a second editor. Confirm only after a fresh read reports the record missing. A late response cannot clear a newer failed check. |
 
 Record the provider build and outcome for each case. Confirming a record is gone says nothing about a blob referenced elsewhere or copies that readers saved.

@@ -51,7 +51,7 @@ For each check, record the build SHA, device and browser, club visibility, resul
 
 Use synthetic contributions and [ADR 0009](adr/0009-club-departure-and-deletion.md). Keep the privacy wording in draft until these checks pass. Record aggregate results without identifiers, private links or content.
 
-**Blocked.** The [two-PDS experiment](../integration/two-pds/departure.md) confirmed author cleanup after removal but reproduced deletion of both a concurrent edit and a later membership’s replacement Post. Require both to survive before opening.
+**Blocked.** The [two-PDS experiment](../integration/two-pds/departure.md) confirmed author cleanup after removal but reproduced deletion of both a concurrent edit and a later membership’s replacement Post. Require [provider qualification #137](../integration/two-pds/conditional-delete.md) for covers and Posts, including identical recreations, then [departure verification #138](https://github.com/danhon/atproto-media/issues/138).
 
 - [ ] On [two disposable PDSes](../integration/two-pds/README.md), test leaving and Host removal. Include another client, multiple Topics, records beyond the reader’s scan limit and control records by another author and in another club. Verify the Host warning, immediate denial, anonymous placeholders and removal of the club profile without a public profile fallback.
 - [ ] Inventory and verify deletion from the author’s PDS before and after revocation in separate runs. Test unavailable servers, revoked permission, incomplete scans, a lost response, a concurrent edit and key reuse. Require pending status on uncertainty. Verify that retries preserve later contributions and all control records.

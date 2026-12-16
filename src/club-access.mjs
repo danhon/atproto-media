@@ -16,19 +16,38 @@ export function createClubAccess({ space, viewer, accountMode, privateClub, isCu
     catch { return { state: 'unavailable' }; }
   }
 
-  // A topic-free Space read checks current membership and viewer credentials
-  // without fetching Posts. A local grant may disappear during that round trip.
-  async function memberState() {
+  // A topic-free Space read starts with the roster, then waits for the viewer's
+  // credentials. Membership can change during that second round trip.
+  async function verifyVisit() {
     if (!viewer || !isCurrent()) return 'invitation';
     try {
-      const { state } = await readDiscussion();
-      if (state !== 'ready') return state;
+      if (needsGrant && !await grant()) return 'reauthorize';
+      return (await readDiscussion()).state;
+    } catch { return 'unavailable'; }
+  }
+
+  // Keep a failed roster read distinct from a revoked invitation. Older
+  // adapters can expose only a boolean or rely on the fresh Space read.
+  async function confirmRoster() {
+    if (!viewer || !isCurrent()) return 'invitation';
+    if (viewer === space?.authority) return 'ready';
+    try {
+      if (space?.rosterState) return await space.rosterState(viewer);
+      if (!space?.canReadClubProfiles) return 'ready';
+      return await space.canReadClubProfiles(viewer) ? 'ready' : 'invitation';
+    }
+    catch { return 'unavailable'; }
+  }
+
+  async function confirmGrant() {
+    try {
       if (needsGrant && !await grant()) return 'reauthorize';
       return isCurrent() ? 'ready' : 'invitation';
     } catch { return 'unavailable'; }
   }
 
-  const canReadMembersOnly = async () => await memberState() === 'ready';
+  const canReadMembersOnly = async () => await verifyVisit() === 'ready'
+    && await confirmRoster() === 'ready' && await confirmGrant() === 'ready';
   const profilesEnabled = () => Boolean(space?.uri && space.canReadClubProfiles);
   return {
     needsGrant, grant,
@@ -46,11 +65,6 @@ export function createClubAccess({ space, viewer, accountMode, privateClub, isCu
       const allowed = await canReadMembersOnly();
       return { allowed, canEditProfile: allowed && profilesEnabled() };
     },
-    async checkVisit() {
-      if (!await grant()) return 'reauthorize';
-      return (await readDiscussion()).state;
-    },
-    // My clubs waits for a batch of independent Space reads before showing titles.
-    confirmVisit: memberState,
+    verifyVisit, confirmRoster, confirmGrant,
   };
 }

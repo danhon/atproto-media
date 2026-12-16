@@ -9,8 +9,12 @@ const perClubVisitStore = 'club-recent-visit-by-path';
 const knownClubsStore = 'club-known-visit';
 const visitLifetime = 30 * 24 * 60 * 60 * 1000;
 const clubLimit = 10;
+// Limit time spent waiting on other Spaces after a roster answer. Independent
+// providers cannot supply an atomic snapshot. Refresh once, then omit and retry.
+const rosterWaitLimitMs = 1000;
 
-export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace, visibilityFor = () => undefined }) {
+export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace, visibilityFor = () => undefined,
+  elapsed = () => performance.now() }) {
   function knownPaths(viewer, latest = store.get(visitStore, viewer)) {
     const known = store.get(knownClubsStore, viewer) ?? [];
     return latest && !known.includes(latest.path) ? [latest.path, ...known].slice(0, clubLimit) : known;
@@ -83,7 +87,7 @@ export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace,
       const space = target.kind === 'pilot' ? pilotSpace : await hostedClubSpace(club);
       if (!space || (club && space.uri !== clubSpaceRef(club.authority, club.key).toString())) return { path, state: 'unavailable' };
       const access = createClubAccess({ space, viewer, accountMode: true, isCurrent: () => visibilityFor(path) === visibility });
-      return { state: await access.checkVisit(), access, path, club, visibility };
+      return { state: await access.verifyVisit(), access, path, club, visibility };
     } catch {
       return { path, state: 'unavailable' };
     }
@@ -96,14 +100,23 @@ export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace,
     const added = knownPaths(viewer).filter(path => !initial.has(path));
     // One more bounded pass covers first visits completed during the initial Space checks.
     if (added.length) checked.push(...await Promise.all(added.map(path => readableClub(path, viewer))));
-    const confirmed = await Promise.all(checked.map(async entry => entry.state === 'ready'
-      ? { ...entry, state: await entry.access.confirmVisit() } : entry));
-    // A faster club may lose its local grant while another PDS is responding.
-    const current = await Promise.all(confirmed.map(async entry => {
+    // Wait for every viewer credential before rechecking invitations. Wait for
+    // all the Host PDSes before the final local grant and visibility checks.
+    async function confirm(entries, check) {
+      return Promise.all(entries.map(async entry => entry.state === 'ready'
+        ? { ...entry, state: await check(entry.access) } : entry));
+    }
+    const verified = await confirm(checked, access => access.verifyVisit());
+    async function roster(entry) {
       if (entry.state !== 'ready') return entry;
-      try { return await entry.access.grant() ? entry : { ...entry, state: 'reauthorize' }; }
-      catch { return { ...entry, state: 'unavailable' }; }
-    }));
+      const state = await entry.access.confirmRoster();
+      return { ...entry, state, checkedAt: elapsed() };
+    }
+    const delayed = entry => entry.state === 'ready' && elapsed() - entry.checkedAt >= rosterWaitLimitMs;
+    const invited = await Promise.all(verified.map(roster));
+    const refreshed = await Promise.all(invited.map(entry => delayed(entry) ? roster(entry) : entry));
+    const current = await confirm(refreshed, access => access.confirmGrant());
+    for (const entry of current) if (delayed(entry)) entry.state = 'unavailable';
     const latest = store.get(visitStore, viewer);
     const retained = new Set(knownPaths(viewer, latest));
     const visited = current.filter(entry => entry.state === 'ready' && retained.has(entry.path)

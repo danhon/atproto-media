@@ -332,6 +332,9 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
     async replyAccess(viewer) {
       return (await checkClubAccess(viewer, true)).state;
     },
+    async rosterState(viewer) {
+      return (await checkClubAccess(viewer)).state;
+    },
     async canReadClubProfiles(viewer) {
       return (await checkClubAccess(viewer)).state === 'ready';
     },

@@ -19,6 +19,8 @@ Private hosted club pages use the host-authorized roster check before offering a
 
 Check the invitation before offering private club consent. Check the viewer’s grant for the read. Recheck access, session and visibility before releasing private information after a delay. Never reuse an authorization decision across requests. If the host revokes access while posts are loading, withhold the result. Keep each caller’s existing response, including the generic unavailable page for private links and omission of unverified member clubs from My clubs.
 
+My clubs checks the Host roster after the viewer credential checks finish. If a roster answer has waited a second for other Spaces, refresh it once. If it is still too old at release, omit that club and offer Retry. This one-second limit bounds waiting after a response. Separate PDSes cannot provide an atomic membership snapshot. Check access again when a member opens a club.
+
 Profile editing must have no bearing on the read decision. When access is verified but a public profile lookup fails, show the discussion using available identifiers and omit unavailable avatars. Preserve the [revocation regression](../../test/club-rehearsal-hosts.test.mjs#L416) and verify the profile fallback separately.
 
 ## PDS concurrency and cross-client verification

@@ -199,8 +199,10 @@ test('club discussion distinguishes an invitation from a failed authority check'
     },
   });
   assert.deepEqual(await service.read(member), { state: 'invitation' });
+  assert.equal(await service.rosterState(member), 'invitation');
   rosterResponse = () => Response.json({ members: [], cursor: 'checking' });
   assert.deepEqual(await service.read(member), { state: 'unavailable' });
+  assert.equal(await service.rosterState(member), 'unavailable');
   rosterResponse = cursor => {
     if (!cursor) return Response.json({ members: [], cursor: 'next' });
     return Response.json({ members: [{ ...invitedMember, write: false }] });

@@ -44,7 +44,7 @@ The original experiment also uses an atomic batch to record the previous revisio
 
 The cleanup queue records the intended blob and record CIDs before each record creation. Removal of superseded public records uses the exact record CID as a write precondition. Retry on authorized editor visits or with **Retry removal**. A lost write response also requires a later check after the write deadline. This needs the host’s working grant. A warning remains until TV Club can confirm the record is gone.
 
-**Space deletion limit.** TV Club immediately stops serving replaced and removed member versions. The pinned Space API cannot delete conditionally on the record CID. TV Club therefore checks for absence and warns the host while the old record may still be available to Space members. It never deletes by key alone. Independent owner removal is exercised only in the disposable test. Safe remote cleanup of member records remains open under [#133](https://github.com/danhon/atproto-media/issues/133).
+**Space deletion limit.** TV Club immediately stops serving replaced and removed member versions. The pinned Space API lacks the [conditional deletion required for covers and Posts](../../integration/two-pds/conditional-delete.md). A record CID can repeat after recreation. TV Club therefore checks for absence and warns the host while the old record may still be available to Space members. It never deletes by key alone. Independent owner removal is exercised only in the disposable test. Safe remote cleanup of member records remains open under [#133](https://github.com/danhon/atproto-media/issues/133).
 
 ## Cover audience and consent at opening
 
