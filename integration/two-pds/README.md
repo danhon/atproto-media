@@ -30,6 +30,8 @@ After the container exits, [run both sites](../../docs/agents/setup.md#check-bot
 
 ## Reproduce the departure blocker
 
+For the smallest example, use the [standalone reproduction](REPRO.md). It uses one PDS and two sessions for the same owner. The [maintainer drafts](upstream.md) separate this concurrency question from access and writer discovery.
+
 Use the build above. Run this separately from the quick and timing checks. A zero exit means the experiment reproduced the [documented results](departure.md), **including three unsafe deletes**. Revisit the expectations when a provider supports conditional deletion.
 
 ```sh
