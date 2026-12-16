@@ -73,6 +73,9 @@ The default **Club skin** a member can choose for their own reading experience. 
 **Invitation**
 A **Host**’s grant of access to a particular **Atmosphere account**. Forwarding the club link leaves the invitation with the original account.
 
+**Departure**
+The end of a member’s participation in one **TV Club**, whether the member leaves or the **Host** removes them. A member’s **Departure** and confirmation that their contributions have been deleted are separate events.
+
 **Private club access**
 An **Atmosphere account**’s current permission to read private material in one **TV Club**, independent of permission to post. A member needs both a current **Invitation** and authorization for TV Club to read that **Space** on their behalf.
 
