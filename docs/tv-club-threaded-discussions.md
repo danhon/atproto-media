@@ -28,6 +28,20 @@ The web app keeps the original URLs and uses [separate topic keys](../public/doc
 
 ## Reading a conversation
 
+### Thread pages in the web alpha
+
+Keep replies flat and chronological. For both a topic’s thread list and an open thread, use one Thread page module to select the visible posts, their parent relationships and the authors needed for display. Profile lookup and HTML rendering should use the same selection. Keep Space reads, access checks, profile fetching and rendering outside the module.
+
+For example, Sam’s reply 16 on page two answers Rae’s reply 15 on page one. Show **In reply to Rae** as a link to reply 15. Include Rae in the profile lookup even if none of Rae’s posts appear on page two. Leave the earlier post on its own page without quoting it.
+
+Once [private club access](../GLOSSARY.md#discussion) is confirmed, keep verified posts readable when part of the thread is missing.
+
+| Missing post | What the reader should see |
+| --- | --- |
+| Parent of a visible reply | **Earlier message unavailable** without an author or link. |
+| Opening post | A placeholder and any verified replies. Disable composing in that thread until the opening post is available. |
+| Reply selected by a direct link | **We couldn’t load the linked reply** with [**Retry**](adr/0008-club-visibility-and-signup.md#returning-to-a-reply). Keep the available thread visible. Leave other replies unhighlighted and avoid claiming the missing post was deleted. |
+
 ### Episode, thread, and replies
 
 Opening a topic shows a feed of opening posts. Show the author, optional title, post, reply count and a way to open the conversation. Show short posts in full and let the reader expand longer ones. Apply spoiler protections before showing any title, text or media. An empty topic shows its spoiler policy and invites members with posting rights to write the first post.

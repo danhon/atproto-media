@@ -13,6 +13,14 @@ The host’s DID is the authority for each invitation-only TV Club Space, and th
 
 Private hosted club pages use the host-authorized roster check before offering a viewer club consent. An unknown club and a private club without a verified invitation return the same unavailable page for that route. The provider fetches club OAuth metadata at a separate random URL with a generic client name. Switching visibility changes the OAuth client and its stored grants. Public media release records remain separate from the club’s own pages. [Private club links](../../public/docs/club.md#private-club-links)
 
+### Private reads in the web alpha
+
+The planned refactor gives one module responsibility for [private club access](../../GLOSSARY.md#discussion) across discussions, landing pages, profiles, avatars, artwork, calendars, release feeds and entries in My clubs. The Space module verifies policy and roster facts with the PDS. Writes retain their separate permission, concurrency and retry checks.
+
+Check the invitation before offering private club consent. Check the viewer’s grant for the read. Recheck access, session and visibility before releasing private information after a delay. Never reuse an authorization decision across requests. If the host revokes access while posts are loading, withhold the result. Keep each caller’s existing response, including the generic unavailable page for private links and omission of unverified member clubs from My clubs.
+
+Profile editing must have no bearing on the read decision. When access is verified but a public profile lookup fails, show the discussion using available identifiers and omit unavailable avatars. Preserve the [revocation regression](../../test/club-rehearsal-hosts.test.mjs#L416) and verify the profile fallback separately.
+
 ## PDS concurrency and cross-client verification
 
 TV Club queues its own roster mutations by full Space URI within the server process. The pinned `@atproto/lex-space` `0.1.0` contract for `com.atproto.memberspace.putMembers` accepts `space` and `members` and can replace an existing DID’s access in one PDS commit. The contract has no expected revision or create-if-absent precondition. An independent authorized writer can add or restrict the same DID between TV Club’s roster read and write, and TV Club’s subsequent upsert can overwrite those flags. The browser receipt also covers only the hosted operation. A cross-writer preservation guarantee requires a PDS-side conditional mutation or coordinated writes through an authority that all writers use. [TV Club write queue](../../src/club-space.mjs#L25) · [Pinned dependency](../../package-lock.json#L435)

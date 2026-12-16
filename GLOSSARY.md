@@ -60,6 +60,9 @@ The visual design of a **TV Club**, from its home page to an individual **Reply*
 **Club content**
 The material a **Host** supplies to give a **TV Club** its identity, including its name, welcome message, artwork, badges and optional section names.
 
+**Public rendition**
+A copy of an unlisted **TV Club**’s current cover that the **Host** has explicitly approved for public sharing, including its exact image and alt text.
+
 **Welcome message**
 The **Host**’s introduction to a **TV Club**. Reading it grants no access to the club’s **Space**.
 _Avoid_ — Invitation for this text.
@@ -87,6 +90,12 @@ An **Opening post** and all the **Replies** that follow from it within the same 
 
 **Reply**
 A **Post** that answers one specific earlier **Post** in the same **Thread**. The post it answers is its parent, which can itself be a reply.
+
+**Thread page**
+The portion of a **Topic**’s thread list or an open **Thread** shown at one time. A **Reply** can link to a parent on a different page.
+
+**Reply destination**
+The particular **Reply** a reader wants to reach within a **Thread** in one **TV Club**. It stays the same when the reply moves to a different page.
 
 **Branch**
 A **Reply** and all the **Replies** descended from it within a **Thread**.
