@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the [web alpha decision for host-uploaded club artwork](docs/adr/0007-host-uploaded-club-artwork.md), including proposed Space access checks and the remaining choices for signed-out visitors.
 - [Check TitleGraph schema changes](docs/research/titlegraph-compatibility.md#reviewing-a-schema-change) against the read-only 0.1.16 adapter. The comparison flags changed fields and tests episode addresses, parent links and provider claims with archived Lexicons.
 - Separate TV Club deployment checks from 73 Yards discovery checks. Pause PoC work until the Neuromancer web alpha opens.
 - [Review the proposed Neuromancer catalog](https://media.experiments.verylittlegravitas.com/catalog/review/neuromancer) in a browser. Expand any record to check its address, parent links and JSON.

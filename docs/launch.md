@@ -6,7 +6,7 @@ Start with the [next checkpoint](../ROADMAP.md#working-back-from-premiere). Chec
 
 ## Pick a task
 
-**A first contribution.** Start the [shared skin fixture](https://github.com/danhon/atproto-media/issues/104) with `npm run dev:club` and the [two-club rehearsal](#rehearse-with-two-clubs). Use the same name, cover and post in both. Write two example stylesheets for identical markup. Turn one club into a dense fansite with a custom grid, tiled background and decorative borders. Give the other a quiet reading layout. Compare the landing pages and threads on a phone and desktop. From a reply link, can the reader identify the club and find the reply and spoiler warning?
+**A first contribution.** Run `npm run dev:skins` and choose **Two clubs called Friday Night** in the [skin gallery](../design/club-skins/README.md). Both clubs have the same name, cover and posts. Compare the landing pages and threads on a phone and desktop. From a reply link, can the reader identify the club and find the reply and spoiler warning? Use the separate [two-club rehearsal](#rehearse-with-two-clubs) for sign-in and invitations.
 
 Bring the rendered examples to the [December 18 iPhone rehearsal](https://github.com/danhon/atproto-media/issues/59). Start with [the club renderer](../src/club.mjs) and [club styles](../public/club.css). Keep these first examples in the local fixture. Use [stable styling hooks](adr/0006-club-skins-and-content.md) independent of translated labels. Opening requires trusted skins. The [host CSS editor](https://github.com/danhon/atproto-media/issues/112) has a separate review.
 
@@ -43,11 +43,14 @@ flowchart TB
     PoC -->|Tester watch marks| Viewer[Viewer PDS / Personal Space]
     Club -.->|Planned separate consent| Viewer
     Access -->|Policy, roster and writers| Host[Host PDS]
+    Club -.->|Alpha plan for host artwork| Host
     Access -->|Delegation and own posts| Member[Member PDS]
     Access -->|Read their posts| Authors[Other authors' PDSes]
 ```
 
 Roles depend on the club and the request. Kai’s account is the authority for Kai’s Space. In Rowan’s club, Rowan’s PDS enforces membership and Kai’s PDS stores Kai’s replies in a separate repository for that Space. TV Club assembles threads from authors’ repositories on demand. The [local fixture](../scripts/tv-club-browser-fixture.mjs) simulates these roles in memory.
+
+For alpha, Rowan’s PDS will also store artwork Rowan uploads for the club. See the [upload and read sequence](adr/0007-host-uploaded-club-artwork.md#proposed-member-only-upload-and-read) for the proposed member access checks. The [skin gallery](../design/club-skins/README.md) uses bundled files and cannot verify those checks.
 
 ## Verify the episode references
 
