@@ -1,7 +1,7 @@
 import { ClubAccountMismatch, clubSignupIssuer, isClubAccountMismatch } from './atproto.mjs';
 import { clubAccountLink, clubAccountReturn, clubInviteReturn, clubSignupReturn } from './club-account.mjs';
 import { clubTopic, clubTopicAt, supportsThreads } from './club-topics.mjs';
-import { clubThreadKey, clubThreadLink } from './club-threads.mjs';
+import { clubThreadKey, clubThreadQuery, clubThreadLink } from '../public/club-destination.mjs';
 import { isActorDid } from './media.mjs';
 
 export const clubAccountBrowser = { cookie: 'tvclub_account', path: '/', bucket: 'tvclub-account-browser' };
@@ -17,6 +17,20 @@ export function clubManageLink(root, next, notice) {
 function discussionReturn(value, root) {
   const next = clubAccountReturn(value);
   return clubTopicAt(new URL(next, 'https://tvclub.example').pathname, root) ? next : undefined;
+}
+
+function consentReturn(value, landing, { privateClub, hostLogin, signupNext, context }) {
+  const next = clubInviteReturn(value);
+  if (!next) return;
+  const url = new URL(next, 'https://tvclub.example');
+  if (url.pathname !== landing) return;
+  if (privateClub) return next;
+  if (hostLogin) return;
+  if (next === signupNext) return next;
+  // Ordinary sign-in also needs the browser's fragment. Bind the supplied
+  // address to the same Thread and Reply as the submitted discussion form.
+  const { thread, message } = clubThreadQuery(url.searchParams);
+  if (thread && thread === context.thread && message === context.message) return next;
 }
 
 async function resolveDid(oauth, identifier) {
@@ -186,7 +200,6 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
     return {
       browser, viewer, signupNext: account?.signupNext, accountId, mayAdoptLegacy, isCurrent, sessionIsCurrent,
       formBrowser: account ?? (accountSession?.replaced ? undefined : browser),
-      grant: () => accountMode && viewer ? oauth?.clubGrant?.(viewer) : undefined,
       discussionReturn: value => discussionReturn(value, root),
       open() {
         if (accountMode) {
@@ -208,14 +221,16 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
           page: /^[1-9]\d{0,5}$/.test(page ?? '') ? page : undefined,
         };
         const landing = unpublished ? root + '/setup' : topic?.path ?? root;
+        const destination = accountMode ? consentReturn(inviteReturn, landing,
+          { privateClub, hostLogin, signupNext: account?.signupNext, context }) : undefined;
+        const next = destination ?? clubThreadLink(landing, context);
         if (accountMode && !hostLogin) {
           if (!isActorDid(identifier)) {
             try { identifier = await resolveDid(oauth, identifier); }
-            catch { return { status: 'unverified', retry: clubThreadLink(landing, context) }; }
+            catch { return { status: 'unverified', retry: next }; }
             if (!isActorDid(identifier) || !isCurrent()) return { status: 'expired' };
           }
           if (identifier === authority) {
-            const next = clubThreadLink(topic?.path ?? root, context);
             if (!viewer) return { status: 'account', result: await accountSession.start(identifier, next) };
             return { status: 'redirect', location: grant === 'host' ? next : clubManageLink(root, topic && next) };
           }
@@ -224,8 +239,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
           permanent: root === permanentPath, manage: managing, accountId: account?.id, tracked: Boolean(grantKey),
           returnTo: managing ? discussionReturn(returnTo, root) : undefined,
           expectedDid: accountMode && isActorDid(identifier) ? identifier : undefined,
-          inviteReturn: (privateClub || (!hostLogin && inviteReturn === account?.signupNext)) && clubInviteReturn(inviteReturn)
-            && new URL(inviteReturn, 'https://tvclub.example').pathname === landing ? inviteReturn : undefined,
+          inviteReturn: destination,
           ...(supportsThreads(topic) ? context : {}),
         };
         const scope = hostLogin ? oauth.hostScope : oauth.memberScope;
@@ -241,7 +255,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
             return true;
           },
         });
-        return { ...result, retry: fields.inviteReturn ?? (managing ? clubManageLink(root, fields.returnTo) : clubThreadLink(landing, context)) };
+        return { ...result, retry: managing && !destination ? clubManageLink(root, fields.returnTo) : next };
       },
       async complete(params) {
         const nonce = params.get('state');

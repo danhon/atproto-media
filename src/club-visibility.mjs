@@ -1,5 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 
+import { withdrawClubCover } from './club-cover-publication.mjs';
+
 const settings = 'club-visibility';
 const oauthRoutes = 'club-private-oauth';
 const oauthPrefix = '/club-oauth/';
@@ -43,6 +45,7 @@ export function createClubVisibility(store) {
           store.clearNamespace(retired + '-state');
           store.clearNamespace(retired + '-session');
         }
+        if (visibility === 'private') withdrawClubCover(store, club);
         writeClubVisibility(store, club, visibility);
         return 'saved';
       });

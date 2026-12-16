@@ -30,7 +30,7 @@ The web app keeps the original URLs and uses [separate topic keys](../public/doc
 
 ### Thread pages in the web alpha
 
-Keep replies flat and chronological. For both a topic’s thread list and an open thread, use one Thread page module to select the visible posts, their parent relationships and the authors needed for display. Profile lookup and HTML rendering should use the same selection. Keep Space reads, access checks, profile fetching and rendering outside the module.
+Keep replies flat and chronological. For both a topic’s thread list and an open thread, use the [Thread page module](../src/club-threads.mjs) to select the visible posts, their parent relationships and the authors needed for display. Profile lookup and HTML rendering should use the same selection. Keep Space reads, access checks, profile fetching and rendering outside the module.
 
 For example, Sam’s reply 16 on page two answers Rae’s reply 15 on page one. Show **In reply to Rae** as a link to reply 15. Include Rae in the profile lookup even if none of Rae’s posts appear on page two. Leave the earlier post on its own page without quoting it.
 

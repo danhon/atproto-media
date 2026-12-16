@@ -47,7 +47,46 @@ export function renderClubHero(appearance, { titleTag = 'h1', release = '', link
   </div>`;
 }
 
-export function renderClubAppearance({ appearance, csrf, error, draft, path = clubPath, aliases = [], aliasError, aliasSlug, aliasSaved, installable, visibility }) {
+function coverNotice(status) {
+  if (status?.pendingPublic) return '<p role="alert">A public cover may still be on your PDS. Open Edit club page to check removal or retry.</p>';
+  if (status?.withdrawn) return '<p role="status">Your PDS confirmed removal of the previous public cover. Saved copies may still exist.</p>';
+  return '';
+}
+
+function coverSharing(appearance, status, path, csrf, visibility) {
+  if (!status || (!status.enabled && !status.pendingPublic && !appearance.publicCover)) return '';
+  const action = (name, label) => `<form method="post" action="${path}/appearance" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="${escape(csrf)}">
+    <input type="hidden" name="revision" value="${escape(appearance.revision)}">
+    <input type="hidden" name="visibilityRevision" value="${escape(visibility?.revision ?? '')}">
+    <button class="ui-button" name="coverAction" value="${name}"${name === 'publish' ? ' disabled' : ''}>${label}</button>
+  </form>`;
+  const cover = clubCover(appearance, path);
+  const saved = cover && status.enabled ? `<figure>
+    <img data-saved-cover src="${escape(cover.src)}" alt="${escape(cover.alt)}" width="320">
+    <figcaption>Saved description — ${escape(cover.alt)}</figcaption></figure>` : '';
+  let choice = '';
+  if (appearance.publicCover) {
+    choice = (status.enabled ? '<p>Anyone can see this saved image and description. Changing either withdraws the public copy.</p>'
+      : '<p>Your public record may still be on your PDS. Withdraw approval now to queue removal when PDS covers resume.</p>')
+      + action('withdraw', 'Withdraw public cover');
+  } else if (appearance.coverKind === 'upload' && status.enabled) {
+    choice = '<p>This earlier upload is still stored in TV Club. Moving it to your PDS makes it available to members only.</p>'
+      + action('migrate', 'Move saved cover to my PDS');
+  } else if (appearance.coverKind === 'pds' && status.enabled) {
+    choice = '<p>Only members can see this saved cover through TV Club.</p>';
+    if (visibility?.visibility !== 'private') {
+      choice += '<p>Publishing puts this exact saved image and description in a public record on your PDS. They can spread beyond the club link. Copies may persist after you withdraw the cover or make the club private.</p>'
+        + action('publish', 'Publish saved image and description publicly');
+    }
+  }
+  return `<section class="results"><h2>Saved cover and sharing</h2>${coverNotice(status)}
+    ${status.pendingMember ? '<p role="alert">TV Club has stopped serving an earlier members-only image. Your PDS may still make it available to Space members. TV Club will check again when you open this editor.</p>' : ''}
+    ${(status.pendingMember || status.pendingPublic) && status.enabled ? action('retry', 'Retry removal') : ''}
+    ${saved}${choice}</section>`;
+}
+
+export function renderClubAppearance({ appearance, coverStatus, csrf, error, draft, path = clubPath, aliases = [], aliasError, aliasSlug, aliasSaved, installable, visibility, canSetVisibility }) {
   const field = (name, value, max) => {
     const input = draft?.get(name);
     return typeof input === 'string' ? input.slice(0, max) : value;
@@ -73,6 +112,8 @@ ${installable ? clubPwaHead() : ''}
   <form class="club-form club-editor-form" method="post" action="${path}/appearance" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="${escape(csrf)}">
     <input type="hidden" name="revision" value="${escape(appearance.revision)}">
+    <input type="hidden" name="coverStorage" value="${coverStatus?.enabled ? 'pds' : 'local'}">
+    <input type="hidden" name="visibilityRevision" value="${escape(visibility?.revision ?? '')}">
     <label>Club name <input class="ui-input" name="title" maxlength="80" value="${escape(title)}" aria-describedby="club-name-help" required></label>
     <p id="club-name-help">${privateClub ? 'Invited members can see your club name after authorizing access.' : 'Your club name appears on the public club page and in link previews.'}</p>
     <label>Club design
@@ -81,6 +122,7 @@ ${installable ? clubPwaHead() : ''}
       </select>
     </label>
     <label>Welcome message <textarea class="ui-input" name="invitation" rows="3" maxlength="240" required>${escape(invitation)}</textarea></label>
+    ${coverStatus?.enabled ? '<p>New covers and descriptions are saved for members on your PDS. Save first, then review public sharing below. Members may keep copies after losing access.</p>' : ''}
     <label>Cover
       <select class="ui-input" name="coverMode">
         ${[['keep', 'Keep current cover or upload a new one'], ['none', 'Use a solid background']].map(([value, label]) => `<option value="${value}"${mode === value ? ' selected' : ''}>${label}</option>`).join('')}
@@ -96,7 +138,8 @@ ${installable ? clubPwaHead() : ''}
     <h2 id="club-preview-heading">Preview</h2>
     ${renderClubHero({ ...appearance, title, invitation }, { titleTag: 'h3', path })}
   </section>
-  ${visibility ? `<section class="results"><h2>Club visibility</h2>
+  ${coverSharing(appearance, coverStatus, path, csrf, visibility)}
+  ${visibility && canSetVisibility ? `<section class="results"><h2>Club visibility</h2>
     <form class="club-form" action="${path}/visibility" method="post">
       <input type="hidden" name="_csrf" value="${escape(csrf)}">
       <input type="hidden" name="visibilityRevision" value="${escape(visibility.revision)}">
@@ -289,8 +332,7 @@ function renderClubDiscussion({ topic, identity = '', partial, form, button, que
         <a href="${link({ sort: 'oldest' })}"${sort === 'oldest' ? ' aria-current="true"' : ''}>Oldest threads</a>
       </nav>
       ${current.items.length ? `<ul class="record-list club-thread-list">${current.items.map(thread => {
-        const replies = thread.posts.length - Number(Boolean(thread.root));
-        const latest = thread.posts.at(-1).createdAt;
+        const { replies, latest } = thread;
         return `<li><a href="${link({ thread: thread.key, sort })}">${escape(threadTitle(thread))}</a>
           ${thread.root ? renderClubIdentity(thread.root.author, profiles.get(thread.root.author), true, path) : ''}
           <p class="ui-help">${replies} ${replies === 1 ? 'reply' : 'replies'} · <time datetime="${escape(latest)}">${escape(latest.slice(0, 10))}</time></p></li>`;
@@ -299,11 +341,13 @@ function renderClubDiscussion({ topic, identity = '', partial, form, button, que
     </section>`;
   }
   const back = `<a href="${link({ sort })}">${!topic || isEpisodeTopic(topic) ? 'All episode threads' : 'All threads'}</a>`;
-  if (!thread) return `<section class="results"><${heading}>Thread unavailable</${heading}>${history}${back}</section>`;
-  const parents = new Map(thread.posts.map(post => [post.uri, post]));
+  // Omit the fragment so Retry always requests the page and checks access again.
+  const missing = view.missingMessage ? `<p class="ui-notice" role="status">We couldn’t load the linked reply.
+    <a href="${escape(linkTo(query).split('#')[0])}">Retry</a></p>` : '';
+  if (!thread) return `<section class="results"><${heading}>Thread unavailable</${heading}>${history}${missing}${back}</section>`;
   const showPost = post => {
     const id = clubPostKey(post.uri);
-    const parent = parents.get(post.parent);
+    const parent = view.parents.get(post.uri);
     const parentKey = parent && clubPostKey(parent.uri);
     const messageOptions = { thread: key, message: id, sort };
     const localLink = linkTo(messageOptions);
@@ -321,7 +365,7 @@ function renderClubDiscussion({ topic, identity = '', partial, form, button, que
       ${reply ? `<details><summary>Reply</summary>${reply}</details>` : ''}
     </article>`;
   };
-  return `<section class="results" data-club-part="discussion">${back}<${heading}>${escape(threadTitle(thread))}</${heading}>${history}
+  return `<section class="results" data-club-part="discussion">${back}<${heading}>${escape(threadTitle(thread))}</${heading}>${history}${missing}
     ${thread.root ? showPost(thread.root) : '<p>The opening message is unavailable.</p>'}
     ${current.items.map(showPost).join('')}
     ${discussionPages(current, next => linkTo({ thread: key, sort, page: next }))}
@@ -335,7 +379,7 @@ export function renderClubRelease(date, releases) {
     `<span><a href="${escape(path)}">${escape(label)}</a> <a class="club-event-link" href="${escape(eventPath)}" aria-label="ATProto event for ${escape(label)}">Event</a></span>`).join('')}</div></li>`;
 }
 
-export function renderClub({ origin, shareOrigin = origin, topic, episodes, appearance, clubIdentity, skinPreferenceKey, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, installable, managing, canManage = host, canBulkInvite, accountLink, manageLink, returnToDiscussion, signupReturn, consentReturn, newAccount, signupMissingKem, privateClub, copy = englishCopy.current(), today = new Date().toISOString().slice(0, 10) }) {
+export function renderClub({ coverStatus, origin, shareOrigin = origin, topic, episodes, appearance, clubIdentity, skinPreferenceKey, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, installable, managing, canManage = host, canBulkInvite, accountLink, manageLink, returnToDiscussion, signupReturn, consentReturn, newAccount, signupMissingKem, privateClub, copy = englishCopy.current(), today = new Date().toISOString().slice(0, 10) }) {
   episodes ??= pilotEpisodes.map(episode => clubTopic(episode.key, path));
   const prePremiereTopics = pilotPrePremiereTopics.map(item => clubTopic(item.key, path));
   const canonical = shareOrigin + sharePath + (topic?.path.slice(path.length) ?? '');
@@ -344,7 +388,7 @@ export function renderClub({ origin, shareOrigin = origin, topic, episodes, appe
   const threadInputs = Object.entries(threadQuery).filter(([, value]) => value !== undefined)
     .map(([key, value]) => `<input type="hidden" name="${escape(key)}" value="${escape(value)}">`).join('');
   const consentInput = consentReturn ? `<input type="hidden" name="inviteReturn" value="${escape(consentReturn)}">` : '';
-  const form = (action, contents, attribute = '') => `<form class="club-form" method="post" action="${path}/${action}" ${attribute}>${inputs}${action === 'login' ? threadInputs + consentInput : ''}${contents}</form>`;
+  const form = (action, contents, attribute = '') => `<form class="club-form" method="post" action="${path}/${action}" ${attribute}${action === 'login' && consentInput ? ' data-club-return' : ''}>${inputs}${action === 'login' ? threadInputs + consentInput : ''}${contents}</form>`;
   const button = label => `<button class="ui-button" type="submit">${label}</button>`;
   const text = (id, values) => escape(copy.format(id, values));
   const account = accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path, accountMode, signupReturn, csrf, newAccount, signupMissingKem, text });
@@ -390,6 +434,7 @@ export function renderClub({ origin, shareOrigin = origin, topic, episodes, appe
     </section>` : '';
   const management = managing ? `<div class="shell catalog-body"><a href="${escape(returnToDiscussion ?? path)}">${returnToDiscussion ? 'Back to discussion' : 'Back to the club'}</a><h1>${escape(title)}</h1>
     ${status ? `<p class="ui-notice" role="status">${escape(status)}</p>` : ''}
+    ${coverNotice(coverStatus)}
     ${unsupported ? account : showHostTools ? `<p><a href="${path}/appearance">Edit club page</a></p>${hostTools}` : `<section class="results"><h2>Allow Space management</h2>
     <p>Authorize TV Club to set up this Space and manage its invitations with your Atmosphere account.</p>
     ${form('manage', `<input type="hidden" name="next" value="${escape(returnToDiscussion)}">${button('Allow Space management')}`)}</section>`}</div>` : '';
@@ -400,13 +445,14 @@ export function renderClub({ origin, shareOrigin = origin, topic, episodes, appe
   const episodeTopic = isEpisodeTopic(topic);
   const spaceAddress = spaceUri ? `<details><summary>ATProto Space address</summary><code>${escape(spaceUri)}</code></details>` : '';
   const postForm = access?.canPost ? form : undefined;
-  const earlier = posts && !episodeTopic && !threadQuery.thread && access.legacyPosts?.length
+  const view = posts && (threadView ?? clubThreadView(posts, threadQuery, episodeTopic ? undefined : access.legacyPosts));
+  const earlier = view?.legacyPosts?.length
     ? `<section class="results" data-club-part="history"><h2>Earlier messages</h2>
       <p>Messages from the original discussion are read-only.${postForm ? ' Start a thread above to continue the conversation.' : ''}</p>
-      ${renderClubMessages(access.legacyPosts, false, profiles, true, path)}
+      ${renderClubMessages(view.legacyPosts, false, profiles, true, path)}
     </section>` : '';
   const discussion = posts ? renderClubDiscussion({ topic, identity: design?.identity, partial: access.partial, form: postForm, button, query: threadQuery,
-    path, view: threadView ?? clubThreadView(posts, threadQuery), profiles, linkTo: options => clubThreadLink(topic.path, options),
+    path, view, profiles, linkTo: options => clubThreadLink(topic.path, options),
     shareLinkTo: shareOrigin !== origin || sharePath !== path
       ? options => clubThreadLink(shareOrigin + sharePath + topic.path.slice(path.length), options) : undefined,
   }) + earlier + spaceAddress : '';
@@ -431,7 +477,8 @@ export function renderClub({ origin, shareOrigin = origin, topic, episodes, appe
       ${current ? '<a href="#watch-schedule">Watch schedule</a>' : '<a href="#before-premiere">Pre-premiere discussions</a>'}
     </div>`,
   });
-  const shareCover = clubCover(appearance, sharePath);
+  const shareCover = clubCover(appearance, sharePath, true);
+  const topicCover = topic && appearance.coverKind === 'pds' && clubCover(appearance, path);
   const kickoff = `<section class="results" id="before-premiere" data-club-part="topics"><h2>Before the premiere</h2>
     <p>Keep episode and book spoilers out of these discussions.</p>
     <ul class="club-topics">${prePremiereTopics.map(({ path, label }) => `<li><a href="${path}"><strong>${escape(label)}</strong></a></li>`).join('')}</ul>
@@ -444,7 +491,7 @@ export function renderClub({ origin, shareOrigin = origin, topic, episodes, appe
 <title>${escape(title)}</title>${privateClub ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${escape(canonical)}">`}<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
 ${design?.head ?? ''}${installable ? clubPwaHead() : ''}
 ${(canSignIn && !viewer) || readyToInvite ? '<link rel="stylesheet" href="/actor-picker.css"><script src="/actor-picker.js" defer></script>' : ''}
-${signupReturn || newAccount ? '<script src="/club-account.js" defer></script>' : ''}
+${signupReturn || consentReturn || newAccount || threadQuery.thread ? '<script src="/club-account.mjs" type="module"></script>' : ''}
 ${readyToInvite && canBulkInvite ? '<script src="/club-invites.mjs" type="module"></script>' : ''}
 ${resumePath ? `<script src="/club-resume.js" data-resume-path="${escape(resumePath)}"></script>` : ''}
 ${posts ? '<script src="/club-avatar.js" defer></script>' : ''}
@@ -454,10 +501,10 @@ ${shareCover ? `<meta property="og:image" content="${escape(shareOrigin + shareC
 <meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1600"><meta property="og:image:height" content="900">` : ''}
 <meta name="twitter:card" content="${shareCover ? 'summary_large_image' : 'summary'}">`}</head><body${topic ? '' : ' class="club-landing"'}>
 <a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">TV Club</a>
-${accountMode && viewer ? `<nav aria-label="Club"><a href="${myClubsPath}">My clubs</a><a href="${escape(accountLink)}">Account</a>${host && !managing ? `<a href="${escape(manageLink)}">Manage club</a>` : ''}</nav>` : ''}</div></header>
+${accountMode && viewer ? `<nav aria-label="Club"><a href="${myClubsPath}">My clubs</a><a href="${escape(accountLink)}"${threadQuery.thread ? ' data-club-sign-in' : ''}>Account</a>${host && !managing ? `<a${threadQuery.thread ? ' data-club-manage' : ''} href="${escape(manageLink)}">Manage club</a>` : ''}</nav>` : ''}</div></header>
 ${design?.bar ?? ''}<main id="main" tabindex="-1">
 ${managing ? management : `${topic ? `<div class="intro" data-club-part="topic"><div class="shell">
-  <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="${path}">${escape(appearance.title)}</a></nav>
+  <nav class="breadcrumbs" aria-label="Breadcrumb">${topicCover ? `<img width="80" height="45" src="${escape(topicCover.src)}" alt="${escape(topicCover.alt)}"> ` : ''}<a href="${path}">${escape(appearance.title)}</a></nav>
   <h1>${escape(topic.label)}</h1>
   ${topic.date ? `<p>Apple TV release <time datetime="${topic.date}">${dateText(topic.date)}</time></p>` : ''}
   ${topic.episodeUri ? `<p><a href="${escape(topic.episodePage)}" data-episode-uri="${escape(topic.episodeUri)}" referrerpolicy="no-referrer">Shared episode page</a></p>` : ''}

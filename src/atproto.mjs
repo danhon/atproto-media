@@ -4,6 +4,7 @@ import { privateOAuthIsActive, privateOAuthNamespace } from './club-visibility.m
 import { mediaCollections } from './record-contract.mjs';
 import { clubPath } from './club.mjs';
 import { clubPostCollection, clubSpaceKey, clubSpaceType } from './club-space.mjs';
+import { coverScopes } from './club-cover-pds.mjs';
 
 export class ClubAccountMismatch extends Error {}
 
@@ -50,7 +51,7 @@ function isolatedSessionStore(expectedDid, session) {
   };
 }
 
-function clubGrantFromToken(tokenSet, did, clubAuthority, spaceKey) {
+function clubGrantFromToken(tokenSet, did, clubAuthority, spaceKey, covers) {
   if (!tokenSet || tokenSet.sub !== did || typeof tokenSet.scope !== 'string') return undefined;
   const scopes = tokenSet.scope.trim().split(/\s+/);
   if (!scopes.includes('atproto')) return undefined;
@@ -71,7 +72,18 @@ function clubGrantFromToken(tokenSet, did, clubAuthority, spaceKey) {
     if (isAuthority) for (const action of permission.getAll('manage')) management.add(action);
   }
   if (!actions.has('read') || !actions.has('create')) return undefined;
-  return management.has('create') && management.has('update') ? 'host' : 'member';
+  const role = management.has('create') && management.has('update') ? 'host' : 'member';
+  if (covers) {
+    // Providers may reorder parameters in the granted scopes. Existing post-only
+    // grants must go through consent again before the app relies on cover access.
+    const normalized = scope => {
+      const [type, query] = scope.split('?');
+      return JSON.stringify([type, [...new URLSearchParams(query)].sort()]);
+    };
+    const granted = new Set(scopes.map(normalized));
+    if (!covers[role].every(scope => granted.has(normalized(scope)))) return undefined;
+  }
+  return role;
 }
 
 export function hasLegacyHostedClubOAuth(store, key) {
@@ -80,13 +92,16 @@ export function hasLegacyHostedClubOAuth(store, key) {
 }
 
 export async function buildAtproto({ origin, privateJwk, store, watchSupport, watchCheck = false, clubAuthority,
-  separateClubOrigin = false, hostedClub, clubAccount = false }) {
+  separateClubOrigin = false, hostedClub, clubAccount = false, pdsCovers = false }) {
   const hasClubGrant = !clubAccount && Boolean(clubAuthority);
   const prefix = clubAccount ? '/account' : hostedClub?.oauthPath ?? hostedClub?.path ?? (clubAuthority ? clubPath : watchCheck ? '/watch-check' : '');
   const clubKey = hostedClub?.key ?? clubSpaceKey;
   const clubPermission = `space:${clubSpaceType}?skey=${clubKey}&collection=${clubPostCollection}&action=read&action=create`;
-  const memberScope = hasClubGrant ? `atproto ${clubPermission}&authority=${encodeURIComponent(clubAuthority)}` : null;
-  const hostScope = hasClubGrant ? `atproto ${clubPermission}&authority=self&manage=create&manage=update` : null;
+  const covers = hasClubGrant && pdsCovers ? coverScopes(clubSpaceType, clubKey, clubAuthority) : undefined;
+  const memberScope = hasClubGrant ? [`atproto ${clubPermission}&authority=${encodeURIComponent(clubAuthority)}`,
+    ...(covers?.member ?? [])].join(' ') : null;
+  const hostScope = hasClubGrant ? [`atproto ${clubPermission}&authority=self&manage=create&manage=update`,
+    ...(covers?.host ?? [])].join(' ') : null;
   const scope = clubAccount ? 'atproto' : hasClubGrant ? `${memberScope} ${hostScope.slice('atproto '.length)}` : (watchCheck ? [
     'atproto', `space:${WATCH_SPACE}?authority=self&skey=self&collection=${WATCH_COLLECTION}&action=read_self&action=delete`,
   ] : [
@@ -166,7 +181,7 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport, wa
         const token = staged?.tokenSet;
         let accepted;
         try {
-          const grant = clubGrantFromToken(token, did, clubAuthority, clubKey);
+          const grant = clubGrantFromToken(token, did, clubAuthority, clubKey, covers);
           if (expectedDid && did !== expectedDid) throw new ClubAccountMismatch('Club authorization returned a different account');
           if (!grant || (intent === 'host' && grant !== 'host')) {
             throw new Error('Club authorization did not grant the required permissions');
@@ -195,7 +210,7 @@ export async function buildAtproto({ origin, privateJwk, store, watchSupport, wa
       async clubGrant(did) {
         // Read the persisted grant without refreshing the session. Space operations still check live access.
         const session = await sessionStore.get(did);
-        return clubGrantFromToken(session?.tokenSet, did, clubAuthority, clubKey);
+        return clubGrantFromToken(session?.tokenSet, did, clubAuthority, clubKey, covers);
       },
     } : {}),
     async matchesBrowserState(state, browserId, issuer) {

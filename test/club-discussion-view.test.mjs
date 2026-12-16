@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { renderClub } from '../src/club.mjs';
-import { clubPostKey } from '../src/club-threads.mjs';
+import { clubPostKey, clubThreadView } from '../src/club-threads.mjs';
 import { clubTopic } from '../src/club-topics.mjs';
 
 const path = '/clubs/friday';
@@ -67,6 +67,51 @@ test('a deep link to a reply selects its page and preserves the exact parent and
   const reply = target.querySelector('form');
   assert.equal(reply.elements.root.value, opening.uri);
   assert.equal(reply.elements.parent.value, posts[16].uri);
+});
+
+test('profile selection follows the visible thread list, legacy history and exact off-page parent', () => {
+  const roots = Array.from({ length: 16 }, (_, i) => ({
+    ...opening, uri: opening.uri + '-' + i, author: 'did:web:member' + i + '.example',
+    createdAt: new Date(Date.parse(opening.createdAt) + i * 1000).toISOString(),
+  }));
+  const list = clubThreadView(roots, { sort: 'oldest', page: '2' }, [earlier]);
+  assert.deepEqual(list.authors, new Set([roots[15].author, earlier.author]));
+
+  const replies = roots.map((post, i) => ({ ...post, root: opening.uri, parent: roots[i - 1]?.uri ?? opening.uri }));
+  const detail = clubThreadView([opening, ...replies], { thread, page: '2' }, [earlier]);
+  assert.deepEqual(detail.authors, new Set([opening.author, replies[14].author, replies[15].author]));
+});
+
+test('a missing parent or opening post leaves the verified reply readable without a guessed link', () => {
+  const reply = { ...opening, uri: 'reply', root: opening.uri, parent: 'missing', text: 'I agree.' };
+  const query = { thread, message: clubPostKey(reply.uri) };
+  for (const posts of [[opening, reply], [reply]]) {
+    const doc = page('kickoff', query, { posts, partial: true });
+    const target = doc.querySelector('.club-thread-post--target');
+    assert.equal(target.querySelector('.club-thread-text').textContent, reply.text);
+    assert.equal(target.querySelector('.ui-help').textContent, 'Earlier message unavailable.');
+    assert.equal(target.querySelector('.ui-help a'), null);
+    assert.doesNotMatch(doc.textContent, /linked reply/);
+    assert.equal(Boolean(doc.querySelector('textarea')), posts.includes(opening));
+    if (!posts.includes(opening)) assert.match(doc.textContent, /The opening message is unavailable/);
+  }
+});
+
+test('a missing linked reply never highlights a substitute or offers a retry before access', () => {
+  const other = { ...opening, uri: 'other', text: 'Available reply', root: opening.uri, parent: opening.uri };
+  const query = { thread, message: clubPostKey('missing'), sort: 'oldest' };
+  for (const posts of [[opening, other], []]) {
+    const doc = page('kickoff', query, { posts, canPost: false });
+    assert.match(doc.textContent, /We couldn’t load the linked reply/);
+    assert.equal(doc.querySelector('.club-thread-post--target'), null);
+    assert.equal(doc.querySelectorAll('article').length, posts.length);
+    const retry = [...doc.querySelectorAll('a')].find(link => link.textContent === 'Retry');
+    assert.equal(retry.getAttribute('href'), path + '/kickoff?thread=' + thread + '&message=' + query.message + '&sort=oldest');
+  }
+  assert.doesNotMatch(page('kickoff', query, { state: 'invitation' }).textContent, /linked reply|Retry/);
+  const root = page('kickoff', { thread, message: thread });
+  assert.doesNotMatch(root.textContent, /linked reply/);
+  assert.equal(root.querySelector('.club-thread-post--target').id, 'message-' + thread);
 });
 
 test('read-only members can read earlier messages and threads while revoked visitors see neither', () => {

@@ -8,8 +8,11 @@
 !integration/two-pds/clubasset.json
 !integration/two-pds/clubedit.json
 !src/*.mjs
+!public/club-destination.mjs
 !copy/en/messages.json
 !data/episode-events.json
 !data/episode-share-paths.json
 !lexicons/clubpost.json
+!lexicons/clubcover.json
+!lexicons/clubpubliccover.json
 !lexicons/clubspace.json

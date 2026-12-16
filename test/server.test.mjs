@@ -301,7 +301,8 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
   assert.equal(premiere.episodePage, origin + '/shows/neuromancer/episodes/episode-1');
   assert.deepEqual(premiere, events.events[0]);
   assert.doesNotMatch((await host.page('/clubs/neuromancer')).html, /Friday Watch/);
-  await host.page(club + '/appearance');
+  const appearanceEditor = await host.page(club + '/appearance');
+  assert.doesNotMatch(appearanceEditor.html, /Save visibility/);
   const alias = '/@dev.example/friday';
   const extension = '/episodes/1?thread=2222222222223&message=2222222222224';
   assert.equal((await host.post(club + '/alias', { slug: 'not a slug' })).status, 400);
@@ -328,6 +329,7 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
   rename.set('invitation', 'Watch and talk together.');
   rename.set('coverMode', 'none');
   rename.set('revision', '');
+  rename.set('visibilityRevision', /name="visibilityRevision" value="([^"]*)"/.exec(appearanceEditor.html)[1]);
   assert.equal((await host.post(club + '/appearance', rename)).headers.get('location'), club + '?notice=appearance-saved');
   assert.match((await host.page(club)).html, /Friday Night Watch/);
   assert.doesNotMatch((await host.page('/clubs/neuromancer')).html, /Friday Night Watch/);
@@ -617,7 +619,7 @@ test('one TV Club account can manage one club and join another with isolated gra
   const callback = await user.page(otherClub + '/oauth/callback?state=second', 'manual');
   assert.equal(callback.response.headers.get('location'), discussion + '#message-' + messageKey);
   assert.match((await user.page(discussion)).html, /private premiere notes/);
-  assert.deepEqual(checks.at(-1), [did, 'episode-1', true]);
+  assert.deepEqual(checks.slice(-2), [[did, 'episode-1', true], [did, undefined, true]]);
   assert.match((await user.page(pilotClubPath + '/manage')).html, /Manage the Space/);
 
   member = false;

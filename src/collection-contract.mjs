@@ -8,7 +8,7 @@ const member = mediaNamespace + '.collectionMember';
 const televisionSubjects = new Set([mediaCollections.series, mediaCollections.season, mediaCollections.episode]);
 const nonSubjects = new Set([
   mediaCollections.numbering, mediaCollections.mapping, mediaCollections.reply, mediaCollections.watch, mediaCollections.watchspace,
-  mediaNamespace + '.clubpost', mediaNamespace + '.clubspace', member,
+  mediaNamespace + '.clubpost', mediaNamespace + '.clubspace', mediaNamespace + '.clubcover', mediaNamespace + '.clubpubliccover', member,
 ]);
 
 export const collectionLexicons = await Promise.all(['collection', 'collection-member'].map(kind => (

@@ -15,7 +15,7 @@ Private hosted club pages use the host-authorized roster check before offering a
 
 ### Private reads in the web alpha
 
-The planned refactor gives one module responsibility for [private club access](../../GLOSSARY.md#discussion) across discussions, landing pages, profiles, avatars, artwork, calendars, release feeds and entries in My clubs. The Space module verifies policy and roster facts with the PDS. Writes retain their separate permission, concurrency and retry checks.
+[Club access](../../src/club-access.mjs) has responsibility for [private club access](../../GLOSSARY.md#discussion) across discussions, landing pages, profiles, avatars, artwork, calendars, release feeds and entries in My clubs. The Space module verifies policy and roster facts with the PDS. Writes retain their separate permission, concurrency and retry checks.
 
 Check the invitation before offering private club consent. Check the viewer’s grant for the read. Recheck access, session and visibility before releasing private information after a delay. Never reuse an authorization decision across requests. If the host revokes access while posts are loading, withhold the result. Keep each caller’s existing response, including the generic unavailable page for private links and omission of unverified member clubs from My clubs.
 

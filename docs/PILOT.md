@@ -58,6 +58,7 @@ For the maintainer workflow, use Bash, Git, npm, Python 3 and an authenticated C
 | `TV_CLUB_AUTHORITY_DID` | Enables dedicated OAuth for the Neuromancer TV Club. Configure the DID of its invitation-only Space authority. The public watch schedule works without this setting. |
 | `TV_CLUB_WAITLIST_CONTACT` | Public email address for leaving the waitlist. Verify delivery first. Setting this alone publishes instructions on both pages and a link from home. Keep it set while intake is paused. |
 | `TV_CLUB_HOST_WAITLIST=1` | Opens the email-only [host waitlist](#host-waitlist) on the TV Club origin. Off by default. Enabling it requires a valid contact address at startup. Unset it to stop intake while preserving the private queue. |
+| `TV_CLUB_PDS_COVERS=1` | Enables the [PDS cover rehearsal](#pds-cover-rehearsal) for all TV Club Spaces on this instance. Off by default. Requires fresh Space consent. |
 | `TV_CLUB_PROVIDER_SIGNUP=1` | Enables Bluesky-hosted account creation from unlisted invitations, the identical generic entry for private, unknown and unpublished club links, and the host account selection page at `/clubs/start`. Leave unset for general use until the [fresh-account rehearsal](LIVE-ACCEPTANCE.md#create-an-account-from-a-tv-club-invitation) and host return pass. |
 | `TV_CLUB_REHEARSAL_HOST_DIDS` | Optional comma-separated account DIDs for additional hosts on the TV Club origin. Each can create one rehearsal club. With additional hosts or provider signup enabled, a signed-out GET to `/clubs/start` redirects to `/account?next=%2Fclubs%2Fstart`. Only enrolled accounts reach setup. With only the designated tester and signup disabled, the start link goes directly to that tester’s existing setup. In this mode hosts must explicitly choose **Anyone with the link**. Private creation requires site account support. Additional hosts get no PoC sign-in rights. |
 | `TV_CLUB_PUBLIC_URL` and `TV_CLUB_PREVIEW_URL` | Optional dedicated club origin and redirect-only preview origin. Serve both through the proxy and verify both certificates before enabling the club move. The legacy club OAuth client remains available for existing sessions. |
@@ -103,6 +104,16 @@ Use local fictional accounts to add people from three successive searches. Previ
 ### Private club rehearsal
 
 Use a separate hosted club to exercise **Invited members only**. Compare its signed-out response with an unknown club URL. Verify sign-in, a forwarded reply link with a query and fragment, a fresh Space grant, and access after revocation. Revoke the app grant at the provider as a separate check and confirm calendar and cover requests fail before reauthorizing. Deploy releases that implement private visibility (`0.1.0-alpha.48` or later) while private clubs exist. Earlier builds treat hosted club landing pages as public. [Private club guide](../public/docs/club.md#private-club-links)
+
+### PDS cover rehearsal
+
+Use an isolated instance with synthetic art and separate host and reader accounts. Run the [offline two-PDS check](../integration/two-pds/covers.md) first. Enable `TV_CLUB_PDS_COVERS=1` and renew Space consent. The host needs JPEG upload permission, Space cover access and permission to create and delete public cover records. A reader needs cover read access. Site sign-in stays independent. The pinned Space API lacks conditional deletion. Check for the host warning when earlier member records remain on the PDS. Keep [#133](https://github.com/danhon/atproto-media/issues/133) open until safe cleanup is verified.
+
+1. Test both visibility settings and two clubs. Upload and describe a cover in **Edit club page**. Check the landing page, a direct reply and saved image URLs before and after revocation. Repeat with standard appearance and each trusted design.
+2. In an unlisted club, compare the signed-out page and share metadata before and after approving the saved image and description. Edit only the description and verify that the old public URL stops working. Simulate a failed removal while changing to private. Restore access, reopen the editor and check confirmation. Switching back must leave the cover members-only.
+3. With the flag on, old SQLite images are restricted to members. The host can move the saved image to the PDS or explicitly select **Use a solid background** to retire it. Inventory and back up existing entries privately before rollout. Disabling the flag hides PDS images and suspends remote cleanup. It can expose an unmigrated unlisted SQLite cover again. Resolve pending withdrawals before rollback. Never infer public approval from old visibility.
+
+Record aggregate results under [#131](https://github.com/danhon/atproto-media/issues/131). A provider rehearsal and [zero unresolved existing covers](adr/0007-host-uploaded-club-artwork.md#evidence-required-for-alpha) remain opening requirements.
 
 ### Logging and security
 

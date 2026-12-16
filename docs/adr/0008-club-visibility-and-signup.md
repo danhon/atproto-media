@@ -18,7 +18,7 @@ Rehearse both visibility modes with a fresh provider account before general enab
 
 ## Returning to a Reply
 
-The browser captures the original address, including its fragment. Move the rules for preserving the [Reply destination](../../GLOSSARY.md#discussion) through sign-in, signup, Space consent, cancellation and retry into one module. Each step still validates its own return paths and permissions. Preserve the validated URL, query order and sorting through consent.
+The browser captures the original address, including its fragment. The [destination module](../../public/club-destination.mjs) preserves the [Reply destination](../../GLOSSARY.md#discussion) through sign-in, signup, Space consent, cancellation and retry. Each step still validates its own return paths and permissions. Preserve the validated URL, query order and sorting through consent.
 
 | Link | Expected result |
 | --- | --- |

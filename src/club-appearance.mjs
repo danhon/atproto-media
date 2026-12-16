@@ -23,9 +23,10 @@ export function readClubTitle(store, path = clubPath, title = defaults.title) {
   return store.getTextField(namespace, path, 'title') ?? title;
 }
 
-export function clubCover(appearance, path = clubPath) {
-  if (appearance.coverKind === 'upload') {
-    return { src: `${path}/cover.jpg?v=${appearance.cover.version}`, alt: appearance.cover.alt };
+export function clubCover(appearance, path = clubPath, publicOnly = false) {
+  const cover = publicOnly && appearance.coverKind === 'pds' ? appearance.publicCover : appearance.cover;
+  if (cover && ['upload', 'pds'].includes(appearance.coverKind)) {
+    return { src: `${path}/cover.jpg?v=${cover.version}`, alt: cover.alt };
   }
   return null;
 }
@@ -71,11 +72,15 @@ export async function normalizeClubImage(file, width, height) {
     .jpeg({ quality: 84 }).toBuffer();
 }
 
-export async function saveClubAppearance(store, form, path = clubPath, canWrite) {
+export async function saveClubAppearance(store, form, path = clubPath, canWrite, publication) {
   const stored = store.get(namespace, path);
   const current = stored ?? defaults;
   const revision = form.get('revision');
   const stale = { code: 409, error: 'Someone already updated this page. Review the latest version and try again.' };
+  // Old forms predate PDS uploads and only offered local storage. A deploy
+  // can change that choice without changing this club's appearance revision.
+  const storage = form.getAll('coverStorage');
+  if (storage.length > 1 || (storage[0] ?? 'local') !== (publication ? 'pds' : 'local')) return stale;
   if (revision !== (current.revision ?? '')) return stale;
 
   const title = textInput(form, 'title', 80);
@@ -92,14 +97,15 @@ export async function saveClubAppearance(store, form, path = clubPath, canWrite)
   if (!['keep', 'none'].includes(mode)) return { code: 400, error: 'Choose a cover option.' };
   let coverKind = mode === 'keep' ? current.coverKind : mode;
   let cover = mode === 'keep' ? current.cover : undefined;
+  let bytes;
   const file = form.get('image');
   if (mode === 'keep' && file instanceof File && file.size > 0) {
     if (file.size > coverLimit) return { code: 400, error: 'Choose a cover image up to 4 MB.' };
     if (!alt || alt.length > 160) return { code: 400, error: 'Describe the cover in up to 160 characters.' };
     try {
-      const bytes = await normalizeClubImage(file, 1600, 900);
-      cover = { bytes: bytes.toString('base64'), version: randomUUID(), alt };
-      coverKind = 'upload';
+      bytes = await normalizeClubImage(file, 1600, 900);
+      coverKind = publication ? 'pds' : 'upload';
+      if (!publication) cover = { bytes: bytes.toString('base64'), version: randomUUID(), alt };
     } catch {
       return { code: 400, error: 'Choose a readable JPEG, PNG, or WebP image with no animation and up to 16 megapixels.' };
     }
@@ -108,6 +114,13 @@ export async function saveClubAppearance(store, form, path = clubPath, canWrite)
     cover = { ...cover, alt };
   }
 
+  if (publication) {
+    if (coverKind === 'upload' && current.cover.alt !== alt) {
+      return { code: 400, error: 'Move the saved cover to your PDS before editing its description.' };
+    }
+    return publication.save(current, { ...current, title, invitation, skin, coverKind, cover }, { bytes, alt });
+  }
+  if (current.coverKind === 'pds') return { code: 503, error: 'PDS cover editing is temporarily unavailable.' };
   const save = () => {
     if (canWrite && !canWrite()) return { code: 403, error: 'Club sign-in changed. Reopen the club and try again.' };
     const saved = store.setIfRevision(namespace, path, stored ? revision : undefined, {

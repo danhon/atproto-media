@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { chromium, expect } from 'playwright/test';
 import { clubPostKey } from '../src/club-threads.mjs';
 import { englishCopyFile } from '../src/copy.mjs';
-import { startTvClubFixture } from './tv-club-browser-fixture.mjs';
+import { installFixtureCovers, startTvClubFixture } from './tv-club-browser-fixture.mjs';
 import { markPassiveStage, startPassiveObserver } from './security/passive-observer.mjs';
 
 // Playwright 1.65.0 uses the fleet's Chromium revision 1254.
@@ -190,6 +190,17 @@ async function rehearseAccountRoles(t, browser, viewport) {
   await expect(page).toHaveURL(origin + pilot.path);
   await expect(link(page, 'Manage club')).toBeVisible();
   await expect(heading(page, 'Manage the Space')).toHaveCount(0);
+  const key = clubPostKey(pilot.post.uri);
+  const hostLink = pilot.path + '/episodes/1?sort=oldest&message=' + key + '&thread=' + key;
+  await page.goto(origin + hostLink);
+  const management = link(page, 'Manage club');
+  const next = () => management.evaluate(anchor => new URL(anchor.href).searchParams.get('next'));
+  await expect.poll(next).toBe(hostLink);
+  await page.evaluate(() => { location.hash = 'club-access'; });
+  await expect.poll(next).toBe(hostLink + '#club-access');
+  await management.click();
+  await expect(page.locator('input[name="next"]')).toHaveValue(hostLink + '#club-access');
+  await page.goto(origin + pilot.path);
   await manageClub(page, origin, pilot, host, 'neuromancer:host');
   await checkNoHorizontalScroll(page);
   await page.goto(origin);
@@ -197,7 +208,7 @@ async function rehearseAccountRoles(t, browser, viewport) {
   await expect(link(page, 'Open the Neuromancer club')).toHaveCount(0);
 
   const threadKey = clubPostKey(second.post.uri);
-  const discussion = `${origin}${second.path}/episodes/1?thread=${threadKey}&message=${threadKey}&sort=oldest#message-${threadKey}`;
+  const discussion = `${origin}${second.path}/episodes/1?sort=oldest&message=${threadKey}&thread=${threadKey}#club-access`;
   await page.goto(discussion);
   await expect(page.getByText(second.post.text, { exact: true })).toHaveCount(0);
   await expect(link(page, 'Manage club')).toHaveCount(0);
@@ -725,6 +736,68 @@ test('TV Club passive membership journey', {
   await observer.finish();
 });
 
+test('mobile PDS cover approval publishes the saved artwork and description, then withdraws both', { timeout: 45_000 }, async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const { origin, second, accounts } = await startTvClubFixture(t);
+  const covers = installFixtureCovers(second);
+  const { page } = await openBrowser(t, browser, viewports[0], origin);
+  const { page: guest } = await openBrowser(t, browser, viewports[0], origin);
+  await signIn(page, origin, accounts.secondHost);
+  await manageClub(page, origin, second, accounts.secondHost, 'second:host');
+  await link(page, 'Edit club page').click();
+  const publish = button(page, 'Publish saved image and description publicly');
+  const withdraw = button(page, 'Withdraw public cover');
+  const saved = page.locator('[data-saved-cover]');
+  const preview = page.getByRole('region', { name: 'Preview' });
+  const description = 'Signal Desk composer alongside the episode The Signal Room';
+  const draft = 'Signal Desk feed with recent conversations';
+  async function chooseArtwork(name, alt) {
+    const buffer = await readFile(new URL('../public/docs/examples/' + name, import.meta.url));
+    await page.getByLabel('Upload artwork').setInputFiles({ name, mimeType: 'image/png', buffer });
+    await page.getByLabel('Artwork description').fill(alt);
+    await expect(preview.getByRole('img', { name: alt })).toHaveAttribute('src', /^blob:/);
+  }
+  await chooseArtwork('compose.png', description);
+  await expect(publish).toHaveCount(0);
+  await button(page, 'Publish changes').click();
+  await expect(saved).toHaveAccessibleName(description);
+  await expect(publish).toBeEnabled();
+  const memberUrl = await saved.getAttribute('src');
+  await guest.goto(origin + second.path);
+  await expect(guest.getByRole('img', { name: description })).toHaveCount(0);
+
+  // A failed download must leave the host unable to approve unseen artwork.
+  await page.route(origin + memberUrl, route => route.abort());
+  await page.reload();
+  await expect(publish).toBeDisabled();
+  await page.unroute(origin + memberUrl);
+  await page.reload();
+  await expect(publish).toBeEnabled();
+  await chooseArtwork('feed.png', draft);
+  await expect(saved).toHaveAccessibleName(description);
+  await expect(saved).toHaveAttribute('src', memberUrl);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Editor fits mobile width');
+  await publish.click();
+  await expect(withdraw).toBeEnabled();
+  assert.equal(covers.approved.alt, description);
+  await guest.reload();
+  const publicCover = guest.getByRole('img', { name: description });
+  await expect(publicCover).toBeVisible();
+  await expect(publicCover).toHaveJSProperty('naturalWidth', 1600);
+  const publicUrl = await publicCover.getAttribute('src');
+  assert.notEqual(publicUrl, memberUrl);
+  await expect(guest.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', description);
+  assert.ok(!(await guest.content()).includes(draft));
+  await withdraw.click();
+  await expect(publish).toBeEnabled();
+  assert.equal(covers.approved, undefined);
+  await guest.reload();
+  await expect(publicCover).toHaveCount(0);
+  await expect(guest.locator('meta[property="og:image"]')).toHaveCount(0);
+  assert.equal((await guest.request.get(origin + publicUrl)).status(), 404);
+});
+
 test('TV Club host waitlist works with a keyboard on mobile and desktop, separate from host approval', async t => {
   const browser = await chromium.launch();
   t.after(() => browser.close());
@@ -823,6 +896,7 @@ test('a forwarded private club link stays generic and opens the exact reply for 
   const replyKey = clubPostKey(second.reply.uri);
   const noHash = invite.split('#')[0] + '&message=' + replyKey;
   const selected = noHash + '#message-' + replyKey;
+  const conflicting = noHash + '#message-' + clubPostKey(second.post.uri);
   for (const url of [noHash.replace(second.path, '/clubs/c-' + 'e'.repeat(32)), noHash]) {
     assert.equal((await newcomer.goto(url)).status(), 404);
     await expect(heading(newcomer, 'Page unavailable')).toBeVisible();
@@ -832,7 +906,8 @@ test('a forwarded private club link stays generic and opens the exact reply for 
     await expect(newcomer.locator('[data-skin], meta[property="og:image"]')).toHaveCount(0);
   }
   await newcomer.goto(origin);
-  await newcomer.goto(selected);
+  await newcomer.goto(conflicting);
+  await expect(newcomer).toHaveURL(selected);
   await signup.click();
   await approve(newcomer, accounts.morgan, 'atproto');
   await expect(newcomer).toHaveURL(selected);
@@ -855,6 +930,11 @@ test('a forwarded private club link stays generic and opens the exact reply for 
   await approve(newcomer, accounts.morgan, 'second:member');
   await expect(newcomer).toHaveURL(selected);
   await expect(newcomer.locator('article:target')).toContainText(second.reply.text);
+  await newcomer.goto(origin);
+  await newcomer.goto(conflicting);
+  await expect(newcomer).toHaveURL(selected);
+  await expect(newcomer.locator('article:target.club-thread-post--target')).toContainText(second.reply.text);
+  await expect(newcomer.locator('article:target')).toBeInViewport();
 
   const guest = (await openBrowser(t, browser, viewports[0], origin)).page;
   await guest.goto(invite);

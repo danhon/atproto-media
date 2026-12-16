@@ -18,6 +18,44 @@ function fixtureTid(index) {
   return digits.join('').padStart(13, '2');
 }
 
+export function installFixtureCovers(space) {
+  const cid = 'bafkreiegqvxwt5fpn4l5m274bdfx5c4q6bozeoly43523n7shg25xaczly';
+  const state = { withdrawals: [], deletionBlocked: false };
+  space.covers = {
+    async write({ bytes, version, alt, isCurrent, beforeCreate }) {
+      assert.ok(isCurrent());
+      state.jpeg = bytes;
+      state.members = { version, alt, cid, recordCid: 'bafyreiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' };
+      beforeCreate(state.members);
+      return state.members;
+    },
+    async read(viewer, ref) {
+      assert.ok(viewer === space.authority || space.roster.has(viewer));
+      assert.equal(ref.version, state.members.version);
+      return state.jpeg;
+    },
+    async publish({ bytes, version, alt, isCurrent, beforeCreate }) {
+      assert.ok(isCurrent());
+      assert.deepEqual(bytes, state.jpeg);
+      assert.equal(alt, state.members.alt);
+      state.approved = { version, alt, cid, recordCid: 'bafyreiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaai' };
+      beforeCreate(state.approved);
+      return state.approved;
+    },
+    async readPublic(ref) {
+      assert.equal(ref.version, state.approved.version);
+      return state.jpeg;
+    },
+    async withdraw(ref) {
+      state.withdrawals.push(ref.version);
+      if (state.deletionBlocked) throw new Error('Fixture PDS unavailable');
+      assert.equal(ref.version, state.approved.version);
+      state.approved = undefined;
+    },
+  };
+  return state;
+}
+
 export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = false, rehearseHosts = false, singleRehearsal = false, catalogDid,
   episodeCatalog, copyFile,
   clubHostWaitlist, clubWaitlistContact = clubHostWaitlist ? 'hosts+withdraw@example.org' : undefined, log,

@@ -1,0 +1,177 @@
+import { randomUUID } from 'node:crypto';
+import { readClubAppearance } from './club-appearance.mjs';
+
+const namespace = 'club-appearance';
+const queue = path => 'club-cover-removal:' + path;
+const conflict = { code: 409, error: 'The club page changed. Review the saved cover and try again.' };
+const denied = { code: 403, error: 'Renew Space management before changing club artwork.' };
+const failed = { code: 503, error: 'Could not verify the new cover on your PDS. The saved page is unchanged.' };
+
+function retire(store, path, ref, audience) {
+  if (ref) store.set(queue(path), ref.version, { ref, audience });
+}
+
+// Run inside the visibility change transaction, even if PDS access is disabled.
+export function withdrawClubCover(store, path) {
+  const current = store.get(namespace, path);
+  if (!current?.publicCover) return;
+  retire(store, path, current.publicCover, 'public');
+  store.set(namespace, path, { ...current, publicCover: undefined, revision: randomUUID() });
+}
+
+export function createCoverPublication({ store, path, pds, viewer, privateClub, visibilityRevision = '',
+  isCurrent, canRead, canManage, now = Date.now }) {
+  const read = () => readClubAppearance(store, path);
+  const pending = queue(path);
+
+  // Only these two projections can supply URLs to a rendered page.
+  function page(appearance, member) {
+    if (appearance.coverKind !== 'pds' && !(pds && appearance.coverKind === 'upload')) return appearance;
+    const approved = pds && !privateClub ? appearance.publicCover : undefined;
+    const visible = pds && member ? appearance.cover : approved;
+    return { ...appearance, cover: visible, publicCover: approved, coverKind: visible ? 'pds' : 'none' };
+  }
+
+  async function image(version) {
+    const current = read();
+    if (!version || !current.cover) return;
+    const share = !privateClub && current.publicCover?.version === version;
+    if (!share && current.cover.version !== version) return;
+    if (!pds && current.coverKind === 'upload') return Buffer.from(current.cover.bytes, 'base64');
+    if (!pds) return;
+    try {
+      if (!share && !await canRead()) return;
+      const bytes = share ? await pds.readPublic(current.publicCover) : current.coverKind === 'upload'
+        ? Buffer.from(current.cover.bytes, 'base64') : await pds.read(viewer, current.cover);
+      if (!share && !await canRead()) return;
+      if (isCurrent() && read().revision === current.revision) return bytes;
+    } catch { /* A missing or unverifiable image leaves the Discussion readable. */ }
+  }
+
+  // Journal each new key before creating its record. An interrupted write
+  // can then be removed without deleting the current or a newer publication.
+  async function retry() {
+    if (!pds) return false;
+    // Rotate failed attempts so an unreachable record cannot starve older work.
+    const batch = store.list(pending, -1).filter(item => !(item.preparingUntil > now()))
+      .sort((a, b) => (a.attempted ?? 0) - (b.attempted ?? 0) || Number(b.audience === 'public') - Number(a.audience === 'public'))
+      .slice(0, 4);
+    for (const entry of batch) {
+      const { ref, audience } = entry;
+      const startedAt = now();
+      try {
+        if (audience === 'public') await pds.withdraw(ref);
+        else await pds.remove(ref);
+        store.transaction(() => {
+          // A create whose response was lost can still land after an immediate
+          // absence check. Reconcile again after the write deadline.
+          if (entry.confirmAfter > startedAt) {
+            store.set(pending, ref.version, { ...entry, preparingUntil: entry.confirmAfter });
+            return;
+          }
+          store.delete(pending, ref.version);
+          if (audience === 'public') store.set('club-cover-withdrawn', path, true);
+        });
+      } catch {
+        store.transaction(() => {
+          const current = store.get(pending, ref.version);
+          if (current) store.set(pending, ref.version, { ...current, attempted: now() });
+        });
+      }
+    }
+    return batch.length > 0;
+  }
+
+  function status() {
+    const items = store.list(pending, -1);
+    return {
+      enabled: Boolean(pds),
+      pendingPublic: items.some(item => item.audience === 'public'),
+      pendingMember: items.some(item => item.audience === 'member'),
+      withdrawn: store.get('club-cover-withdrawn', path),
+    };
+  }
+
+  async function save(current, next, { action, bytes, alt } = {}) {
+    const publishing = action === 'publish';
+    const replacing = !action && next.coverKind === 'pds' && (bytes || current.cover?.alt !== alt || current.coverKind !== 'pds');
+    const expected = current.revision ?? '';
+    const unchanged = () => isCurrent() && (read().revision ?? '') === expected;
+    if (!unchanged()) return conflict;
+    if (!await canManage()) return denied;
+    if (!unchanged()) return conflict;
+    let prepared;
+    try {
+      if (publishing || replacing) {
+        if (!pds) return failed;
+        const audience = publishing ? 'public' : 'member';
+        bytes ??= current.coverKind === 'upload' ? Buffer.from(current.cover.bytes, 'base64') : await pds.read(viewer, current.cover);
+        if (!unchanged()) return conflict;
+        const version = randomUUID();
+        const preparingUntil = now() + 120_000;
+        const stillCurrent = () => unchanged() && now() < preparingUntil;
+        // The upload has produced a verified blob. Persist both expected CIDs
+        // before creating the record, even if its response never arrives.
+        function beforeCreate(ref) {
+          store.transaction(() => {
+            if (!stillCurrent() || ref.version !== version || ref.alt !== alt || !ref.cid || !ref.recordCid) {
+              throw new Error('Cover changed before publication');
+            }
+            prepared = { ref, audience, preparingUntil };
+            store.set(pending, version, prepared);
+          });
+        }
+        const input = { bytes, alt, version, isCurrent: stillCurrent, beforeCreate };
+        const ref = publishing ? await pds.publish(input) : await pds.write(input);
+        if (!prepared || ref.recordCid !== prepared.ref.recordCid || ref.cid !== prepared.ref.cid) return failed;
+        prepared.confirmed = true;
+        if (!stillCurrent()) return conflict;
+        if (publishing) next.publicCover = ref;
+        else next.cover = ref;
+        if (!await canManage()) return denied;
+      }
+      return store.transaction(() => {
+        if (!unchanged() || (prepared && now() >= prepared.preparingUntil)) return conflict;
+        const changed = current.cover?.version !== next.cover?.version;
+        if (changed && current.coverKind === 'pds') retire(store, path, current.cover, 'member');
+        if (changed || action === 'withdraw') {
+          retire(store, path, current.publicCover, 'public');
+          next.publicCover = undefined;
+        }
+        if (publishing) store.delete('club-cover-withdrawn', path);
+        store.set(namespace, path, { ...next, revision: randomUUID() });
+        if (prepared) store.delete(pending, prepared.ref.version);
+        return { code: 200 };
+      });
+    } catch { return unchanged() ? failed : conflict; }
+    finally {
+      if (prepared) store.transaction(() => {
+        const { ref, audience, preparingUntil } = prepared;
+        if (!store.get(pending, ref.version)) return;
+        store.set(pending, ref.version, { ref, audience, confirmAfter: prepared.confirmed ? undefined : preparingUntil });
+      });
+      await retry();
+    }
+  }
+
+  async function decide(form) {
+    const action = form.get('coverAction');
+    const current = read();
+    if (form.get('revision') !== current.revision || form.get('visibilityRevision') !== visibilityRevision) return conflict;
+    if (action === 'retry') {
+      if (!await canManage()) return denied;
+      await retry();
+      return { code: 200 };
+    }
+    if (action === 'withdraw' && current.publicCover) return save(current, { ...current }, { action });
+    if (action === 'publish' && !privateClub && current.coverKind === 'pds' && !current.publicCover) {
+      return save(current, { ...current }, { action, alt: current.cover.alt });
+    }
+    if (action === 'migrate' && current.coverKind === 'upload' && pds) {
+      return save(current, { ...current, coverKind: 'pds' }, { alt: current.cover.alt });
+    }
+    return { code: 400, error: 'Choose an available cover action.' };
+  }
+
+  return { page, image, status, save, decide, retry };
+}

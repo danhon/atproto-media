@@ -3,7 +3,7 @@ import { escapeHtml as escape } from './share-metadata.mjs';
 import { clubStart, hostedClubRoot } from './club-onboarding.mjs';
 import { clubPath } from './episode-events.mjs';
 import { clubTopicAt } from './club-topics.mjs';
-import { clubThreadKey } from './club-threads.mjs';
+import { clubDestination, clubThreadQuery } from '../public/club-destination.mjs';
 import { clubPwaHead } from './club-pwa.mjs';
 import { myClubsPath } from './club-address.mjs';
 import { waitlistPath } from './host-waitlist.mjs';
@@ -16,7 +16,8 @@ export function clubAccountReturn(input) {
   const { pathname, search, hash } = url;
   const root = hostedClubRoot(pathname) ?? clubPath;
   if (pathname === clubStart || pathname === myClubsPath) return pathname;
-  if (pathname === '/' || pathname === root || pathname === root + '/setup' || pathname === root + '/manage' || clubTopicAt(pathname, root)) {
+  if (clubTopicAt(pathname, root)) return clubDestination(url);
+  if (pathname === '/' || pathname === root || pathname === root + '/setup' || pathname === root + '/manage') {
     return pathname + search + hash;
   }
   return '/';
@@ -61,11 +62,12 @@ export function renderClubAccessPage({ next, installable, consent, account, unsu
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>${title} | TV Club</title><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/club.css">
-${installable ? clubPwaHead() : ''}<script src="/club-account.js" defer></script></head><body>
+${installable ? clubPwaHead() : ''}<script src="/club-account.mjs" type="module"></script></head><body>
 <header class="site-header"><div class="shell site-bar"><a class="site-name" href="/">TV Club</a></div></header>
 <main class="shell catalog-body"><section class="results"><h1>${title}</h1>${unsupported
     ? `<p>${unsupportedSpaces[1]}</p><a href="${escape(clubAccountLink(next))}" data-club-sign-in>Account</a>` : consent
-    ? `<p>${consent.setup ? 'Verify the invitation-only Space before opening the club.' : `Allow TV Club to ${consent.host ? 'manage your Space' : 'open the discussion in your Space'}.`}</p>
+    ? `${consent.host && consent.pendingPublic ? '<p role="alert">A public cover may still be on your PDS. Allow Space management to retry removal in Edit club page.</p>' : ''}
+<p>${consent.setup ? 'Verify the invitation-only Space before opening the club.' : `Allow TV Club to ${consent.host ? 'manage your Space' : 'open the discussion in your Space'}.`}</p>
 <form class="club-form" method="post" action="${escape(consent.path)}/${action}"${!consent.manageReturn && !consent.setup ? ' data-club-return' : ''}>
 <input type="hidden" name="_csrf" value="${escape(consent.csrf)}"><input type="hidden" name="topic" value="${escape(consent.topic)}">
 ${consent.manageReturn ? `<input type="hidden" name="next" value="${escape(consent.manageReturn)}">` : `<input type="hidden" name="inviteReturn" value="${escape(next)}">`}
@@ -79,11 +81,9 @@ export function clubInviteReturn(input) {
   const { pathname, searchParams } = new URL(next, 'https://tvclub.example');
   const root = hostedClubRoot(pathname) ?? clubPath;
   if (pathname !== root && !clubTopicAt(pathname, root)) return;
-  const thread = searchParams.getAll('thread');
-  const message = searchParams.getAll('message');
-  if (thread.length || message.length) {
-    if (pathname === root || thread.length !== 1 || !clubThreadKey(thread[0])) return;
-    if (message.length > 1 || (message.length && !clubThreadKey(message[0]))) return;
+  if (searchParams.has('thread') || searchParams.has('message')) {
+    const { thread, message } = clubThreadQuery(searchParams);
+    if (pathname === root || !thread || (searchParams.has('message') && !message)) return;
   }
   return next;
 }

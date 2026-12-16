@@ -30,7 +30,9 @@ import { boundedOAuthFetch } from './oauth-fetch.mjs';
 import { documentation, version } from './public-docs.mjs';
 import { clubCalendar, clubPath, renderClub, renderClubAppearance, renderClubHero, renderClubProfile } from './club.mjs';
 import { bindEpisodeTopic, clubEpisodeTopics, clubTopic, clubTopicAt, isEpisodeTopic, supportsThreads } from './club-topics.mjs';
-import { clubPostKey, clubThreadKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
+import { clubPostKey, clubThreadView } from './club-threads.mjs';
+import { clubDestination, clubThreadQuery, clubThreadLink } from '../public/club-destination.mjs';
+import { createCoverPublication } from './club-cover-publication.mjs';
 import { readClubAppearance, readClubAppearanceForm, saveClubAppearance } from './club-appearance.mjs';
 import { createClubSpace, clubWriteFailure, isClubSubject, isClubText, verifiedClubHandle, verifiedInviteAccount } from './club-space.mjs';
 import { clubInviteFormBytes, createClubInvites } from './club-invites.mjs';
@@ -50,6 +52,7 @@ import { createClubVisibility } from './club-visibility.mjs';
 import { clubAccountBrowser, clubManageLink, createClubConsent } from './club-consent.mjs';
 import { clubManifest, clubManifestPath, clubPwaAssets } from './club-pwa.mjs';
 import { createMyClubs } from './my-clubs.mjs';
+import { createClubAccess } from './club-access.mjs';
 import { CopyCatalogError, englishCopy } from './copy.mjs';
 
 const DEFAULT_EPISODE = '73-yards';
@@ -83,7 +86,8 @@ const assets = new Map([
   ['/club-skins.css', 'text/css; charset=utf-8'],
   ['/club-dialup.svg', 'image/svg+xml'],
   ['/club-iris.svg', 'image/svg+xml'],
-  ['/club-account.js', 'text/javascript; charset=utf-8'],
+  ['/club-account.mjs', 'text/javascript; charset=utf-8'],
+  ['/club-destination.mjs', 'text/javascript; charset=utf-8'],
   ['/club-avatar.js', 'text/javascript; charset=utf-8'],
   ['/club-resume.js', 'text/javascript; charset=utf-8'],
   ['/club-invites.mjs', 'text/javascript; charset=utf-8'],
@@ -490,14 +494,8 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     return redirectClubUrl(res, destination, next, pilotClubPath, path.pathname.slice(root.length));
   }
 
-  function accessReturn(path) {
-    const next = path.pathname + path.search;
-    const reply = clubThreadKey(path.searchParams.get('thread')) && clubThreadKey(path.searchParams.get('message'));
-    return reply ? next + '#message-' + reply : next;
-  }
-
   function unavailableClub(req, res, path, head, installable, site) {
-    const next = clubInviteReturn(accessReturn(path)) ?? '/';
+    const next = clubInviteReturn(clubDestination(path, { suggestAnchor: true })) ?? '/';
     let account;
     if (req.method === 'GET' && canSignUpFor(next) && (!site || site.isCurrent())) {
       site ??= clubConsent.site(browserCookieId(req, clubAccountBrowser));
@@ -655,17 +653,24 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       return current;
     }
     const host = Boolean(viewer && viewer === space?.authority);
-    if (privateClub && !oauthMetadata && !host) {
-      const invited = viewer && await space?.canReadClubProfiles?.(viewer).catch(() => false);
-      if (!invited || !browserIsCurrent()) return unavailable();
-    }
-    const grant = accountMode && viewer ? await consent.grant() : undefined;
+    const clubAccess = createClubAccess({ space, viewer, accountMode, privateClub, isCurrent: browserIsCurrent });
+    if (privateClub && !oauthMetadata && !await clubAccess.canOfferConsent()) return unavailable();
+    const { needsGrant } = clubAccess;
+    const grant = await clubAccess.grant();
     // The publication transaction resolves an overlapping host submission against
     // the saved audience. Its first successful write changes the visibility revision.
     const publishing = unpublished && host && action === 'setup' && req.method === 'POST';
     if (!publishing && (!visibilityIsCurrent() || (privateClub && !oauthMetadata && !browserIsCurrent()))) return unavailable();
-    const canDiscuss = Boolean(viewer && (!accountMode || grant));
-    const canManage = host && (!accountMode || grant === 'host');
+    const canDiscuss = Boolean(viewer && (!needsGrant || grant));
+    const canManage = host && (!needsGrant || grant === 'host');
+    async function canManageCovers() {
+      if (!canManage || !await clubAccess.canReadMembersOnly()) return false;
+      try { return (!needsGrant || await clubAccess.grant() === 'host') && browserIsCurrent(); }
+      catch { return false; }
+    }
+    const covers = createCoverPublication({ store, path: appearanceKey, pds: space?.covers, viewer, privateClub,
+      visibilityRevision: settings?.revision, isCurrent: browserIsCurrent,
+      canRead: clubAccess.canReadMembersOnly, canManage: canManageCovers });
     const canBulkInvite = canManage && Boolean(space.inviteRoster && space.inviteMembers);
     const pageSession = () => {
       const session = consent.open();
@@ -685,22 +690,13 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         skinPreferenceKey: createHash('sha256').update(JSON.stringify([permanentPath, viewer])).digest('base64url'),
       };
     }
-    const hasLiveClubGrant = async () => {
-      const access = await space.read(viewer).catch(() => undefined);
-      return access?.state === 'ready' && browserIsCurrent();
-    };
-    const canUseClubProfiles = async () => {
-      if (!canDiscuss || !profileScope || !space.canReadClubProfiles) return false;
-      if (privateClub) return hasLiveClubGrant();
-      try { return await space.canReadClubProfiles(viewer) && browserIsCurrent(); }
-      catch { return false; }
-    };
+    const canUseClubProfiles = () => canDiscuss && clubAccess.canUseProfiles();
     function privateConsent(topic, setup = false) {
-      const next = topic ? accessReturn(path) : pathname + path.search;
+      const next = clubDestination(path, { suggestAnchor: Boolean(topic) });
       const manageReturn = host && action === 'manage' ? discussionReturn(path.searchParams.get('next')) : undefined;
       res.setHeader('Referrer-Policy', 'same-origin');
       return send(res, 200, renderClubAccessPage({ next, installable: separateHost,
-        consent: { path: root, topic: topic?.key, csrf: formBrowser?.csrf, host, manageReturn, setup } }), 'text/html; charset=utf-8', head);
+        consent: { path: root, topic: topic?.key, csrf: formBrowser?.csrf, host, manageReturn, setup, pendingPublic: host && covers.status().pendingPublic } }), 'text/html; charset=utf-8', head);
     }
     if (privateClub && !oauthMetadata && !oauthCallback && !grant && (req.method === 'GET' || head)) {
       if (host && action === 'setup' && !unpublished) return redirect(res, root);
@@ -806,14 +802,18 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     }
     if (action === 'appearance' || action === 'alias' || (action === 'visibility' && hosted && accountMode)) {
       if (!host) return send(res, 403, 'Only the club host can edit the page.', undefined, head);
-      if (!canManage) return req.method === 'GET' || head ? redirect(res, root + '/manage')
+      if (!canManage) return req.method === 'GET' || head ? redirect(res, accountMode ? root + '/manage' : root)
         : send(res, 403, 'Authorize club management first.');
-      const edit = (code, { error, draft, aliasError, aliasSlug } = {}) => {
+      const edit = async (code, { error, draft, aliasError, aliasSlug } = {}) => {
+        if (space.covers) {
+          if (!await canManageCovers()) return unavailable();
+          if (req.method === 'GET' && await covers.retry() && !await canManageCovers()) return unavailable();
+        }
         if (req.method === 'GET' && !allowClubView(false)) return;
         headers(res, live, { localImagePreview: true, installable: separateHost });
         const appearance = readClubAppearance(store, appearanceKey, hosted?.title);
         return send(res, code, renderClubAppearance({ appearance, path: root, csrf: formBrowser.csrf, error, draft, aliasError, aliasSlug,
-          visibility: accountMode && settings,
+          visibility: settings, canSetVisibility: accountMode, coverStatus: covers.status(),
           aliasSaved: path.searchParams.get('alias') === 'saved', aliases: store.clubAliases(permanentPath), installable: separateHost,
         }), 'text/html; charset=utf-8', head);
       };
@@ -823,11 +823,12 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       if (action === 'visibility') {
         const form = await readForm(req);
         if (!validCsrf(form?.get('_csrf'), formBrowser)) return send(res, 403, 'Club form expired.');
-        if (!await hasLiveClubGrant()) return send(res, 403, 'Renew Space management before changing club visibility.');
+        if (!await canManageCovers()) return send(res, 403, 'Renew Space management before changing club visibility.');
         const result = visibility.set(root, form.get('visibility'), form.get('visibilityRevision'), browserIsCurrent);
         if (result === 'denied') return send(res, 403, 'Club access changed. Reopen the club and try again.');
         if (result === 'changed') return edit(409, { error: 'Club visibility changed. Review the current setting and try again.' });
         if (result === 'invalid') return edit(400, { error: 'Choose a club visibility.' });
+        if (form.get('visibility') === 'private') await covers.retry();
         return redirect(res, root + '/manage');
       }
       if (action === 'alias') {
@@ -854,25 +855,28 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       const form = await readClubAppearanceForm(req);
       if (!form) return edit(400, { error: 'Choose a cover up to 4 MB and submit the form again.' });
       if (!validCsrf(form.get('_csrf'), formBrowser) || !browserIsCurrent()) return send(res, 403, 'Club form expired.');
-      const result = await saveClubAppearance(store, form, appearanceKey, browserIsCurrent);
+      if (form.has('visibilityRevision') && form.get('visibilityRevision') !== (settings?.revision ?? '')) {
+        return edit(409, { error: 'Club visibility changed. Review the current setting and try again.' });
+      }
+      const result = form.has('coverAction') ? await covers.decide(form)
+        : await saveClubAppearance(store, form, appearanceKey, browserIsCurrent, space.covers && covers);
       clubResult('appearance', !result.error ? 'saved' : result.code === 409 ? 'conflict' : result.code === 403 ? 'denied' : 'rejected');
       if (result.code === 403) return send(res, 403, result.error);
       if (result.error) return edit(result.code, { error: result.error, draft: result.code === 400 ? form : undefined });
-      return redirect(res, `${root}?notice=appearance-saved`);
+      return redirect(res, space.covers ? root + '/appearance' : `${root}?notice=appearance-saved`);
     }
     if (req.method === 'GET' || head) {
       const eventRequest = action === 'events.json' || action.endsWith('/event.json');
       const verifiedEpisodes = eventRequest ? await readNeuromancerEpisodes() : undefined;
       if (privateClub && (action === 'cover.jpg' || action === 'releases.ics' || eventRequest)) {
-        if (!await hasLiveClubGrant()) return unavailable();
+        if (!await clubAccess.canReadMembersOnly()) return unavailable();
       }
       if (action === 'cover.jpg' && pathname === `${root}/cover.jpg`) {
-        const appearance = readClubAppearance(store, appearanceKey, hosted?.title);
-        if (appearance.coverKind !== 'upload' || path.searchParams.get('v') !== appearance.cover.version) {
-          return send(res, 404, 'Cover not found.', undefined, head);
-        }
-        if (!hosted) res.setHeader('Cache-Control', 'public, max-age=300');
-        return send(res, 200, head ? '' : Buffer.from(appearance.cover.bytes, 'base64'), 'image/jpeg', head);
+        const bytes = await covers.image(path.searchParams.get('v'));
+        if (!visibilityIsCurrent() || (privateClub && !browserIsCurrent())) return unavailable();
+        if (!bytes) return send(res, 404, 'Cover not found.', undefined, head);
+        res.setHeader('Cache-Control', !hosted && !space?.covers ? 'public, max-age=300' : 'private, no-store');
+        return send(res, 200, head ? '' : bytes, 'image/jpeg', head);
       }
       if (action === 'releases.ics') {
         res.setHeader('Content-Disposition', 'attachment; filename="neuromancer-tv-club.ics"');
@@ -920,15 +924,11 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       const topic = episodeTopic ? bindEpisodeTopic(selected, verified, origin) : selected;
       const episodes = landing ? clubEpisodeTopics.map(({ key }) => bindEpisodeTopic(clubTopic(key, root), verified, origin)) : undefined;
       const threaded = supportsThreads(topic);
-      const threadQuery = threaded ? {
-        thread: clubThreadKey(path.searchParams.get('thread')), message: clubThreadKey(path.searchParams.get('message')),
-        sort: path.searchParams.get('sort'), page: path.searchParams.get('page'),
-      } : {};
-      let access = viewer && !grant && accountMode ? { state: 'authorize' } : undefined;
+      const threadQuery = threaded ? clubThreadQuery(path.searchParams) : {};
+      let access = viewer && !grant && needsGrant ? { state: accountMode ? 'authorize' : 'reauthorize' } : undefined;
       if (canDiscuss && (!managing || canManage)) {
         const rootHint = threadQuery.thread && store.get('club-thread-link', threadAddressKey(topic.key, threadQuery.thread))?.uri;
-        try { access = await space.read(viewer, topic?.key, { ...threadQuery, rootHint }); }
-        catch { access = { state: 'unavailable' }; }
+        access = await clubAccess.readDiscussion(topic?.key, { ...threadQuery, rootHint });
         const readRoot = threadQuery.thread && access?.posts?.find(post => post.uri && !post.root && clubPostKey(post.uri) === threadQuery.thread);
         if (readRoot) store.insert('club-thread-link', threadAddressKey(topic.key, threadQuery.thread), { uri: readRoot.uri });
       }
@@ -943,25 +943,18 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         return privateConsent(topic, host && canManage && access?.state === 'setup');
       }
       const notice = path.searchParams.get('notice');
-      const appearance = readClubAppearance(store, appearanceKey, hosted?.title);
       const posts = access?.state === 'ready' ? access.posts : undefined;
-      const threadView = posts && threaded ? clubThreadView(posts, threadQuery) : undefined;
-      const shown = !threadView ? posts : threadQuery.thread
-        ? [threadView.selected?.root, ...threadView.current.items] : threadView.current.items.map(thread => thread.root);
-      const authors = new Set((shown ?? []).filter(Boolean).map(post => post.author));
-      if (threadView && !threadQuery.thread) {
-        for (const post of access.legacyPosts ?? []) authors.add(post.author);
-      }
-      if (threadView?.selected) {
-        const parents = new Map(threadView.selected.posts.map(post => [post.uri, post.author]));
-        for (const post of threadView.current.items) if (parents.has(post.parent)) authors.add(parents.get(post.parent));
-      }
+      const threadView = posts && threaded ? clubThreadView(posts, threadQuery, episodeTopic ? undefined : access.legacyPosts) : undefined;
+      const authors = new Set(threadView?.authors ?? posts?.map(post => post.author));
       const showSkinControls = viewer && access?.state === 'ready' && !managing;
       if (showSkinControls && space?.authority) authors.add(space.authority);
       const profiles = await clubProfiles.publicViews(authors);
       const memberControls = showSkinControls ? skinControls(profiles.get(space.authority)) : {};
-      const canEditProfile = access?.state === 'ready' && await canUseClubProfiles();
-      if (privateClub && !canEditProfile) return unavailable();
+      const { allowed, canEditProfile } = await clubAccess.releaseDiscussion(access);
+      if (!allowed) {
+        if (!privateClub && !allowClubView(false)) return;
+        return unavailable();
+      }
       if (canEditProfile) {
         for (const [did, profile] of profiles) profiles.set(did, clubProfiles.clubView(profileScope, did, profile));
       }
@@ -990,19 +983,22 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         headers(res, live, { blueskyAvatars: true, clubAvatars: canEditProfile, installable: separateHost });
       }
       const state = pageSession();
-      const discussionLink = topic && clubThreadLink(topic.path, threadQuery);
       const currentLink = pathname + path.search;
-      const replyAnchor = discussionLink?.includes('#') ? discussionLink.slice(discussionLink.indexOf('#')) : '';
-      const signupReturn = accountMode && oauth && !viewer && canSignUpFor(currentLink) ? currentLink + replyAnchor : undefined;
-      const consentReturn = signupHere && signupAddress.pathname + signupAddress.search === currentLink ? signupNext : undefined;
+      const destination = clubDestination(path, { suggestAnchor: threaded });
+      const discussionLink = topic && (discussionReturn(destination) ?? clubThreadLink(topic.path, threadQuery));
+      const signupReturn = accountMode && oauth && !viewer && canSignUpFor(currentLink) ? destination : undefined;
+      const consentReturn = signupHere && signupAddress.pathname + signupAddress.search === currentLink ? signupNext
+        : accountMode && threadQuery.thread ? clubInviteReturn(destination) : undefined;
       const returnToDiscussion = managing ? discussionReturn(path.searchParams.get('next')) : undefined;
       const accountLink = accountMode && viewer ? clubAccountLink(managing ? manageLink(returnToDiscussion) : discussionLink ?? root) : undefined;
       const copy = clubCopy.current();
       const membershipNotice = clubMembershipNotices.get(notice);
       const status = (notice === 'authorization-declined' || (viewer && (notice !== 'appearance-saved' || host)))
         ? membershipNotice ? copy.format(membershipNotice) : clubNotices.get(notice) : '';
+      const appearance = covers.page(readClubAppearance(store, appearanceKey, hosted?.title),
+        Boolean(viewer && access?.state === 'ready'));
       return send(res, 200, renderClub({ origin: appOrigin, shareOrigin: clubOrigin ?? appOrigin, topic, episodes, appearance,
-        ...memberControls,
+        ...memberControls, coverStatus: managing && host && covers.status(),
         path: root, sharePath: permanentPath, startClub: !hosted && publication.hasRehearsals ? new URL(clubStart, clubOrigin ?? origin).href : undefined,
         resumePath: !hosted && root === pilotClubPath && oauth && !viewer && mayAdoptLegacy
             && browser?.hostLogin === undefined ? clubResumePath : undefined,
@@ -1730,8 +1726,9 @@ async function startServer(env, log) {
   if (pilotTester && (!isActorDid(pilotTester.did) || !pilotTester.handle)) throw new Error('The PoC tester must have a DID and a valid handle');
   const watchCheck = pilotTester ? await buildAtproto({ origin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, watchCheck: true }) : undefined;
   const clubAuthority = at && env.TV_CLUB_AUTHORITY_DID;
-  const clubSpace = clubAuthority ? createClubSpace({ authority: clubAuthority,
-    oauth: await buildAtproto({ origin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, clubAuthority }),
+  const pdsCovers = env.TV_CLUB_PDS_COVERS === '1';
+  const clubSpace = clubAuthority ? createClubSpace({ pdsCovers, authority: clubAuthority,
+    oauth: await buildAtproto({ origin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, clubAuthority, pdsCovers }),
   }) : undefined;
   const clubOrigin = !docsOnly && env.TV_CLUB_PUBLIC_URL ? normalizeOrigin(env.TV_CLUB_PUBLIC_URL, live) : undefined;
   const clubPreviewOrigin = !docsOnly && env.TV_CLUB_PREVIEW_URL ? normalizeOrigin(env.TV_CLUB_PREVIEW_URL, live) : undefined;
@@ -1740,12 +1737,12 @@ async function startServer(env, log) {
   }
   const clubAccountOAuth = at && (clubOrigin || clubSpace) ? await buildAtproto({ origin: clubOrigin ?? origin,
     privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, clubAccount: true }) : undefined;
-  const tvClubSpace = clubAuthority && clubOrigin ? createClubSpace({ authority: clubAuthority,
-    oauth: await buildAtproto({ origin: clubOrigin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, clubAuthority, separateClubOrigin: true }),
+  const tvClubSpace = clubAuthority && clubOrigin ? createClubSpace({ pdsCovers, authority: clubAuthority,
+    oauth: await buildAtproto({ origin: clubOrigin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store, clubAuthority, pdsCovers, separateClubOrigin: true }),
   }) : undefined;
-  const hostedClubSpace = tvClubSpace && (async hostedClub => createClubSpace({ authority: hostedClub.authority, key: hostedClub.key,
+  const hostedClubSpace = tvClubSpace && (async hostedClub => createClubSpace({ pdsCovers, authority: hostedClub.authority, key: hostedClub.key,
     oauth: await buildAtproto({ origin: clubOrigin, privateJwk: env.AT_OAUTH_PRIVATE_JWK, store,
-      clubAuthority: hostedClub.authority, hostedClub }),
+      clubAuthority: hostedClub.authority, hostedClub, pdsCovers }),
   }));
   const mappingPublisherDids = live && !docsOnly
     ? (env.MAPPING_PUBLISHER_DIDS ?? env.AT_CATALOG_DID).split(',').map(did => did.trim()).filter(Boolean) : [];

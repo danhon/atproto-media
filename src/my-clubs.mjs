@@ -1,4 +1,5 @@
 import { readClubTitle } from './club-appearance.mjs';
+import { createClubAccess } from './club-access.mjs';
 import { pilotClubPath } from './club-address.mjs';
 import { clubSpaceRef } from './club-space.mjs';
 import { clubPath } from './episode-events.mjs';
@@ -81,10 +82,8 @@ export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace,
       const club = target.club;
       const space = target.kind === 'pilot' ? pilotSpace : await hostedClubSpace(club);
       if (!space || (club && space.uri !== clubSpaceRef(club.authority, club.key).toString())) return { path, state: 'unavailable' };
-      if (!await space.oauth?.clubGrant?.(viewer)) return { path, state: 'reauthorize' };
-      // Reading without a topic checks live access with the member's grant and loads no posts.
-      const { state } = await space.read(viewer);
-      return { state, space, path, club, visibility };
+      const access = createClubAccess({ space, viewer, accountMode: true, isCurrent: () => visibilityFor(path) === visibility });
+      return { state: await access.checkVisit(), access, path, club, visibility };
     } catch {
       return { path, state: 'unavailable' };
     }
@@ -97,14 +96,18 @@ export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace,
     const added = knownPaths(viewer).filter(path => !initial.has(path));
     // One more bounded pass covers first visits completed during the initial Space checks.
     if (added.length) checked.push(...await Promise.all(added.map(path => readableClub(path, viewer))));
-    const ready = checked.filter(entry => entry.state === 'ready');
-    const current = await Promise.allSettled(ready.map(async entry =>
-      // A grant may have been removed while verification awaited the PDS.
-      await entry.space.oauth.clubGrant(viewer) ? entry : undefined));
+    const confirmed = await Promise.all(checked.map(async entry => entry.state === 'ready'
+      ? { ...entry, state: await entry.access.confirmVisit() } : entry));
+    // A faster club may lose its local grant while another PDS is responding.
+    const current = await Promise.all(confirmed.map(async entry => {
+      if (entry.state !== 'ready') return entry;
+      try { return await entry.access.grant() ? entry : { ...entry, state: 'reauthorize' }; }
+      catch { return { ...entry, state: 'unavailable' }; }
+    }));
     const latest = store.get(visitStore, viewer);
     const retained = new Set(knownPaths(viewer, latest));
-    const visited = current.flatMap(({ status, value }) => status === 'fulfilled' && retained.has(value?.path)
-      && visibilityFor(value.path) === value.visibility ? [value] : []);
+    const visited = current.filter(entry => entry.state === 'ready' && retained.has(entry.path)
+      && visibilityFor(entry.path) === entry.visibility);
     if (latest && visited.some(club => club.path === latest.path) && !store.get(knownClubsStore, viewer)?.includes(latest.path)) {
       // An older release may update the shortcut without updating the known club list.
       store.transaction(() => {
@@ -131,8 +134,7 @@ export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace,
       hostClubs: namedClubs.slice(0, hostClubs.length),
       memberClubs: namedClubs.slice(hostClubs.length),
       lastClub: namedClubs.find(club => club.path === lastPath),
-      unavailable: checked.some(entry => ['unavailable', 'unsupported'].includes(entry.state) && retained.has(entry.path))
-        || current.some((result, index) => result.status === 'rejected' && retained.has(ready[index].path)),
+      unavailable: current.some(entry => ['unavailable', 'unsupported'].includes(entry.state) && retained.has(entry.path)),
       canStart: publication.canStart(viewer),
     };
   }

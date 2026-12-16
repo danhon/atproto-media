@@ -31,3 +31,13 @@ form.elements.image.addEventListener('change', () => {
 });
 image.addEventListener('error', () => { image.hidden = true; });
 showDraftImage();
+
+// Approval always refers to the saved rendition, independent of the draft.
+const savedCover = document.querySelector('[data-saved-cover]');
+const publish = document.querySelector('button[name="coverAction"][value="publish"]');
+if (savedCover && publish) {
+  const ready = () => { publish.disabled = !savedCover.naturalWidth; };
+  savedCover.addEventListener('load', ready);
+  savedCover.addEventListener('error', ready);
+  ready();
+}

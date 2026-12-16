@@ -104,11 +104,17 @@ In **Club links**, enter a slug such as `neuromancer-watch` and choose **Add clu
 
 For a cover, upload a wide JPEG, PNG, or WebP up to 4 MB and describe it in the artwork field. Keep the name, welcome message and artwork spoiler-free. Select **Use a solid background** for a text-only preview.
 
-During rehearsal, TV Club stores covers in its database. An unlisted club’s welcome message and cover can appear in public link previews. Choose a private club for members-only artwork. Before opening, uploads will move to the host’s PDS. Sharing a separate public version will require the host’s approval for that image. [Neuromancer TV Club](/clubs/neuromancer)
+The usual rehearsal stores covers in TV Club’s database. An unlisted club’s welcome message and cover can appear in public link previews. Choose a private club for members-only artwork.
+
+If you see **Saved cover and sharing**, the PDS rehearsal is enabled. New uploads start members-only, even with **Anyone with the link**. You can also move an earlier saved image to your PDS. Only upload images suitable for all members. Replacing a cover stops TV Club serving the previous image, but earlier versions can remain readable to Space members on your PDS.
+
+To share publicly, review the saved image and description below the editor. Publishing makes both available beyond the club link. Changing either requires new approval. Withdrawing or making the club private stops TV Club serving the public version immediately. If the PDS cannot confirm removal, reopen **Edit club page** to retry. People may keep earlier copies. [Neuromancer TV Club](/clubs/neuromancer)
 
 ## Candidate contracts
 
-The public club route and calendar are separate from member data. The Space uses the `neuromancer` key in the `com.verylittlegravitas.media.clubspace` type. The configured host’s DID determines the Space address. For `danhon.com` that is `at:space/did:plc:okcllivvkleedwsmroggepzd/com.verylittlegravitas.media.clubspace/neuromancer`. The authority creates it with a `memberspace` policy and disables public reads, public writes, and publishing the member list. Each author writes `com.verylittlegravitas.media.clubpost` to their own repo in that Space. [Space schema](/docs/club/clubspace.json) · [Post schema](/docs/club/clubpost.json)
+The public club route and calendar are separate from member data. The Space uses the `neuromancer` key in the `com.verylittlegravitas.media.clubspace` type. The configured host’s DID determines the Space address. For `danhon.com` that is `at:space/did:plc:okcllivvkleedwsmroggepzd/com.verylittlegravitas.media.clubspace/neuromancer`. The authority creates it with a `memberspace` policy and disables public reads, public writes, and publishing the member list. Each author writes `com.verylittlegravitas.media.clubpost` to their own repo in that Space. [Space schema](/docs/club/clubspace.json) · [Post schema](/docs/club/clubpost.json) · [Member cover](/docs/club/clubcover.json) · [Public cover](/docs/club/clubpubliccover.json)
+
+Replies stay flat. **In reply to** can take you to an earlier page. If a linked reply is unavailable, **Retry** checks access again and requests the same thread and reply. Share links include both keys. A valid `message` selects the reply even if the page number is stale or a message fragment disagrees. A fragment alone scrolls only within the current page.
 
 The web paths stay the same. For new threads and replies, use `clubpost.topic` values `kickoff-v2` for Introductions, `teaser-v2` for Teaser impressions and `expectations-v2` for Expectations. The web app shows the latest 50 standalone messages on each original key (`kickoff`, `teaser`, `expectations`) as read-only history. Clients reading only those keys miss new threads. Episode keys remain `episode-1` through `episode-10`. Episode topics use threads even when their release date is unknown. A date determines whether the episode appears in the release calendar.
 

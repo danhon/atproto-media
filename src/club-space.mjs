@@ -6,6 +6,7 @@ import { clubTopic, supportsThreads } from './club-topics.mjs';
 import { clubPostKey, compareClubPosts } from './club-threads.mjs';
 import { isActorDid } from './record-contract.mjs';
 import { publicRepoFetch, resolveHandleDid, resolvePublisher } from './publisher-repo.mjs';
+import { coverRecord, createClubCoverPds, spaceCoverFetch } from './club-cover-pds.mjs';
 
 export const clubSpaceKey = 'neuromancer';
 export const clubSpaceType = spaceLexicon.id;
@@ -18,7 +19,7 @@ const record = l.record(postDef.key, clubPostCollection, l.object({
   topic: l.string(fields.topic), text: textSchema, createdAt: l.string(fields.createdAt),
   subject: l.optional(subjectSchema), root: l.optional(l.string(fields.root)), parent: l.optional(l.string(fields.parent)),
 }));
-const schema = l.space(spaceLexicon.defs.main.key, clubSpaceType, [record]);
+const schema = l.space(spaceLexicon.defs.main.key, clubSpaceType, [record, coverRecord]);
 const unavailableRepositories = new Set(['RepoNotFound', 'RepoDeactivated', 'RepoSuspended', 'RepoTakendown']);
 const maxTopicPosts = 2000;
 const maxLegacyPosts = 50;
@@ -180,14 +181,15 @@ export function clubSpaceRef(authority, key) {
   return schema.spaceRefFor(authority, key);
 }
 
-export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpace = SpaceClient.openSpace, identityFetch = publicRepoFetch }) {
+export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpace = SpaceClient.openSpace,
+  identityFetch = publicRepoFetch, pdsCovers = false, coverFetch }) {
   const ref = clubSpaceRef(authority, key);
   async function open(viewer) {
     if (!isActorDid(viewer)) throw new ClubOperationRefusal('denied', 'Club account required');
     const session = await oauth.client.restore(viewer);
     if (session.did !== viewer) throw new ClubOperationRefusal('denied', 'Club session owner changed');
     const agent = { did: viewer, fetchHandler: (path, init) => session.fetchHandler(path, { ...init, redirect: 'error' }) };
-    const space = openSpace(schema, ref, { agent, fetch: publicRepoFetch });
+    const space = openSpace(schema, ref, { agent, fetch: pdsCovers ? spaceCoverFetch : publicRepoFetch });
     return { agent, space, signal: AbortSignal.timeout(12000) };
   }
 
@@ -244,6 +246,7 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
 
   return {
     authority, oauth, uri: ref.toString(),
+    covers: pdsCovers ? createClubCoverPds({ authority, uri: ref.toString(), open, checkClubAccess, identityFetch, coverFetch }) : undefined,
     async create(viewer, onWrite) {
       const host = await manager(viewer);
       try {

@@ -141,6 +141,30 @@ test('TV Club identity exchanges revoke their temporary credentials without writ
   assert.deepEqual(revoked, [TEST_DID, otherDid, TEST_DID]);
 });
 
+test('PDS covers add read access for members and reserve private and public publication for the host', async t => {
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const key = await JoseKey.generate(['ES256'], 'test-key');
+  const options = { origin: 'https://tvclub.example.com', privateJwk: JSON.stringify(key.privateJwk), store, clubAuthority: TEST_DID };
+  const previous = await buildAtproto(options);
+  const client = await buildAtproto({ ...options, pdsCovers: true });
+  const space = `space:${clubSpaceType}?skey=neuromancer&collection=com.verylittlegravitas.media.clubcover&authority=`;
+  const member = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb';
+  assert.equal(client.memberScope, `${previous.memberScope} ${space}${encodeURIComponent(TEST_DID)}&action=read`);
+  assert.equal(client.hostScope, `${previous.hostScope} ${space}self&action=read_self&action=create blob:image/jpeg repo:com.verylittlegravitas.media.clubpubliccover?action=create&action=delete`);
+  assert.equal((await buildAtproto({ ...options, pdsCovers: true, clubAccount: true })).scope, 'atproto');
+  for (const [did, role] of [[member, 'member'], [TEST_DID, 'host']]) {
+    const save = scope => store.set('club-oauth-session', did, { tokenSet: { sub: did, scope } });
+    save(previous[role + 'Scope']);
+    assert.equal(await client.clubGrant(did), undefined);
+    assert.equal(await previous.clubGrant(did), role);
+    save(client[role + 'Scope'].replace('skey=neuromancer&collection=com.verylittlegravitas.media.clubcover', 'skey=another&collection=com.verylittlegravitas.media.clubcover'));
+    assert.equal(await client.clubGrant(did), undefined);
+    save(client[role + 'Scope'].replace('action=create&action=delete', 'action=delete&action=create'));
+    assert.equal(await client.clubGrant(did), role);
+  }
+});
+
 test('TV Club classifies the stored grant for the exact club and actor', async t => {
   const store = openStore(':memory:');
   t.after(() => store.close());

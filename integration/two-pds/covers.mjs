@@ -5,8 +5,10 @@ import { LexiconIterableIndexer, LexiconSchemaBuilder } from '@atproto/lex-docum
 import { SpaceClient } from '@atproto/lex-space';
 import sharp from 'sharp';
 import { createClubSpace } from '../../src/club-space.mjs';
+import { coverScopes, publicCoverCollection } from '../../src/club-cover-pds.mjs';
 import space from '../../lexicons/clubspace.json' with { type: 'json' };
 import post from '../../lexicons/clubpost.json' with { type: 'json' };
+import cover from '../../lexicons/clubcover.json' with { type: 'json' };
 import asset from './clubasset.json' with { type: 'json' };
 import edit from './clubedit.json' with { type: 'json' };
 
@@ -65,7 +67,7 @@ export async function exerciseCovers({ begin, net, account, authorize, client, p
   begin('disposable cover Lexicons and grants');
   const candidate = structuredClone(space);
   candidate.defs.main.collections.push(asset.id, edit.id);
-  const schemas = await LexiconSchemaBuilder.buildAll(new LexiconIterableIndexer([candidate, post, asset, edit]));
+  const schemas = await LexiconSchemaBuilder.buildAll(new LexiconIterableIndexer([candidate, post, cover, asset, edit]));
   const schema = schemas.get(space.id + '#main');
   const rae = await account(host, 'rae.test');
   const jo = await account(host, 'joanne.test');
@@ -130,6 +132,53 @@ export async function exerciseCovers({ begin, net, account, authorize, client, p
   assert.ok((await club.read(rae, topic)).posts.some(post => post.uri === reply));
   await assert.rejects(upload(reader, 'white'), fails('repo.uploadBlob', 403, 'ScopeMissingError'));
   await verify(open(member, club), rae, blue);
+
+  begin('TV Club versioned Space covers and explicit public copy');
+  const grants = coverScopes(space.id, key, rae);
+  const hostSession = await authorize(host, rae, 'rae-art', [scope + 'self' + posts + '&manage=create&manage=update', ...grants.host].join(' '));
+  const guestSession = await authorize(guest, sam, 'sam-art', [scope + encodeURIComponent(rae) + posts, ...grants.member].join(' '));
+  const { covers } = createClubSpace({
+    authority: rae, key, pdsCovers: true, oauth: { client: client(hostSession, guestSession) },
+    openSpace: (schema, ref, { agent }) => SpaceClient.openSpace(schema, ref, { agent, didResolver }),
+    async identityFetch(url) {
+      assert.equal(url, 'https://plc.directory/' + rae);
+      return Response.json({ id: rae, service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://host.test' }] });
+    },
+    coverFetch(url, init) {
+      assert.equal(url.origin, 'https://host.test');
+      assert.equal(new Headers(init.headers).has('Authorization'), false);
+      return fetch(host.url + url.pathname + url.search, init);
+    },
+  });
+  const bytes = await sharp({ create: { width: 16, height: 10, channels: 3, background: 'purple' } }).jpeg().toBuffer();
+  const artwork = { bytes, alt: 'A purple rectangle', version: randomUUID(), isCurrent: () => true };
+  const saved = await covers.write(artwork);
+  await privateOnly(host, rae, cover.id, artwork.version);
+  assert.ok((await covers.read(sam, saved)).equals(artwork.bytes));
+  await assert.rejects(covers.read(sam, { ...saved, alt: 'Changed description' }));
+  await assert.rejects(covers.write(artwork));
+  let pending;
+  const shared = await covers.publish({ ...artwork, version: randomUUID(), beforeCreate(ref) { pending = { ...ref }; } });
+  assert.deepEqual(pending, shared);
+  await assert.rejects(covers.withdraw({ version: shared.version, alt: shared.alt }));
+  await assert.rejects(covers.withdraw({ ...shared, recordCid: saved.recordCid }));
+  assert.ok((await covers.readPublic(shared)).equals(artwork.bytes));
+  await covers.withdraw(pending);
+  await covers.withdraw(shared);
+  await privateOnly(host, rae, publicCoverCollection, shared.version);
+  await assert.rejects(covers.readPublic(shared));
+  const withdrawnBlob = await fetch(host.url + '/xrpc/com.atproto.sync.getBlob?' + new URLSearchParams({ did: rae, cid: shared.cid }));
+  assert.equal(withdrawnBlob.status, 400);
+  assert.equal((await withdrawnBlob.json()).error, 'BlobNotFound');
+  assert.ok((await covers.read(sam, saved)).equals(artwork.bytes));
+  begin('private cover cleanup requires independent owner removal');
+  await assert.rejects(covers.remove({ version: saved.version, alt: saved.alt }));
+  await assert.rejects(covers.remove(saved), /still present in the Space/);
+  assert.ok((await covers.read(sam, saved)).equals(artwork.bytes));
+  const owner = open(await authorize(host, rae, 'fixture-owner', scope + 'self&collection=' + cover.id + '&action=delete'), club);
+  await owner.delete(cover.id, { rkey: saved.version });
+  await covers.remove(saved);
+  await assert.rejects(covers.read(sam, saved));
 
   begin('cross-club cover isolation');
   const missing = fails('space.getRecord', 400, 'RecordNotFound');

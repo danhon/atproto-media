@@ -1,22 +1,9 @@
 import { createHash } from 'node:crypto';
 
-const keyPattern = /^[a-f0-9]{32}$/;
-export const clubThreadKey = key => keyPattern.test(key ?? '') ? key : undefined;
+export { clubThreadKey, clubThreadLink } from '../public/club-destination.mjs';
 
 export function clubPostKey(uri) {
   return createHash('sha256').update(uri).digest('hex').slice(0, 32);
-}
-
-export function clubThreadLink(path, { thread, message, sort, page, notice } = {}) {
-  const query = new URLSearchParams();
-  const selectedThread = clubThreadKey(thread);
-  const selectedMessage = selectedThread && clubThreadKey(message);
-  if (selectedThread) query.set('thread', selectedThread);
-  if (selectedMessage) query.set('message', selectedMessage);
-  if (sort === 'oldest') query.set('sort', sort);
-  if (page > 1) query.set('page', String(page));
-  if (notice) query.set('notice', notice);
-  return `${path}${query.size ? '?' + query : ''}${selectedMessage ? '#message-' + selectedMessage : ''}`;
 }
 
 export function compareClubPosts(left, right) {
@@ -48,10 +35,33 @@ export function clubThreadPage(items, page, { size = 15, messageIndex = -1 } = {
   return { items: items.slice((current - 1) * size, current * size), current, last };
 }
 
-export function clubThreadView(posts, { thread, sort, message, page }) {
+export function clubThreadView(posts, { thread, sort, message, page }, legacyPosts = []) {
   const threads = clubThreads(posts, sort);
-  if (!thread) return { current: clubThreadPage(threads, page) };
+  const authors = new Set();
+  if (!thread) {
+    const current = clubThreadPage(threads, page);
+    current.items = current.items.map(({ key, root, posts }) => {
+      if (root) authors.add(root.author);
+      return { key, root, replies: posts.length - Number(Boolean(root)), latest: posts.at(-1).createdAt };
+    });
+    for (const post of legacyPosts) authors.add(post.author);
+    return { current, authors, legacyPosts };
+  }
   const selected = threads.find(candidate => candidate.key === thread);
   const replies = selected?.posts.filter(post => post.root) ?? [];
-  return { selected, current: clubThreadPage(replies, page, { messageIndex: replies.findIndex(post => clubPostKey(post.uri) === message) }) };
+  const messageIndex = message ? replies.findIndex(post => clubPostKey(post.uri) === message) : -1;
+  const current = clubThreadPage(replies, page, { messageIndex });
+  const missingMessage = Boolean(message && messageIndex === -1 && !(selected?.root && message === thread));
+  const byUri = new Map(selected?.posts.map(post => [post.uri, post]));
+  const parents = new Map();
+  if (selected?.root) authors.add(selected.root.author);
+  for (const post of current.items) {
+    authors.add(post.author);
+    const parent = byUri.get(post.parent);
+    if (parent) {
+      parents.set(post.uri, parent);
+      authors.add(parent.author);
+    }
+  }
+  return { selected, current, authors, parents, missingMessage };
 }

@@ -1,4 +1,4 @@
-# Member-only covers on two disposable PDSes
+# Cover access and withdrawal on two disposable PDSes
 
 Run the [quick Docker check](README.md) for [#132](https://github.com/danhon/atproto-media/issues/132). Keep the network disabled. The [cover proof](covers.mjs) runs after the existing post and watch checks. The longer revocation timing command measures posts separately.
 
@@ -27,6 +27,12 @@ Two separately authorized clients start with the same cover. Referencing Jo's bl
 
 This only protects cooperating clients starting with a genuine revision of that exact cover. A separate writer can still call unconditional `putRecord` or `deleteRecord`. The proof exercises both on Jo's Space. The candidate adds one durable, member-readable marker per edit. Removing markers would reopen stale writes. A shipping design needs a provider-enforced precondition or coordination across every writer, plus a way to validate revision provenance, reconcile a lost response and report conflicts to hosts.
 
+## TV Club record and blob checks
+
+The [application transport](../../src/club-cover-pds.mjs) takes a different approach to concurrent edits. Each Space or public version gets a fresh UUID key. TV Club verifies readback before switching the local reference in a transaction. The stable `cover` key and edit markers above are confined to the earlier experiment.
+
+The application check also passed on December 15 with a synthetic purple JPEG and separate host and reader grants. The reader fetched a members-only [Space cover](../../lexicons/clubcover.json). Mismatched alt text and a duplicate create failed. The host created a separate [public record](../../lexicons/clubpubliccover.json). An anonymous client fetched it without an Authorization header. After repeated withdrawal, the anonymous record was gone and `com.atproto.sync.getBlob` returned `BlobNotFound` while the member could still fetch the image. TV Club refused to remove the Space record without a conditional write. A separate fixture owner removed it, then TV Club verified absence. This says nothing about copies made elsewhere.
+
 ## What remains before opening
 
-See [ADR 0007](../../docs/adr/0007-host-uploaded-club-artwork.md). The fixture seeds grants directly. Browser consent, a real provider, public renditions, media processing limits, a TV Club image route with current access checks on each request, direct reply display, cache behavior, migration and rollback remain untested. Require separate explicit consent tied to the artwork for any public rendition. Existing link visibility and permission to upload JPEGs do not confer that consent.
+The fixture seeds grants directly. The [browser](../../scripts/verify-tv-club-browser.mjs) and [HTTP](../../test/club-rehearsal-hosts.test.mjs) tests use a simulated cover service. Rehearse [real provider consent and delivery](../../docs/PILOT.md#pds-cover-rehearsal) separately. Verify migration and rollback under [ADR 0007](../../docs/adr/0007-host-uploaded-club-artwork.md).

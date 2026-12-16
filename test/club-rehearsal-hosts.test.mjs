@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { JoseKey } from '@atproto/oauth-client-node';
 import { isStringFormat, XrpcResponseError } from '@atproto/lex';
 import { request } from 'playwright';
 import { buildAtproto } from '../src/atproto.mjs';
-import { startTvClubFixture } from '../scripts/tv-club-browser-fixture.mjs';
+import { installFixtureCovers, startTvClubFixture } from '../scripts/tv-club-browser-fixture.mjs';
 import { pilotClubPath } from '../src/club-address.mjs';
 import { renderMyClubs } from '../src/club-home.mjs';
 import { createClubConsent } from '../src/club-consent.mjs';
@@ -189,6 +190,7 @@ async function session(t, origin) {
   const client = await request.newContext({ baseURL: origin, extraHTTPHeaders: { origin } });
   t.after(() => client.dispose());
   const get = path => client.get(path, { maxRedirects: 0 });
+  const head = path => client.head(path, { maxRedirects: 0 });
   let csrf;
   async function page(path, status = 200) {
     const response = await get(path);
@@ -215,8 +217,105 @@ async function session(t, origin) {
     await page('/account?' + new URLSearchParams({ next }));
     assert.equal(await approve('/account/login', { handle: actor.handle, next }), next);
   }
-  return { get, page, post, approve, location, signIn, providerCallback };
+  return { get, head, page, post, approve, location, signIn, providerCallback };
 }
+
+test('a PDS cover stays members-only until approved and goes private even if public deletion fails', async t => {
+  const { origin, second, accounts, store } = await startTvClubFixture(t);
+  const { path } = second;
+  const editor = path + '/appearance';
+  const episode = path + '/episodes/1';
+  const owner = await session(t, origin);
+  const member = await session(t, origin);
+  const guest = await session(t, origin);
+  const alt = 'A silver moon over the fixture skyline';
+  const covers = installFixtureCovers(second);
+  covers.deletionBlocked = true;
+  const revision = html => /name="revision" value="([^"]*)"/.exec(html)[1];
+  const visibilityRevision = html => /name="visibilityRevision" value="([^"]*)"/.exec(html)[1];
+  const coverUrl = html => /class="club-hero-cover" src="([^"]+)"/.exec(html)[1].replaceAll('&amp;', '&');
+  const noCover = html => {
+    assert.doesNotMatch(html, /cover\.jpg|og:image/);
+    assert.ok(!html.includes(alt));
+  };
+  await owner.signIn(accounts.secondHost, path);
+  await owner.page(path + '/manage');
+  await owner.approve(path + '/manage');
+  const before = await owner.page(editor);
+  const image = { name: 'club.png', mimeType: 'image/png',
+    buffer: await readFile(new URL('../public/docs/examples/compose.png', import.meta.url)) };
+  assert.match(before, /name="coverStorage" value="pds"/);
+  const upload = { revision: revision(before), coverStorage: 'pds', title: 'Second Club', invitation: 'Watch together',
+    skin: 'standard', coverMode: 'keep', alt, image };
+  assert.equal((await owner.post(editor, { ...upload, coverStorage: 'local' }, 'multipart')).status(), 409);
+  assert.equal(await owner.location(await owner.post(editor, upload, 'multipart')), editor);
+  const { jpeg } = covers;
+  assert.equal(jpeg.subarray(0, 2).toString('hex'), 'ffd8');
+  assert.ok(!JSON.stringify(store.get('club-appearance', path)).includes(jpeg.toString('base64')));
+  assert.equal(covers.approved, undefined);
+  noCover(await guest.page(path));
+  noCover(await guest.page(episode));
+
+  await member.signIn(accounts.host, episode);
+  noCover(await member.page(episode));
+  await member.approve(path + '/login', { topic: 'episode-1' });
+  const landing = await member.page(path);
+  const privateUrl = coverUrl(landing);
+  assert.ok(landing.includes(`alt="${alt}"`));
+  assert.doesNotMatch(landing, /og:image/);
+  const discussion = await member.page(episode);
+  assert.ok(discussion.includes(privateUrl));
+  assert.ok(discussion.includes(`alt="${alt}"`));
+  assert.doesNotMatch(discussion, /og:image/);
+  const privateImage = await member.get(privateUrl);
+  assert.match(privateImage.headers()['cache-control'], /no-store/);
+  assert.deepEqual(await privateImage.body(), jpeg);
+  assert.equal((await member.head(privateUrl)).status(), 200);
+  assert.equal((await guest.get(privateUrl)).status(), 404);
+  assert.equal((await guest.head(privateUrl)).status(), 404);
+
+  const preview = await owner.page(editor);
+  assert.ok(preview.includes(`data-saved-cover src="${privateUrl}" alt="${alt}"`));
+  assert.match(preview, /name="coverAction" value="publish"/);
+  const approval = { revision: revision(preview), visibilityRevision: visibilityRevision(preview), coverAction: 'publish' };
+  assert.equal(await owner.location(await owner.post(editor, approval, 'multipart')), editor);
+  const visible = await guest.page(path);
+  const publicUrl = coverUrl(visible);
+  assert.notEqual(publicUrl, privateUrl);
+  assert.ok(visible.includes(`alt="${alt}"`));
+  assert.ok(visible.includes(`property="og:image" content="${origin}${publicUrl}"`));
+  assert.ok(visible.includes(`property="og:image:alt" content="${alt}"`));
+  assert.deepEqual(await (await guest.get(publicUrl)).body(), jpeg);
+  assert.equal((await guest.head(publicUrl)).status(), 200);
+  assert.equal((await guest.get(privateUrl)).status(), 404);
+  second.roster.delete(accounts.host.did);
+  assert.equal((await member.get(privateUrl)).status(), 404);
+  assert.equal((await member.head(privateUrl)).status(), 404);
+
+  async function changeVisibility(visibility) {
+    const edit = await owner.page(editor);
+    const result = await owner.post(path + '/visibility', { visibility, visibilityRevision: visibilityRevision(edit) });
+    assert.equal(await owner.location(result), path + '/manage');
+  }
+  await changeVisibility('private');
+  assert.ok(covers.withdrawals.includes(covers.approved.version));
+  noCover(await guest.page(path, 404));
+  assert.equal((await guest.get(publicUrl)).status(), 404);
+  assert.equal((await guest.head(publicUrl)).status(), 404);
+  assert.match(await owner.page(path + '/manage'), /public cover may still be on your PDS/);
+  await owner.approve(path + '/manage');
+  const warning = await owner.page(editor);
+  assert.match(warning, /public cover may still be on your PDS/);
+  assert.doesNotMatch(warning, /name="coverAction" value="publish"/);
+  covers.deletionBlocked = false;
+  const retry = { revision: revision(warning), visibilityRevision: visibilityRevision(warning), coverAction: 'retry' };
+  assert.equal(await owner.location(await owner.post(editor, retry, 'multipart')), editor);
+  assert.equal(covers.approved, undefined);
+  assert.match(await owner.page(editor), /PDS confirmed removal/);
+  await changeVisibility('unlisted');
+  noCover(await guest.page(path));
+  assert.equal((await guest.get(publicUrl)).status(), 404);
+});
 
 test('private setup stays hidden during renewal, an interrupted save and the first guest request', async t => {
   const { origin, accounts, rehearsalSpaces, store } = await startTvClubFixture(t, { rehearseHosts: true });
@@ -426,6 +525,38 @@ test('a private rehearsal club is indistinguishable from an unavailable club to 
     assert.equal(response.status(), 404);
     assert.equal(response.headers()['cache-control'], 'private, no-store');
     assert.equal((await response.text()).replaceAll(encodeURIComponent(second.path), encodeURIComponent(unknown)), await absent.text());
+  });
+
+  await t.test('a missing public profile leaves a verified Post readable with its author DID and no avatar', async t => {
+    const author = 'did:plc:' + 'z'.repeat(24);
+    t.mock.method(second, 'read', async (viewer, topic) => {
+      const access = await readSpace(viewer, topic);
+      return topic ? { ...access, posts: [{ ...second.post, author }] } : access;
+    });
+    const page = await member.page(invite);
+    assert.match(page, /Welcome to the second fixture discussion/);
+    assert.ok(page.includes(author));
+    assert.doesNotMatch(page, /data-club-avatar/);
+  });
+
+  await t.test('a verified host can read the discussion when profile editing is unavailable', async t => {
+    const profiles = second.canReadClubProfiles;
+    t.after(() => { second.canReadClubProfiles = profiles; });
+    second.canReadClubProfiles = undefined;
+    const page = await owner.page(invite);
+    assert.match(page, /Welcome to the second fixture discussion/);
+    assert.doesNotMatch(page, /href="[^"]*\/profile"/);
+  });
+
+  await t.test('a grant lost during a private calendar read withholds the result', async t => {
+    t.mock.method(second, 'read', async function (viewer) {
+      const result = await readSpace(viewer);
+      t.mock.method(this.oauth, 'clubGrant', async () => undefined);
+      return result;
+    });
+    const response = await member.get(second.path + '/releases.ics');
+    assert.equal(response.status(), 404);
+    assert.doesNotMatch(await response.text(), /BEGIN:VCALENDAR|Second Club/);
   });
 
   assert.equal((await member.get(second.path + '/events.json')).status(), 200);
@@ -812,6 +943,43 @@ test('private signup needs a separate invitation and Space consent before openin
   assert.equal(await guest.page(next, 404), waiting);
 });
 
+test('retry reloads a private reply, its off-page parent identity and current access', async t => {
+  const { origin, store, second, accounts } = await startTvClubFixture(t);
+  assert.equal(createClubVisibility(store).set(second.path, 'private', '', () => true), 'saved');
+  accounts.kai.displayName = 'Rae';
+  const { post, episodeReplies } = second;
+  for (let i = 1; i <= 15; i++) {
+    episodeReplies.push({ ...second.reply, uri: post.uri + '-' + i, text: 'Reply ' + i,
+      author: i === 15 ? accounts.kai.did : accounts.inez.did,
+      createdAt: new Date(Date.parse(post.createdAt) + i * 1000).toISOString() });
+  }
+  const parent = episodeReplies.pop();
+  const reply = { ...second.reply, parent: parent.uri, author: accounts.sam.did, text: 'Reply 16',
+    createdAt: new Date(Date.parse(post.createdAt) + 16000).toISOString() };
+  const thread = clubPostKey(post.uri);
+  const message = clubPostKey(reply.uri);
+  const next = `${second.path}/episodes/1?thread=${thread}&message=${message}#message-${message}`;
+  const member = await session(t, origin);
+  await member.signIn(accounts.host, next);
+  assert.doesNotMatch(await member.page(next), /linked reply|Reply 14/);
+  await member.approve(second.path + '/login', { topic: 'episode-1', inviteReturn: next });
+  const missing = await member.page(next);
+  assert.match(missing, /We couldn’t load the linked reply/);
+  assert.match(missing, /Reply 14/);
+  const retry = /href="([^"]+)">Retry<\/a>/.exec(missing)[1].replaceAll('&amp;', '&');
+  assert.match(await member.page(retry), /We couldn’t load the linked reply/);
+  episodeReplies.push(parent, reply);
+  const recovered = await member.page(retry);
+  assert.match(recovered, /Page 2 of 2/);
+  assert.match(recovered, /Sam Nash/);
+  assert.match(recovered, /Reply 16/);
+  assert.doesNotMatch(recovered, /linked reply|Reply 15/);
+  const parentKey = clubPostKey(parent.uri);
+  assert.ok(recovered.includes(`In reply to <a href="${second.path}/episodes/1?thread=${thread}&amp;message=${parentKey}#message-${parentKey}">Rae</a>`));
+  second.roster.delete(accounts.host.did);
+  assert.doesNotMatch(await member.page(retry, 404), /linked reply|Reply 16|Second Club/);
+});
+
 test('signup rejects unrelated routes, invalid forms and disabled registration', async t => {
   const { origin, pendingClubPath, authorizations } = await startTvClubFixture(t);
   const browser = await session(t, origin);
@@ -1103,6 +1271,14 @@ test('My clubs returns only the signed-in account’s hosted and verified member
   assert.doesNotMatch(await (await inFlightGrant).text(), /Second Club/);
   second.oauth.clubGrant = grant;
 
+  const rosterCheck = pauseMemberCheck();
+  const inFlightRoster = browser.get('/my-clubs');
+  await rosterCheck.checked;
+  second.roster.delete(accounts.host.did);
+  rosterCheck.resume();
+  assert.doesNotMatch(await (await inFlightRoster).text(), /Second Club/);
+  second.roster.add(accounts.host.did);
+
   for (const state of ['unavailable', 'unsupported']) {
     second.read = async () => ({ state });
     const unavailable = await browser.page('/my-clubs');
@@ -1351,4 +1527,29 @@ test('two enrolled hosts publish clubs with the same name and independently auth
     keys.add(key);
   }
   assert.equal(keys.size, 32);
+});
+
+test('My clubs omits a fast club whose local grant expires while another Space confirms access', async t => {
+  const store = openStore(':memory:');
+  t.after(() => store.close());
+  const authority = 'did:plc:' + 'b'.repeat(24);
+  const second = clubForSpace(authority, 'fixture');
+  store.set('hosted-club', second.path, { ...second, status: 'ready', title: 'Private title' });
+  const publication = createClubPublication({ store, hosting: true });
+  let grant = 'member';
+  let checks = 0;
+  const pilotSpace = { authority, oauth: { clubGrant: async () => 'member' }, async read() {
+    if (++checks === 2) {
+      await new Promise(resolve => setImmediate(resolve));
+      grant = undefined;
+    }
+    return { state: 'ready' };
+  } };
+  const privateSpace = { uri: second.spaceUri, oauth: { clubGrant: async () => grant }, read: async () => ({ state: 'ready' }) };
+  const clubs = createMyClubs({ store, publication, pilotSpace, hostedClubSpace: () => privateSpace });
+  clubs.recordVisit(did, pilotClubPath, Date.now() - 1_000);
+  clubs.recordVisit(did, second.path, Date.now());
+  const dashboard = await clubs.forAccount(did, () => true);
+  assert.deepEqual(dashboard.memberClubs.map(club => club.path), [pilotClubPath]);
+  assert.equal(dashboard.lastClub.path, pilotClubPath);
 });

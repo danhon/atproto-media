@@ -6,7 +6,7 @@
       "type": "space",
       "key": "any",
       "title": "TV club discussion",
-      "collections": ["com.verylittlegravitas.media.clubpost"]
+      "collections": ["com.verylittlegravitas.media.clubpost", "com.verylittlegravitas.media.clubcover"]
     }
   }
 }

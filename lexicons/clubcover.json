@@ -1,0 +1,20 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.clubcover",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "A processed cover in the host's club Space. Each version uses a fresh UUID as its record key.",
+      "record": {
+        "type": "object",
+        "required": ["version", "image", "alt"],
+        "properties": {
+          "version": { "type": "string", "minLength": 36, "maxLength": 36 },
+          "image": { "type": "blob", "accept": ["image/jpeg"], "maxSize": 2000000 },
+          "alt": { "type": "string", "minLength": 1, "maxLength": 640, "maxGraphemes": 160 }
+        }
+      }
+    }
+  }
+}
