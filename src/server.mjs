@@ -28,7 +28,7 @@ import { checkPilotWatch, renderWatchCheck } from './watch-check.mjs';
 import { publicRepoFetch, resolvePublisher } from './publisher-repo.mjs';
 import { boundedOAuthFetch } from './oauth-fetch.mjs';
 import { documentation, version } from './public-docs.mjs';
-import { clubCalendar, clubPath, renderClub, renderClubAppearance, renderClubProfile } from './club.mjs';
+import { clubCalendar, clubPath, renderClub, renderClubAppearance, renderClubHero, renderClubProfile } from './club.mjs';
 import { bindEpisodeTopic, clubEpisodeTopics, clubTopic, clubTopicAt, isEpisodeTopic, supportsThreads } from './club-topics.mjs';
 import { clubPostKey, clubThreadKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
 import { readClubAppearance, readClubAppearanceForm, saveClubAppearance } from './club-appearance.mjs';
@@ -78,6 +78,7 @@ const assets = new Map([
   ['/style.css', 'text/css; charset=utf-8'],
   ['/episode.js', 'text/javascript; charset=utf-8'],
   ['/club-appearance.js', 'text/javascript; charset=utf-8'],
+  ['/club-setup.js', 'text/javascript; charset=utf-8'],
   ['/club-skin.js', 'text/javascript; charset=utf-8'],
   ['/club-skins.css', 'text/css; charset=utf-8'],
   ['/club-dialup.svg', 'image/svg+xml'],
@@ -308,9 +309,8 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     if (next === clubStart) return publication.start().kind === 'sign-in';
     if (!clubInviteReturn(next)) return false;
     const root = hostedClubRoot(new URL(next, origin).pathname) ?? pilotClubPath;
-    const target = publication.lookup(root);
-    if (target?.kind === 'pilot') return Boolean((clubOrigin ? tvClubSpace : clubSpace)?.oauth);
-    return target?.kind === 'ready' && visibility.read(root).visibility !== 'private';
+    // Site signup must reveal nothing about a hosted club's existence or audience.
+    return root !== pilotClubPath || Boolean((clubOrigin ? tvClubSpace : clubSpace)?.oauth);
   }
   const clubConsent = createClubConsent({ store, publication, accountOAuth: clubAccountOAuth,
     handleFor, signupAllowed: canSignUpFor,
@@ -490,9 +490,24 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     return redirectClubUrl(res, destination, next, pilotClubPath, path.pathname.slice(root.length));
   }
 
-  function unavailableClub(res, path, head, installable) {
-    res.setHeader('Referrer-Policy', 'no-referrer');
-    return send(res, 404, renderClubAccessPage({ next: clubInviteReturn(path.pathname + path.search) ?? '/', installable }),
+  function accessReturn(path) {
+    const next = path.pathname + path.search;
+    const reply = clubThreadKey(path.searchParams.get('thread')) && clubThreadKey(path.searchParams.get('message'));
+    return reply ? next + '#message-' + reply : next;
+  }
+
+  function unavailableClub(req, res, path, head, installable, site) {
+    const next = clubInviteReturn(accessReturn(path)) ?? '/';
+    let account;
+    if (req.method === 'GET' && canSignUpFor(next) && (!site || site.isCurrent())) {
+      site ??= clubConsent.site(browserCookieId(req, clubAccountBrowser));
+      const opened = site.open();
+      if (opened) setBrowser(res, opened.id, live, clubAccountBrowser);
+      account = opened ?? site.browser;
+    }
+    // The signup form needs Origin on its same-site POST.
+    res.setHeader('Referrer-Policy', account && !account.viewer ? 'same-origin' : 'no-referrer');
+    return send(res, 404, renderClubAccessPage({ next, account, installable }),
       'text/html; charset=utf-8', head);
   }
 
@@ -590,17 +605,19 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     const visibilityIsCurrent = () => !hosted || visibility.read(root).revision === settings.revision;
     const oauthPath = settings?.oauthPath;
     const privateClub = Boolean(oauthPath);
-    const unavailable = () => unavailableClub(res, path, head, separateHost);
     const pathname = path.pathname;
     const action = pathname.slice(root.length + 1);
     const accountMode = Boolean(clubAccountOAuth && (separateHost || !clubOrigin));
     const accountCookieId = browserCookieId(req, clubAccountBrowser);
+    // A delayed roster read must not start a new session over a newer sign-in.
+    const site = privateClub ? clubConsent.site(accountCookieId) : undefined;
+    const unavailable = () => unavailableClub(req, res, path, head, separateHost, site);
     const oauthMetadata = action === 'oauth-client-metadata.json';
     const oauthCallback = action === 'oauth/callback';
     if (privateClub) {
       if (oauthRoute !== undefined && oauthRoute !== oauthPath) return unavailable();
       if ((oauthMetadata || oauthCallback) && !oauthRoute) return unavailable();
-      if (!oauthMetadata && !clubConsent.site(accountCookieId).browser?.viewer) return unavailable();
+      if (!oauthMetadata && !site.browser?.viewer) return unavailable();
     }
     const space = hosted ? await hostedClubSpace(oauthPath ? { ...hosted, oauthPath } : hosted) : separateHost ? tvClubSpace : clubSpace;
     const browserScope = hosted ? { cookie: privateClub ? 'tvclub_private_oauth' : 'media_hosted_club',
@@ -643,7 +660,10 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       if (!invited || !browserIsCurrent()) return unavailable();
     }
     const grant = accountMode && viewer ? await consent.grant() : undefined;
-    if (!visibilityIsCurrent() || (privateClub && !oauthMetadata && !browserIsCurrent())) return unavailable();
+    // The publication transaction resolves an overlapping host submission against
+    // the saved audience. Its first successful write changes the visibility revision.
+    const publishing = unpublished && host && action === 'setup' && req.method === 'POST';
+    if (!publishing && (!visibilityIsCurrent() || (privateClub && !oauthMetadata && !browserIsCurrent()))) return unavailable();
     const canDiscuss = Boolean(viewer && (!accountMode || grant));
     const canManage = host && (!accountMode || grant === 'host');
     const canBulkInvite = canManage && Boolean(space.inviteRoster && space.inviteMembers);
@@ -676,48 +696,60 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       catch { return false; }
     };
     function privateConsent(topic, setup = false) {
-      const reply = topic && clubThreadKey(path.searchParams.get('thread')) && clubThreadKey(path.searchParams.get('message'));
-      const next = pathname + path.search + (reply ? '#message-' + reply : '');
+      const next = topic ? accessReturn(path) : pathname + path.search;
       const manageReturn = host && action === 'manage' ? discussionReturn(path.searchParams.get('next')) : undefined;
       res.setHeader('Referrer-Policy', 'same-origin');
       return send(res, 200, renderClubAccessPage({ next, installable: separateHost,
         consent: { path: root, topic: topic?.key, csrf: formBrowser?.csrf, host, manageReturn, setup } }), 'text/html; charset=utf-8', head);
     }
     if (privateClub && !oauthMetadata && !oauthCallback && !grant && (req.method === 'GET' || head)) {
+      if (host && action === 'setup' && !unpublished) return redirect(res, root);
       const topic = clubTopicAt(pathname, root);
       if (pathname === root || topic) return privateConsent(topic);
       if (!host || action !== 'manage') return unavailable();
     }
     if (hosted && action === 'setup') {
       const draft = unpublished ? publication.draft(root, accountId) : undefined;
-      const display = (code, state, error = '', title = draft?.title ?? hosted.title, renew = draft?.renew) => send(res, code,
-        renderClubSetup({ path: root, handle: (host && state?.viewer?.handle) || hosted.handle || hosted.authority, signedIn: host, csrf: state?.csrf, title, error,
-          accountMode, hasViewer: Boolean(viewer), canCreate: canManage && !renew,
+      function display(code, state, error, input = {}) {
+        const saved = publication.lookup(root, 'setup')?.club;
+        const reserved = Boolean(saved?.initialVisibility);
+        const title = reserved ? saved.title : input.title ?? draft?.title ?? saved?.title;
+        const choice = saved?.initialVisibility ?? input.visibility ?? draft?.visibility;
+        const canCreate = canManage && !draft?.renew && !input.renew;
+        const appearance = canCreate && readClubAppearance(store, root, title || 'Your club name');
+        return send(res, code, renderClubSetup({ path: root, handle: (host && state?.viewer?.handle) || hosted.handle || hosted.authority,
+          signedIn: host, csrf: state?.csrf, title, error, visibility: choice, reserved, signupEnabled, url: appOrigin + root,
+          hero: appearance && renderClubHero(appearance, { titleTag: 'h4', path: root }), invitation: appearance?.invitation,
+          accountMode, hasViewer: Boolean(viewer), canCreate,
           accountLink: clubAccountLink(publication.start().kind === 'sign-in' ? clubStart : root + '/setup'), installable: separateHost }),
-        'text/html; charset=utf-8', head);
+          'text/html; charset=utf-8', head);
+      }
       if (req.method === 'GET' || head) {
         if (!unpublished) return redirect(res, root);
         return display(200, head ? formBrowser : pageSession(),
           path.searchParams.get('notice') === 'authorization-declined' ? clubNotices.get('authorization-declined') : undefined);
       }
       if (req.method !== 'POST') return send(res, 405, 'Use GET or POST.');
-      if (!canManage || draft?.renew) return send(res, 401, 'Authorize Space setup before creating a club.');
+      if (!host || (unpublished && (!canManage || draft?.renew))) return send(res, 401, 'Authorize Space setup before creating a club.');
       const form = await readForm(req);
-      if (req.headers.origin !== appOrigin || !validCsrf(form?.get('_csrf'), formBrowser) || !browserIsCurrent()) return send(res, 403, 'Club form expired.');
+      if (req.headers.origin !== appOrigin || !validCsrf(form?.get('_csrf'), formBrowser) || !consent.sessionIsCurrent()) return send(res, 403, 'Club form expired.');
       const title = form.get('title')?.trim();
-      const result = await publication.publish({ path: root, title, viewer, space, accountId, isCurrent: browserIsCurrent });
+      const choices = form.getAll('visibility');
+      const choice = choices.length === 1 && (accountMode || choices[0] === 'unlisted') ? choices[0] : undefined;
+      const result = await publication.publish({ path: root, title, visibility: choice, viewer, space, accountId, isCurrent: consent.sessionIsCurrent });
       switch (result) {
         case 'ready': return redirect(res, root);
-        case 'invalid-title': return display(400, formBrowser, 'Enter a club name of up to 80 characters.', title?.slice(0, 80));
+        case 'invalid-title': return display(400, formBrowser, 'Enter a club name of up to 80 characters.', { title: title?.slice(0, 80), visibility: choice });
+        case 'invalid-visibility': return display(400, formBrowser, 'Choose who can see the club page.', { title });
         case 'unauthorized': return send(res, 401, 'Authorize Space setup before creating a club.');
         case 'expired': return send(res, 403, 'Club sign-in expired. Return to setup and sign in again.');
         case 'unsupported':
           res.setHeader('Referrer-Policy', 'no-referrer');
           return send(res, 422, renderClubAccessPage({ next: root + '/setup', installable: separateHost, unsupported: true }),
             'text/html; charset=utf-8');
-        case 'renew': return display(403, formBrowser, 'Allow Space setup again to continue with this club name.', title, true);
-        case 'conflict': return display(409, formBrowser, 'Club setup changed since you opened this page. Open your club to review its current name.');
-        default: return display(503, formBrowser, 'Club creation could not be confirmed. Try again to resume setup.', title);
+        case 'renew': return display(403, formBrowser, 'Allow Space setup again to continue with your saved name and visibility.', { renew: true });
+        case 'conflict': return send(res, 409, 'Club setup changed since you opened this page. Reopen setup to review your club.');
+        default: return display(503, formBrowser, 'Club creation could not be confirmed. Try again to resume setup.');
       }
     }
     const managing = accountMode && action === 'manage';
@@ -1191,7 +1223,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       if (!docsOnly && path.pathname.startsWith('/club-oauth/')) {
         const route = safeRead && (onClubHost || !clubOrigin) && visibility.oauthRoute(path.pathname);
         const target = route && publication.lookup(route.club);
-        if (target?.kind !== 'ready') return unavailableClub(res, path, head, onClubHost);
+        if (target?.kind !== 'ready') return unavailableClub(req, res, path, head, onClubHost);
         const currentPath = new URL(route.club + route.action + path.search, origin);
         return await serveClub(req, res, currentPath, head, { separateHost: onClubHost, root: route.club,
           hosted: target.club, oauthRoute: path.pathname.slice(0, -route.action.length) });
@@ -1214,7 +1246,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         const root = hostedClubRoot(path.pathname);
         if (root) {
           const target = publication.lookup(root, path.pathname.slice(root.length + 1));
-          if (!target) return unavailableClub(res, path, head, onClubHost);
+          if (!target) return unavailableClub(req, res, path, head, onClubHost);
           return await serveClub(req, res, path, head, { separateHost: onClubHost, root,
             hosted: target.club, unpublished: target.kind === 'setup' });
         }

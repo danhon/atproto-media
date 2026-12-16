@@ -17,6 +17,10 @@ html:has(.tv-home) { background: #111512; color-scheme: dark; }
 }
 
 .tv-home .site-name {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  white-space: nowrap;
   font-size: 1.18rem;
   letter-spacing: -.035em;
 }

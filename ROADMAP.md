@@ -32,6 +32,14 @@ The installable web app offers **My clubs**, returns members to a discussion aft
 
 **By the January 22 double premiere** TV Club must support private watch marks in the viewer’s Personal Space. Permission is optional for each viewer. Warn before showing spoilers when any covered episode is unwatched or unverified. Allow entry without recording a watch. [Spoiler controls](docs/tv-club-threaded-discussions.md#spoiler-controls)
 
+### Opening dependencies
+
+Run setup, signup, the PDS proof and the homepage work in parallel. Keep the December 18 phone rehearsal even if a feature is incomplete. Repeat affected journeys once the candidate includes PDS covers and the [creation and signup decisions](docs/adr/0008-club-visibility-and-signup.md).
+
+- **[Creation](https://github.com/danhon/atproto-media/issues/129).** Require an explicit choice between **Invited members only** and **Anyone with the link**. Preview the signed-out page and link before publishing. A private club must never appear unlisted, even during retries.
+- **[Joining](https://github.com/danhon/atproto-media/issues/130).** Offer the same generic account creation screen for private and unknown links. Verify a fresh account reaches the exact original reply after invitation and Space consent. Rehearse unlisted links too. Signup grants no membership.
+- **[Covers](https://github.com/danhon/atproto-media/issues/131).** [Prove PDS storage and access](https://github.com/danhon/atproto-media/issues/132), [connect uploads and optional public renditions](https://github.com/danhon/atproto-media/issues/133), then [verify migration or explicit host retirement](https://github.com/danhon/atproto-media/issues/134) for every existing upload. Any unresolved cover blocks opening. [Cover decision](docs/adr/0007-host-uploaded-club-artwork.md)
+
 ### Open launch work
 
 - **Club skins.** Open with a choice of distinctive, trusted skins. Bring a fansite and a quieter club to the iPhone rehearsal. Check that members recognize each club and can read and reply in both. [Opening and host CSS criteria](#club-themes)
@@ -46,7 +54,7 @@ The [native TestFlight beta](https://github.com/danhon/atproto-media/issues/60) 
 
 **Required to open.** Hosts can choose the standard reading design or one of two to five trusted [fansite designs](https://github.com/danhon/atproto-media/issues/100#issuecomment-7748185269). Night Shift and Glass Garden are available for rehearsal. Choose the opening set after comparing the seven designs on phones. Apply each skin across the whole club, including schedules, topics, thread lists, discussions, individual replies and member presentation. The default uses the same [versioned styling interface](docs/adr/0006-club-skins-and-content.md). Hosts can set the club name, welcome message, cover and alt text. Members can switch to standard appearance while keeping the host’s content.
 
-**Host uploads for alpha.** Store uploaded covers, tiles and decorations on the [host’s PDS](docs/adr/0007-host-uploaded-club-artwork.md). Verify member reads, signed-out behavior and revocation on a real PDS in [#110](https://github.com/danhon/atproto-media/issues/110). Existing covers still use SQLite. Migration timing remains open.
+**Host uploads.** Covers must use the [host’s PDS](docs/adr/0007-host-uploaded-club-artwork.md) before opening. Unlisted clubs can offer a separately approved public rendition. Keep background tiles, badges and other decorations in [#110](https://github.com/danhon/atproto-media/issues/110) during alpha.
 
 **During the web alpha.** Add custom section names, badges, signatures and separate background uploads. Prioritize [host-written CSS and the stylesheet editor](https://github.com/danhon/atproto-media/issues/100). Compare the sandboxed and parsed approaches against all seven fansites. Club creation can open with trusted skins while the host CSS review is pending.
 

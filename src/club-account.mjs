@@ -3,6 +3,7 @@ import { escapeHtml as escape } from './share-metadata.mjs';
 import { clubStart, hostedClubRoot } from './club-onboarding.mjs';
 import { clubPath } from './episode-events.mjs';
 import { clubTopicAt } from './club-topics.mjs';
+import { clubThreadKey } from './club-threads.mjs';
 import { clubPwaHead } from './club-pwa.mjs';
 import { myClubsPath } from './club-address.mjs';
 import { waitlistPath } from './host-waitlist.mjs';
@@ -30,7 +31,30 @@ export const unsupportedSpaces = [
   'Ask your account provider or the club host about Spaces support.',
 ];
 
-export function renderClubAccessPage({ next, installable, consent, unsupported = false }) {
+export function renderClubAccountShare({ handle, did }, invitation) {
+  return `<div data-club-account-share>
+    <p>${escape(invitation)}</p>
+    <label class="ui-field" for="club-new-identity">${handle ? 'Your new Atmosphere handle' : 'Your Atmosphere DID'}</label>
+    <input class="ui-input" id="club-new-identity" value="${escape(handle ? '@' + handle : did)}" readonly>
+    <button class="ui-button ui-button--quiet" type="button" hidden>${handle ? 'Copy handle' : 'Copy DID'}</button>
+    <p role="status"></p>
+  </div>`;
+}
+
+function unavailableAccount(next, account) {
+  const link = escape(clubAccountLink(next));
+  if (account?.viewer) {
+    const invitation = 'Creating an account doesn’t grant club access. To ask for an invitation, send this address privately to whoever shared the link. Once invited, refresh this page or reopen the same link.';
+    // A handle cached at sign-in can now belong to someone else. Share the stable account ID.
+    return `${renderClubAccountShare({ did: account.viewer.did }, invitation)}
+<a href="${link}" data-club-sign-in>Account</a>`;
+  }
+  return `<p>This page is unavailable. You can sign in to TV Club with your Atmosphere account.</p>
+<a class="ui-button" href="${link}"${next !== '/' ? ' data-club-sign-in' : ''}>Sign in to TV Club</a>
+${account ? renderClubSignup({ csrf: account.csrf, next, fromClub: true }) : ''}`;
+}
+
+export function renderClubAccessPage({ next, installable, consent, account, unsupported = false }) {
   const title = unsupported ? unsupportedSpaces[0] : consent?.setup ? 'Set up the club Space'
     : consent?.host ? 'Allow Space management' : consent ? 'Allow club access' : 'Page unavailable';
   const action = consent?.setup ? 'create' : consent?.host ? 'manage' : 'login';
@@ -46,16 +70,22 @@ ${installable ? clubPwaHead() : ''}<script src="/club-account.js" defer></script
 <input type="hidden" name="_csrf" value="${escape(consent.csrf)}"><input type="hidden" name="topic" value="${escape(consent.topic)}">
 ${consent.manageReturn ? `<input type="hidden" name="next" value="${escape(consent.manageReturn)}">` : `<input type="hidden" name="inviteReturn" value="${escape(next)}">`}
 <button class="ui-button" type="submit">${consent.setup ? 'Create or verify Space' : title}</button></form>`
-    : `<p>This page is unavailable. You can sign in to TV Club with your Atmosphere account.</p>
-<a class="ui-button" href="${escape(clubAccountLink(next))}"${next !== '/' ? ' data-club-sign-in' : ''}>Sign in to TV Club</a>`}
+    : unavailableAccount(next, account)}
 </section></main></body></html>`;
 }
 
 export function clubInviteReturn(input) {
   const next = clubAccountReturn(input);
-  const { pathname } = new URL(next, 'https://tvclub.example');
+  const { pathname, searchParams } = new URL(next, 'https://tvclub.example');
   const root = hostedClubRoot(pathname) ?? clubPath;
-  if (pathname === root || clubTopicAt(pathname, root)) return next;
+  if (pathname !== root && !clubTopicAt(pathname, root)) return;
+  const thread = searchParams.getAll('thread');
+  const message = searchParams.getAll('message');
+  if (thread.length || message.length) {
+    if (pathname === root || thread.length !== 1 || !clubThreadKey(thread[0])) return;
+    if (message.length > 1 || (message.length && !clubThreadKey(message[0]))) return;
+  }
+  return next;
 }
 
 export function clubSignupReturn(input) {

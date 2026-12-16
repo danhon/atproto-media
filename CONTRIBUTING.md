@@ -19,7 +19,7 @@ Browse the [UI patterns](http://127.0.0.1:3000/docs/patterns). Trace requests fr
 
 Run `npm run dev:club` on its own. The [fixture](scripts/tv-club-browser-fixture.mjs) simulates OAuth and Spaces in memory. Use fictional accounts only. Links to the separate media site use a placeholder domain.
 
-1. Open the printed `/clubs/start` URL. Enter `kai.example`, choose **Sign in**, then **Approve fixture authorization**. Choose **Allow Space setup**, approve again, name the club and select **Create club**.
+1. Open the printed `/clubs/start` URL. Enter `kai.example`, choose **Sign in**, then **Approve fixture authorization**. Choose **Allow Space setup**, approve again, name the club, choose **Anyone with the link**, check both previews and select **Create club**.
 2. Open **Manage club** → **Invite or revoke one account**. Enter `sam.example` and choose **Invite member**.
 3. Return to the club, open **Introductions** and choose **Start a thread**. Write a message and choose **Post thread**. Copy the thread URL.
 4. Open it in a private window. The message should be hidden. Sign in as `sam.example` and approve the request. Reply to the message and refresh Kai's window to see the reply.

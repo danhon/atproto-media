@@ -4,6 +4,9 @@
 !integration/two-pds/package*.json
 !integration/two-pds/run.mjs
 !integration/two-pds/timing.mjs
+!integration/two-pds/covers.mjs
+!integration/two-pds/clubasset.json
+!integration/two-pds/clubedit.json
 !src/*.mjs
 !copy/en/messages.json
 !data/episode-events.json

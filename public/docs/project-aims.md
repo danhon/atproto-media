@@ -39,7 +39,7 @@ The two apps share public references. Each app requests the account permissions 
 | Who controls the data? | Where it lives |
 | --- | --- |
 | Catalog publisher | Its PDS holds public series, season, episode, mapping and release records. The AppView reads selected publishers and resolves links. |
-| Club host | The host’s PDS enforces the Space policy and roster. A club can restrict its schedule too. The [web alpha plan](https://github.com/danhon/atproto-media/blob/main/docs/adr/0007-host-uploaded-club-artwork.md) adds host-uploaded club artwork to this PDS. TV Club currently stores covers in SQLite. |
+| Club host | The host’s PDS enforces the Space policy and roster. A club can restrict its schedule too. Before opening, [move uploaded covers](https://github.com/danhon/atproto-media/blob/main/docs/adr/0007-host-uploaded-club-artwork.md) to this PDS or have each host explicitly retire their upload. Public renditions require separate permission. |
 | Post author | The author’s PDS stores private club posts in the club’s Space and public reactions in the author’s public repository. |
 | Viewer | The viewer’s Personal Space holds private watch marks. Each app needs its own permission. Club membership grants no access to that history. |
 

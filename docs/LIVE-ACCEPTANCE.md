@@ -30,6 +30,8 @@ For another installation, use `node scripts/check-live-episode.mjs --tv-club MED
 - [Verify the 12 catalog records](launch.md#verify-the-episode-references) and all ten event links. A signed-out visitor should see public release information without any private discussion.
 - On narrow and desktop screens, check the [host waitlist](PILOT.md#host-waitlist) with a keyboard and screen reader. On an isolated candidate, submit a fictional address twice without signing in. Verify one private entry, identical receipts and no address in logs or previews. Check that a newly created account returns to host enrollment and that an enrolled host reaches setup. Follow an invitation straight to a reply without visiting the waitlist.
 - Check the link to leave the list on both pages and verify the operator receives mail there. In the isolated queue, add a second fictional address. Skip the first, find and remove the second, then reopen review. Only the first should remain pending.
+- [Create a club](adr/0008-club-visibility-and-signup.md) in each visibility mode. Check that setup requires a choice, compare the signed-out page and link previews with the published result, and retry after an interrupted save. Inspect the first response, aliases, calendar and image URLs for accidental disclosure.
+- Complete the [PDS cover checks](adr/0007-host-uploaded-club-artwork.md#evidence-required-for-alpha) with synthetic artwork. Require explicit consent for a separate public rendition. Record counts of verified migrations, host-approved retirements and unresolved uploads. Opening requires zero unresolved uploads.
 - Repeat the [two-club rehearsal](launch.md#rehearse-with-two-clubs) with independent hosts, real Spaces and [physical iPhones](tv-club-pwa.md#device-acceptance). Check sign-in, Home Screen return to a reply, isolation, revocation and recovery. Use no Media Discussions session.
 - Give both clubs the same name, welcome message, cover and posts. Choose different trusted fansite skins. Follow a direct reply link into each. Confirm a private club’s invitation and sign-in screens use standard styling until access is confirmed. On first authorized entry, identify the club, read and reply in the host’s design.
 - Switch one club to standard appearance. Check the host’s content and reply target survive. Reopen it after the host changes skins. Verify the override persists for this member and club on this device alone. Return to the host’s current skin.
@@ -39,9 +41,11 @@ For another installation, use `node scripts/check-live-episode.mjs --tv-club MED
 
 Set `TV_CLUB_PROVIDER_SIGNUP=1` on the deployment used for this rehearsal. Keep the setting unset for general use until a fresh Bluesky account completes these checks.
 
+Run this journey from both a fully private club and an unlisted one. For private links compare the generic account entry, cancellation and return with an unknown and an unpublished club URL. Check that no step discloses whether the private club exists.
+
 1. As a rehearsal host, copy a reply link from your club and share it privately with the tester. The tester opens it in a signed-out browser session and chooses **Create an Atmosphere account**. Cancel at Bluesky and check that TV Club can reopen the same invitation. Retry from that page.
-2. Complete registration and consent at Bluesky with a fresh account. Confirm TV Club returns to the original reply URL and asks for an invitation before displaying any messages. Copy the new handle and send it to the host.
-3. The host invites that handle from **Manage club**. In the same browser, reopen the original reply link and choose **Allow club access**. Confirm the reply opens after consent. Check that the new account still needs an invitation to open the other rehearsal club’s discussions.
+2. Complete registration and consent at Bluesky with a fresh account. Confirm TV Club returns to the original reply URL and asks for an invitation before displaying any messages. Copy the new handle or DID and send it privately to whoever shared the link.
+3. The host invites that account from **Manage club**. In the same browser, reopen the original reply link and choose **Allow club access**. Confirm the reply opens after consent. Check that the new account still needs an invitation to open the other rehearsal club’s discussions.
 4. Record the provider, browser, app revision, and outcomes in issue #86. Keep the exact invite link, account details, and provider callback URL in the private rehearsal.
 
 ## Before the double premiere

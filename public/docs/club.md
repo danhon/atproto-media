@@ -28,17 +28,19 @@ TV Club remembers your Atmosphere account across clubs in the same browser. You 
 
 ### Create an Atmosphere account from an invitation
 
+Private links may show **Page unavailable** until you have access. This same screen appears for unknown clubs. You can still sign in or, when enabled, create an account.
+
 When your invitation offers **Create an Atmosphere account**, choose it to sign up with Bluesky. Bluesky handles your email, password, and account recovery. Finish signup in the same browser. TV Club returns you to the club, thread, or reply you opened.
 
 If signup expires after you create an account, choose **Sign in** on the retry page and enter your new handle. The retry keeps your original invitation.
 
-If Ren sent Alex a link to a reply, Alex can create an account and return to that reply’s page. Alex copies the new handle and sends it to Ren. Once Ren invites that handle, Alex reopens the same link and chooses **Allow club access**. The host’s invitation and the member’s Space authorization are both required to read the discussion. [Hosted account signup](https://atproto.com/blog/network-account-management)
+If Ren sent Alex a link to a reply, Alex can create an account and return to that reply’s page. Alex copies the handle or, on a private link, the stable account identifier (**Copy DID**) and sends it to Ren privately. Once Ren invites that account, Alex reopens the same link and chooses **Allow club access**. The host’s invitation and the member’s Space authorization are both required to read the discussion. [Hosted account signup](https://atproto.com/blog/network-account-management)
 
 Open **My clubs** from the top menu to see clubs you host and clubs you’ve opened with current member access. If you have a recent visit, choose **Return to last club**. Use **Manage club** next to a club you host. To add an invited club, open its invitation link and authorize access. My clubs is private to your signed-in account and requires a connection.
 
 ### Private club links
 
-On a hosted rehearsal club, open **Manage club**, then **Edit club page**, and set **Club visibility** to **Invited members only**. Authorize Space management again, invite people, and share the permanent link from **Manage club**. Starting with a neutral club name and cover helps when the club needs discretion from its first day. Links and previews shared before a visibility change can persist elsewhere.
+Choose **Invited members only** during setup to keep the page private from the start. For an existing hosted rehearsal club, open **Manage club**, then **Edit club page**, and set **Club visibility** to **Invited members only**. Authorize Space management again, invite people, and share the permanent link from **Manage club**. Links and previews shared before a visibility change can persist elsewhere.
 
 A signed-out visitor or an account without a current invitation sees **Page unavailable**. An invited visitor can sign in with the account the host invited, choose **Allow club access**, and return to their original club, episode, or reply. A private landing page, calendar, and cover require club access. The public show release calendar is available separately.
 
@@ -82,7 +84,11 @@ Check with two accounts on Spaces-capable PDSes. Confirm that the guest and a si
 
 If you’ve been approved and need an account, choose **Start a Neuromancer club**. When **Create an Atmosphere account** is available for rehearsal, finish signup with Bluesky in the same browser. TV Club returns you to host setup. If your account still needs enrollment, send your new handle or DID privately to the TV Club operator who contacted you. Reopen setup once they confirm.
 
-Club creation is open to enrolled rehearsal hosts. Choose **Start a Neuromancer club** on the TV Club site. When multiple hosts are enrolled, sign in with your Atmosphere account to open your setup. Check the account shown, allow Space setup, and enter a public club name. If you signed in with the wrong account, open **Your TV Club account** and sign out. Choose the intended account to open its own setup. **Create club** creates and verifies an invitation-only Space under your account. If creation is interrupted, return to **Start a Neuromancer club**. Pending setup resumes with the same Space, and you can still change the proposed name. If publication already succeeded, the link opens your club.
+Club creation is open to enrolled rehearsal hosts. Choose **Start a Neuromancer club** on the TV Club site. When multiple hosts are enrolled, sign in with your Atmosphere account to open your setup. Check the account shown, allow Space setup, and enter a club name. If you signed in with the wrong account, open **Your TV Club account** and sign out. Choose the intended account to open its own setup.
+
+Choose **Invited members only** to hide the club page or **Anyone with the link** to share its name, welcome message and schedule. Review the signed-out page and link preview. Private setup requires site sign-in support. Both choices keep the discussions invitation-only.
+
+**Create club** creates and verifies a Space under your account. If creation is interrupted, return to **Start a Neuromancer club**. Once reserved, setup resumes with the same Space, name and visibility. You can edit the page after creation. If publication already succeeded, the link opens your club.
 
 Alex and Ren can each create a club called *Friday Night Neuromancer*. Each invitation opens its host’s club, even after a rename in **Edit club page** or a change of Atmosphere handle. Open **Manage club**, invite the member’s account, and copy your club link. A member invited only by Ren can reply in Ren’s discussions. Opening Alex’s private thread requires a separate invitation. If Ren revokes access, the next request for Ren’s reply link requires an invitation again.
 
@@ -96,7 +102,9 @@ As a member, choose **Standard appearance** to keep the same post or reply in a 
 
 In **Club links**, enter a slug such as `neuromancer-watch` and choose **Add club link**. TV Club checks your current Atmosphere handle and adds a readable link like `/@danhon.com/neuromancer-watch`. If another club already uses the link, pick a different slug. You can add a link under a new handle later, and earlier links still lead to the same club. Keep using the permanent club link from the invitation form when inviting members. [Club addresses](/docs/episode-urls#proposed-club-addresses)
 
-For a cover, upload a wide JPEG, PNG, or WebP up to 4 MB and describe it in the artwork field. Keep the name, invitation, and artwork spoiler-free. The invitation and uploaded cover also appear in link previews. Select **Use a solid background** for a text-only preview. The instance stores this public presentation in its database. [Neuromancer TV Club](/clubs/neuromancer)
+For a cover, upload a wide JPEG, PNG, or WebP up to 4 MB and describe it in the artwork field. Keep the name, welcome message and artwork spoiler-free. Select **Use a solid background** for a text-only preview.
+
+During rehearsal, TV Club stores covers in its database. An unlisted club’s welcome message and cover can appear in public link previews. Choose a private club for members-only artwork. Before opening, uploads will move to the host’s PDS. Sharing a separate public version will require the host’s approval for that image. [Neuromancer TV Club](/clubs/neuromancer)
 
 ## Candidate contracts
 

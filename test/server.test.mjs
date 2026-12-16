@@ -262,7 +262,7 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
   const club = setup.slice(0, -'/setup'.length);
   assert.match(club, /^\/clubs\/c-[0-9a-f]{32}$/);
   assert.equal((await fetch(origin + club)).status, 404);
-  assert.equal((await host.post(setup, { title: 'Friday Watch' })).status, 401);
+  assert.equal((await host.post(setup, { title: 'Friday Watch', visibility: 'unlisted' })).status, 401);
   assert.equal((await host.post(club + '/login', { as: 'host' })).status, 303);
   assert.deepEqual(authorized, { account: did, scope: 'host scope' });
   signedIn = other;
@@ -272,7 +272,7 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
   assert.equal((await host.post(club + '/login', { as: 'host' })).status, 303);
   assert.equal((await host.page(club + '/oauth/callback?state=test-state', 'manual')).response.headers.get('location'), setup);
   assert.match((await host.page(setup)).html, /Club name/);
-  assert.equal((await host.post(setup, { title: 'Friday Watch' })).status, 503);
+  assert.equal((await host.post(setup, { title: 'Friday Watch', visibility: 'unlisted' })).status, 503);
   assert.equal((await fetch(origin + club)).status, 404);
   assert.equal((await fetch(origin + '/@dev.example/friday', { redirect: 'manual' })).status, 404);
   const waiting = Promise.withResolvers();
@@ -282,13 +282,15 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
     requested.resolve();
     await waiting.promise;
   };
-  const competing = host.post(setup, { title: 'A different name' });
+  const winning = host.post(setup, { title: 'Friday Watch', visibility: 'unlisted' });
   await requested.promise;
-  const winning = await host.post(setup, { title: 'Friday Watch' });
+  const competing = await host.post(setup, { title: 'A different name', visibility: 'unlisted' });
+  const retry = await host.post(setup, { title: 'Friday Watch', visibility: 'unlisted' });
   waiting.resolve();
-  assert.equal(winning.headers.get('location'), club);
-  assert.equal((await competing).status, 409);
-  assert.equal((await host.post(setup, { title: 'Friday Watch' })).headers.get('location'), club);
+  assert.equal(competing.status, 409);
+  assert.equal(retry.headers.get('location'), club);
+  assert.equal((await winning).headers.get('location'), club);
+  assert.equal((await host.post(setup, { title: 'Friday Watch', visibility: 'unlisted' })).headers.get('location'), club);
   assert.equal(creates, 1);
   const home = await host.page(club);
   assert.match(home.html, /Friday Watch/);
@@ -683,7 +685,7 @@ test('one TV Club account can manage one club and join another with isolated gra
   const setup = new URL((await user.page('/clubs/start')).response.url).pathname;
   const rehearsalPath = setup.slice(0, -'/setup'.length);
   const setupTitle = 'Name stays through consent';
-  const deniedSetup = await user.post(setup, { title: setupTitle });
+  const deniedSetup = await user.post(setup, { title: setupTitle, visibility: 'unlisted' });
   assert.equal(deniedSetup.status, 403);
   assert.match(await deniedSetup.text(), /Allow Space setup/);
   assert.match((await user.page(setup)).html, /Allow Space setup/);
@@ -691,7 +693,7 @@ test('one TV Club account can manage one club and join another with isolated gra
   assert.equal(expectedScope, 'rehearsal:host');
   assert.equal((await user.page(rehearsalPath + '/oauth/callback?state=rehearsal', 'manual')).response.headers.get('location'), setup);
   assert.match((await user.page(setup)).html, /value="Name stays through consent"/);
-  assert.equal((await user.post(setup, { title: setupTitle })).headers.get('location'), rehearsalPath);
+  assert.equal((await user.post(setup, { title: setupTitle, visibility: 'unlisted' })).headers.get('location'), rehearsalPath);
 
   const legacySession = 'a'.repeat(64);
   store.set('club-browser', legacySession, { id: legacySession, viewer: { did } });

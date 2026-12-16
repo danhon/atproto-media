@@ -128,7 +128,7 @@ test('the signup deadline also reaches the SDK pushed authorization request', as
   assert.equal(parForm?.get('scope'), 'atproto');
 });
 
-test('signup callback checks publication before exchange and before establishing a session', async t => {
+test('signup callback checks eligibility before exchange and before establishing a session', async t => {
   const store = openStore(':memory:');
   t.after(() => store.close());
   const next = pilotClubPath + '/kickoff';
@@ -178,7 +178,7 @@ test('an adapter opened on another Space cannot publish a legacy or launch reser
     const setup = publication.start(viewer).path;
     const path = setup.slice(0, -'/setup'.length);
     const wrong = { uri: clubForSpace(viewer, 'elsewhere').spaceUri, create: t.mock.fn() };
-    assert.equal(await publication.publish({ path, viewer, space: wrong, title: 'Orbit Club',
+    assert.equal(await publication.publish({ path, viewer, space: wrong, title: 'Orbit Club', visibility: 'private',
       accountId: 'session', isCurrent: () => true }), 'conflict');
     assert.equal(wrong.create.mock.callCount(), 0);
     assert.equal(publication.lookup(path), undefined);
@@ -190,9 +190,9 @@ async function session(t, origin) {
   t.after(() => client.dispose());
   const get = path => client.get(path, { maxRedirects: 0 });
   let csrf;
-  async function page(path) {
+  async function page(path, status = 200) {
     const response = await get(path);
-    assert.equal(response.status(), 200, path);
+    assert.equal(response.status(), status, path);
     const html = await response.text();
     csrf = /name="_csrf" value="([^"]+)"/.exec(html)?.[1] ?? csrf;
     return html;
@@ -218,6 +218,79 @@ async function session(t, origin) {
   return { get, page, post, approve, location, signIn, providerCallback };
 }
 
+test('private setup stays hidden during renewal, an interrupted save and the first guest request', async t => {
+  const { origin, accounts, rehearsalSpaces, store } = await startTvClubFixture(t, { rehearseHosts: true });
+  const owner = await session(t, origin);
+  const guest = await session(t, origin);
+  await owner.signIn(accounts.kai);
+  const setup = await owner.location(await owner.get('/clubs/start'));
+  const path = setup.slice(0, -'/setup'.length);
+  await owner.page(setup);
+  await owner.approve(path + '/login');
+  const form = await owner.page(setup);
+  assert.doesNotMatch(form, /name="visibility"[^>]*checked/);
+  assert.match(form, /Invited members only[\s\S]+Anyone with the link/);
+  assert.match(form, /data-preview="private"[\s\S]+Page unavailable \| TV Club/);
+  assert.match(form, /data-preview="unlisted"[\s\S]+Watch schedule[\s\S]+Shared link[\s\S]+Create club/);
+  const input = { title: 'Friday Night', visibility: 'private' };
+  const space = rehearsalSpaces.get(path);
+  const other = await session(t, origin);
+  await other.signIn(accounts.sam, setup);
+  async function anonymousSetup() {
+    for (const browser of [guest, other]) {
+      const html = await browser.page(setup);
+      for (const value of [input.title, accounts.kai.did, accounts.kai.handle, 'data-preview=']) {
+        assert.ok(!html.includes(value));
+      }
+    }
+  }
+  await anonymousSetup();
+  const alias = '/@kai.example/friday';
+  store.claimClubAlias(path, alias);
+  async function hidden() {
+    for (const address of [path, path + '/events.json', path + '/releases.ics', path + '/cover.jpg?v=test', alias]) {
+      const response = await guest.get(address);
+      assert.equal(response.status(), 404, address);
+      assert.doesNotMatch(await response.text(), /Friday Night|og:|Watch schedule|data-skin|kai\.example/);
+    }
+  }
+  for (const fields of [{ title: input.title }, { ...input, visibility: 'public' }]) {
+    assert.equal((await owner.post(setup, fields)).status(), 400);
+    assert.equal(store.get('hosted-club', path), undefined);
+    assert.equal(space.creates, 0);
+  }
+  const create = space.create;
+  space.create = async () => { throw Object.assign(new Error('Denied'), { status: 403 }); };
+  assert.equal((await owner.post(setup, input)).status(), 403);
+  await hidden();
+  assert.equal(await owner.approve(path + '/login'), setup);
+  const resumed = await owner.page(setup);
+  assert.match(resumed, /name="title"[^>]*value="Friday Night"/);
+  assert.match(resumed, /name="visibility" value="private"[^>]*checked/);
+  space.create = async viewer => { await create(viewer); throw new Error('Response lost'); };
+  assert.equal((await owner.post(setup, input)).status(), 503);
+  await hidden();
+  await anonymousSetup();
+  assert.equal((await owner.post(setup, { ...input, visibility: 'unlisted' })).status(), 409);
+  assert.equal(space.creates, 1);
+  space.create = create;
+  assert.equal(await owner.location(await owner.post(setup, input)), path);
+  await hidden();
+  assert.equal(await owner.location(await owner.get(setup)), path);
+  assert.equal((await guest.get(setup)).status(), 404);
+  assert.equal((await other.get(setup)).status(), 404);
+  assert.equal((await guest.get(path + '/oauth-client-metadata.json')).status(), 404);
+  assert.equal(await owner.location(await owner.post(setup, input)), path);
+  assert.equal((await owner.post(setup, { ...input, visibility: 'unlisted' })).status(), 409);
+  assert.equal(space.creates, 2);
+  const consent = await owner.page(path);
+  assert.match(consent, /Allow Space management/);
+  assert.doesNotMatch(consent, /Friday Night/);
+  assert.equal(await owner.approve(path + '/manage', { inviteReturn: path }), path);
+  assert.match(await owner.page(path), /Friday Night/);
+  await hidden();
+});
+
 test('a newly created rehearsal club keeps its invitees when switching to private consent', async t => {
   const { origin, accounts } = await startTvClubFixture(t, { rehearseHosts: true });
   const owner = await session(t, origin);
@@ -227,7 +300,13 @@ test('a newly created rehearsal club keeps its invitees when switching to privat
   await owner.page(setup);
   await owner.approve(path + '/login');
   await owner.page(setup);
-  assert.equal(await owner.location(await owner.post(setup, { title: 'Friday Club' })), path);
+  assert.equal(await owner.location(await owner.post(setup, { title: 'Friday Club', visibility: 'unlisted' })), path);
+  const guest = await session(t, origin);
+  const first = await guest.page(path);
+  assert.match(first, /property="og:title" content="Friday Club"/);
+  assert.match(first, /property="og:description" content="Watch on your own time/);
+  assert.match(first, /Watch schedule/);
+  assert.doesNotMatch(first, /Start a thread|Invite member/);
   await owner.page(path + '/manage');
   assert.match(await owner.location(await owner.post(path + '/member',
     { member: accounts.sam.handle, action: 'invite' })), /notice=invited$/);
@@ -291,14 +370,31 @@ test('a private rehearsal club is indistinguishable from an unavailable club to 
       assert.equal(hidden.status(), 404, suffix);
       assert.equal(absent.status(), 404, suffix);
       assert.equal(hidden.headers()['cache-control'], 'private, no-store');
-      assert.equal((await hidden.text()).replaceAll(encodeURIComponent(second.path), encodeURIComponent(unknown)), await absent.text());
+      assert.equal((await hidden.text()).replaceAll(encodeURIComponent(second.path), encodeURIComponent(unknown))
+        .replaceAll(second.path, unknown), await absent.text());
     }
   }
   await verifyUnavailable(stranger);
   assert.equal((await stranger.get(secondClubAlias)).status(), 404);
-  assert.doesNotMatch(await stranger.page('/account?' + new URLSearchParams({ next: invite })), /Create an Atmosphere account/);
+  assert.match(await stranger.page('/account?' + new URLSearchParams({ next: invite })), /Create an Atmosphere account/);
   await stranger.signIn(accounts.sam, invite);
   await verifyUnavailable(stranger);
+
+  await t.test('a delayed membership check cannot replace the account cookie after sign-out', async t => {
+    const leaving = await session(t, origin);
+    await leaving.signIn(accounts.sam, invite);
+    await leaving.page('/account');
+    let signedOut;
+    t.mock.method(second, 'canReadClubProfiles', async () => {
+      signedOut = await leaving.post('/account/logout', { next: '/' });
+      return false;
+    });
+    const delayed = await leaving.get(invite);
+    assert.equal(await leaving.location(signedOut), '/');
+    assert.equal(delayed.status(), 404);
+    assert.equal(delayed.headers()['set-cookie'], undefined);
+    assert.doesNotMatch(await delayed.text(), /@sam\.example|Second Club/);
+  });
 
   const exact = invite + '#club-access';
   await member.signIn(accounts.host, exact);
@@ -627,11 +723,105 @@ test('signup leaves an account without Spaces signed in and offers its DID if ha
   assert.deepEqual(membershipWrites, []);
 });
 
-test('signup is limited to published invitations and requires the operator to enable it', async t => {
+test('private, unknown and unpublished links offer the same signup, cancellation and account recovery', async t => {
+  const { origin, store, second, pendingClubPath, authorizations, accounts, membershipWrites } =
+    await startTvClubFixture(t, { clubHostWaitlist: true });
+  assert.equal(createClubVisibility(store).set(second.path, 'private', '', () => true), 'saved');
+  const thread = clubPostKey(second.post.uri);
+  const message = clubPostKey(second.post.uri + '-reply');
+  let expected;
+  for (const path of [second.path, '/clubs/c-' + 'd'.repeat(32), pendingClubPath]) {
+    const browser = await session(t, origin);
+    const next = `${path}/episodes/1?sort=oldest&thread=${thread}&page=2&message=${message}#message-${message}`;
+    const escaped = next.replaceAll('&', '&amp;');
+    const account = '/account?' + new URLSearchParams({ next });
+    const response = await browser.get(next);
+    assert.equal(response.status(), 404);
+    assert.equal(response.headers()['cache-control'], 'private, no-store');
+    assert.equal(response.headers()['referrer-policy'], 'same-origin');
+    const entry = await browser.page(next, 404);
+    assert.ok(entry.includes(`href="${account}" data-club-sign-in`));
+    assert.match(entry, /action="\/account\/signup" data-club-signup/);
+    assert.ok(entry.includes(`name="next" value="${escaped}"`));
+    const callback = await browser.providerCallback(await browser.location(await browser.post('/account/signup', { next })));
+    const canceled = await browser.location(await browser.get(callback + '&error=access_denied'));
+    assert.equal(canceled, account + '&declined=signup');
+    assert.equal((await browser.get(callback)).status(), 400);
+    const retry = await browser.page(canceled);
+    assert.match(retry, /Account signup was canceled/);
+    assert.match(retry, /Create an Atmosphere account/);
+    const start = await browser.page(account);
+    assert.match(start, /Create an Atmosphere account/);
+    assert.equal(await browser.approve('/account/signup', { next }), next);
+    const recovery = await browser.page(next, 404);
+    assert.match(recovery, /Copy DID/);
+    assert.ok(recovery.includes(`value="${accounts.morgan.did}"`));
+    assert.doesNotMatch(recovery, /@morgan\.example/);
+    assert.ok(recovery.includes(`href="${account}" data-club-sign-in`));
+    const pages = [entry, retry, start, recovery].map(html => html.replaceAll(encodeURIComponent(path), 'CLUB')
+      .replaceAll(path, 'CLUB').replaceAll(/name="_csrf" value="[^"]+"/g, 'CSRF'));
+    for (const html of pages) {
+      assert.doesNotMatch(html, /Second Club|Pending Club|secondhost|Welcome to the second fixture|Allow club access|data-skin|cover\.jpg|host-waitlist/);
+      assert.ok(!html.includes(second.authority));
+    }
+    expected ??= pages;
+    assert.deepEqual(pages, expected);
+  }
+  assert.deepEqual(authorizations, Array(6).fill({ scope: 'atproto', issuer: 'https://bsky.social', did: accounts.morgan.did }));
+  assert.deepEqual(membershipWrites, []);
+});
+
+test('private signup needs a separate invitation and Space consent before opening the selected reply', async t => {
+  const { origin, store, second, accounts, membershipWrites } = await startTvClubFixture(t);
+  assert.equal(createClubVisibility(store).set(second.path, 'private', '', () => true), 'saved');
+  const { reply } = second;
+  second.episodeReplies.push(reply);
+  const thread = clubPostKey(second.post.uri);
+  const message = clubPostKey(reply.uri);
+  const next = `${second.path}/episodes/1?thread=${thread}&message=${message}#message-${message}`;
+  const guest = await session(t, origin);
+  const owner = await session(t, origin);
+  const wrong = await session(t, origin);
+  delete accounts.morgan.handle;
+  await guest.page(next, 404);
+  assert.equal(await guest.approve('/account/signup', { next }), next);
+  const waiting = await guest.page(next, 404);
+  assert.match(waiting, /Copy DID/);
+  assert.ok(waiting.includes(`value="${accounts.morgan.did}"`));
+  assert.doesNotMatch(waiting, /Second Club|A private reply|Allow club access/);
+  assert.equal((await guest.post(second.path + '/login', { topic: 'episode-1', inviteReturn: next })).status(), 404);
+  assert.deepEqual(membershipWrites, []);
+  await owner.signIn(accounts.secondHost, second.path);
+  await owner.page(second.path + '/manage');
+  await owner.approve(second.path + '/manage');
+  async function change(action) {
+    await owner.page(second.path + '/manage');
+    return owner.location(await owner.post(second.path + '/member', { member: accounts.morgan.did, action }));
+  }
+  assert.match(await change('invite'), /notice=invited$/);
+  await wrong.signIn(accounts.sam, next);
+  assert.doesNotMatch(await wrong.page(next, 404), /Second Club|A private reply|Allow club access/);
+  const consent = await guest.page(next);
+  assert.match(consent, /Allow club access/);
+  assert.doesNotMatch(consent, /Second Club|A private reply/);
+  const inviteReturn = /name="inviteReturn" value="([^"]+)"/.exec(consent)[1].replaceAll('&amp;', '&');
+  assert.equal(inviteReturn, next);
+  assert.equal(await guest.approve(second.path + '/login', { topic: 'episode-1', inviteReturn }), next);
+  assert.match(await guest.page(next), /A private reply/);
+  assert.match(await change('revoke'), /notice=revoked$/);
+  assert.equal(await guest.page(next, 404), waiting);
+});
+
+test('signup rejects unrelated routes, invalid forms and disabled registration', async t => {
   const { origin, pendingClubPath, authorizations } = await startTvClubFixture(t);
   const browser = await session(t, origin);
-  for (const path of [pendingClubPath, '/clubs/c-' + 'd'.repeat(32)]) {
-    const next = path + '/episodes/1';
+  const stale = await session(t, origin);
+  assert.equal((await stale.post('/account/signup', { next: pendingClubPath })).status(), 403);
+  const topic = pendingClubPath + '/kickoff';
+  const key = 'a'.repeat(32);
+  for (const next of [pendingClubPath + '/setup', pendingClubPath + '/manage', pendingClubPath + '/episodes/999',
+    topic + '?message=' + key, topic + '?thread=' + key + '&message=invalid', topic + '?thread=' + key + '&thread=' + key,
+    pendingClubPath + '/calendar', '/clubs/c-abcd', '/my-clubs', '//other.example' + pendingClubPath]) {
     assert.doesNotMatch(await browser.page('/account?' + new URLSearchParams({ next })), /Create an Atmosphere account/);
     assert.equal((await browser.post('/account/signup', { next })).status(), 400);
   }
@@ -639,6 +829,8 @@ test('signup is limited to published invitations and requires the operator to en
 
   const disabled = await startTvClubFixture(t, { clubProviderSignup: false });
   const other = await session(t, disabled.origin);
+  assert.equal(createClubVisibility(disabled.store).set(disabled.second.path, 'private', '', () => true), 'saved');
+  assert.doesNotMatch(await other.page(disabled.second.path, 404), /Create an Atmosphere account/);
   const next = disabled.pilot.path + '/kickoff';
   assert.doesNotMatch(await other.page(next), /Create an Atmosphere account/);
   assert.doesNotMatch(await other.page('/account?' + new URLSearchParams({ next })), /Create an Atmosphere account/);
@@ -767,6 +959,8 @@ test('same-name host entries have distinct names on both club and management lin
   store.claimClubAlias(second.path, '/@host.example/another-club');
   const dashboard = await myClubs.forAccount(did);
   const html = renderMyClubs({ ...dashboard, accountLink: '/account' });
+  assert.doesNotMatch(html, /\/tvclub\/v1\/icon-/);
+  assert.match(renderMyClubs({ ...dashboard, accountLink: '/account', installable: true }), /\/tvclub\/v1\/icon-192.png/);
   assert.equal(dashboard.hostClubs.length, 2);
   for (const { path, title, detail } of dashboard.hostClubs) {
     assert.ok(detail);
@@ -950,7 +1144,7 @@ test('host setup distinguishes missing Spaces support from a transient provider 
   await host.page(setup);
   const space = rehearsalSpaces.get(path);
   const create = space.create;
-  const submit = () => host.post(setup, { title: 'Fixture club' });
+  const submit = () => host.post(setup, { title: 'Fixture club', visibility: 'unlisted' });
   space.create = async () => { throw new XrpcResponseError('com.atproto.space.getSpace', new Response(null, { status: 501 }),
     { encoding: 'application/json', body: { error: 'MethodNotImplemented' } }); };
   const unsupported = await submit();
@@ -991,8 +1185,8 @@ test('two enrolled hosts publish clubs with the same name and independently auth
     await browser.page(setup);
     assert.equal(await browser.approve(path + '/login'), setup);
     assert.match(await browser.page(setup), new RegExp(actor.handle));
-    assert.equal(await browser.location(await browser.post(setup, { title: name })), path);
-    assert.equal(await browser.location(await browser.post(setup, { title: name })), path);
+    assert.equal(await browser.location(await browser.post(setup, { title: name, visibility: 'unlisted' })), path);
+    assert.equal(await browser.location(await browser.post(setup, { title: name, visibility: 'unlisted' })), path);
     const home = await browser.page(path);
     assert.ok(home.includes(name) && home.includes(origin + path));
     const space = rehearsalSpaces.get(path);

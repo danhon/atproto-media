@@ -163,13 +163,13 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
     const mayAdoptLegacy = accountSession?.mayAdoptLegacy ?? true;
     const accountViewer = account?.viewer ?? (mayAdoptLegacy ? browser?.viewer : undefined);
     const viewer = accountViewer?.did;
-    const isCurrent = () => {
-      if (!visibilityIsCurrent()) return false;
+    const sessionIsCurrent = () => {
       const currentAccount = accountSession?.current();
       if (account || currentAccount) return currentAccount?.id === account?.id;
       const currentBrowser = readClubBrowser();
       return currentBrowser?.id === browser?.id && currentBrowser?.viewer?.did === browser?.viewer?.did;
     };
+    const isCurrent = () => visibilityIsCurrent() && sessionIsCurrent();
 
     function callbackReturn(attempt, notice, retry = false) {
       if (unpublished) return root + '/setup' + (notice ? `?notice=${notice}` : '');
@@ -184,7 +184,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
     }
 
     return {
-      browser, viewer, signupNext: account?.signupNext, accountId, mayAdoptLegacy, isCurrent,
+      browser, viewer, signupNext: account?.signupNext, accountId, mayAdoptLegacy, isCurrent, sessionIsCurrent,
       formBrowser: account ?? (accountSession?.replaced ? undefined : browser),
       grant: () => accountMode && viewer ? oauth?.clubGrant?.(viewer) : undefined,
       discussionReturn: value => discussionReturn(value, root),

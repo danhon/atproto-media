@@ -2,6 +2,7 @@ import { TokenInvalidError, TokenRefreshError, TokenRevokedError } from '@atprot
 import { pilotClubPath } from './club-address.mjs';
 import { clubForSpace, rehearsalClub } from './club-onboarding.mjs';
 import { clubSpaceRef, unsupportedSpaceMethod } from './club-space.mjs';
+import { createClubVisibility, validClubVisibility, writeClubVisibility } from './club-visibility.mjs';
 import { hasLegacyHostedClubOAuth } from './atproto.mjs';
 
 const hostedClubs = 'hosted-club';
@@ -31,6 +32,7 @@ function registerRehearsal(store, legacy, designated) {
 }
 
 export function createClubPublication({ store, hosting, rehearsal, hostDids = [], draftTtl, log, requireAccount = false }) {
+  const settings = createClubVisibility(store);
   const hosts = new Map();
   if (hosting) {
     for (const did of new Set([...(rehearsal ? [rehearsal.authority] : []), ...hostDids])) {
@@ -65,28 +67,34 @@ export function createClubPublication({ store, hosting, rehearsal, hostDids = []
     return accountId ? store.get(setupDrafts, `${accountId}:${path}`) : undefined;
   }
 
-  function saveDraft(path, accountId, title, renew) {
-    store.set(setupDrafts, `${accountId}:${path}`, { title, renew }, Date.now() + draftTtl);
+  function saveDraft(path, accountId, title, visibility, renew) {
+    store.set(setupDrafts, `${accountId}:${path}`, { title, visibility, renew }, Date.now() + draftTtl);
   }
 
   // Runs inside consent's transaction that accepts the current host's grant.
   function hostGrantRenewed(path, accountId) {
     const saved = draft(path, accountId);
-    if (saved && lookup(path, 'setup')?.kind === 'setup') {
-      saveDraft(path, accountId, saved.title, false);
-    }
+    const pending = lookup(path, 'setup');
+    if (pending?.kind !== 'setup') return;
+    if (saved) saveDraft(path, accountId, saved.title, saved.visibility, false);
+    // An older, still running Space request can no longer publish or demand renewal.
+    const club = pending.club;
+    if (club.status === 'pending') store.set(hostedClubs, path, { ...club, grantVersion: (club.grantVersion ?? 0) + 1 });
   }
 
-  async function publish({ path, title: input, viewer, accountId, isCurrent, space }) {
+  async function publish({ path, title: input, visibility, viewer, accountId, isCurrent, space }) {
     function completed(outcome) {
-      const rejected = outcome === 'invalid-title' || outcome === 'unauthorized';
+      const rejected = ['invalid-title', 'invalid-visibility', 'unauthorized'].includes(outcome);
       log?.emit('club.publish', { outcome: rejected ? 'rejected' : outcome });
       return outcome === 'replayed' || outcome === 'published' ? 'ready' : outcome;
     }
     const title = input?.trim();
     if (!title || title.length > 80) return completed('invalid-title');
-    const resume = club => club.title === title ? 'replayed' : 'conflict';
+    if (!validClubVisibility(visibility)) return completed('invalid-visibility');
+    const matches = club => club.title === title && club.initialVisibility === visibility;
+    const resume = club => matches(club) && settings.read(path).visibility === visibility ? 'replayed' : 'conflict';
 
+    let grantVersion;
     const initial = store.transaction(() => {
       if (!isCurrent()) return 'expired';
       const target = lookup(path, 'setup');
@@ -94,7 +102,11 @@ export function createClubPublication({ store, hosting, rehearsal, hostDids = []
       if (clubSpaceRef(viewer, target.club.key).toString() !== space?.uri) return 'conflict';
       if (target.kind === 'ready') return resume(target.club);
       if (draft(path, accountId)?.renew) return 'unauthorized';
-      return store.insert(hostedClubs, path, { ...target.club, title, status: 'pending' }) ? 'reserved' : 'pending';
+      grantVersion = target.club.grantVersion;
+      if (target.club.initialVisibility !== undefined) return matches(target.club) ? 'pending' : 'conflict';
+      // Pre-upgrade reservations have no audience. Bind one on explicit resubmission.
+      store.set(hostedClubs, path, { ...target.club, title, initialVisibility: visibility, status: 'pending' });
+      return 'reserved';
     });
     if (initial === 'reserved') log?.emit('club.publish', { outcome: 'reserved' });
     else if (initial !== 'pending') return completed(initial);
@@ -112,14 +124,16 @@ export function createClubPublication({ store, hosting, rehearsal, hostDids = []
       const current = store.get(hostedClubs, path);
       if (current?.authority !== viewer || clubSpaceRef(viewer, current.key).toString() !== space?.uri) return 'conflict';
       if (current.status === 'ready') return resume(current);
-      if (current.status !== 'pending') return 'conflict';
+      if (current.status !== 'pending' || !matches(current) || current.grantVersion !== grantVersion) return 'conflict';
       if (!verified) {
         if (unsupportedSpaceMethod(failure)) return 'unsupported';
         if (!accountId || !grantDenied(failure)) return 'unconfirmed';
-        saveDraft(path, accountId, title, true);
+        saveDraft(path, accountId, title, visibility, true);
         return 'renew';
       }
-      if (!store.setIfStatus(hostedClubs, path, 'pending', { ...current, title, status: 'ready' })) return 'conflict';
+      if (settings.read(path).revision) return 'conflict';
+      if (!store.setIfStatus(hostedClubs, path, 'pending', { ...current, status: 'ready' })) return 'conflict';
+      writeClubVisibility(store, path, visibility);
       if (accountId) store.delete(setupDrafts, `${accountId}:${path}`);
       return 'published';
     });

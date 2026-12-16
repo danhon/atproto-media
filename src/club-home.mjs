@@ -4,6 +4,7 @@ import { myClubsPath } from './club-address.mjs';
 import { waitlistPath } from './host-waitlist.mjs';
 import { escapeHtml as escape } from './share-metadata.mjs';
 
+const wordmark = '<a class="site-name" href="/"><img src="/tvclub/v1/icon-192.png" width="36" height="36" alt="">TV Club</a>';
 const opening = clubEpisodeTopics[0].date;
 const openingDay = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(opening));
 const description = 'Start a TV club with your friends. Watch on your own time and catch up in episode-by-episode discussions.';
@@ -21,7 +22,7 @@ export function renderClubHome({ origin, mediaOrigin, pilotPath, startPath, wait
 ${clubPwaHead()}<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/tvclub-home.css">
 </head><body class="tv-home">
 <a class="skip" href="#main">Skip to content</a>
-<header class="site-header"><div class="site-bar shell"><a class="site-name" href="/">TV Club</a>
+<header class="site-header"><div class="site-bar shell">${wordmark}
 <nav aria-label="Site">${signedIn ? `<a href="${myClubsPath}">My clubs</a>` : ''}<a href="${escape(new URL('/shows', mediaOrigin).href)}">Shows</a><a href="${guide}">How it works</a>${accountMode ? `<a href="/account">${signedIn ? 'Account' : 'Sign in'}</a>` : ''}</nav></div></header>
 <main id="main" class="shell" tabindex="-1">
   <div class="tv-home-layout">
@@ -44,7 +45,7 @@ ${clubPwaHead()}<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet
   </div>
   <section class="tv-home-join" aria-labelledby="tv-home-join">
     <h2 id="tv-home-join">Already invited?</h2>
-    <p>Open the link from your host and sign in with the Atmosphere account they invited. ${waitlist ? 'You can skip the waitlist. ' : ''}<a href="${guide}#joining-and-catching-up">Joining guide</a></p>
+    <p>Open the link from your host and sign in with the Atmosphere account they invited. If you’re new, send your host your handle or DID after you create an account. ${waitlist ? 'You can skip the waitlist. ' : ''}<a href="${guide}#joining-and-catching-up">Joining guide</a></p>
   </section>
 </main>
 </body></html>`;
@@ -63,7 +64,7 @@ export function renderHostWaitlist(state, withdrawalEmail) {
 <meta name="robots" content="noindex"><title>${title} · TV Club</title>
 ${clubPwaHead()}<link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/tvclub-home.css"></head>
 <body class="tv-home"><a class="skip" href="#main">Skip to content</a>
-<header class="site-header"><div class="site-bar shell"><a class="site-name" href="/">TV Club</a></div></header>
+<header class="site-header"><div class="site-bar shell">${wordmark}</div></header>
 <main id="main" class="shell tv-waitlist" tabindex="-1">
 <h1>${title}</h1>
 ${paused ? '<p>We’re taking a break from accepting new requests. You can still leave the list.</p>'
@@ -101,7 +102,7 @@ export function renderMyClubs({ hostClubs, memberClubs, lastClub, unavailable, s
 ${installable ? clubPwaHead() : ''}
 <link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/tvclub-home.css"></head>
 <body class="tv-home"><a class="skip" href="#main">Skip to content</a>
-<header class="site-header"><div class="site-bar shell"><a class="site-name" href="/">TV Club</a>
+<header class="site-header"><div class="site-bar shell">${installable ? wordmark : '<a class="site-name" href="/">TV Club</a>'}
 <nav aria-label="Site"><a href="${myClubsPath}" aria-current="page">My clubs</a><a href="${escape(accountLink)}">Account</a></nav></div></header>
 <main class="shell catalog-body" id="main" tabindex="-1">
 <h1>My clubs</h1>

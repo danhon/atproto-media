@@ -1,0 +1,19 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.clubasset",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "literal:cover",
+      "record": {
+        "type": "object",
+        "required": ["image", "alt", "revision"],
+        "properties": {
+          "image": { "type": "blob", "accept": ["image/jpeg"], "maxSize": 1000000 },
+          "alt": { "type": "string", "maxLength": 1000 },
+          "revision": { "type": "string", "minLength": 36, "maxLength": 36 }
+        }
+      }
+    }
+  }
+}

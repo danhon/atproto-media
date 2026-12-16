@@ -1,0 +1,18 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.clubedit",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "One marker per consumed cover record CID. Created atomically with replacement or removal.",
+      "record": {
+        "type": "object",
+        "required": ["previous"],
+        "properties": {
+          "previous": { "type": "string", "format": "cid" }
+        }
+      }
+    }
+  }
+}

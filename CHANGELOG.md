@@ -2,12 +2,14 @@
 
 ## Unreleased
 
+- Require [visibility previews and signup from private links](docs/adr/0008-club-visibility-and-signup.md) and [host PDS covers](docs/adr/0007-host-uploaded-club-artwork.md) for opening. Each existing upload needs verified migration or explicit retirement by its host.
+
 - Try Night Shift and Glass Garden in [Edit club page](public/docs/club.md#edit-the-club-page). Members can switch to standard appearance without losing their place in a discussion. These bundled designs are candidates for [the opening selection](https://github.com/danhon/atproto-media/issues/118).
 - Return to account selection when switching accounts before creating a club. The new host lands on their own setup.
 
 - [Start a thread or reply before the premiere](https://github.com/danhon/atproto-media/issues/121) in Introductions, Teaser impressions and Expectations. Existing messages stay readable at the same links under **Earlier messages**.
 
-- Document the [web alpha decision for host-uploaded club artwork](docs/adr/0007-host-uploaded-club-artwork.md), including proposed Space access checks and the remaining choices for signed-out visitors.
+- Document the [web alpha decision for host-uploaded club artwork](docs/adr/0007-host-uploaded-club-artwork.md), including proposed Space access checks and separate consent for public artwork.
 - [Check TitleGraph schema changes](docs/research/titlegraph-compatibility.md#reviewing-a-schema-change) against the read-only 0.1.16 adapter. The comparison flags changed fields and tests episode addresses, parent links and provider claims with archived Lexicons.
 - Separate TV Club deployment checks from 73 Yards discovery checks. Pause PoC work until the Neuromancer web alpha opens.
 - [Review the proposed Neuromancer catalog](https://media.experiments.verylittlegravitas.com/catalog/review/neuromancer) in a browser. Expand any record to check its address, parent links and JSON.

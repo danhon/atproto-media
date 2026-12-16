@@ -5,6 +5,14 @@ const oauthRoutes = 'club-private-oauth';
 const oauthPrefix = '/club-oauth/';
 export const privateOAuthNamespace = path => `private-club-oauth:${path}`;
 export const privateOAuthIsActive = (store, club) => store.get(settings, club.path)?.oauthPath === club.oauthPath;
+export const validClubVisibility = value => value === 'unlisted' || value === 'private';
+
+// The caller holds the write transaction, including the first transition to ready.
+export function writeClubVisibility(store, club, visibility) {
+  const oauthPath = visibility === 'private' ? oauthPrefix + randomBytes(24).toString('hex') : undefined;
+  if (oauthPath) store.set(oauthRoutes, oauthPath, club);
+  store.set(settings, club, { visibility, revision: randomUUID(), oauthPath });
+}
 
 export function createClubVisibility(store) {
   const read = club => store.get(settings, club) ?? { visibility: 'unlisted', revision: '' };
@@ -23,7 +31,7 @@ export function createClubVisibility(store) {
       if (club && read(club).oauthPath === prefix) return { club, action };
     },
     set(club, visibility, revision, isCurrent) {
-      if (!['unlisted', 'private'].includes(visibility)) return 'invalid';
+      if (!validClubVisibility(visibility)) return 'invalid';
       return store.transaction(() => {
         if (!isCurrent()) return 'denied';
         const current = read(club);
@@ -35,9 +43,7 @@ export function createClubVisibility(store) {
           store.clearNamespace(retired + '-state');
           store.clearNamespace(retired + '-session');
         }
-        const oauthPath = visibility === 'private' ? oauthPrefix + randomBytes(24).toString('hex') : undefined;
-        if (oauthPath) store.set(oauthRoutes, oauthPath, club);
-        store.set(settings, club, { visibility, revision: randomUUID(), oauthPath });
+        writeClubVisibility(store, club, visibility);
         return 'saved';
       });
     },

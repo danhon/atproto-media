@@ -4,6 +4,8 @@ You’re building **TV Club** for invited friends watching at different times. [
 
 Start with the [next checkpoint](../ROADMAP.md#working-back-from-premiere). Check the [launch tracker](https://github.com/danhon/atproto-media/issues/57) and the linked issue for current work. Agree with your collaborator on one outcome, who will change the code and who will try it independently.
 
+Use the [TV Club identity guide](tv-club-identity.md) for the homepage, shared links and Home Screen. Check the [creation and signup decision](adr/0008-club-visibility-and-signup.md) before changing who can see a club.
+
 ## Pick a task
 
 **A first contribution.** Run `npm run dev:skins` and choose **Two clubs called Friday Night** in the [skin gallery](../design/club-skins/README.md). Both clubs have the same name, cover and posts. Compare the landing pages and threads on a phone and desktop. From a reply link, can the reader identify the club and find the reply and spoiler warning? Use the separate [two-club rehearsal](#rehearse-with-two-clubs) for sign-in and invitations.
@@ -62,8 +64,8 @@ Use the [scoped dry run](RELEASING.md#neuromancer-launch-catalog) and [original 
 
 ## Rehearse with two clubs
 
-1. After [setup](../README.md#prerequisites), run `npm run dev:club`. Follow the [fictional account walkthrough](../CONTRIBUTING.md#try-a-club-with-fictional-accounts) as Kai and Sam. Keep both sessions open and use the default **Anyone with the link** setting.
-2. In a third browser profile, use the same printed `/clubs/start` URL as `rowan.example`. Give Rowan’s club the same name as Kai’s. Check that their permanent URLs differ. Invite only `kai.example`, start a thread in **Introductions** and copy its link.
+1. After [setup](../README.md#prerequisites), run `npm run dev:club`. Follow the [fictional account walkthrough](../CONTRIBUTING.md#try-a-club-with-fictional-accounts) as Kai and Sam. Keep both sessions open and choose **Anyone with the link** when prompted.
+2. In a third browser profile, use the same printed `/clubs/start` URL as `rowan.example`. Give Rowan’s club the same name as Kai’s. Compare both previews and choose **Anyone with the link** for this exercise. Check that their permanent URLs differ. Invite only `kai.example`, start a thread in **Introductions** and copy its link.
 3. Open Rowan’s thread link as Kai and allow access. Post a reply. Have Rowan follow the reply link and answer it. Repeat the exchange in Episode 1 with spoiler-free text. Kai should see **Manage club** only in Kai’s club.
 4. Open the same link as Sam. Choose **Allow club access** and **Approve fixture authorization**. Expect **Invitation required** with neither post visible. This checks the roster after Sam has granted consent.
 5. Have Rowan revoke Kai. Reload Rowan’s discussion as Kai without signing out. Expect **Invitation required** with neither post visible. Kai should still be able to manage the original club.

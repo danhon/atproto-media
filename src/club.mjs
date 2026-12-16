@@ -6,7 +6,7 @@ import { clubSkins, isClubSkin } from './club-skins.mjs';
 import { clubPostKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
 import { clubPwaHead } from './club-pwa.mjs';
 import { myClubsPath } from './club-address.mjs';
-import { renderClubSignup, unsupportedSpaces } from './club-account.mjs';
+import { renderClubAccountShare, renderClubSignup, unsupportedSpaces } from './club-account.mjs';
 import { englishCopy, inviteBrowserMessageIds } from './copy.mjs';
 
 export { clubPath };
@@ -173,18 +173,10 @@ function accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, 
     };
     [heading, message] = labels[access?.state ?? 'unavailable'];
     if (newAccount) {
-      const { did, handle } = newAccount;
-      const identifier = handle ? '@' + handle : did;
       const invitation = access.state === 'invitation'
         ? 'Send this account address to your host so they can invite you.'
         : 'If the host hasn’t invited this account yet, send them this account address.';
-      controls += `<div data-club-account-share>
-        <p>${invitation}</p>
-        <label class="ui-field" for="club-new-identity">${handle ? 'Your new Atmosphere handle' : 'Your Atmosphere DID'}</label>
-        <input class="ui-input" id="club-new-identity" value="${escape(identifier)}" readonly>
-        <button class="ui-button ui-button--quiet" type="button" hidden>${handle ? 'Copy handle' : 'Copy DID'}</button>
-        <p role="status"></p>
-      </div>`;
+      controls += renderClubAccountShare(newAccount, invitation);
       if (signupMissingKem) controls += '<p>Spaces access isn’t ready or supported for this account. Check with your account provider before trying again.</p>';
     }
     if (accountMode && !host && (access?.state === 'authorize' || access?.state === 'reauthorize')) {

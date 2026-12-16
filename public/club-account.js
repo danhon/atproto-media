@@ -6,7 +6,7 @@ if (signup) {
 const accessReturn = document.querySelector('[data-club-return]');
 if (accessReturn) accessReturn.elements.inviteReturn.value = location.pathname + location.search + location.hash;
 const clubSignIn = document.querySelector('[data-club-sign-in]');
-if (clubSignIn && location.hash) {
+if (clubSignIn) {
   const signInURL = new URL(clubSignIn.href);
   signInURL.searchParams.set('next', location.pathname + location.search + location.hash);
   clubSignIn.href = signInURL.href;

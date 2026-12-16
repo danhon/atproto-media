@@ -387,6 +387,15 @@ async function rehearseDiscussions(t, browser, viewport) {
     await button(page, 'Allow Space setup').click();
     await approve(page, actor, space.oauth.hostScope);
     await page.getByLabel('Club name').fill('Friday Night');
+    const audience = page.locator('input[name="visibility"]');
+    await expect(audience).toHaveCount(2);
+    await expect(page.locator('input[name="visibility"]:checked')).toHaveCount(0);
+    await page.locator('input[name="visibility"][value="private"]').check();
+    await expect(page.locator('[data-preview="private"]')).toBeVisible();
+    await expect(page.locator('[data-preview="private"]')).not.toContainText('Friday Night');
+    await page.locator('input[name="visibility"][value="unlisted"]').check();
+    await expect(page.locator('[data-preview="unlisted"]')).toContainText('Friday Night');
+    await checkNoHorizontalScroll(page);
     await button(page, 'Create club').click();
     await expect(page).toHaveURL(origin + space.path);
     await link(page, 'Manage club').click();
@@ -728,6 +737,10 @@ test('TV Club host waitlist works with a keyboard on mobile and desktop, separat
     await checkNoHorizontalScroll(page);
     await expect(link(page, 'Start a Neuromancer club')).toBeVisible();
     await expect(link(page, 'Joining guide')).toBeVisible();
+    const icon = link(page, 'TV Club').locator('img');
+    await expect(icon).toBeVisible();
+    await expect(icon).toHaveJSProperty('naturalWidth', 192);
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', origin + '/tvclub/v1/icon-512.png');
     await link(page, 'Join the host waitlist').click();
     const contact = link(page, 'hosts+withdraw@example.org');
     await expect(contact).toHaveAttribute('href', 'mailto:hosts%2Bwithdraw@example.org');
@@ -803,6 +816,45 @@ test('a forwarded private club link stays generic and opens the exact reply for 
   await expect(owner).toHaveURL(invite);
   await link(owner, 'Manage club').click();
   await expect(heading(owner, 'Manage the Space')).toBeVisible();
+
+  const newcomer = (await openBrowser(t, browser, viewports[0], origin)).page;
+  const signup = button(newcomer, 'Create an Atmosphere account');
+  second.episodeReplies.push(second.reply);
+  const replyKey = clubPostKey(second.reply.uri);
+  const noHash = invite.split('#')[0] + '&message=' + replyKey;
+  const selected = noHash + '#message-' + replyKey;
+  for (const url of [noHash.replace(second.path, '/clubs/c-' + 'e'.repeat(32)), noHash]) {
+    assert.equal((await newcomer.goto(url)).status(), 404);
+    await expect(heading(newcomer, 'Page unavailable')).toBeVisible();
+    await expect(signup).toBeVisible();
+    const signInLink = await link(newcomer, 'Sign in to TV Club').getAttribute('href');
+    assert.equal(new URL(signInLink, origin).searchParams.get('next'), url.slice(origin.length));
+    await expect(newcomer.locator('[data-skin], meta[property="og:image"]')).toHaveCount(0);
+  }
+  await newcomer.goto(origin);
+  await newcomer.goto(selected);
+  await signup.click();
+  await approve(newcomer, accounts.morgan, 'atproto');
+  await expect(newcomer).toHaveURL(selected);
+  await expect(heading(newcomer, 'Page unavailable')).toBeVisible();
+  await expect(button(newcomer, 'Copy DID')).toBeVisible();
+  const address = await newcomer.getByLabel('Your Atmosphere DID').inputValue();
+  assert.equal(address, accounts.morgan.did);
+  await expect(newcomer.getByText(second.reply.text)).toHaveCount(0);
+  await expect(button(newcomer, 'Allow club access')).toHaveCount(0);
+  assert.equal(second.roster.has(accounts.morgan.did), false);
+  await checkNoHorizontalScroll(newcomer);
+  await owner.getByText('Invite or revoke one account', { exact: true }).click();
+  await owner.getByRole('combobox', { name: 'Member account' }).fill(address);
+  await button(owner, 'Invite member').click();
+  await expect(owner).toHaveURL(origin + second.path + '/manage?notice=invited');
+  assert.equal(second.roster.has(accounts.morgan.did), true);
+  await newcomer.goto(origin);
+  await newcomer.goto(selected);
+  await button(newcomer, 'Allow club access').click();
+  await approve(newcomer, accounts.morgan, 'second:member');
+  await expect(newcomer).toHaveURL(selected);
+  await expect(newcomer.locator('article:target')).toContainText(second.reply.text);
 
   const guest = (await openBrowser(t, browser, viewports[0], origin)).page;
   await guest.goto(invite);

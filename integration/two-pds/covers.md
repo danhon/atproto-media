@@ -1,0 +1,32 @@
+# Member-only covers on two disposable PDSes
+
+Run the [quick Docker check](README.md) for [#132](https://github.com/danhon/atproto-media/issues/132). Keep the network disabled. The [cover proof](covers.mjs) runs after the existing post and watch checks. The longer revocation timing command measures posts separately.
+
+The quick run passed on December 15, 2026 with `@atproto/pds` 0.7.1 and `@atproto/lex-space` 0.1.0. It adds two candidate records to an in-memory copy of the [club Space Lexicon](../../lexicons/clubspace.json). The SDK builds and uses that schema for discussion and artwork. Rae and Jo have distinct DIDs on one PDS. Sam uses the other PDS. Each club has the same Space key `covers` and the same record key `cover`. The club host is both the Space authority and the repository owner.
+
+## Grants and consent
+
+**An existing discussion reader can read the cover.** Sam's grant naming only `clubpost` with `read` and `create` also reads the host's `clubasset` record and JPEG after invitation. A Space credential allows reads beyond the named collection here. Treat every member with Space read access as a potential reader of all published artwork. Keep host-only drafts elsewhere. Explain this audience before upload.
+
+The host uses a separate test grant with `blob:image/jpeg`, self-authority Space access for `clubasset` (`read_self`, `create`, `update`, `delete`) and `clubedit` (`create`). The blob permission is account-wide for that MIME type. Sam's separate reader grant names the host DID, Space key and `clubasset` with `read`. An attempted upload with that grant fails with HTTP 403 `ScopeMissingError`. A host consent flow must explain and obtain the new upload and mutation permissions. These experiments leave TV Club's grants unchanged.
+
+## What the proof checks
+
+- **Upload and readback.** Generate small solid-color JPEGs with Sharp. Each host calls `com.atproto.repo.uploadBlob`, checks MIME type, size and CID against the bytes and creates a [clubasset](clubasset.json) record with the typed blob reference, alt text and a fresh revision UUID. The key fixes the role. Read the exact record URI back with host and member credentials. Check the metadata, verify the bytes through `space.getBlob` and compare against the generated image.
+- **Audience.** Anonymous public repository lookups and listings reveal neither record. Anonymous `space.getBlob` returns HTTP 401. Public `sync.getBlob` returns `BlobNotFound` even with the correct host DID and CID. Before invitation, TV Club's policy and roster check fails for Sam and the authority refuses a new Space credential. After invitation Sam reads Rae's cover and replies to Rae's post. Substituting Jo's repo or blob in Rae's Space fails. Even with a separate OAuth grant for Jo's Space, Sam cannot obtain its Space credential. Jo can still read the same image.
+- **Revocation.** Removing Sam immediately fails TV Club's roster check. Fresh clients with the same OAuth grant fail at `authorizeSpaceSync` with `SpaceNotFound` for both record and saved CID. The client holding an earlier Space credential can still fetch the record and bytes. Removing the only reference makes both unavailable even to that client. This samples a warm credential once. [The timing run](revocation.md) measures posts, not blobs.
+
+## Replacing or removing a cover
+
+The pinned Space write methods have no expected record CID precondition. Reading the revision just before a write still allows another writer to commit in between. The experiment uses a single `com.atproto.space.applyWrites` batch for clients that follow the same rule.
+
+1. Create a [clubedit](clubedit.json) record keyed by the exact previous **record CID** from the host's edit. Keep this marker. A second attempt to consume the same revision must fail.
+2. In that same batch, update the stable cover record with a fresh UUID or delete it. A new UUID keeps the record CID distinct even if the host restores a previous image and alt text.
+
+Two separately authorized clients start with the same cover. Referencing Jo's blob in Rae's edit fails with `BlobNotFound`. The original still reads, and the next edit can claim that revision successfully. After the first client replaces it, both a stale replacement and a stale removal fail with `RecordAlreadyExists`. Readback verifies the winning record and image. The old CID is unavailable from the Space when its last reference is gone.
+
+This only protects cooperating clients starting with a genuine revision of that exact cover. A separate writer can still call unconditional `putRecord` or `deleteRecord`. The proof exercises both on Jo's Space. The candidate adds one durable, member-readable marker per edit. Removing markers would reopen stale writes. A shipping design needs a provider-enforced precondition or coordination across every writer, plus a way to validate revision provenance, reconcile a lost response and report conflicts to hosts.
+
+## What remains before opening
+
+See [ADR 0007](../../docs/adr/0007-host-uploaded-club-artwork.md). The fixture seeds grants directly. Browser consent, a real provider, public renditions, media processing limits, a TV Club image route with current access checks on each request, direct reply display, cache behavior, migration and rollback remain untested. Require separate explicit consent tied to the artwork for any public rendition. Existing link visibility and permission to upload JPEGs do not confer that consent.

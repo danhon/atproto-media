@@ -9,6 +9,7 @@ import { clubPostCollection, clubSpaceType, createClubSpace } from '../../src/cl
 import { mediaCollections } from '../../src/record-contract.mjs';
 import { personalWatch } from '../../src/watch.mjs';
 import { prepareTiming } from './timing.mjs';
+import { exerciseCovers } from './covers.mjs';
 
 const hash = (value, encoding) => createHash('sha256').update(value).digest(encoding);
 let stage = 'isolation';
@@ -178,6 +179,9 @@ async function exercise(net) {
   await assert.rejects(() => personalWatch.set(viewer, media, true, checker),
     error => error.status === 403 && (error.method?.nsid ?? error.method) === 'com.atproto.space.createRecord');
   assert.equal(await personalWatch.get(viewer, media, writer), false);
+  if (!measure) {
+    await exerciseCovers({ begin, net, account, authorize, client, privateOnly, didResolver, denied });
+  }
 }
 
 try {
@@ -193,7 +197,7 @@ try {
 } catch (error) {
   // Avoid dumping request headers, bodies, tokens or the assertion's values.
   const cause = error.actual ?? error;
-  const location = error.stack?.match(/(?:run|timing)\.mjs:\d+:\d+/)?.[0];
+  const location = error.stack?.match(/(?:run|timing|covers)\.mjs:\d+:\d+/)?.[0];
   console.error('FAIL', stage, error.name, location, cause?.error ?? '', cause?.status ?? '');
   process.exitCode = 1;
 }
