@@ -47,6 +47,15 @@ For each check, record the build SHA, device and browser, club visibility, resul
 - [ ] On an isolated rehearsal deployment, open host intake with signup disabled. Follow a private reply with the wrong account, switch to the invitee, decline and retry consent, then renew an expired grant. Return to the exact reply without visiting the waitlist.
 - [ ] Reopen with a valid grant without another consent prompt. Follow the [revocation checks](PILOT.md#private-club-rehearsal) and verify **My clubs** drops the revoked club. Record in [#67](https://github.com/danhon/atproto-media/issues/67).
 
+### Verify departure and deletion
+
+Use synthetic contributions and [ADR 0009](adr/0009-club-departure-and-deletion.md). Keep the privacy wording in draft until these checks pass. Record aggregate results without identifiers, private links or content.
+
+- [ ] On [two disposable PDSes](../integration/two-pds/README.md), test leaving and Host removal. Include another client, multiple Topics, records beyond the reader’s scan limit and control records by another author and in another club. Verify the Host warning, immediate denial, anonymous placeholders and removal of the club profile without a public profile fallback.
+- [ ] Inventory and verify deletion from the author’s PDS before and after revocation in separate runs. Test unavailable servers, revoked permission, incomplete scans, a lost response, a concurrent edit and key reuse. Require pending status on uncertainty. Verify that retries preserve later contributions and all control records.
+- [ ] Block rejoining while cleanup is pending. After confirmation, compare two clubs over equal intervals. Post again in only one. Check both for earlier contributions, profile details and linked quotations. Repeat the verified writer behavior in the browser fixture.
+- [ ] Rehearse real provider consent with synthetic data. Include an existing member who declines the new terms. Verify author-only permission and renewal after departure without restoring Discussion access. Confirm that the former member can check progress and report a concern privately. Escalate any unsupported guarantee to the operator before opening.
+
 ### Create an account from a TV Club invitation
 
 Use `TV_CLUB_PROVIDER_SIGNUP=1` only on the isolated rehearsal deployment. Repeat with a fresh Bluesky account for each visibility mode. Keep general signup disabled until both pass.

@@ -56,6 +56,8 @@ work out who reported it from what happened.
 
 ### Retention, departure, and archive
 
+For the web alpha, [ADR 0009](adr/0009-club-departure-and-deletion.md) supersedes the discussion archive and post-departure export options below. TV Club keeps no independent discussion archive. The private reporting proposals have their own retention rules.
+
 Save a random case ID, club and reporter DIDs, assigned reviewer and excluded DIDs, structured reason, short optional note, state and timestamps, minimal actions with actor DID, and expiry. Keep the report target’s Space URI and CID when applicable. Fetch the current record only with read access and mark it changed or unavailable if it differs or disappears. The CID identifies the reported version and does not guarantee that the original text can be fetched. The first slice can use the reporter’s note for context where the original is unavailable. Store an excerpt only if a later evidence feature can justify and expire it. Keep reporter-facing outcomes apart from private review notes. Collect no attachments, ballots, unrelated threads, or combined membership and case exports.
 
 Start with deletion 30 days after closure and a hard cap of 90 days from intake. Give the reporter the date and a contact for follow-up. Review unresolved cases before expiry. Enforce expiry on reads and run a scheduled purge of case rows, evidence and action history, plus a restore check that reapplies expiry and current role restrictions before the app serves cases. Bound restricted backup retention and disclose it with the active retention periods. Keep app hides, if added, in separate records with their own review or end dates, so case deletion neither exposes the report nor silently unhides a post.
