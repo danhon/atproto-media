@@ -19,7 +19,9 @@ A healthy deployment can serve reserved pages before catalog publication. The ca
 EXPECTED_CATALOG_DID=did:plc:3hadxdhrffrhzzbgki2tqty5 EXPECTED_CLUB_START=account make verify-live
 ```
 
-The checker compares the event’s original or corrected episode link with its reserved slot. The opening command allows time for a cold catalog refresh before failing on missing bindings. Verify the public pages, resolver and both clubs independently below. A passing preflight alone cannot approve opening.
+The checker compares each event’s original or corrected episode link with its reserved slot. The first calendar request can return ten unbound slots while the catalog refreshes. The deployment and opening checks retry that case up to four times, waiting 15 seconds in total. If any binding is still missing, the opening command fails. Check the publisher’s [existing records](https://github.com/danhon/atproto-media/issues/93) before considering a write. A missing binding alone cannot tell you whether a record is missing from the PDS.
+
+Even a 10/10 result covers only the shared calendar. [Verify the public pages, resolver and both clubs](launch.md#verify-the-episode-references) independently for [#76](https://github.com/danhon/atproto-media/issues/76).
 
 The signed-out rehearsal accepts the designated setup form or the previously published landing page. Set `EXPECTED_CLUB_STATE=published` after publication to detect a lost club, or `pending` before setup. Override the rehearsal path with `EXPECTED_CLUB_PATH` when needed.
 

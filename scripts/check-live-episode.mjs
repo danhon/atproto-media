@@ -3,7 +3,7 @@ import { createPublicKey } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { clubStart, hostedClubRoot } from '../src/club-onboarding.mjs';
 import { configuredEventCatalogOrigin, eventCollection, neuromancerPublicationOrigin, neuromancerReleases } from '../src/episode-events.mjs';
-import { setTimeout as delay } from 'node:timers/promises';
+import timers from 'node:timers/promises';
 import pkg from '../package.json' with { type: 'json' };
 import { pathToFileURL } from 'node:url';
 
@@ -260,20 +260,9 @@ export async function checkClub(mediaOrigin, origin, root, expectedState, expect
     : 'Original club and rehearsal sign-in form open signed out';
 }
 
-async function checkReleases(mediaOrigin, clubOrigin, { EXPECTED_CATALOG_DID: expectedDid, EVENT_CATALOG_ORIGIN }) {
-  const eventOrigin = configuredEventCatalogOrigin(EVENT_CATALOG_ORIGIN);
-  const url = clubOrigin + pilotClubPath + '/events.json';
-  let { events } = await json(url);
-  // A cold AppView returns unbound slots after 1s while its 15s refresh continues.
-  if (expectedDid) {
-    for (const wait of [1000, 3000, 5000, 6000]) {
-      if (events?.length !== neuromancerReleases.length || !events.every(event => event.episodeUri === null)) break;
-      await delay(wait);
-      ({ events } = await json(url));
-    }
-  }
+function checkReleaseLinks(events, mediaOrigin, eventOrigin, expectedDid) {
   requireCheck(Array.isArray(events) && events.length === neuromancerReleases.length, 'Expected ten Neuromancer releases');
-  let bound = 0;
+  const unbound = [];
   for (const { sharePath, path, rkey, episodeKey } of neuromancerReleases) {
     const event = events.find(item => item.episodePage === mediaOrigin + sharePath);
     const record = parsePublicRecordUri(event?.uri, eventCollection);
@@ -284,13 +273,37 @@ async function checkReleases(mediaOrigin, clubOrigin, { EXPECTED_CATALOG_DID: ex
     requireCheck(links?.length === 1 && [published + path, published + sharePath].includes(links[0].uri),
       `Missing or mismatched published link for ${sharePath}`);
     // Before publication, reserved pages exist without a verified catalog episode.
-    if (event.episodeUri === null && expectedDid === undefined) continue;
+    if (event.episodeUri === null) {
+      unbound.push(sharePath);
+      continue;
+    }
     const episode = parsePublicRecordUri(event.episodeUri, mediaCollections.episode);
     requireCheck(episode?.rkey === episodeKey && episode.did === record.did,
       `Missing or mismatched catalog episode for ${sharePath}`);
-    bound++;
   }
-  return `${events.length} release links, ${bound}/${events.length} catalog bindings${bound < events.length ? ' (opening blocked)' : ''}`;
+  return unbound;
+}
+
+async function checkReleases(mediaOrigin, clubOrigin, { EXPECTED_CATALOG_DID: expectedDid, EVENT_CATALOG_ORIGIN }) {
+  const eventOrigin = configuredEventCatalogOrigin(EVENT_CATALOG_ORIGIN);
+  const url = clubOrigin + pilotClubPath + '/events.json';
+  // A cold AppView can return ten unbound slots after 1s while its 15s refresh
+  // continues. Retry only that case, validating every response in both modes.
+  const total = neuromancerReleases.length;
+  let unbound;
+  let reads = 0;
+  for (const wait of [0, 1000, 3000, 5000, 6000]) {
+    if (wait) await timers.setTimeout(wait);
+    const { events } = await json(url);
+    reads++;
+    unbound = checkReleaseLinks(events, mediaOrigin, eventOrigin, expectedDid);
+    if (unbound.length < total) break;
+  }
+  const summary = `${total} release links, ${total - unbound.length}/${total} catalog bindings`
+    + (reads > 1 ? ` after ${reads} calendar reads` : '');
+  if (!unbound.length) return summary;
+  requireCheck(expectedDid === undefined, `${summary}. Missing catalog episode for ${unbound[0]}`);
+  return `${summary} (opening blocked)`;
 }
 
 const usage = 'Usage: node scripts/check-live-episode.mjs [--tv-club|--poc|--all] [media-origin [club-origin]]';

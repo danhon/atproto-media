@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Retry a complete but initially unbound Neuromancer calendar while the catalog refreshes. The [opening check](docs/LIVE-ACCEPTANCE.md#public-preflight) still requires ten verified bindings to the expected publisher.
+
 - Keep a newer cover cleanup check pending when an older retry finishes late. A previous public withdrawal can no longer confirm removal of a newly published cover. [Automatic removal of members-only records](integration/two-pds/covers.md#provider-requirement-for-safe-member-removal) still requires provider support.
 
 - Compare the [seven fansite concepts and TV Club designs](design/club-skins/README.md) with the same fictional content. Use the [launch checklist](docs/LIVE-ACCEPTANCE.md#before-opening-tv-club) for the account and device rehearsals.

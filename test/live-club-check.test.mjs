@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import test from 'node:test';
+import timers from 'node:timers/promises';
 import { checkClub, verifyDeployment } from '../scripts/check-live-episode.mjs';
 import { pilotClubPath } from '../src/club-address.mjs';
 import { clubEpisodeEvents, neuromancerReleases } from '../src/episode-events.mjs';
@@ -14,7 +15,9 @@ test('TV Club deploys independently of PoC crawlers and still requires shared se
   const origins = [media, club];
   const env = { EXPECTED_CLUB_PATH: root, EXPECTED_CLUB_STATE: 'published' };
   const events = clubEpisodeEvents({ origin: media, catalogDid });
-  let cold = false;
+  const waits = [];
+  t.mock.method(timers, 'setTimeout', async ms => { waits.push(ms); });
+  let coldReads = 0;
   const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const key = { ...publicKey.export({ format: 'jwk' }), kid: 'test' };
   let signingKey = key;
@@ -36,8 +39,8 @@ test('TV Club deploys independently of PoC crawlers and still requires shared se
     });
     if (pathname === '/.well-known/jwks.json') return Response.json({ keys: [signingKey] });
     if (pathname === pilotClubPath + '/events.json') {
-      const feed = cold ? events.map(event => ({ ...event, episodeUri: null })) : events;
-      cold = false;
+      const feed = coldReads > 0 ? events.map(event => ({ ...event, episodeUri: null })) : events;
+      if (coldReads > 0) coldReads--;
       return Response.json({ events: feed });
     }
     if (pathname === '/clubs/start') return redirect(club + root + '/setup');
@@ -49,7 +52,20 @@ test('TV Club deploys independently of PoC crawlers and still requires shared se
     const results = await verifyDeployment(args, options);
     return results.filter(row => row.status === 'rejected').map(row => row.name);
   }
+  const strict = { ...env, EXPECTED_CATALOG_DID: catalogDid };
+  async function calendar(options, cold = 0) {
+    waits.length = 0;
+    visited.length = 0;
+    coldReads = cold;
+    const results = await verifyDeployment(origins, options);
+    assert.equal(visited.filter(url => url.endsWith('/events.json')).length, waits.length + 1);
+    return results.find(row => row.name === 'Shared · Neuromancer calendar');
+  }
+  for (const [index, event] of events.entries()) {
+    event.episodeUri = `at://${catalogDid}/${mediaCollections.episode}/${neuromancerReleases[index].episodeKey}`;
+  }
   assert.deepEqual(await failures(['--tv-club', ...origins]), []);
+  assert.deepEqual(waits, []);
   assert.deepEqual(visited.filter(url => url.startsWith(media)).sort(), [media + '/api/healthz', media + '/clubs/neuromancer']);
   for (const invalid of [{ x: 'a'.repeat(43), y: 'b'.repeat(43) }, { exp: 1 }, { nbf: 9e9 }, { revoked: { revoked_at: 1 } }]) {
     signingKey = { ...key, ...invalid };
@@ -68,22 +84,27 @@ test('TV Club deploys independently of PoC crawlers and still requires shared se
   await assert.rejects(verifyDeployment(['--tv-club', media], env), /Usage/);
   await assert.rejects(verifyDeployment(['--typo'], env), /Usage/);
 
-  const strict = { ...env, EXPECTED_CATALOG_DID: catalogDid };
-  for (const [index, event] of events.entries()) {
-    event.episodeUri = `at://${catalogDid}/${mediaCollections.episode}/${neuromancerReleases[index].episodeKey}`;
-  }
-  cold = true;
   const link = events[0].record.uris.find(item => item.name === 'Episode page');
   link.uri = events[0].episodePage;
-  assert.deepEqual(await failures(origins, strict), []);
-  assert.equal(visited.filter(url => url.endsWith('/events.json')).length, 2);
+  for (const options of [env, strict]) {
+    assert.match((await calendar(options, 1)).value, /10\/10 catalog bindings after 2 calendar reads$/);
+    assert.deepEqual(waits, [1000]);
+  }
+  assert.match((await calendar(env, 5)).value, /0\/10 catalog bindings after 5 calendar reads \(opening blocked\)$/);
+  assert.deepEqual(waits, [1000, 3000, 5000, 6000]);
+  assert.match((await calendar(strict, 5)).reason.message, /0\/10 catalog bindings after 5 calendar reads.*episode-1/);
+  assert.deepEqual(waits, [1000, 3000, 5000, 6000]);
   assert.deepEqual(await failures(origins, { ...strict, EVENT_CATALOG_ORIGIN: media + ':443/' }), []);
   link.uri = events[1].episodePage;
-  assert.deepEqual(await failures(origins, strict), ['Shared · Neuromancer calendar']);
+  assert.match((await calendar(strict, 1)).reason.message, /mismatched published link/);
+  assert.deepEqual(waits, []);
   link.uri = events[0].episodePage;
   const firstUri = events[0].episodeUri;
   events[0].episodeUri = null;
-  assert.deepEqual(await failures(origins, strict), ['Shared · Neuromancer calendar']);
+  assert.match((await calendar(env)).value, /9\/10 catalog bindings \(opening blocked\)$/);
+  assert.deepEqual(waits, []);
+  assert.match((await calendar(strict)).reason.message, /9\/10 catalog bindings.*episode-1/);
+  assert.deepEqual(waits, []);
   events[0].episodeUri = firstUri;
   const other = 'did:plc:' + 'b'.repeat(24);
   const original = events[0].uri;

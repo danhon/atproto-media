@@ -56,7 +56,7 @@ For alpha, Rowan’s PDS will also store artwork Rowan uploads for the club. See
 
 ## Verify the episode references
 
-Use the [scoped dry run](RELEASING.md#neuromancer-launch-catalog) and [original slot bindings](../data/episode-share-paths.json) to prepare the launch. Before opening, verify the [catalog requirements](../ROADMAP.md#what-must-be-ready) against published records, independently of the local manifest.
+The [12 published records](https://github.com/danhon/atproto-media/issues/93) and [original slot bindings](../data/episode-share-paths.json) are the baseline for [the two-club rehearsal](https://github.com/danhon/atproto-media/issues/76). A [scoped dry run](RELEASING.md#neuromancer-launch-catalog) can check for changes without writing. Confirm the [catalog requirements](../ROADMAP.md#what-must-be-ready) against published records independently of the local manifest.
 
 1. Read back the series, Season 1 and ten distinct episodes from the publisher’s PDS. Check the parent URIs. Follow both January 22 events signed out. Each must resolve to its own episode.
 2. For each original slot, compare the public page’s episode AT URI and `/api/resolve` result with the topic’s **Shared episode page** link (`data-episode-uri`) and `events.json` entry (`episodeUri`) in two independent clubs. The episode is shared. The Space, roster and replies are separate. An unverified page, missing link, null binding or resolver failure blocks opening.
