@@ -56,39 +56,46 @@ export function createCoverPublication({ store, path, pds, viewer, privateClub, 
     const batch = store.list(pending, -1).filter(item => !(item.preparingUntil > now()))
       .sort((a, b) => (a.attempted ?? 0) - (b.attempted ?? 0) || Number(b.audience === 'public') - Number(a.audience === 'public'))
       .slice(0, 4);
-    for (const entry of batch) {
+    for (const { ref: { version } } of batch) {
+      // Another tab can finish a check while this batch waits on the PDS.
+      // Only the most recently started check may change the queued record.
+      const entry = store.transaction(() => {
+        const current = store.get(pending, version);
+        const attempted = now();
+        if (!current || current.preparingUntil > attempted) return;
+        const attempt = { ...current, attempted, attemptId: randomUUID() };
+        store.set(pending, version, attempt);
+        return attempt;
+      });
+      if (!entry) continue;
       const { ref, audience } = entry;
-      const startedAt = now();
       try {
         if (audience === 'public') await pds.withdraw(ref);
         else await pds.remove(ref);
         store.transaction(() => {
+          if (store.get(pending, version)?.attemptId !== entry.attemptId) return;
           // A create whose response was lost can still land after an immediate
           // absence check. Reconcile again after the write deadline.
-          if (entry.confirmAfter > startedAt) {
-            store.set(pending, ref.version, { ...entry, preparingUntil: entry.confirmAfter });
+          if (entry.confirmAfter > entry.attempted) {
+            store.set(pending, version, { ...entry, preparingUntil: entry.confirmAfter });
             return;
           }
-          store.delete(pending, ref.version);
-          if (audience === 'public') store.set('club-cover-withdrawn', path, true);
+          store.delete(pending, version);
+          if (audience === 'public' && !read().publicCover) store.set('club-cover-withdrawn', path, true);
         });
-      } catch {
-        store.transaction(() => {
-          const current = store.get(pending, ref.version);
-          if (current) store.set(pending, ref.version, { ...current, attempted: now() });
-        });
-      }
+      } catch { /* Leave unconfirmed records queued for another check. */ }
     }
     return batch.length > 0;
   }
 
   function status() {
     const items = store.list(pending, -1);
+    const pendingPublic = items.some(item => item.audience === 'public');
     return {
       enabled: Boolean(pds),
-      pendingPublic: items.some(item => item.audience === 'public'),
+      pendingPublic,
       pendingMember: items.some(item => item.audience === 'member'),
-      withdrawn: store.get('club-cover-withdrawn', path),
+      withdrawn: !pendingPublic && store.get('club-cover-withdrawn', path),
     };
   }
 
@@ -130,8 +137,14 @@ export function createCoverPublication({ store, path, pds, viewer, privateClub, 
         else next.cover = ref;
         if (!await canManage()) return denied;
       }
-      return store.transaction(() => {
-        if (!unchanged() || (prepared && now() >= prepared.preparingUntil)) return conflict;
+      const result = store.transaction(() => {
+        if (!unchanged()) return conflict;
+        if (prepared) {
+          // Expiry is final once another tab has begun cleanup, even if
+          // the clock moves back before this tab commits.
+          const journal = store.get(pending, prepared.ref.version);
+          if (now() >= prepared.preparingUntil || journal?.preparingUntil !== prepared.preparingUntil || journal.attemptId) return conflict;
+        }
         const changed = current.cover?.version !== next.cover?.version;
         if (changed && current.coverKind === 'pds') retire(store, path, current.cover, 'member');
         if (changed || action === 'withdraw') {
@@ -143,11 +156,14 @@ export function createCoverPublication({ store, path, pds, viewer, privateClub, 
         if (prepared) store.delete(pending, prepared.ref.version);
         return { code: 200 };
       });
+      if (result.code === 200) prepared = undefined;
+      return result;
     } catch { return unchanged() ? failed : conflict; }
     finally {
       if (prepared) store.transaction(() => {
         const { ref, audience, preparingUntil } = prepared;
-        if (!store.get(pending, ref.version)) return;
+        // A create can finish after another tab checked the expired journal
+        // entry and saw absence. Recheck every create that did not commit.
         store.set(pending, ref.version, { ref, audience, confirmAfter: prepared.confirmed ? undefined : preparingUntil });
       });
       await retry();

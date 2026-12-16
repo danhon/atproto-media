@@ -33,8 +33,20 @@ Use an isolated TV Club instance and disposable clubs on a Spaces-capable provid
 3. As the host, choose **Move saved cover to my PDS**. Interrupt readback in a controlled fixture and confirm the old member image, description and revision remain usable. Retry after restoring access. Verify the JPEG byte digest and exact description match the saved original privately. Resubmitting the old revision must leave the verified version unchanged.
 4. In each trusted skin and standard appearance, open a direct Reply as the reader. Test GET and HEAD with the saved URL. Revoke the reader and repeat after a warm read. Check the other club and the guest view. None should receive the member image. Check that the discussion stays readable when the image is unavailable.
 5. For the unlisted club only, approve the exact saved image and description. Verify anonymous page, Open Graph and public image delivery. Change only the description. Check that both the old public URL and public metadata disappear. Approve again, interrupt public deletion and switch to private. Check the warning, restore access and retry. Verify confirmation and ensure changing back leaves the cover members-only.
-6. Check the [Space deletion limit](adr/0007-host-uploaded-club-artwork.md#limits-observed-on-the-test-pds). Removing or replacing the member cover must immediately stop TV Club serving the old URL. Record any outstanding Space records. A second editor changing a record under the same key must never lose that edit. The pinned provider cannot guarantee conditional member deletion.
+6. Replace a members-only cover. Confirm that TV Club stops serving the old URL immediately. With the [pinned provider](../integration/two-pds/covers.md#provider-requirement-for-safe-member-removal), expect the old record to stay pending while it exists. A timeout, access denial or unavailable Space must leave the warning in place. After the owner independently removes the disposable record, retry and confirm the warning clears. This proves an absence check only.
 7. On a fresh disposable copy, rehearse retirement through **Use a solid background** with host approval. Leave another upload untouched. The inventory must still flag that upload. Repeat after the outstanding host authorizes migration or retirement.
+
+## Qualify a provider for automatic removal
+
+Use a documented conditional operation and disposable records only. If the provider offers no such operation, record the blocker in [#133](https://github.com/danhon/atproto-media/issues/133). Continue other rehearsals with member deletion disabled.
+
+| Case | Required observation |
+| --- | --- |
+| Matching record | The host authorizes deletion of the exact record CID. The record is absent on a fresh read. A same-key record in another club still reads correctly. |
+| Concurrent replacement | Pause after TV Club reads the record. Another owner client replaces the bytes under the same key, version and description. The provider rejects the stale delete and the replacement record and bytes still match the second client’s edit. |
+| Lost response | Interrupt the response and retry from a second editor. Confirm only after a fresh read reports the record missing. A late response cannot clear a newer failed check. |
+
+Record the provider build and outcome for each case. Confirming a record is gone says nothing about a blob referenced elsewhere or copies that readers saved.
 
 ## Rollback and evidence
 

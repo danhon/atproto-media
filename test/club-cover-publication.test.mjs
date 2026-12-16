@@ -131,6 +131,7 @@ test('going private during public write voids approval and failed cleanup cannot
   assert.equal((await decide('retry')).code, 200);
   assert.deepEqual(removed, [old.version]);
   assert.equal(client().status().pendingPublic, false);
+  assert.ok(!client().status().withdrawn);
   assert.deepEqual(await client().image(current.version), bytes);
 });
 
@@ -211,6 +212,80 @@ test('a withdrawal check begun before the write deadline cannot confirm a delaye
   assert.deepEqual(checks, ['second-record', 'second-record']);
   assert.equal(host.status().pendingPublic, false);
   assert.equal(host.status().withdrawn, true);
+});
+
+test('an early check returning late cannot recreate a withdrawal completed after the write deadline', async t => {
+  const { client, pds } = setup(t);
+  let now = 1;
+  const host = client({ now: () => now });
+  const { publish, withdraw } = pds;
+  pds.publish = async input => { await publish(input); throw new Error('lost response'); };
+  pds.withdraw = async () => {
+    now += 121_000;
+    pds.withdraw = withdraw;
+    await host.retry();
+  };
+  const result = await host.decide(new URLSearchParams({ revision: 'one', visibilityRevision: '', coverAction: 'publish' }));
+  assert.equal(result.code, 503);
+  assert.equal(host.status().withdrawn, true);
+  assert.equal(host.status().pendingPublic, false);
+});
+
+test('an older absence response cannot clear a newer failed member check', async t => {
+  const { client, edit, pds } = setup(t);
+  const host = client();
+  let checkedAgain = false;
+  pds.remove = async () => {
+    pds.remove = async () => { checkedAgain = true; throw new Error('independent owner replaced the record'); };
+    await host.retry();
+  };
+  assert.equal((await edit('', 'none')).code, 200);
+  assert.equal(checkedAgain, true);
+  assert.equal(host.status().pendingMember, true);
+});
+
+test('a create confirmed after expiry still requires cleanup if another tab already saw absence', async t => {
+  const { client, pds, read } = setup(t);
+  let now = 1;
+  const host = client({ now: () => now });
+  const { publish } = pds;
+  let created = false;
+  const checks = [];
+  pds.withdraw = async () => {
+    checks.push(created);
+    if (created) throw new Error('offline');
+  };
+  pds.publish = async input => {
+    const ref = await publish(input);
+    now += 121_000;
+    await host.retry();
+    created = true;
+    return ref;
+  };
+  const result = await host.decide(new URLSearchParams({ revision: 'one', visibilityRevision: '', coverAction: 'publish' }));
+  assert.equal(result.code, 409);
+  assert.equal(read().publicCover, undefined);
+  assert.deepEqual(checks, [false, true]);
+  assert.equal(host.status().pendingPublic, true);
+  assert.ok(!host.status().withdrawn);
+});
+
+test('a clock rollback cannot publish a version whose expired write another tab already cleaned up', async t => {
+  const { client, pds, read, removed } = setup(t);
+  let now = 1;
+  const host = client({ now: () => now });
+  const { publish } = pds;
+  pds.publish = async input => {
+    const ref = await publish(input);
+    now += 121_000;
+    await host.retry();
+    now -= 2_000;
+    return ref;
+  };
+  const result = await host.decide(new URLSearchParams({ revision: 'one', visibilityRevision: '', coverAction: 'publish' }));
+  assert.ok(removed.length);
+  assert.equal(result.code, 409);
+  assert.equal(read().publicCover, undefined);
 });
 
 test('standalone PDS artwork requires fresh cover consent even with an active Space membership', async () => {

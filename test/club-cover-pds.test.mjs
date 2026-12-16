@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { cidForLex, cidForRawBytes, lexToJson } from '@atproto/lex';
+import { cidForLex, cidForRawBytes, lexToJson, XrpcResponseError } from '@atproto/lex';
 import sharp from 'sharp';
 import { createClubCoverPds } from '../src/club-cover-pds.mjs';
 import { createClubSpace } from '../src/club-space.mjs';
@@ -35,6 +35,7 @@ async function fixture() {
         assert.equal(repo, authority);
         assert.equal(rkey, input.version);
         state.reads.push(did);
+        if (state.readError) throw state.readError;
         return state.record;
       },
       async getBlob({ repo, cid }) {
@@ -87,6 +88,28 @@ test('journal the exact intended cover before create and check the edit again af
   await assert.rejects(covers.remove(pending), /still present in the Space/);
   assert.equal(state.deletes, 0);
   assert.deepEqual(await covers.read(member, pending), input.bytes);
+});
+
+test('member cleanup only confirms an explicit missing record, without issuing a Space delete', async () => {
+  const { state, input, covers } = await fixture();
+  const ref = await covers.write(input);
+  const method = 'com.atproto.space.getRecord';
+  const failure = (status, error) => new XrpcResponseError(method, new Response(null, { status }),
+    error && { encoding: 'application/json', body: { error, message: 'Fixture' } });
+  for (state.readError of [
+    new DOMException('Timed out', 'TimeoutError'), failure(404), failure(404, 'SpaceNotFound'),
+    failure(403, 'AccessDenied'), failure(503, 'RecordNotFound'),
+  ]) {
+    await assert.rejects(covers.remove(ref), error => error === state.readError);
+  }
+  state.readError = undefined;
+  await assert.rejects(covers.remove(ref), /still present in the Space/);
+  for (const status of [400, 404]) {
+    state.readError = failure(status, 'RecordNotFound');
+    await covers.remove(ref);
+  }
+  assert.equal(state.deletes, 0);
+  assert.ok(state.reads.every(did => did === authority));
 });
 
 test('member reads use the viewer’s grant and verify record address, description, size, type and bytes', async () => {
