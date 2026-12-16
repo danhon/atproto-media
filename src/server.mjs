@@ -86,6 +86,8 @@ const assets = new Map([
   ['/club-skins.css', 'text/css; charset=utf-8'],
   ['/club-dialup.svg', 'image/svg+xml'],
   ['/club-iris.svg', 'image/svg+xml'],
+  ['/club-orbit.svg', 'image/svg+xml'],
+  ['/club-stars.svg', 'image/svg+xml'],
   ['/club-account.mjs', 'text/javascript; charset=utf-8'],
   ['/club-destination.mjs', 'text/javascript; charset=utf-8'],
   ['/club-avatar.js', 'text/javascript; charset=utf-8'],

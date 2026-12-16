@@ -94,7 +94,7 @@ Alex and Ren can each create a club called *Friday Night Neuromancer*. Each invi
 
 ## Edit the club page
 
-Open **Manage club** and select **Edit club page**. Set your **Club name**, **Club design** and **Welcome message**. Preview the changes, then choose **Publish changes**. Try **Night Shift** or **Glass Garden**, or keep **Standard appearance**. The design follows the club from the schedule to individual replies. The link stays the same when you rename or restyle the club.
+Open **Manage club** and select **Edit club page**. Set your **Club name**, **Club design** and **Welcome message**. Preview the changes, then choose **Publish changes**. Try **Orbital 9**, **Night Shift** or **Glass Garden**, or keep **Standard appearance**. The design follows the club from the schedule to individual replies. The link stays the same when you rename or restyle the club.
 
 Anyone with an unlisted club’s link can see its design and public information. Private clubs show a generic page until access is confirmed. A welcome message grants no access. Discussion messages still require an invitation and current Space access.
 

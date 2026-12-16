@@ -33,7 +33,7 @@ For each check, record the build SHA, device and browser, club visibility, resul
 
 ### December 18 · Physical iPhones
 
-- [ ] Compare the [seven concepts and implemented designs](../design/club-skins/README.md) on phones with identical artwork and text. Choose two to five fansites plus standard appearance for [#118](https://github.com/danhon/atproto-media/issues/118). Keep this session even if PDS uploads are still in rehearsal.
+- [ ] Compare the [seven concepts and implemented designs](../design/club-skins/README.md) on phones with identical artwork and text. Verify Orbital 9 from the host preview through a direct reply. Choose one to four other fansites alongside Orbital 9 and standard appearance for [#118](https://github.com/danhon/atproto-media/issues/118). Keep this session even if PDS uploads are still in rehearsal.
 - [ ] Follow the [device checks](tv-club-pwa.md#device-acceptance) in Safari and from the Home Screen. Record each context separately in [#59](https://github.com/danhon/atproto-media/issues/59). Include a reply opened from Messages, a cold offline launch, reconnect, large text, VoiceOver, keyboard focus and spoiler guidance.
 - [ ] Give two same-name clubs replies with identical text. Ask a member invited to both to open each club’s own direct reply link and identify the host before posting. Private invitations must stay generic until access is confirmed.
 - [ ] Switch one club to standard appearance, reload after a host redesign, then return to the current host design. The selected reply must stay in view. The other club, account and browser must retain their own choices.

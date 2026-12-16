@@ -512,11 +512,25 @@ async function rehearseDiscussions(t, browser, viewport) {
   const secondTab = await member.context().newPage();
   await secondTab.goto(exact);
   await expect(secondTab.locator('html')).toHaveAttribute('data-skin', 'standard');
-  await chooseDesign(host, club, 'iris');
+  await chooseDesign(host, club, 'orbit');
   await button(member, 'Use club design').click();
-  await expect(member.locator('html')).toHaveAttribute('data-skin', 'iris');
-  await expect(secondTab.locator('html')).toHaveAttribute('data-skin', 'iris');
+  await expect(member.locator('html')).toHaveAttribute('data-skin', 'orbit');
+  await expect(secondTab.locator('html')).toHaveAttribute('data-skin', 'orbit');
   await secondTab.close();
+  await expect(member.locator('article:target')).toBeFocused();
+  await expect(member.locator('article:target')).toBeInViewport();
+  for (const path of ['/club-orbit.svg', '/club-stars.svg']) {
+    const art = await member.request.get(origin + path);
+    assert.equal(art.status(), 200);
+    assert.match(art.headers()['content-type'], /^image\/svg\+xml/);
+  }
+  await member.reload();
+  await expect(member.locator('html')).toHaveAttribute('data-skin', 'orbit');
+  await button(member, 'Standard appearance').click();
+  await expect(member.locator('html')).toHaveAttribute('data-skin', 'standard');
+  await button(member, 'Use club design').click();
+  await expect(member.locator('html')).toHaveAttribute('data-skin', 'orbit');
+  await expect(member).toHaveURL(exact);
   await expect(member.locator('article:target')).toBeFocused();
   await expect(member.locator('article:target')).toBeInViewport();
   await expect(member.locator('article:target')).toContainText(answer);

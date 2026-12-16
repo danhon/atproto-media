@@ -20,7 +20,7 @@ test('static comparison keeps matching posts, real TV Club hooks and isolated lo
   assert.equal(options.filter(id => id.startsWith('concept-')).length, 7);
   const implementations = options.filter(id => id.startsWith('app-'));
   assert.deepEqual(implementations, Object.keys(clubSkins).map(key => 'app-' + key));
-  for (const id of ['app-standard', 'app-dialup', 'app-iris']) assert.ok(implementations.includes(id));
+  for (const id of ['app-standard', 'app-dialup', 'app-iris', 'app-orbit']) assert.ok(implementations.includes(id));
   assert.equal(index.querySelectorAll('iframe[sandbox=""]').length, 2);
   for (const id of options) {
     const app = id.startsWith('app-');

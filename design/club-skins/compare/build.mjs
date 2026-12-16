@@ -95,7 +95,9 @@ export async function build(output) {
   for (const file of ['club.css', 'stars.svg', ...studies.flatMap(id => [id + '.svg', id + '.css'])]) {
     await copy('../assets/' + file, 'assets/' + file);
   }
-  for (const file of ['club-dialup.svg', 'club-iris.svg']) await copy('../../../public/' + file, file);
+  for (const file of ['club-dialup.svg', 'club-iris.svg', 'club-orbit.svg', 'club-stars.svg']) {
+    await copy('../../../public/' + file, file);
+  }
   for (const file of ['catalog.css', 'patterns.css', 'club.css', 'club-skins.css']) {
     await write(file, (await read('../../../public/' + file)).replaceAll("url('/", "url('"));
   }

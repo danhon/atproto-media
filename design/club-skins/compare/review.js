@@ -28,9 +28,13 @@ function render() {
     pane.querySelector('a').href = file;
     // A navigation in an existing frame would add an independent Back step
     // that changes the preview without changing the selected design.
-    if (frame.getAttribute('src') !== file) {
+    // A hidden phone panel has no viewport for scrolling to a reply fragment.
+    // Let it navigate on first display, including after a shared link reload.
+    const current = frame.getAttribute('src');
+    if (current !== file && (!frame.hidden || current)) {
       const next = frame.cloneNode(false);
-      next.src = file;
+      if (frame.hidden) next.removeAttribute('src');
+      else next.src = file;
       frame.replaceWith(next);
     }
     search.set(pane.id, id);

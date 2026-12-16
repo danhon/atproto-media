@@ -11,7 +11,7 @@
 
 - Require [visibility previews and signup from private links](docs/adr/0008-club-visibility-and-signup.md) and [host PDS covers](docs/adr/0007-host-uploaded-club-artwork.md) for opening. Each existing upload needs verified migration or explicit retirement by its host.
 
-- Try Night Shift and Glass Garden in [Edit club page](public/docs/club.md#edit-the-club-page). Members can switch to standard appearance without losing their place in a discussion. These bundled designs are candidates for [the opening selection](https://github.com/danhon/atproto-media/issues/118).
+- Choose Orbital 9, Night Shift or Glass Garden in [Edit club page](public/docs/club.md#edit-the-club-page). Members can switch to standard appearance without losing their place in a discussion. [The opening selection](https://github.com/danhon/atproto-media/issues/118) includes Orbital 9.
 - Return to account selection when switching accounts before creating a club. The new host lands on their own setup.
 
 - [Start a thread or reply before the premiere](https://github.com/danhon/atproto-media/issues/121) in Introductions, Teaser impressions and Expectations. Existing messages stay readable at the same links under **Earlier messages**.

@@ -14,7 +14,7 @@ Open [the local comparison](http://127.0.0.1:8787/) and stop the server with Ctr
 
 Choose any two designs. **Concept** shows the original study. **App** uses the current [TV Club renderer](../../src/club.mjs) and [bundled styles](../../public/club-skins.css). Tap **A** or **B** on a phone to switch at full device width. On a wider screen they appear side by side. Use the arrow beside each design to see it alone.
 
-1. Start with Night Shift in both panels. Try Glass Garden in both. Compare **Home**, **Thread** and **Reply #2**. Both panels use the same fictional welcome and posts.
+1. Compare **Concept · Orbital 9** with **App · Orbital 9**. Then try Night Shift and Glass Garden. Compare **Home**, **Thread** and **Reply #2**. Both panels use the same fictional welcome and posts.
 2. Compare two app designs. Turn on **Same cover** on Home to replace both illustrations with the same train image. Which still feels most distinctive?
 3. Open **Reply #2** in each and check whether you can identify the author, club, host and Reply control. Share the browser address to reproduce the selection. For example, append `?left=app-dialup&right=app-iris&view=reply&panel=right` to the gallery URL.
 
@@ -37,7 +37,7 @@ Open the printed loopback address. The gallery serves seven [fansite designs](de
 3. Go back to **All skins**. Under **Choose a view**, select a design, **reply** and **spoiler**. Choose **Continue to Reply #2**. Repeat with **guest**, **unauthorized** and **revoked**. These are simulated responses selected by URL. Changing state does not grant real access.
 4. Compare **preview** with **published**. Pick a missing stylesheet and check that the page remains readable. The reference server deliberately selects standard appearance for every failure scenario. Only the missing and malformed sheet examples also load a test resource.
 
-The seven studies are inputs to [both CSS prototypes](https://github.com/danhon/atproto-media/issues/100). For [opening](https://github.com/danhon/atproto-media/issues/118), compare on phones and select two to five trusted fansites in addition to standard appearance. This gallery never accepts CSS from a visitor.
+The seven studies are inputs to [both CSS prototypes](https://github.com/danhon/atproto-media/issues/100). For [opening](https://github.com/danhon/atproto-media/issues/118), include Orbital 9 and standard appearance. Compare on phones to choose one to four more fansites. This gallery never accepts CSS from a visitor.
 
 ## Reproduce a comparison
 

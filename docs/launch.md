@@ -8,7 +8,7 @@ Use the [TV Club identity guide](tv-club-identity.md) for the homepage, shared l
 
 ## Pick a task
 
-**A first contribution.** Open the [comparison gallery](../design/club-skins/README.md) on a phone. Compare Night Shift and Glass Garden with the same cover and text. Start from a direct reply, then check the thread and club home. Can you tell which club you are in and find the reply and spoiler warning? Record the view, screen width and first point of confusion in [#118](https://github.com/danhon/atproto-media/issues/118). Use the separate [two-club rehearsal](#rehearse-with-two-clubs) for sign-in and invitations.
+**A first contribution.** Open the [comparison gallery](../design/club-skins/README.md) on a phone. Compare Orbital 9 with Night Shift and Glass Garden using the same cover and text. Start from a direct reply, then check the thread and club home. Can you tell which club you are in and find the reply and spoiler warning? Record the view, screen width and first point of confusion in [#118](https://github.com/danhon/atproto-media/issues/118). Use the separate [two-club rehearsal](#rehearse-with-two-clubs) for sign-in and invitations.
 
 Bring the rendered examples to the [December 18 iPhone rehearsal](https://github.com/danhon/atproto-media/issues/59). Start with [the club renderer](../src/club.mjs) and [club styles](../public/club.css). Keep these first examples in the local fixture. Use [stable styling hooks](adr/0006-club-skins-and-content.md) independent of translated labels. Opening requires trusted skins. The [host CSS editor](https://github.com/danhon/atproto-media/issues/112) has a separate review.
 
@@ -72,9 +72,9 @@ Use the [scoped dry run](RELEASING.md#neuromancer-launch-catalog) and [original 
 
 ## Check the same reply in two designs
 
-On each club’s **Manage club** page, choose **Edit club page**. Publish Night Shift in one club and Glass Garden in the other, with the same name and welcome message. Follow a direct reply link in each. Check the club name, host and short ID. Switch just one to standard appearance, reload and return to the host’s design. The selected message and URL should stay the same. See [the iPhone rehearsal](tv-club-pwa.md#device-acceptance).
+On each club’s **Manage club** page, choose **Edit club page**. Publish Orbital 9 in one club and another fansite design in the other, with the same name and welcome message. Follow a direct reply link in each. Check the club name, host and short ID. Switch just one to standard appearance, reload and return to the host’s design. The selected message and URL should stay the same. See [the iPhone rehearsal](tv-club-pwa.md#device-acceptance).
 
-The [v1 styling interface](adr/0006-club-skins-and-content.md) uses `data-club-ui="1"` and `data-skin` on the document root. The [bundled choices](../src/club-skins.mjs) are `standard`, `dialup` and `iris`. The following `data-club-part` values are shared across designs.
+The [v1 styling interface](adr/0006-club-skins-and-content.md) uses `data-club-ui="1"` and `data-skin` on the document root. The [bundled choices](../src/club-skins.mjs) are `standard`, `orbit`, `dialup` and `iris`. The following `data-club-part` values are shared across designs.
 
 | View | Parts |
 | --- | --- |

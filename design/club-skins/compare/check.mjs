@@ -41,6 +41,36 @@ for (const engine of [chromium, webkit]) {
     await expect(frame('right').locator('.club-thread-post--target')).toBeInViewport();
     await page.locator('#left button').click();
     await expect(frame('left').locator('#message-2')).toBeInViewport();
+    await page.locator('#right select').selectOption('app-orbit');
+    await expect(frame('right').locator('.club-thread-post--target')).toBeInViewport();
+    await page.locator('#left select').selectOption('concept-orbit');
+    await expect(frame('left').locator('#message-2')).toBeInViewport();
+    await page.reload();
+    await page.locator('#right button').click();
+    await expect(frame('right').locator('.club-thread-post--target')).toBeInViewport();
+    // Stress the app layout with longer labels and a right-to-left reply.
+    // Only this disposable snapshot changes. The next navigation replaces it.
+    const target = frame('right').locator('.club-thread-post--target');
+    await target.evaluate(post => {
+      document.documentElement.dir = 'rtl';
+      document.documentElement.style.fontSize = '150%';
+      post.querySelector('summary').textContent = 'الرد على هذه الرسالة في المناقشة';
+      post.querySelector('.club-person strong').textContent = 'ニューロマンサー読書会';
+    });
+    await expect(target.locator('summary')).toBeVisible();
+    assert.ok(await target.evaluate(post => {
+      const label = post.querySelector('summary');
+      return label.scrollWidth <= label.clientWidth && document.documentElement.scrollWidth <= innerWidth;
+    }));
+    await page.locator('#left button').click();
+    await expect(frame('left').locator('#message-2')).toBeInViewport();
+    await frame('left').locator('html').evaluate(() => window.scrollTo(0, 0));
+    await expect(frame('left').locator('#message-2')).not.toBeInViewport();
+    await page.locator('#right button').click();
+    await page.locator('[data-view=home]').click();
+    await page.locator('[data-view=reply]').click();
+    await page.locator('#left button').click();
+    await expect(frame('left').locator('#message-2')).toBeInViewport();
     await page.locator('[data-view=thread]').click();
     await expect(frame('left').locator('#thread')).toBeVisible();
     await page.locator('[data-view=home]').click();
@@ -56,6 +86,7 @@ for (const engine of [chromium, webkit]) {
     await expect(page.locator('iframe:visible')).toHaveCount(2);
     await expect(frame('left').locator('[data-club-part=hero]')).toBeVisible();
     await expect(frame('right').locator('[data-club-part=hero]')).toBeVisible();
+    await expect(frame('right').locator('html')).toHaveAttribute('data-skin', 'orbit');
     await page.goBack();
     await expect(page).toHaveURL(previous);
     assert.deepEqual(errors, []);
