@@ -1,6 +1,6 @@
 import { clubEpisodeEvents, clubPath, neuromancerReleaseAtPilotPath, neuromancerSource, neuromancerWatch } from './episode-events.mjs';
 import { renderActorPicker } from './actor-picker.mjs';
-import { clubEpisodeTopics as pilotEpisodes, clubTopic, isEpisodeTopic, prePremiereTopics as pilotPrePremiereTopics } from './club-topics.mjs';
+import { clubEpisodeTopics as pilotEpisodes, clubTopic, isEpisodeTopic, prePremiereTopics as pilotPrePremiereTopics, supportsThreads } from './club-topics.mjs';
 import { clubCover } from './club-appearance.mjs';
 import { clubPostKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
 import { clubPwaHead } from './club-pwa.mjs';
@@ -231,13 +231,14 @@ export function renderClubMessages(posts, partial = false, profiles = new Map(),
       : partial ? '' : '<p>No posts in this discussion yet.</p>'}`;
 }
 
-function renderClubMessageField(descriptionId) {
-  const describedBy = descriptionId ? ` aria-describedby="${escape(descriptionId)}"` : '';
-  return `<label class="ui-field">Your message <textarea class="ui-input" name="text" rows="4" maxlength="4000"${describedBy} required></textarea></label>`;
+function spoilerRule(topic) {
+  if (!topic || isEpisodeTopic(topic)) return clubEpisodeSpoilers;
+  if (topic.key === 'teaser') return 'Discuss the released teaser here. Keep episode and book spoilers out.';
+  return 'Keep episode and book spoilers out of this discussion.';
 }
 
-function renderEpisodeMessageField(descriptionId) {
-  return `<p class="ui-help" id="${escape(descriptionId)}">${clubEpisodeSpoilers}</p>${renderClubMessageField(descriptionId)}`;
+function renderClubMessageField(descriptionId, topic) {
+  return `<p class="ui-help" id="${escape(descriptionId)}">${spoilerRule(topic)}</p><label class="ui-field">Your message <textarea class="ui-input" name="text" rows="4" maxlength="4000" aria-describedby="${escape(descriptionId)}" required></textarea></label>`;
 }
 
 function threadTitle(thread) {
@@ -256,13 +257,13 @@ function discussionPages(page, link) {
   </nav>`;
 }
 
-export function renderClubEpisodeDiscussion({ partial, form, button, query, view, profiles, linkTo, shareLinkTo = linkTo, heading = 'h2', spoilerIdPrefix = '', path = clubPath }) {
+function renderClubDiscussion({ topic, partial, form, button, query, view, profiles, linkTo, shareLinkTo = linkTo, heading = 'h2', spoilerIdPrefix = '', path = clubPath }) {
   const { sort, thread: key, message } = query;
   const link = options => escape(linkTo(options));
   const { current, selected: thread } = view;
   const history = partial ? '<p class="ui-notice" role="status">Some club history may be missing.</p>' : '';
   if (!key) {
-    const messageField = renderEpisodeMessageField(`${spoilerIdPrefix}start-thread-spoilers`);
+    const messageField = renderClubMessageField(`${spoilerIdPrefix}start-thread-spoilers`, topic);
     const start = form?.('post', `<label>Thread title (optional) <input class="ui-input" name="subject"></label>${messageField}${button('Post thread')}`);
     return `<section class="results"><${heading}>Threads</${heading}>${history}
       ${start ? `<details><summary>Start a thread</summary>${start}</details>` : ''}
@@ -280,7 +281,7 @@ export function renderClubEpisodeDiscussion({ partial, form, button, query, view
       ${discussionPages(current, next => linkTo({ sort, page: next }))}
     </section>`;
   }
-  const back = `<a href="${link({ sort })}">All episode threads</a>`;
+  const back = `<a href="${link({ sort })}">${!topic || isEpisodeTopic(topic) ? 'All episode threads' : 'All threads'}</a>`;
   if (!thread) return `<section class="results"><${heading}>Thread unavailable</${heading}>${history}${back}</section>`;
   const parents = new Map(thread.posts.map(post => [post.uri, post]));
   const showPost = post => {
@@ -290,7 +291,7 @@ export function renderClubEpisodeDiscussion({ partial, form, button, query, view
     const messageOptions = { thread: key, message: id, sort };
     const localLink = linkTo(messageOptions);
     const shareLink = shareLinkTo(messageOptions);
-    const reply = thread.root && form?.('post', `<input type="hidden" name="root" value="${escape(thread.root.uri)}"><input type="hidden" name="parent" value="${escape(post.uri)}">${renderEpisodeMessageField(`${spoilerIdPrefix}reply-${id}-spoilers`)}${button('Post reply')}`);
+    const reply = thread.root && form?.('post', `<input type="hidden" name="root" value="${escape(thread.root.uri)}"><input type="hidden" name="parent" value="${escape(post.uri)}">${renderClubMessageField(`${spoilerIdPrefix}reply-${id}-spoilers`, topic)}${button('Post reply')}`);
     return `<article id="message-${id}" class="club-thread-post${message === id ? ' club-thread-post--target' : ''}">
       <header class="ui-actions">${renderClubIdentity(post.author, profiles.get(post.author), true, path)} <time datetime="${escape(post.createdAt)}">${escape(post.createdAt.slice(0, 10))}</time></header>
       ${parent ? `<p class="ui-help">In reply to <a href="${link({ thread: key, message: parentKey, sort })}">${escape(memberName(parent.author, profiles.get(parent.author)))}</a></p>`
@@ -308,6 +309,8 @@ export function renderClubEpisodeDiscussion({ partial, form, button, query, view
     ${discussionPages(current, next => linkTo({ thread: key, sort, page: next }))}
   </section>`;
 }
+
+export { renderClubDiscussion as renderClubEpisodeDiscussion };
 
 export function renderClubRelease(date, releases) {
   return `<li class="club-release"><time datetime="${escape(date)}">${dateText(date)}</time><div>${releases.map(({ path, label, eventPath = `${path}/event.json` }) =>
@@ -372,20 +375,20 @@ export function renderClub({ origin, shareOrigin = origin, topic, episodes, appe
     ${unsupported ? account : showHostTools ? `<p><a href="${path}/appearance">Edit club page</a></p>${hostTools}` : `<section class="results"><h2>Allow Space management</h2>
     <p>Authorize TV Club to set up this Space and manage its invitations with your Atmosphere account.</p>
     ${form('manage', `<input type="hidden" name="next" value="${escape(returnToDiscussion)}">${button('Allow Space management')}`)}</section>`}</div>` : '';
-  const posts = access?.posts;
+  const posts = access?.state === 'ready' && supportsThreads(topic) ? access.posts : undefined;
   const episodeTopic = isEpisodeTopic(topic);
   const spaceAddress = spaceUri ? `<details><summary>ATProto Space address</summary><code>${escape(spaceUri)}</code></details>` : '';
   const postForm = access?.canPost ? form : undefined;
-  const discussion = posts && episodeTopic ? renderClubEpisodeDiscussion({ partial: access.partial, form: postForm, button, query: threadQuery,
+  const earlier = posts && !episodeTopic && !threadQuery.thread && access.legacyPosts?.length
+    ? `<section class="results"><h2>Earlier messages</h2>
+      <p>Messages from the original discussion are read-only.${postForm ? ' Start a thread above to continue the conversation.' : ''}</p>
+      ${renderClubMessages(access.legacyPosts, false, profiles, true, path)}
+    </section>` : '';
+  const discussion = posts ? renderClubDiscussion({ topic, partial: access.partial, form: postForm, button, query: threadQuery,
     path, view: threadView ?? clubThreadView(posts, threadQuery), profiles, linkTo: options => clubThreadLink(topic.path, options),
     shareLinkTo: shareOrigin !== origin || sharePath !== path
       ? options => clubThreadLink(shareOrigin + sharePath + topic.path.slice(path.length), options) : undefined,
-  }) + spaceAddress
-    : posts ? `<section class="results"><h2>Club discussion</h2>
-    ${renderClubMessages(posts, access.partial, profiles, true, path)}
-    ${postForm?.('post', renderClubMessageField() + button('Post to the Space')) ?? ''}
-    ${spaceAddress}
-    </section>` : '';
+  }) + earlier + spaceAddress : '';
   const schedule = `<section class="results" id="watch-schedule"><h2>Watch schedule</h2><ol class="record-list">${releaseDays.map(date =>
     renderClubRelease(date, episodes.filter(episode => episode.date === date))).join('')}</ol><p><a href="${neuromancerSource}">Apple’s release announcement</a></p></section>`;
   const current = releaseDays.findLast(date => date <= today);
@@ -414,7 +417,7 @@ export function renderClub({ origin, shareOrigin = origin, topic, episodes, appe
     <ul class="club-topics">${prePremiereTopics.map(({ path, label }) => `<li><a href="${path}"><strong>${escape(label)}</strong></a></li>`).join('')}</ul>
     </section>`;
   const startingPoint = current ? `<section class="results"><h2>${today > releaseDays.at(-1) ? 'Final scheduled release' : 'This week'}</h2><div class="club-links">${currentEpisodes.map(episode => `<a href="${episode.path}">Open ${escape(episode.label)}</a>`).join('')}</div></section>` : kickoff;
-  const spoilers = topic ? `<p class="ui-notice">${episodeTopic ? clubEpisodeSpoilers : 'Keep episode and book spoilers out of this discussion.'}</p>` : '';
+  const spoilers = topic ? `<p class="ui-notice">${spoilerRule(topic)}</p>` : '';
   const eventLinks = topic?.date ? `<a href="${topic.path}/event.json">ATProto event</a>${event?.smokeSignalUrl ? `<a href="${escape(event.smokeSignalUrl)}">Open in Smoke Signal</a>` : ''}${event?.atmoRsvpUrl ? `<a href="${escape(event.atmoRsvpUrl)}">Open in atmo.rsvp</a>` : ''}` : '';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

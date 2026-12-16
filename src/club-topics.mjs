@@ -1,10 +1,12 @@
 import { clubPath, neuromancerReleases } from './episode-events.mjs';
 import { episodeSharePath } from './episode-share-paths.mjs';
 
+// URLs and forms keep their original keys. Older clients can still write flat
+// messages on those keys, so new threads use a distinct clubpost.topic value.
 export const prePremiereTopics = [
-  { kind: 'pre-premiere', key: 'kickoff', label: 'Introductions', path: `${clubPath}/kickoff` },
-  { kind: 'pre-premiere', key: 'teaser', label: 'Teaser impressions', path: `${clubPath}/teaser` },
-  { kind: 'pre-premiere', key: 'expectations', label: 'Expectations', path: `${clubPath}/expectations` },
+  { kind: 'pre-premiere', key: 'kickoff', threadedKey: 'kickoff-v2', label: 'Introductions', path: `${clubPath}/kickoff` },
+  { kind: 'pre-premiere', key: 'teaser', threadedKey: 'teaser-v2', label: 'Teaser impressions', path: `${clubPath}/teaser` },
+  { kind: 'pre-premiere', key: 'expectations', threadedKey: 'expectations-v2', label: 'Expectations', path: `${clubPath}/expectations` },
 ];
 
 export const clubEpisodeTopics = neuromancerReleases.map(({ date, number, slot, path, episodeKey }) => ({
@@ -23,6 +25,7 @@ export function clubTopicAt(path, root = clubPath) {
   return atClub(topics.find(topic => topic.path === clubPath + path.slice(root.length)), root);
 }
 export const isEpisodeTopic = topic => topic?.kind === 'episode';
+export const supportsThreads = topic => isEpisodeTopic(topic) || Boolean(topic?.threadedKey);
 
 export function bindEpisodeTopic(topic, verifiedEpisodes, mediaOrigin) {
   const episode = verifiedEpisodes.get(topic.episodeKey);

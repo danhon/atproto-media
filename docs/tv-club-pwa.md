@@ -19,7 +19,7 @@ The guest column describes **Anyone with the link**. For **Invited members only*
 | Screen | Guest | Invited member |
 | --- | --- | --- |
 | Club home | See the next release, the schedule and calendar, the Apple TV link, and how to request an invite. | Open the discussion for the episode they watched. Release dates describe availability. Watch history belongs to the person. |
-| Topic | See the public topic title, spoiler guidance, and the next action for the current sign-in or access state. | Browse episode threads by **Recent replies** or **Oldest threads** and open older pages. Introductions, Teaser impressions, and Expectations keep their flat conversations. |
+| Topic | See the public topic title, spoiler guidance, and the next action for the current sign-in or access state. | Browse any topic by **Recent replies** or **Oldest threads** and open older pages. Read older pre-premiere posts under **Earlier messages**. |
 | Thread | See the public topic and invitation state. | Start a thread, read replies oldest first, jump to a reply’s parent, reply to a message, and copy its private link. Show partial history when a writer’s PDS fails or a scan reaches its limits. |
 | My clubs | Sign in and return to the dashboard. | Resume the last accessible club, open a previously visited member club, or manage a club you host. |
 | Account | Use **Sign in** with an Atmosphere handle or DID. | Check the active account and switch accounts or sign out. Authorize each club as needed. Hosts use **Manage club** for host permission, invitations, revocation, and appearance. |

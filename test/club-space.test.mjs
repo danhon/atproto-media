@@ -250,7 +250,7 @@ test('verified discussion rights control composers and are checked again on subm
   const pages = [
     ['episode-1', {}, /Start a thread/],
     ['episode-1', thread, /Post reply/],
-    ['kickoff', {}, /Post to the Space/],
+    ['kickoff', {}, /Start a thread/],
   ];
   for (const [topic, query, composer] of pages) {
     const access = await service.read(member, topic, query);
@@ -260,6 +260,7 @@ test('verified discussion rights control composers and are checked again on subm
   await service.post(member, 'kickoff', 'Welcome');
   members = [{ ...invitedMember, write: false }];
   await assert.rejects(service.post(member, 'kickoff', 'A stale form'), /invitation/i);
+  await assert.rejects(service.post(member, 'kickoff', 'A stale reply', { root, parent: root }), /invitation/i);
   await assert.rejects(service.post(member, 'episode-1', 'A stale reply', { root, parent: root }), /invitation/i);
   assert.match(clubPage(await service.read(member)), /Read-only access/);
   for (const [topic, query] of pages) {
@@ -281,6 +282,92 @@ test('verified discussion rights control composers and are checked again on subm
   assert.equal(writerReads, before);
   assert.equal(writes, 1);
   assert.equal((await service.read(authority, 'episode-1')).canPost, true);
+});
+
+test('a member welcomes an introduction and receives a reply without rewriting earlier messages', async () => {
+  const keys = ['kickoff', 'teaser', 'expectations'];
+  const records = new Map();
+  const uri = (repo, rkey) => `${spaceUri}/${repo}/${clubPostCollection}/${rkey}`;
+  const recordUri = (repo, value) => {
+    const rkey = '222222222222' + '234567abcdefghijklmnopqrstuvwxyz'[records.size];
+    records.set(uri(repo, rkey), { repo, rkey, value, valid: true, collection: clubPostCollection });
+    return uri(repo, rkey);
+  };
+  const earlier = keys.map(topic => recordUri(authority, { topic, text: 'Earlier message', createdAt: '2026-12-04T12:00:00Z' }));
+  let pages = 0;
+  const service = createClubSpace({ authority, oauth: clubOauth(), openSpace(_schema, ref, { agent }) {
+    return {
+      uri: ref.toString(),
+      async listWriters() { return { body: { repos: [authority, member].map(repo => ({ repo, $type: 'com.atproto.space.defs#repoWrite' })) } }; },
+      async list(_collection, { repo }) {
+        pages++;
+        return { records: [...records.values()].filter(row => row.repo === repo) };
+      },
+      async create(value) { return { uri: recordUri(agent.did, value) }; },
+      async get(_collection, { repo, rkey }) { return records.get(uri(repo, rkey)); },
+    };
+  } });
+
+  for (const [index, key] of keys.entries()) {
+    const root = await service.post(member, key, 'Hello!', { subject: 'An introduction' });
+    const reply = await service.post(authority, key, 'Welcome!', { root, parent: root });
+    const nested = await service.post(member, key, 'Thanks!', { root, parent: reply });
+    assert.equal(records.get(root).value.subject, 'An introduction');
+    for (const address of [root, reply, nested]) assert.equal(records.get(address).value.topic, key + '-v2');
+    assert.equal(records.get(earlier[index]).value.topic, key);
+
+    pages = 0;
+    const list = await service.read(member, key);
+    assert.equal(pages, 2, 'one scan per writer covers both old and new messages');
+    assert.equal(list.partial, false);
+    assert.deepEqual(list.legacyPosts.map(post => post.uri), [earlier[index]]);
+    assert.deepEqual(new Set(list.posts.map(post => post.uri)), new Set([root, reply, nested]));
+    const query = { thread: clubPostKey(root), rootHint: root };
+    const thread = await service.read(member, key, query);
+    assert.equal(thread.legacyPosts, undefined);
+    const answer = thread.posts.find(post => post.uri === nested);
+    assert.equal(answer.author, member);
+    assert.equal(answer.parent, reply);
+    assert.equal(answer.root, root);
+    assert.equal(clubThreadView(thread.posts, query).selected.root.uri, root);
+
+    const before = records.size;
+    const otherKey = keys[(index + 1) % keys.length];
+    const otherSpace = root.replace('/neuromancer/', '/other/');
+    const old = earlier[index];
+    await assert.rejects(service.post(member, key, 'Legacy', { root: old, parent: old }), /root does not belong/);
+    await assert.rejects(service.post(member, otherKey, 'Wrong topic', { root, parent: reply }), /root does not belong/);
+    await assert.rejects(service.post(member, key, 'Wrong Space', { root, parent: otherSpace }), /Invalid reply target/);
+    await assert.rejects(service.post(member, key, 'Wrong parent', { root, parent: old }), /target does not belong/);
+    await assert.rejects(service.post(member, key, 'Reply as root', { root: reply, parent: reply }), /root does not belong/);
+    records.get(reply).value.parent = reply;
+    await assert.rejects(service.post(member, key, 'Self-referencing parent', { root, parent: reply }), /target does not belong/);
+    assert.ok(!(await service.read(member, key, query)).posts.some(post => post.uri === reply));
+    assert.equal(records.size, before);
+    assert.deepEqual((await service.read(member, otherKey, query)).posts, []);
+  }
+});
+
+test('the pre-premiere archive keeps the latest 50 flat messages without truncating new threads', async () => {
+  const alphabet = '234567abcdefghijklmnopqrstuvwxyz';
+  const records = Array.from({ length: 104 }, (_, index) => ({
+    valid: true, collection: clubPostCollection,
+    rkey: '22222222222' + alphabet[Math.floor(index / 32)] + alphabet[index % 32],
+    value: { topic: index % 2 ? 'kickoff' : 'kickoff-v2', text: String(index), createdAt: '2026-12-04T12:00:00Z' },
+  }));
+  const service = createClubSpace({ authority, oauth: clubOauth(), openSpace: () => ({
+    uri: spaceUri,
+    async listWriters() { return { body: { repos: [{ repo: member, $type: 'com.atproto.space.defs#repoWrite' }] } }; },
+    async list(_collection, { cursor, limit }) {
+      const offset = Number(cursor ?? 0);
+      return { records: records.slice(offset, offset + limit), cursor: offset + limit < records.length ? String(offset + limit) : undefined };
+    },
+  }) });
+  const list = await service.read(member, 'kickoff', { sort: 'oldest' });
+  assert.equal(list.partial, true);
+  assert.deepEqual(list.legacyPosts.map(post => post.text), records.filter(row => row.value.topic === 'kickoff').slice(-50).map(row => row.value.text));
+  assert.equal(list.posts.length, 52);
+  assert.equal(clubThreadView(list.posts, { page: '4' }).current.items.length, 7);
 });
 
 test('undated episode history and replies follow topic identity and repository cursors', async t => {
@@ -327,7 +414,7 @@ test('undated episode history and replies follow topic identity and repository c
   assert.equal(writes.length, 0);
   await service.post(member, 'episode-1', 'A reply', { root: earlier, parent: earlier });
   assert.deepEqual({ root: writes[0].root, parent: writes[0].parent }, { root: earlier, parent: earlier });
-  await assert.rejects(service.post(member, 'kickoff', 'A pre-premiere thread', { subject: 'Not an episode' }), /Only episodes support threads/);
+  await assert.rejects(service.post(member, 'kickoff-v2', 'A storage key is not a routable topic'), /Invalid club post/);
   const subject = '界'.repeat(120);
   await service.post(member, 'episode-1', 'Root with subject', { subject });
   assert.equal(writes[1].subject, subject);

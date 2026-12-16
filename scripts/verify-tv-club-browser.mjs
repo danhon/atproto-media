@@ -342,13 +342,15 @@ async function rehearseLostResponse(t, browser, viewport) {
   await memberPage.goto(origin + pilot.path + '/kickoff');
   await button(memberPage, 'Allow club access').click();
   await approve(memberPage, kai, 'neuromancer:member');
-  await expect(memberPage.getByText(pilot.post.text, { exact: true })).toBeVisible();
+  await expect(heading(memberPage, 'Earlier messages')).toBeVisible();
+  await expect(memberPage.getByText(pilot.introduction.text, { exact: true })).toBeVisible();
+  await expect(memberPage.getByText('Reply', { exact: true })).toHaveCount(0);
 
   // A second host tab can revoke access while the original tab still holds its draft and operation ID.
   await revokeAccount(await newPage(), origin, pilot, kai);
   await memberPage.reload();
   await expect(heading(memberPage, 'Invitation required')).toBeVisible();
-  await expect(memberPage.getByText(pilot.post.text, { exact: true })).toHaveCount(0);
+  await expect(memberPage.getByText(pilot.introduction.text, { exact: true })).toHaveCount(0);
 
   await button(page, 'Invite 1 person').click();
   await expect(status(page)).toContainText('This invitation was already processed');
@@ -363,7 +365,131 @@ async function rehearseLostResponse(t, browser, viewport) {
   assert.deepEqual([...second.roster], [host.did]);
   await memberPage.reload();
   await expect(heading(memberPage, 'Invitation required')).toBeVisible();
-  await expect(memberPage.getByText(pilot.post.text, { exact: true })).toHaveCount(0);
+  await expect(memberPage.getByText(pilot.introduction.text, { exact: true })).toHaveCount(0);
+}
+
+async function rehearseDiscussions(t, browser, viewport) {
+  const { origin, rehearsalSpaces, accounts: { kai, rowan, sam } } = await startTvClubFixture(t, { rehearseHosts: true });
+  async function createClub(actor, invitees) {
+    const { page } = await openBrowser(t, browser, viewport, origin);
+    await signIn(page, origin, actor);
+    await page.goto(origin + '/clubs/start');
+    const space = rehearsalSpaces.get(new URL(page.url()).pathname.slice(0, -'/setup'.length));
+    await button(page, 'Allow Space setup').click();
+    await approve(page, actor, space.oauth.hostScope);
+    await page.getByLabel('Club name').fill('Friday Night');
+    await button(page, 'Create club').click();
+    await expect(page).toHaveURL(origin + space.path);
+    await link(page, 'Manage club').click();
+    for (const invitee of invitees) {
+      await page.getByText('Invite or revoke one account', { exact: true }).click();
+      await page.getByRole('combobox', { name: 'Member account' }).fill(invitee.handle);
+      await button(page, 'Invite member').click();
+      await expect(page).toHaveURL(origin + space.path + '/manage?notice=invited');
+    }
+    return { page, space };
+  }
+
+  const article = (page, text) => page.getByRole('article').filter({ has: page.getByText(text, { exact: true }) });
+  async function startThread(page, subject, text) {
+    await page.getByText('Start a thread', { exact: true }).click();
+    await page.getByLabel('Thread title (optional)').fill(subject);
+    await page.getByLabel('Your message').fill(text);
+    await button(page, 'Post thread').click();
+    await expect(heading(page, subject)).toBeVisible();
+    await expect(article(page, text)).toBeVisible();
+  }
+  async function prepareReply(page, parent, text) {
+    const post = article(page, parent);
+    await post.getByText('Reply', { exact: true }).click();
+    await post.getByLabel('Your message').fill(text);
+    return button(post, 'Post reply');
+  }
+  async function reply(page, parent, text) {
+    const submit = await prepareReply(page, parent, text);
+    await submit.click();
+    await expect(page.locator('article:target')).toContainText(text);
+  }
+
+  const { page: host, space: first } = await createClub(kai, [sam, rowan]);
+  const { page: friend, space: other } = await createClub(rowan, [sam]);
+  const { page: member } = await openBrowser(t, browser, viewport, origin);
+  await signIn(member, origin, sam);
+  const club = origin + first.path;
+  const subject = 'New to Friday Night';
+  const intro = 'Hello, I am watching with my cat.';
+  const question = 'What is your cat called?';
+  const answer = 'Molly, of course.';
+  await member.goto(club);
+  await link(member, 'Introductions').click();
+  await button(member, 'Allow club access').click();
+  await approve(member, sam, first.oauth.memberScope);
+  await expect(heading(member, 'Introductions')).toBeVisible();
+  await startThread(member, subject, intro);
+  await friend.goto(club + '/kickoff');
+  await button(friend, 'Allow club access').click();
+  await approve(friend, rowan, first.oauth.memberScope);
+  await link(friend, subject).click();
+  await reply(friend, intro, question);
+  await member.reload();
+  await reply(member, question, answer);
+  await checkNoHorizontalScroll(member);
+  for (const [text, author] of [[intro, sam], [question, rowan], [answer, sam]]) {
+    await expect(article(member, text).locator('header')).toContainText(author.displayName);
+  }
+  await link(article(member, answer), 'Link to this message').click();
+  const exact = member.url();
+  await link(article(member, answer), rowan.displayName).click();
+  await expect(member.locator('article:target')).toContainText(question);
+  await link(article(member, question), sam.displayName).click();
+  await expect(member.locator('article:target')).toContainText(intro);
+
+  const { page: returning } = await openBrowser(t, browser, viewport, origin);
+  await returning.goto(exact);
+  await expect(returning.locator('body')).not.toContainText(answer);
+  await returning.getByRole('combobox', { name: 'Atmosphere account' }).fill(sam.handle);
+  await button(returning, 'Sign in').click();
+  await approve(returning, sam, first.oauth.memberScope);
+  await expect(returning).toHaveURL(exact);
+  await expect(returning.locator('article:target')).toContainText(answer);
+
+  for (const [path, topic, title, text, response] of [
+    ['/teaser', 'Teaser impressions', 'Teaser lighting', 'I loved the lighting.', 'The colours stood out.'],
+    ['/expectations', 'Expectations', 'Soundtrack hopes', 'I hope the music is good.', 'I hope so too.'],
+    ['/episodes/1', 'Episode 1', 'Opening scene', 'That was fast.', 'A great start.'],
+  ]) {
+    await member.goto(club + path);
+    await expect(heading(member, topic)).toBeVisible();
+    await expect(member.getByText('No threads yet.', { exact: true })).toBeVisible();
+    await startThread(member, title, text);
+    await friend.goto(club + path);
+    await link(friend, title).click();
+    await reply(friend, text, response);
+    await member.reload();
+    await expect(article(member, response)).toBeVisible();
+    await member.goto(exact.replace('/kickoff', path));
+    await expect(heading(member, 'Thread unavailable')).toBeVisible();
+    await expect(member.getByRole('article')).toHaveCount(0);
+  }
+  await member.goto(exact.replace(first.path, other.path));
+  await button(member, 'Allow club access').click();
+  await approve(member, sam, other.oauth.memberScope);
+  await expect(heading(member, 'Thread unavailable')).toBeVisible();
+  await expect(member.getByRole('article')).toHaveCount(0);
+
+  const stale = 'Written before the invitation was revoked.';
+  const submit = await prepareReply(returning, answer, stale);
+  await revokeAccount(host, origin, first, sam);
+  await submit.click();
+  await expect(heading(returning, 'Invitation required')).toBeVisible();
+  await expect(returning.locator('body')).not.toContainText(answer);
+  await returning.goto(exact);
+  await expect(heading(returning, 'Invitation required')).toBeVisible();
+  await expect(returning.locator('body')).not.toContainText(answer);
+  await friend.goto(exact);
+  await expect(friend.locator('article:target')).toContainText(answer);
+  await expect(friend.getByRole('article')).toHaveCount(3);
+  await expect(friend.getByText(stale, { exact: true })).toHaveCount(0);
 }
 
 test('the TV Club worker preserves private OAuth return and stores only the public offline screen', { timeout: 45_000 }, async t => {
@@ -654,6 +780,8 @@ test('TV Club browser rehearsal', async t => {
   t.after(() => browser.close());
   for (const viewport of viewports) {
     const width = viewport.viewport.width + 'px';
+    await t.test(`${width} club discussions, replies, exact links, isolation and stale writes`, { timeout: 90_000 },
+      t => rehearseDiscussions(t, browser, viewport));
     await t.test(`${width} site sign-in, independent Space grants, discussion return and revocation`, { timeout: 90_000 },
       t => rehearseAccountRoles(t, browser, viewport));
     await t.test(`${width} exact invite recipients across search, Following, list and starter pack`, { timeout: 90_000 },

@@ -1,6 +1,6 @@
 import { ClubAccountMismatch, clubSignupIssuer, isClubAccountMismatch } from './atproto.mjs';
 import { clubAccountLink, clubAccountReturn, clubInviteReturn, clubSignupReturn } from './club-account.mjs';
-import { clubTopic, clubTopicAt, isEpisodeTopic } from './club-topics.mjs';
+import { clubTopic, clubTopicAt, supportsThreads } from './club-topics.mjs';
 import { clubThreadKey, clubThreadLink } from './club-threads.mjs';
 import { isActorDid } from './media.mjs';
 
@@ -226,7 +226,7 @@ export function createClubConsent({ store, accountOAuth, handleFor, persistBrows
           expectedDid: accountMode && isActorDid(identifier) ? identifier : undefined,
           inviteReturn: (privateClub || (!hostLogin && inviteReturn === account?.signupNext)) && clubInviteReturn(inviteReturn)
             && new URL(inviteReturn, 'https://tvclub.example').pathname === landing ? inviteReturn : undefined,
-          ...(isEpisodeTopic(topic) ? context : {}),
+          ...(supportsThreads(topic) ? context : {}),
         };
         const scope = hostLogin ? oauth.hostScope : oauth.memberScope;
         const result = await begin({ authorize: state => oauth.client.authorize(identifier, { state, scope }), browserScope, fields,

@@ -20,9 +20,9 @@ If Sam posts “Who’s coming on Friday?” in General, that starts a separate 
 <a id="pilot-compatibility"></a>
 ### Alpha compatibility
 
-The web alpha supports threads only in episode topics. Its three pre-premiere topics have standalone messages and no direct replies. General is new. The two-host rehearsal currently calls for a reply in Introductions. Until that topic supports replies, use an episode topic with spoiler-free test text to exercise a direct reply and record the gap separately.
+Every current web topic supports plain-text threads and direct replies. Rehearse a conversation in Introductions before trying Episode 1. General is still proposed.
 
-Preserve existing posts and their addresses. The [draft compatibility rules](drafts/tv-club/README.md#what-to-settle-before-adoption) keep existing pre-premiere keys flat while older clients can write to them. Before enabling threaded replies there, decide how to transition those clients and topics. A flat presentation alone does not establish that a client can preserve reply relationships.
+The web app keeps the original URLs and uses [separate topic keys](../public/docs/club.md#joining-and-catching-up) for new pre-premiere threads. Older clients can continue writing standalone messages on the original keys. Readers see those messages under **Earlier messages** and can start a new thread to continue the conversation. No author records are rewritten. [Compatibility rules](drafts/tv-club/README.md#what-to-settle-before-adoption)
 
 [Glossary](../GLOSSARY.md#discussion) · [Decision on threading](adr/0005-every-club-topic-supports-threads.md) · [Small-club governance research](research/small-tv-club-governance.md) · [Forum prior art](research/tv-club-forum-prior-art.md)
 
@@ -79,7 +79,7 @@ Remember which posts a member has read across their devices. Keep progress priva
 
 For example, Noor reads replies 1–23 on a phone, then follows a direct link to reply 47. The link opens 47. When Noor resumes the thread on a laptop, take Noor to reply 24. Replies 24–46 remain unread until read. The numbers describe the order in this example. The same posts keep their read state if a new reply changes their position.
 
-The web alpha currently lists episode threads by title or first line and shows chronological replies. The opening-post feed, Latest, nested view, saved branch choices and cross-device reading progress describe the target experience.
+The web alpha currently lists threads in every topic by title or first line and shows chronological replies. The opening-post feed, Latest, nested view, saved branch choices and cross-device reading progress describe the target experience.
 
 Guest pages, share previews and calendar entries carry no thread names, replies, authors, counts or moderation messages. [Club guide](../public/docs/club.md) · [Discussion visibility decision](adr/0002-directory-entries-preserve-source-visibility.md)
 
@@ -245,7 +245,7 @@ The first hosted moderation action hides a specific post in this app. The author
 
 ## Prototype and growth checks
 
-The web alpha scans up to six pages of 25 writer entries and four pages of 50 records per writer across all topics. The scan retains up to 2,000 matching posts. Flat pre-premiere topics show only the latest 50. Test replies across page boundaries, late arrivals, an unavailable writer and a missing parent. Check that readers see a partial history notice when the app cannot load the full conversation. Consider a private Space sync index, with membership checked on reads, when direct reads can no longer keep up. [Club reader](../src/club-space.mjs) · [Space sync](https://atproto.com/guides/space-sync)
+The web alpha scans up to six pages of 25 writer entries and four pages of 50 records per writer across all topics. The scan retains up to 2,000 matching posts. Each pre-premiere topic also shows up to 50 of the most recent standalone messages from its original key. Test replies across page boundaries, late arrivals, an unavailable writer and a missing parent. Check that readers see a partial history notice when the app cannot load the full conversation. Consider a private Space sync index, with membership checked on reads, when direct reads can no longer keep up. [Club reader](../src/club-space.mjs) · [Space sync](https://atproto.com/guides/space-sync)
 
 Start with one club of 8–20 invitees and check it across two releases, including a double release or similarly busy window. Ask late readers to find an early thread and reply in context. Simulate a split vote and have participants explain what a badge, its absence, and a downvote reveal. Compare the badge view with a view that shows only the member's own vote. If readers treat a missing badge as disapproval or can infer a particular friend's vote, keep the shared badge off and test whether voting still earns its place. A quiet queue could mean few problems or a report path people distrust. Have members find the alternate, then rehearse a report about the host, a hidden post with replies, and an appeal after removal.
 

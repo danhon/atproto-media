@@ -12,7 +12,7 @@ One roadmap tracks [TV Club](#neuromancer-alpha-launch), the [Media Discussions 
 
 ### What we already have
 
-Enrolled rehearsal hosts can create separate clubs with the same name. Each has its own permanent link, Space, roster and discussions. Hosts can restrict the landing page and calendar to members. Episode topics support threads and replies. Pre-premiere topics still use standalone messages. [Club guide](public/docs/club.md) · [Current limitations](docs/tv-club-threaded-discussions.md#alpha-compatibility)
+Enrolled rehearsal hosts can create separate clubs with the same name. Each has its own permanent link, Space, roster and discussions. Hosts can restrict the landing page and calendar to members. Every current topic supports [plain-text threads and replies](https://github.com/danhon/atproto-media/issues/121). Rehearse an exchange in Introductions and repeat it in Episode 1. [Club guide](public/docs/club.md) · [Current limitations](docs/tv-club-threaded-discussions.md#alpha-compatibility)
 
 The installable web app offers **My clubs**, returns members to a discussion after sign-in and shows a reconnect screen offline. [Browser tests](scripts/verify-tv-club-browser.mjs) use fictional accounts. The launch still depends on [two independent hosts](https://github.com/danhon/atproto-media/issues/58) creating and testing their clubs on [physical iPhones](https://github.com/danhon/atproto-media/issues/59) with real Spaces.
 
@@ -83,7 +83,7 @@ An independent developer should be able to publish a catalog, resolve a link and
 - **Independent clients.** Verify the [read-only TypeScript SDK](https://github.com/danhon/atproto-media/issues/15), a second Spaces client and [Blacksky participation](https://github.com/danhon/atproto-media/issues/13). Test migration separately. Recheck [TitleGraph translation](https://github.com/danhon/atproto-media/issues/19) when schemas change.
 - **Credits.** Test [separate cast and crew records](docs/research/television-credits.md) against broadcast and streaming metadata while preserving existing catalog addresses.
 - **Discovery.** Try [public Mastodon links](https://github.com/danhon/atproto-media/issues/7) with visibility and deletion checks. Let readers [switch curators](https://github.com/danhon/atproto-media/issues/9) without losing saved references or threads.
-- **Participation.** Test [ratings and reactions](docs/episode-ratings-and-emoji-reactions.md) across clients. Extend [threads to every topic](docs/adr/0005-every-club-topic-supports-threads.md). Explore [co-hosting and reports](docs/tv-club-reporting-and-hosts.md) and [flair](docs/drafts/tv-club/flair-and-watch-log.md).
+- **Participation.** Test [ratings and reactions](docs/episode-ratings-and-emoji-reactions.md) across clients. Follow the first live exchange with [nested reading](https://github.com/danhon/atproto-media/issues/125). Plan [rich posts](https://github.com/danhon/atproto-media/issues/126), [private drafts](https://github.com/danhon/atproto-media/issues/127) and [reading progress](https://github.com/danhon/atproto-media/issues/128) separately. Explore [co-hosting and reports](docs/tv-club-reporting-and-hosts.md) and [flair](docs/drafts/tv-club/flair-and-watch-log.md).
 - **Directories.** Treat [member visibility](https://github.com/danhon/atproto-media/issues/63), [public club listings](https://github.com/danhon/atproto-media/issues/64) and discussion access as separate choices.
 
 ## Parked media and companion experiments

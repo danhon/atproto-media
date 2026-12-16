@@ -377,7 +377,9 @@ test('a legacy media-host session moves to the distinct discussion address and k
     async post(viewer, topic, text) {
       assert.equal(viewer, catalogDid);
       assert.equal(topic, 'kickoff');
-      posts.push({ author: viewer, text, createdAt: '2026-12-07T10:00:00Z' });
+      const uri = `at:space/${catalogDid}/com.verylittlegravitas.media.clubspace/test/${viewer}/com.verylittlegravitas.media.clubpost/3m22222222222`;
+      posts.push({ uri, author: viewer, text, createdAt: '2026-12-07T10:00:00Z' });
+      return uri;
     },
     async read(viewer, topic) {
       assert.equal(viewer, catalogDid);
@@ -400,7 +402,7 @@ test('a legacy media-host session moves to the distinct discussion address and k
   const post = await request('/clubs/neuromancer/post', { ...oldForm,
     body: new URLSearchParams({ _csrf: csrf, topic: 'kickoff', text: message }) });
   assert.equal(post.status, 303);
-  assert.equal(post.headers.get('location'), pilotClubPath + '/kickoff?notice=posted');
+  assert.match(post.headers.get('location'), new RegExp('^' + pilotClubPath + '/kickoff\\?thread=[a-f0-9]{32}&notice=posted$'));
   const postSession = post.headers.get('set-cookie').split(';')[0];
   const returned = await read(post.headers.get('location'), { Cookie: postSession });
   assert.match(await returned.text(), new RegExp(message));

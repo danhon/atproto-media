@@ -34,7 +34,7 @@
             "minLength": 1,
             "maxLength": 480,
             "maxGraphemes": 120,
-            "description": "An optional title on an episode thread's opening message."
+            "description": "An optional title on a thread's opening message."
           },
           "root": {
             "type": "string",

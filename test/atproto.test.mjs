@@ -266,7 +266,7 @@ test('club Space requires current access before displaying topic records or writ
         return { cursor, records: [candidate, { ...candidate, value: { ...candidate.value, topic: 'episode-2' } }] };
       },
       async create(record) {
-        assert.equal(record.topic, 'kickoff');
+        assert.equal(record.topic, 'kickoff-v2');
         writes++;
         return { uri: `${ref}/${agent.did}/${clubPostCollection}/3jzfcijpj2z2a` };
       },

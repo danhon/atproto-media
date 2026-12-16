@@ -29,7 +29,7 @@ import { publicRepoFetch, resolvePublisher } from './publisher-repo.mjs';
 import { boundedOAuthFetch } from './oauth-fetch.mjs';
 import { documentation, version } from './public-docs.mjs';
 import { clubCalendar, clubPath, renderClub, renderClubAppearance, renderClubProfile } from './club.mjs';
-import { bindEpisodeTopic, clubEpisodeTopics, clubTopic, clubTopicAt, isEpisodeTopic } from './club-topics.mjs';
+import { bindEpisodeTopic, clubEpisodeTopics, clubTopic, clubTopicAt, isEpisodeTopic, supportsThreads } from './club-topics.mjs';
 import { clubPostKey, clubThreadKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
 import { readClubAppearance, readClubAppearanceForm, saveClubAppearance } from './club-appearance.mjs';
 import { createClubSpace, clubWriteFailure, isClubSubject, isClubText, verifiedClubHandle, verifiedInviteAccount } from './club-space.mjs';
@@ -865,7 +865,8 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       const verified = episodeTopic || landing ? await readNeuromancerEpisodes() : undefined;
       const topic = episodeTopic ? bindEpisodeTopic(selected, verified, origin) : selected;
       const episodes = landing ? clubEpisodeTopics.map(({ key }) => bindEpisodeTopic(clubTopic(key, root), verified, origin)) : undefined;
-      const threadQuery = episodeTopic ? {
+      const threaded = supportsThreads(topic);
+      const threadQuery = threaded ? {
         thread: clubThreadKey(path.searchParams.get('thread')), message: clubThreadKey(path.searchParams.get('message')),
         sort: path.searchParams.get('sort'), page: path.searchParams.get('page'),
       } : {};
@@ -890,10 +891,13 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       const notice = path.searchParams.get('notice');
       const appearance = readClubAppearance(store, appearanceKey, hosted?.title);
       const posts = access?.state === 'ready' ? access.posts : undefined;
-      const threadView = posts && episodeTopic ? clubThreadView(posts, threadQuery) : undefined;
+      const threadView = posts && threaded ? clubThreadView(posts, threadQuery) : undefined;
       const shown = !threadView ? posts : threadQuery.thread
         ? [threadView.selected?.root, ...threadView.current.items] : threadView.current.items.map(thread => thread.root);
       const authors = new Set((shown ?? []).filter(Boolean).map(post => post.author));
+      if (threadView && !threadQuery.thread) {
+        for (const post of access.legacyPosts ?? []) authors.add(post.author);
+      }
       if (threadView?.selected) {
         const parents = new Map(threadView.selected.posts.map(post => [post.uri, post.author]));
         for (const post of threadView.current.items) if (parents.has(post.parent)) authors.add(parents.get(post.parent));
@@ -953,7 +957,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     const form = await readForm(req, limit);
     if (req.headers.origin !== appOrigin || !validCsrf(form?.get('_csrf'), formBrowser) || !browserIsCurrent()) return send(res, 403, 'Club form expired.');
     const topic = clubTopic(form.get('topic'), root);
-    const episodeTopic = isEpisodeTopic(topic);
+    const threaded = supportsThreads(topic);
     const landing = unpublished ? root + '/setup' : accountMode && (action === 'create' || action === 'member') ? root + '/manage' : topic?.path ?? root;
     function redirectAfterClubForm(destination) {
       const target = clubReturn(destination);
@@ -1038,10 +1042,10 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         if ((root !== undefined && root.length > 2048) || (parent !== undefined && parent.length > 2048)) {
           return send(res, 400, 'Check the reply target.');
         }
-        if (episodeTopic && root && parent) replyThread = clubPostKey(root);
+        if (threaded && root && parent) replyThread = clubPostKey(root);
         const uri = await space.post(viewer, topic.key, text, { subject, root, parent }, onWrite);
         clubResult('post', 'saved');
-        if (episodeTopic && uri) {
+        if (threaded && uri) {
           const thread = replyThread ?? clubPostKey(uri);
           if (!root) store.insert('club-thread-link', threadAddressKey(topic.key, thread), { uri });
           return redirectAfterClubForm(clubThreadLink(topic.path, { thread, message: root ? clubPostKey(uri) : undefined, notice: 'posted' }));

@@ -13,7 +13,7 @@
           "topic": { "type": "string", "minLength": 1, "maxLength": 100 },
           "text": { "type": "string", "minLength": 1, "maxLength": 4000, "maxGraphemes": 1000 },
           "createdAt": { "type": "string", "format": "datetime" },
-          "subject": { "type": "string", "minLength": 1, "maxLength": 480, "maxGraphemes": 120, "description": "An optional title on an episode thread's opening message." },
+          "subject": { "type": "string", "minLength": 1, "maxLength": 480, "maxGraphemes": 120, "description": "An optional title on a thread's opening message." },
           "root": { "type": "string", "format": "uri", "maxLength": 2048, "description": "Full Space record URI of the opening message. Present with parent on a reply." },
           "parent": { "type": "string", "format": "uri", "maxLength": 2048, "description": "Full Space record URI of the message being replied to. Present with root on a reply." }
         }

@@ -246,7 +246,9 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
         async post(viewer, topic, text) {
           assert.ok(viewer === did || viewer === invitation);
           assert.equal(topic, 'kickoff');
-          messages.push({ author: viewer, text, createdAt: '2026-12-05T23:00:00Z' });
+          const uri = `${this.uri}/${viewer}/com.verylittlegravitas.media.clubpost/3m2222222222${messages.length + 2}`;
+          messages.push({ uri, author: viewer, text, createdAt: '2026-12-05T23:00:00Z' });
+          return uri;
         },
       };
     },
@@ -1617,7 +1619,7 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   const guestThread = await browser(origin).page(thread);
   assert.doesNotMatch(guestThread.html, /Opening scene|An invited reply/);
   assert.match(guestThread.response.headers.get('cache-control'), /no-store/);
-  assert.match((await fan.page(path + '/kickoff')).html, /Post to the Space/);
+  assert.match((await fan.page(path + '/kickoff')).html, /Start a thread/);
   assert.equal((await fan.post(path + '/post', { topic: 'episode-11', text: 'wrong topic' })).status, 400);
   assert.equal((await fan.post(path + '/post', { topic: 'kickoff', text: '<b>Still just text</b>' })).status, 303);
   assert.equal(data.filter(post => post.topic === 'kickoff').length, 1);

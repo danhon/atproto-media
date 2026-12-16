@@ -1119,12 +1119,35 @@ test('two enrolled hosts publish clubs with the same name and independently auth
     topic: 'episode-1', thread: second, message: replyKey, sort: 'oldest' }), sharedReply);
   assert.match(await cold.page(sharedReply), /Sam replies in Rowan’s club/);
   assert.doesNotMatch(await kai.page(a.path + '/episodes/1'), /Sam replies|Rowan private thread/);
+  const introduction = await guest.location(await guest.post(b.path + '/post', {
+    topic: 'kickoff', text: 'Hello from Sam', subject: 'First time here',
+  }));
+  const introThread = new URL(introduction, origin).searchParams.get('thread');
+  assert.ok(introThread);
+  const introPage = await rowan.page(introduction);
+  const introRoot = /name="root" value="([^"]+)"/.exec(introPage)[1];
+  const welcome = await rowan.location(await rowan.post(b.path + '/post', {
+    topic: 'kickoff', root: introRoot, parent: introRoot, text: 'Welcome to our club, Sam',
+  }));
+  const welcomeKey = new URL(welcome, origin).searchParams.get('message');
+  assert.ok(welcomeKey && welcomeKey !== introThread);
+  const direct = `${b.path}/kickoff?thread=${introThread}&message=${welcomeKey}&sort=oldest#message-${welcomeKey}`;
+  const returning = await session(t, origin);
+  assert.doesNotMatch(await returning.page(direct), /Hello from Sam|Welcome to our club/);
+  assert.equal(await returning.approve(b.path + '/login', {
+    handle: accounts.sam.handle, topic: 'kickoff', thread: introThread, message: welcomeKey, sort: 'oldest',
+  }), direct);
+  const reopened = await returning.page(direct);
+  assert.match(reopened, /Welcome to our club, Sam/);
+  assert.match(reopened, new RegExp(`id="message-${welcomeKey}" class="[^"]*club-thread-post--target`));
+  assert.doesNotMatch(await kai.page(direct.replace(b.path, a.path)), /Hello from Sam|Welcome to our club/);
   await rowan.page(b.path + '/manage');
   assert.match(await rowan.location(await rowan.post(b.path + '/member',
     { member: accounts.sam.handle, action: 'revoke' })), /notice=revoked$/);
   const revoked = await guest.page(reply);
   assert.match(revoked, /Invitation required/i);
   assert.doesNotMatch(revoked, /Sam replies|Rowan private thread/);
+  assert.doesNotMatch(await returning.page(direct), /Hello from Sam|Welcome to our club/);
 
   const keys = new Set();
   for (let i = 0; i < 32; i++) {

@@ -2,7 +2,7 @@ import { isStringFormat, isXrpcErrorPayload, l, XrpcResponseError } from '@atpro
 import { MemberspacePolicyManager, memberspace, SpaceClient, SpaceManager } from '@atproto/lex-space';
 import postLexicon from '../lexicons/clubpost.json' with { type: 'json' };
 import spaceLexicon from '../lexicons/clubspace.json' with { type: 'json' };
-import { clubTopic, isEpisodeTopic } from './club-topics.mjs';
+import { clubTopic, supportsThreads } from './club-topics.mjs';
 import { clubPostKey, compareClubPosts } from './club-threads.mjs';
 import { isActorDid } from './record-contract.mjs';
 import { publicRepoFetch, resolveHandleDid, resolvePublisher } from './publisher-repo.mjs';
@@ -21,6 +21,7 @@ const record = l.record(postDef.key, clubPostCollection, l.object({
 const schema = l.space(spaceLexicon.defs.main.key, clubSpaceType, [record]);
 const unavailableRepositories = new Set(['RepoNotFound', 'RepoDeactivated', 'RepoSuspended', 'RepoTakendown']);
 const maxTopicPosts = 2000;
+const maxLegacyPosts = 50;
 const writerRecord = 'com.atproto.space.defs#repoWrite';
 const rosterChanges = new Map();
 const maxMemberWrite = 100;
@@ -331,7 +332,10 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
     async canReadClubProfiles(viewer) {
       return (await checkClubAccess(viewer)).state === 'ready';
     },
-    async read(viewer, topic, { thread, sort, rootHint } = {}) {
+    async read(viewer, topicKey, { thread, sort, rootHint } = {}) {
+      const discussion = clubTopic(topicKey);
+      if (topicKey && !discussion) return { state: 'unavailable' };
+      const topic = discussion?.threadedKey ?? topicKey;
       const check = await checkClubAccess(viewer);
       if (check.state !== 'ready') return check;
       const rights = { state: 'ready', canPost: check.canPost };
@@ -356,6 +360,7 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
       const authors = [...currentWriters.keys()].filter(author => currentWriters.get(author) === writerRecord);
       let partial = writers.partial;
       let posts = new Map();
+      let legacy = discussion.threadedKey && !thread ? new Map() : undefined;
       if (thread && rootHint) partial = await resolveThreadReferences(space, signal, currentWriters, posts, topic, thread, rootHint) || partial;
       const oldest = sort === 'oldest' && !thread;
       for (let index = 0; index < authors.length; index += 6) {
@@ -376,10 +381,20 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
           partial ||= page.partial;
           for (const row of page.items) {
             if (!row.valid || row.collection !== clubPostCollection) continue;
+            if (legacy && row.value.topic === topicKey) {
+              const post = topicPost(space.uri, page.author, row.rkey, topicKey, row.value);
+              if (post && !post.root && post.subject === undefined) legacy.set(post.uri, post);
+              continue;
+            }
             const post = topicPost(space.uri, page.author, row.rkey, topic, row.value);
             if (!post || (thread && clubPostKey(post.root ?? post.uri) !== thread)) continue;
             posts.set(post.uri, post);
           }
+        }
+        if (legacy?.size > maxLegacyPosts) {
+          partial = true;
+          const kept = [...legacy.values()].sort(compareClubPosts).slice(-maxLegacyPosts);
+          legacy = new Map(kept.map(post => [post.uri, post]));
         }
         if (posts.size > maxTopicPosts) {
           partial = true;
@@ -390,13 +405,12 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
       }
       if (thread) partial = await resolveThreadReferences(space, signal, currentWriters, posts, topic, thread, rootHint) || partial;
       const history = [...posts.values()].sort(compareClubPosts);
-      if (!isEpisodeTopic(clubTopic(topic))) return { ...rights, posts: history.slice(-50), partial: partial || history.length > 50 };
-      return { ...rights, posts: history, partial };
+      return { ...rights, posts: history, partial, ...(legacy && { legacyPosts: [...legacy.values()].sort(compareClubPosts) }) };
     },
-    async post(viewer, topic, text, { root, parent, subject } = {}, onWrite) {
-      const discussion = clubTopic(topic);
-      if (!discussion || !isClubText(text)) throw new ClubOperationRefusal('rejected', 'Invalid club post');
-      if ((subject !== undefined || root !== undefined || parent !== undefined) && !isEpisodeTopic(discussion)) throw new ClubOperationRefusal('rejected', 'Only episodes support threads');
+    async post(viewer, topicKey, text, { root, parent, subject } = {}, onWrite) {
+      const discussion = clubTopic(topicKey);
+      if (!supportsThreads(discussion) || !isClubText(text)) throw new ClubOperationRefusal('rejected', 'Invalid club post');
+      const topic = discussion.threadedKey ?? topicKey;
       if (subject !== undefined && !isClubSubject(subject)) throw new ClubOperationRefusal('rejected', 'Invalid thread subject');
       const check = await checkClubAccess(viewer, true);
       if (check.state === 'invitation' || check.state === 'reauthorize') throw new ClubOperationRefusal('denied', 'Club invitation with read and write access required');
@@ -407,12 +421,16 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
         const rootAddress = postAddress(space.uri, root);
         const parentAddress = postAddress(space.uri, parent);
         if (!rootAddress || !parentAddress || subject !== undefined) throw new ClubOperationRefusal('rejected', 'Invalid reply target');
-        const read = address => space.get(clubPostCollection, { ...address, signal });
+        const read = async address => {
+          const result = await space.get(clubPostCollection, { ...address, signal });
+          const post = topicPost(space.uri, address.repo, address.rkey, topic, result.value);
+          return result.uri && result.uri !== post?.uri ? null : post;
+        };
         const rootRecord = await read(rootAddress);
-        if (rootRecord.value.topic !== topic || rootRecord.value.root || rootRecord.value.parent) throw new ClubOperationRefusal('rejected', 'Reply root does not belong to this thread');
+        if (!rootRecord || rootRecord.root) throw new ClubOperationRefusal('rejected', 'Reply root does not belong to this thread');
         if (parent !== root) {
           const target = await read(parentAddress);
-          if (target.value.topic !== topic || target.value.root !== root || !postAddress(space.uri, target.value.parent)) throw new ClubOperationRefusal('rejected', 'Reply target does not belong to this thread');
+          if (target?.root !== root) throw new ClubOperationRefusal('rejected', 'Reply target does not belong to this thread');
         }
       }
       const value = record.build({ topic, text: text.trim(), createdAt: new Date().toISOString(),

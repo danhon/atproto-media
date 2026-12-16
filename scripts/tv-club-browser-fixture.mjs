@@ -165,15 +165,17 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
       author: authority.did, uri: `${uri}/com.verylittlegravitas.media.clubpost/welcome`,
       text: `Welcome to the ${key} fixture discussion.`, subject: 'Premiere plans', createdAt: '2026-06-01T08:00:00Z',
     };
+    const introduction = { author: authority.did, text: `Welcome to the original ${key} introductions.`, createdAt: post.createdAt };
     const roster = new Set(members.map(actor => actor.did));
     const revokedAtProvider = new Set();
     return {
-      path, uri, authority: authority.did, oauth: oauth(callback, key, authority.did), post, roster, revokedAtProvider,
+      path, uri, authority: authority.did, oauth: oauth(callback, key, authority.did), post, introduction, roster, revokedAtProvider,
       async canReadClubProfiles(viewer) { return viewer === authority.did || roster.has(viewer); },
       async read(viewer, topic) {
         if (viewer !== authority.did && !roster.has(viewer)) return { state: 'invitation' };
         if (revokedAtProvider.has(viewer)) return { state: 'reauthorize' };
-        return { state: 'ready', canPost: true, posts: topic ? [post] : undefined };
+        if (topic === 'kickoff') return { state: 'ready', canPost: true, posts: [], legacyPosts: [introduction] };
+        return { state: 'ready', canPost: true, posts: !topic ? undefined : topic === 'episode-1' ? [post] : [] };
       },
       async inviteRoster(viewer) {
         assert.equal(viewer, authority.did);
