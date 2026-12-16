@@ -70,6 +70,9 @@ The default **Club skin** a member can choose for their own reading experience. 
 **Invitation**
 A **Host**’s grant of access to a particular **Atmosphere account**. Forwarding the club link leaves the invitation with the original account.
 
+**Private club access**
+An **Atmosphere account**’s current permission to read private material in one **TV Club**, independent of permission to post. A member needs both a current **Invitation** and authorization for TV Club to read that **Space** on their behalf.
+
 **Topic**
 A place within one **TV Club** for **Threads** that share a purpose and a **Spoiler policy**. General and Episode 2 are examples.
 
