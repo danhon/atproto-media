@@ -27,4 +27,23 @@ npm run test:skins -- --screenshots
 
 The optional capture run writes one PNG per published member view, design, engine and width to a fresh temporary directory printed at startup. Compare matching filenames across runs. Use synthetic fixtures only. The [browser check guide](checks/README.md) explains the controls, failure cases, renderer adapters and manual checks.
 
-Both prototypes can import the URL vocabulary and link builder from [contract.mjs](contract.mjs), the reference rendering from [render.mjs](render.mjs) and the local assets. Keep the selection, content, view and access state fixed when comparing approaches. Supply the same [failure samples](checks/samples.mjs) to each prototype’s policy and report any approximation. A passing run against this reference demonstrates the test setup. Each prototype still needs its own isolation evidence.
+## Compare the two CSS prototypes
+
+Run one server per terminal. Each prints a separate loopback URL. Stop each with Ctrl+C.
+
+| Study | Command | What to compare |
+| --- | --- | --- |
+| Reference | `npm run dev:skins` | Original layout, links and reading order |
+| [Sandbox](sandbox/README.md) | `node design/club-skins/sandbox/server.mjs` | Navigation and reply handoff between the app and the isolated reading pane |
+| [Parsed CSS](parsed/README.md) | `node design/club-skins/parsed/server.mjs` | Which layout and decoration survive CSS validation and scoping |
+
+Open **Portside** on all three. Follow the same direct reply, open the composer, switch to standard appearance and check which post and club you see. Repeat with the other six fansites. The servers share [URL inputs](contract.mjs), so you can copy the path, query and fragment between them. The trusted controls can differ between prototypes.
+
+To repeat the browser checks, run each command separately. Add `--screenshots` to compare the same member views against the reference.
+
+```sh
+npm run test:skins -- --adapter ./design/club-skins/sandbox/server.mjs
+npm run test:skins -- --adapter ./design/club-skins/parsed/server.mjs
+```
+
+Both use the [fictional content](render.mjs) and [failure samples](checks/samples.mjs). The studies document their own limits. A passing run cannot establish safety for arbitrary host CSS. The [architecture decision](https://github.com/danhon/atproto-media/issues/109) remains open. Neither prototype runs in live clubs.

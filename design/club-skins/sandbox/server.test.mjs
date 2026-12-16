@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { JSDOM } from 'jsdom';
+import { href } from '../contract.mjs';
+import { startFixture } from './server.mjs';
+
+test('sandbox fallback keeps the selected failure across views until reset', async t => {
+  const { origin, close } = await startFixture();
+  t.after(close);
+  const input = { skin: 'block', scenario: 'missing' };
+  const response = await fetch(origin + href(input));
+  const { window } = new JSDOM(await response.text(), { url: response.url });
+  t.after(() => window.close());
+  const doc = window.document;
+  assert.equal(doc.body.dataset.skin, 'standard');
+  const next = doc.querySelector('.menu a[href*="view=schedule"]').href;
+  assert.equal(next, origin + href({ ...input, view: 'schedule' }));
+  const schedule = await (await fetch(next)).text();
+  assert.match(schedule, /href="\/assets\/missing\.css"/);
+  assert.doesNotMatch(schedule, /href="\/assets\/invalid\.css"/);
+  assert.equal(doc.querySelector('[data-control=reset]').href, origin + href({ skin: 'block', standard: true }));
+});
+
+test('the reading pane has no permissions and the app rechecks access on reply', async t => {
+  let permitted = true;
+  const { origin, close } = await startFixture({ canRead: () => permitted });
+  t.after(close);
+  const reply = { view: 'reply', skin: 'block' };
+  const response = await fetch(origin + href(reply));
+  const policy = response.headers.get('content-security-policy');
+  assert.match(policy, /default-src 'none'/);
+  assert.match(policy, /frame-ancestors 'none'/);
+  assert.match(policy, /form-action 'none'/);
+  assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const { window } = new JSDOM(await response.text(), { url: response.url });
+  t.after(() => window.close());
+  const doc = window.document;
+  const frame = doc.querySelector('iframe[data-club]');
+  assert.equal(frame.getAttribute('sandbox'), '');
+  assert.equal(frame.getAttribute('referrerpolicy'), 'no-referrer');
+  assert.equal(doc.querySelector('link[href="/assets/block.css"], article'), null);
+  const inner = JSDOM.fragment(frame.getAttribute('srcdoc'));
+  assert.match(inner.querySelector('meta[http-equiv]').content, /default-src 'none'/);
+  assert.equal(inner.querySelector('script, [data-control], a[href], form, iframe, textarea'), null);
+  assert.ok(inner.querySelector('link[href$="/assets/block.css"]'));
+  assert.ok(inner.querySelector('#message-2'));
+  const handoff = doc.querySelector('[data-control=reply]').href;
+  assert.ok((await (await fetch(handoff)).text()).includes('<textarea'));
+  permitted = false;
+  const denied = await (await fetch(handoff)).text();
+  assert.match(denied, /Page unavailable/);
+  assert.doesNotMatch(denied, /<iframe|<textarea|<img|softserve|Neuromancer|block\.css/);
+});

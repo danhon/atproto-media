@@ -68,8 +68,11 @@ async function assets() {
   return files;
 }
 
-export async function startFixture() {
+// Adapters prepare their own copy of the bundled assets before serving pages.
+// Only local modules can supply a renderer. Requests select fixture inputs.
+export async function startFixture({ prepare } = {}) {
   const files = await assets();
+  const render = prepare ? await prepare(files) : input => ({ html: renderPage(input) });
   const server = createServer((req, res) => {
     res.setHeader('Content-Security-Policy', policy);
     res.setHeader('Cache-Control', 'no-store');
@@ -94,7 +97,9 @@ export async function startFixture() {
       res.writeHead(303, { Location: href(input) });
       return res.end();
     }
-    let html = renderPage(input);
+    const page = render(input, origin, url);
+    if (page.policy) res.setHeader('Content-Security-Policy', page.policy);
+    let html = page.html;
     if (['missing', 'invalid'].includes(input.scenario)) {
       html = html.replace('</head>', `<link rel="stylesheet" href="/assets/${input.scenario}.css"></head>`);
     }

@@ -53,6 +53,31 @@ test('Friday Night clubs keep the same content, cover and exact reply across a s
   }
 });
 
+test('renderer policies and prepared assets are confined to their own fixture', async t => {
+  const custom = await startFixture({
+    prepare(files) {
+      files.set('/assets/iris.css', 'main { color: teal }');
+      return (input, origin, url) => ({
+        html: [input.skin, input.view, origin === url.origin, url.searchParams.has('compose')].join(' '),
+        policy: "default-src 'none'",
+      });
+    },
+  });
+  t.after(custom.close);
+  const reference = await startFixture();
+  t.after(reference.close);
+  const page = await fetch(custom.origin + '/club?skin=iris&view=reply&compose=1');
+  assert.equal(await page.text(), 'iris reply true true');
+  assert.equal(page.headers.get('content-security-policy'), "default-src 'none'");
+  assert.equal((await fetch(custom.origin + '/club?view=unknown')).status, 400);
+  const sheet = '/assets/iris.css';
+  assert.equal(await (await fetch(custom.origin + sheet)).text(), 'main { color: teal }');
+  assert.notEqual(await (await fetch(reference.origin + sheet)).text(), 'main { color: teal }');
+  const original = await fetch(reference.origin + '/club?skin=iris');
+  assert.match(original.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.match(await original.text(), /data-skin="iris"/);
+});
+
 test('gallery links select known views and the server serves only local, declared resources', async t => {
   const { origin, close } = await startFixture();
   t.after(close);
