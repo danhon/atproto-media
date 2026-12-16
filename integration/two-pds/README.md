@@ -30,6 +30,8 @@ After the container exits, [run both sites](../../docs/agents/setup.md#check-bot
 
 ## Reproduce the departure blocker
 
+Start with [what members should expect when they leave](../../docs/adr/0009-club-departure-and-deletion.md#what-members-should-know). The [shared deletion requirements](conditional-delete.md) connect the [cover experiments](covers.md) and [Post experiments](departure.md) to the [checks still required before opening](../../docs/LIVE-ACCEPTANCE.md#verify-departure-and-deletion).
+
 For the smallest example, use the [standalone reproduction](REPRO.md). It uses one PDS and two sessions for the same owner. The [maintainer drafts](upstream.md) separate this concurrency question from access and writer discovery.
 
 Use the build above. Run this separately from the quick and timing checks. A zero exit means the experiment reproduced the [documented results](departure.md), **including three unsafe deletes**. Revisit the expectations when a provider supports conditional deletion.

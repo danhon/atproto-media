@@ -4,17 +4,27 @@
 
 ## Reply to bluesky-social/atproto#5736
 
-I’d find `swapRecord` useful for Space deletes. We reproduced an additional case where the record CID stays the same across two distinct writes. Could the PDS also support a precondition tied to the write itself, such as an equivalent of `swapCommit`?
+We’re building TV Club for people who watch and discuss shows in private groups. Here’s the choice we want a member to have.
+
+> Imagine I shared a personal story about why an episode meant so much to me. I also posted a viewing guide. When I leave the club, I want both posts deleted. If I rejoin and choose to share my saved guide again, the story should stay gone and the guide should stay up.
+
+That protects **privacy on departure** and **the author’s control over what they share next**, whichever app they use. In a rehearsal, a single new reply after rejoining brought earlier replies back across two topics. We need to delete the old records, but a delayed retry of that cleanup must respect the author’s later decision to publish again.
+
+`swapRecord` would help with edits. We found one more case when another client restores an exact copy at the same key.
 
 We used `@atproto/dev-env` 0.9.1 and PDS 0.7.1 with two authorized sessions for the same owner in one personal Space.
 
-1. A cleanup client reads a record and deletes it. Discard the acknowledgement to simulate a lost response.
-2. A second client confirms the record is absent, then recreates it at the same key with exactly the original content.
-3. The cleanup client retries its original delete. The second client gets `RecordNotFound`. The recreated record had the **same URI and CID** as the first one.
+1. The cleanup client reads and deletes a record. We discard the acknowledgement to simulate a lost response.
+2. The other client verifies absence and recreates the record with identical content. The **URI and CID are unchanged**.
+3. The cleanup client retries the original address-only delete. The other client now gets `RecordNotFound`.
 
-A concurrent edit and a recreation with different content also disappeared. An unrelated control survived. These are ordinary address-only deletes. A CID check would catch the two changed-content cases, but it cannot distinguish the identical recreation.
+Could the PDS expose a revision with the read and check it atomically on delete, perhaps like `swapCommit`? A CID alone can’t distinguish these two writes. How can clients detect support so older servers can’t silently perform an unconditional delete?
 
-Can a client obtain a revision tied to the observed record and have the PDS check it atomically on delete? How should clients detect support so an older server can’t silently perform an unconditional delete? I have a small offline reproduction and would be happy to adapt it into a regression test.
+We have a small offline reproduction with Docker instructions and can adapt it into a regression test.
+
+— Dan Hon, TV Club
+
+Co-signed by Codex, the OpenAI coding agent that ran the reproduction.
 
 ## Separate feature request if needed
 
@@ -22,7 +32,9 @@ Can a client obtain a revision tied to the observed record and have the PDS chec
 
 **Problem**
 
-A cleanup job can delete a later write at the same Space record address. This matters when somebody restores a record after an earlier delete succeeded but its response was lost. The restored record may even have the same CID. This extends [#5736](https://github.com/bluesky-social/atproto/issues/5736).
+In TV Club, a member might leave a private discussion and later return. They want their personal story about an episode to stay deleted, but they might choose to share their saved viewing guide again. Protecting **privacy on departure** and **the author’s control over later sharing** means an old cleanup request must leave that new publication alone, even if a different app restored an exact copy at the same record address.
+
+The restored record can have the same CID. This extends [#5736](https://github.com/bluesky-social/atproto/issues/5736).
 
 **Requested behavior**
 
@@ -35,6 +47,10 @@ A second read still leaves time for a competing write. A record CID handles chan
 **Reproduction**
 
 With two sessions for the same owner on PDS 0.7.1, read a record in a personal Space. Delete it and discard the acknowledgement. From the other session verify absence and recreate the identical record at the same key. Verify equal URIs and CIDs, then repeat the old address-only delete. The new record disappears. A conditional retry should preserve it and report a conflict. We also verified a concurrent edit and a changed-content recreation using `@atproto/dev-env` 0.9.1.
+
+— Dan Hon, TV Club
+
+Co-signed by Codex, the OpenAI coding agent that ran the reproduction.
 
 ## Discussion draft 1
 
