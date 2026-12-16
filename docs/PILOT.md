@@ -107,13 +107,9 @@ Use a separate hosted club to exercise **Invited members only**. Compare its sig
 
 ### PDS cover rehearsal
 
-Use an isolated instance with synthetic art and separate host and reader accounts. Run the [offline two-PDS check](../integration/two-pds/covers.md) first. Enable `TV_CLUB_PDS_COVERS=1` and renew Space consent. The host needs JPEG upload permission, Space cover access and permission to create and delete public cover records. A reader needs cover read access. Site sign-in stays independent. The pinned Space API lacks conditional deletion. Check for the host warning when earlier member records remain on the PDS. Keep [#133](https://github.com/danhon/atproto-media/issues/133) open until safe cleanup is verified.
+Follow the [inventory, migration and rollback rehearsal](club-cover-rehearsal.md) on an isolated instance. Enabling `TV_CLUB_PDS_COVERS=1` restricts existing SQLite images to members and requires renewed Space consent. The host needs JPEG upload permission, Space cover access and permission to create and delete public cover records. Readers need cover read access. Site sign-in stays independent.
 
-1. Test both visibility settings and two clubs. Upload and describe a cover in **Edit club page**. Check the landing page, a direct reply and saved image URLs before and after revocation. Repeat with standard appearance and each trusted design.
-2. In an unlisted club, compare the signed-out page and share metadata before and after approving the saved image and description. Edit only the description and verify that the old public URL stops working. Simulate a failed removal while changing to private. Restore access, reopen the editor and check confirmation. Switching back must leave the cover members-only.
-3. With the flag on, old SQLite images are restricted to members. The host can move the saved image to the PDS or explicitly select **Use a solid background** to retire it. Inventory and back up existing entries privately before rollout. Disabling the flag hides PDS images and suspends remote cleanup. It can expose an unmigrated unlisted SQLite cover again. Resolve pending withdrawals before rollback. Never infer public approval from old visibility.
-
-Record aggregate results under [#131](https://github.com/danhon/atproto-media/issues/131). A provider rehearsal and [zero unresolved existing covers](adr/0007-host-uploaded-club-artwork.md#evidence-required-for-alpha) remain opening requirements.
+Disabling this flag hides PDS images, pauses cleanup and can expose an unmigrated unlisted SQLite cover again. Resolve pending withdrawals before rollback. The pinned Space API lacks conditional deletion. Keep [#133](https://github.com/danhon/atproto-media/issues/133) open until safe member record cleanup is verified.
 
 ### Logging and security
 

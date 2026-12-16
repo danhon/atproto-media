@@ -8,6 +8,8 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { chromium, expect } from 'playwright/test';
 import { clubPostKey } from '../src/club-threads.mjs';
+import { createClubVisibility } from '../src/club-visibility.mjs';
+import { nextHostRequest } from '../src/host-waitlist.mjs';
 import { englishCopyFile } from '../src/copy.mjs';
 import { installFixtureCovers, startTvClubFixture } from './tv-club-browser-fixture.mjs';
 import { markPassiveStage, startPassiveObserver } from './security/passive-observer.mjs';
@@ -868,6 +870,65 @@ test('TV Club signup preserves the exact URL with or without a fragment and copi
   await button(unanchored, 'Create an Atmosphere account').click();
   await approve(unanchored, accounts.morgan, 'atproto');
   await expect(unanchored).toHaveURL(noHash);
+});
+
+test('a private reply survives account switching and grant renewal with signup off and host intake open', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const { origin, second, store, accounts, authorizations, membershipWrites } = await startTvClubFixture(t, {
+    clubProviderSignup: false, clubHostWaitlist: true,
+  });
+  assert.equal(createClubVisibility(store).set(second.path, 'private', '', () => true), 'saved');
+  second.episodeReplies.push(second.reply);
+  const message = clubPostKey(second.reply.uri);
+  const invite = `${origin}${second.path}/episodes/1?message=${message}&sort=oldest&thread=${clubPostKey(second.post.uri)}#message-${message}`;
+  const { page } = await openBrowser(t, browser, viewports[0], origin);
+  const target = page.locator('article:target.club-thread-post--target');
+  const requests = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/host-waitlist') || path === '/account/signup') requests.push(path);
+  });
+  async function existingAccount(actor) {
+    await link(page, 'Sign in to TV Club').click();
+    await expect(button(page, 'Create an Atmosphere account')).toHaveCount(0);
+    await page.getByRole('combobox', { name: 'Atmosphere account' }).fill(actor.handle);
+    await button(page, 'Sign in').click();
+    await approve(page, actor, 'atproto');
+    await expect(page).toHaveURL(invite);
+  }
+
+  await page.goto(invite);
+  await expect(heading(page, 'Page unavailable')).toBeVisible();
+  await expect(button(page, 'Create an Atmosphere account')).toHaveCount(0);
+  await existingAccount(accounts.kai);
+  await expect(heading(page, 'Page unavailable')).toBeVisible();
+  await expect(page.getByText(second.reply.text)).toHaveCount(0);
+  await expect(button(page, 'Allow club access')).toHaveCount(0);
+  await page.locator('[data-club-sign-in]').click();
+  await button(page, 'Sign out of TV Club').click();
+  await expect(page).toHaveURL(invite);
+  await existingAccount(accounts.host);
+  await button(page, 'Allow club access').click();
+  await approve(page, accounts.host, 'second:member');
+  await expect(page).toHaveURL(invite);
+  await expect(target).toContainText(second.reply.text);
+  await expect(link(page, 'Manage club')).toHaveCount(0);
+
+  second.revokedAtProvider.add(accounts.host.did);
+  await page.reload();
+  await expect(page.getByText(second.reply.text)).toHaveCount(0);
+  await button(page, 'Allow club access').click();
+  second.revokedAtProvider.clear();
+  await approve(page, accounts.host, 'second:member');
+  await expect(page).toHaveURL(invite);
+  await expect(target).toContainText(second.reply.text);
+  await page.reload();
+  await expect(target).toContainText(second.reply.text);
+  assert.deepEqual(authorizations.map(({ scope }) => scope), ['atproto', 'atproto', 'second:member', 'second:member']);
+  assert.deepEqual(membershipWrites, []);
+  assert.deepEqual(requests, []);
+  assert.equal(nextHostRequest(store), undefined);
 });
 
 test('a forwarded private club link stays generic and opens the exact reply for an invitee', async t => {

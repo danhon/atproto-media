@@ -96,3 +96,42 @@ test('a direct reply survives a wrong-account sign-in and account switch while h
   assert.equal(nextHostRequest(store), undefined);
   assert.deepEqual(membershipWrites, []);
 });
+
+test('an invited reader can recover the same reply through partial, unsupported and restored Space reads', async t => {
+  const { origin, pilot, accounts, authorizations, membershipWrites } = await startTvClubFixture(t);
+  const { open, approve } = await visitor(t, origin);
+  pilot.episodeReplies.push(pilot.reply);
+  const invite = clubThreadLink(pilot.path + '/episodes/1', {
+    thread: clubPostKey(pilot.post.uri), message: clubPostKey(pilot.reply.uri),
+  });
+  const read = pilot.read;
+  let mode = 'partial';
+  pilot.read = async (...args) => {
+    const access = await read(...args);
+    if (access.state !== 'ready' || mode === 'restored') return access;
+    if (mode === 'unsupported') return { state: 'unsupported' };
+    return { ...access, partial: true, canPost: false };
+  };
+  const target = view => view.page.querySelector('.club-thread-post--target .club-thread-text')?.textContent;
+  const post = 'form[action="' + pilot.path + '/post"]';
+  const reader = await approve(await open(invite), pilot.path + '/login', { handle: accounts.sam.handle });
+  assert.equal(target(reader), pilot.reply.text);
+  assert.match(reader.page.textContent, /Some club history may be missing/);
+  assert.match(reader.page.textContent, /Read-only access/);
+  assert.equal(reader.page.querySelector(post), null);
+  mode = 'unsupported';
+  const blocked = await open(invite);
+  assert.match(blocked.page.textContent, /Ask your account provider or the club host about Spaces support/);
+  assert.equal(blocked.page.querySelector('article'), null);
+  assert.equal(blocked.page.querySelector(post), null);
+  const account = await open(blocked.page.querySelector('a[data-club-sign-in]').getAttribute('href'));
+  const back = account.page.querySelector('a[href^="' + pilot.path + '/episodes/1?"]').getAttribute('href');
+  assert.equal(back, invite);
+  mode = 'restored';
+  const recovered = await open(back);
+  assert.equal(target(recovered), pilot.reply.text);
+  assert.ok(recovered.page.querySelector(post));
+  assert.doesNotMatch(recovered.page.textContent, /Some club history may be missing|Read-only access/);
+  assert.equal(authorizations.length, 1);
+  assert.deepEqual(membershipWrites, []);
+});

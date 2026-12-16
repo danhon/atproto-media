@@ -2,9 +2,10 @@
 
 ## Unreleased
 
+- Compare the [seven fansite concepts and TV Club designs](design/club-skins/README.md) with the same fictional content. Use the [launch checklist](docs/LIVE-ACCEPTANCE.md#before-opening-tv-club) for the account and device rehearsals.
 - Recheck membership before showing private club pages, posts, artwork and My clubs entries. Keep flat replies linked across pages and offer Retry when a linked reply is missing.
 - Preserve the selected reply through sign-in, signup and Space consent. A valid message key wins over a conflicting reply fragment.
-- Add an [opt-in cover rehearsal](docs/PILOT.md#pds-cover-rehearsal) with members-only PDS uploads, separate approval of a public image and description, and withdrawal retries. Existing uploads require an explicit host decision.
+- Add an [opt-in cover rehearsal](docs/PILOT.md#pds-cover-rehearsal) with members-only PDS uploads, separate approval of a public image and description, and withdrawal retries. The [read-only inventory](docs/club-cover-rehearsal.md#dry-run) reports counts for migration planning. Existing uploads require an explicit host decision.
 
 - Require [visibility previews and signup from private links](docs/adr/0008-club-visibility-and-signup.md) and [host PDS covers](docs/adr/0007-host-uploaded-club-artwork.md) for opening. Each existing upload needs verified migration or explicit retirement by its host.
 

@@ -1,5 +1,27 @@
 # Compare TV Club skins locally
 
+## Review concepts alongside the app
+
+With Node 22 and the project’s development dependencies installed, choose a new output directory and run
+
+```sh
+mkdir -p .data
+npm run build:skin-review -- .data/skin-review
+python3 -m http.server 8787 --bind 127.0.0.1 --directory .data/skin-review
+```
+
+Open [the local comparison](http://127.0.0.1:8787/) and stop the server with Ctrl+C. Serve only the generated folder. Its URLs work under a subdirectory too. The builder refuses to overwrite an earlier review. Rebuild into a new directory after changing the app or the concepts.
+
+Choose any two designs. **Concept** shows the original study. **App** uses the current [TV Club renderer](../../src/club.mjs) and [bundled styles](../../public/club-skins.css). Tap **A** or **B** on a phone to switch at full device width. On a wider screen they appear side by side. Use the arrow beside each design to see it alone.
+
+1. Start with Night Shift in both panels. Try Glass Garden in both. Compare **Home**, **Thread** and **Reply #2**. Both panels use the same fictional welcome and posts.
+2. Compare two app designs. Turn on **Same cover** on Home to replace both illustrations with the same train image. Which still feels most distinctive?
+3. Open **Reply #2** in each and check whether you can identify the author, club, host and Reply control. Share the browser address to reproduce the selection. For example, append `?left=app-dialup&right=app-iris&view=reply&panel=right` to the gallery URL.
+
+These are read-only snapshots. Navigation inside the panels, posting and sign-in are disabled. Only the comparison controls run JavaScript. The gallery needs no accounts, provider or application configuration. The [static output test](compare/build.test.mjs) runs with `npm test`. To check phone and desktop controls with Playwright Chromium and WebKit installed, run `node design/club-skins/compare/check.mjs .data/skin-review`. This test intercepts browser requests and serves the files directly.
+
+## Explore the reference gallery
+
 Use Node 22 and the project’s development dependencies. From the repository root, run `npm ci` once, then
 
 ```sh

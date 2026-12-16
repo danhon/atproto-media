@@ -238,3 +238,77 @@ test('a host can withdraw an existing public cover while PDS uploads are disable
   await client().retry();
   assert.deepEqual(removed, [previous]);
 });
+
+test('moving a saved upload rechecks host authorization, appearance and audience before cutover', async t => {
+  const { store, read, client, pds, decide, visibility, removed } = setup(t);
+  const legacy = { ...original, bytes: bytes.toString('base64') };
+  store.set('club-appearance', path, { ...read(), coverKind: 'upload', cover: legacy });
+  const input = new URLSearchParams({ coverAction: 'migrate', revision: 'one', visibilityRevision: '' });
+  const write = pds.write;
+  let writes = 0;
+  pds.write = async fields => { writes++; return write(fields); };
+  assert.equal((await client({ canManage: async () => false }).decide(input)).code, 403);
+  assert.equal((await decide('migrate', 'prior')).code, 409);
+  assert.equal(writes, 0);
+  let authorized = true;
+  pds.write = async fields => {
+    const ref = await write(fields);
+    authorized = false;
+    return ref;
+  };
+  assert.equal((await client({ canManage: async () => authorized }).decide(input)).code, 403);
+  assert.deepEqual(read().cover, legacy);
+  pds.write = async fields => {
+    const ref = await write(fields);
+    visibility.set(path, 'private', '', () => true);
+    return ref;
+  };
+  assert.equal((await decide('migrate')).code, 409);
+  assert.deepEqual(read().cover, legacy);
+  assert.equal(await client({ canRead: async () => false }).image(legacy.version), undefined);
+  assert.equal(removed.length, 2);
+
+  pds.write = async fields => { writes++; return write(fields); };
+  const revision = visibility.read(path).revision;
+  assert.equal((await decide('migrate')).code, 200);
+  const saved = read();
+  assert.deepEqual(await client().image(saved.cover.version), bytes);
+  assert.equal(saved.cover.alt, original.alt);
+  assert.equal(saved.publicCover, undefined);
+  assert.equal((await decide('migrate', 'one', revision)).code, 409);
+  assert.deepEqual(read(), saved);
+  assert.equal(writes, 1);
+});
+
+test('failed migration readback keeps the previous cover and only the host can retire it', async t => {
+  const { store, read, client, pds, edit } = setup(t);
+  const legacy = { ...original, bytes: bytes.toString('base64') };
+  store.set('club-appearance', path, { ...read(), coverKind: 'upload', cover: legacy });
+  const previous = read();
+  const { write } = pds;
+  let staged;
+  pds.write = async fields => {
+    staged = await write(fields);
+    throw new Error('PDS readback failed');
+  };
+  pds.remove = async () => { throw new Error('cannot safely delete'); };
+  const migration = new URLSearchParams({ coverAction: 'migrate', revision: previous.revision, visibilityRevision: '' });
+  assert.equal((await client().decide(migration)).code, 503);
+  assert.ok(staged);
+  assert.deepEqual(read(), previous);
+  assert.equal(client().status().pendingMember, true);
+  assert.equal(await client().image(staged.version), undefined);
+  assert.deepEqual(await client().image(legacy.version), bytes);
+  assert.deepEqual(await client({ pds: undefined }).image(legacy.version), bytes);
+
+  const retire = new URLSearchParams({ coverStorage: 'pds', revision: previous.revision,
+    title: previous.title, invitation: previous.invitation, coverMode: 'none' });
+  const denied = client({ canManage: async () => false });
+  assert.equal((await saveClubAppearance(store, retire, path, () => true, denied)).code, 403);
+  assert.deepEqual(read(), previous);
+  assert.equal((await edit('', 'none')).code, 200);
+  assert.equal(read().coverKind, 'none');
+  assert.equal(await client().image(legacy.version), undefined);
+  assert.equal((await client().decide(migration)).code, 409);
+  assert.equal(client().status().pendingMember, true);
+});

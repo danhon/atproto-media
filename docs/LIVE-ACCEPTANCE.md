@@ -27,26 +27,44 @@ For another installation, use `node scripts/check-live-episode.mjs --tv-club MED
 
 ## Before opening TV Club
 
-- [Verify the 12 catalog records](launch.md#verify-the-episode-references) and all ten event links. A signed-out visitor should see public release information without any private discussion.
-- On narrow and desktop screens, check the [host waitlist](PILOT.md#host-waitlist) with a keyboard and screen reader. On an isolated candidate, submit a fictional address twice without signing in. Verify one private entry, identical receipts and no address in logs or previews. Check that a newly created account returns to host enrollment and that an enrolled host reaches setup. Follow an invitation straight to a reply without visiting the waitlist.
-- Check the link to leave the list on both pages and verify the operator receives mail there. In the isolated queue, add a second fictional address. Skip the first, find and remove the second, then reopen review. Only the first should remain pending.
-- [Create a club](adr/0008-club-visibility-and-signup.md) in each visibility mode. Check that setup requires a choice, compare the signed-out page and link previews with the published result, and retry after an interrupted save. Inspect the first response, aliases, calendar and image URLs for accidental disclosure.
-- Complete the [PDS cover checks](adr/0007-host-uploaded-club-artwork.md#evidence-required-for-alpha) with synthetic artwork. Require explicit consent for a separate public rendition. Record counts of verified migrations, host-approved retirements and unresolved uploads. Opening requires zero unresolved uploads.
-- Repeat the [two-club rehearsal](launch.md#rehearse-with-two-clubs) with independent hosts, real Spaces and [physical iPhones](tv-club-pwa.md#device-acceptance). Check sign-in, Home Screen return to a reply, isolation, revocation and recovery. Use no Media Discussions session.
-- Give both clubs the same name, welcome message, cover and posts. Choose different trusted fansite skins. Follow a direct reply link into each. Confirm a private club’s invitation and sign-in screens use standard styling until access is confirmed. On first authorized entry, identify the club, read and reply in the host’s design.
-- Switch one club to standard appearance. Check the host’s content and reply target survive. Reopen it after the host changes skins. Verify the override persists for this member and club on this device alone. Return to the host’s current skin.
-- Test the standard design and every opening skin with enlarged text, reduced motion, expanded labels, right-to-left layout and non-Latin text in fixtures. Confirm Reply remains visible and usable. Keep host-written CSS disabled until its [separate review](https://github.com/danhon/atproto-media/issues/113) passes.
+Use this checklist for the [December 30 opening decision](https://github.com/danhon/atproto-media/issues/57). Dates are Pacific time. Use two independent hosts, a new invitee, an existing account invited to just one club and separate browser profiles. Leave Media Discussions signed out.
+
+For each check, record the build SHA, device and browser, club visibility, result and any follow-up owner and retest date. Label each result **fixture** or **live**. Keep private links, identities, messages, mail, screenshots and OAuth details out of issues. Record observed difficulties in [#56](https://github.com/danhon/atproto-media/issues/56). Give each opening failure a retest in [#45](https://github.com/danhon/atproto-media/issues/45).
+
+### December 18 · Physical iPhones
+
+- [ ] Compare the [seven concepts and implemented designs](../design/club-skins/README.md) on phones with identical artwork and text. Choose two to five fansites plus standard appearance for [#118](https://github.com/danhon/atproto-media/issues/118). Keep this session even if PDS uploads are still in rehearsal.
+- [ ] Follow the [device checks](tv-club-pwa.md#device-acceptance) in Safari and from the Home Screen. Record each context separately in [#59](https://github.com/danhon/atproto-media/issues/59). Include a reply opened from Messages, a cold offline launch, reconnect, large text, VoiceOver, keyboard focus and spoiler guidance.
+- [ ] Give two same-name clubs replies with identical text. Ask a member invited to both to open each club’s own direct reply link and identify the host before posting. Private invitations must stay generic until access is confirmed.
+- [ ] Switch one club to standard appearance, reload after a host redesign, then return to the current host design. The selected reply must stay in view. The other club, account and browser must retain their own choices.
+
+### December 21–23 · Observe first-time hosts and invitees
+
+- [ ] Watch each host [create a club](adr/0008-club-visibility-and-signup.md) without coaching, on phone and desktop. Use the same name, different designs and one club of each visibility. Require an explicit choice and compare signed-out pages and link previews with what was promised. A retry after interruption must preserve the audience. Renaming must preserve the original permanent link.
+- [ ] With real Spaces, repeat the [two-club exchange](launch.md#rehearse-with-two-clubs) in Introductions and Episode 1. Have one host join the other club as a member. Verify **Manage club** appears only in their own club. Confirm an invitee to just one club cannot read the other’s posts. Record in [#58](https://github.com/danhon/atproto-media/issues/58).
+- [ ] On an isolated rehearsal deployment, open host intake with signup disabled. Follow a private reply with the wrong account, switch to the invitee, decline and retry consent, then renew an expired grant. Return to the exact reply without visiting the waitlist.
+- [ ] Reopen with a valid grant without another consent prompt. Follow the [revocation checks](PILOT.md#private-club-rehearsal) and verify **My clubs** drops the revoked club. Record in [#67](https://github.com/danhon/atproto-media/issues/67).
 
 ### Create an account from a TV Club invitation
 
-Set `TV_CLUB_PROVIDER_SIGNUP=1` on the deployment used for this rehearsal. Keep the setting unset for general use until a fresh Bluesky account completes these checks.
+Use `TV_CLUB_PROVIDER_SIGNUP=1` only on the isolated rehearsal deployment. Repeat with a fresh Bluesky account for each visibility mode. Keep general signup disabled until both pass.
 
-Run this journey from both a fully private club and an unlisted one. For private links compare the generic account entry, cancellation and return with an unknown and an unpublished club URL. Check that no step discloses whether the private club exists.
+- [ ] Open a shared reply signed out. Compare the private entry and recovery screens with unknown and unpublished club links. They must reveal no club details. Choose **Create an Atmosphere account**, cancel at Bluesky, then retry the same link.
+- [ ] Complete registration. Verify the original reply URL returns without messages or membership. Copy the new handle or DID and share it privately with the host.
+- [ ] Have the host invite that account. Reopen the link in the same browser, choose **Allow club access** and verify the exact reply opens after consent. The other club’s discussion stays inaccessible. Record the provider and results in [#86](https://github.com/danhon/atproto-media/issues/86).
 
-1. As a rehearsal host, copy a reply link from your club and share it privately with the tester. The tester opens it in a signed-out browser session and chooses **Create an Atmosphere account**. Cancel at Bluesky and check that TV Club can reopen the same invitation. Retry from that page.
-2. Complete registration and consent at Bluesky with a fresh account. Confirm TV Club returns to the original reply URL and asks for an invitation before displaying any messages. Copy the new handle or DID and send it privately to whoever shared the link.
-3. The host invites that account from **Manage club**. In the same browser, reopen the original reply link and choose **Allow club access**. Confirm the reply opens after consent. Check that the new account still needs an invitation to open the other rehearsal club’s discussions.
-4. Record the provider, browser, app revision, and outcomes in issue #86. Keep the exact invite link, account details, and provider callback URL in the private rehearsal.
+### Before host intake opens
+
+- [ ] Verify the operator can receive mail at the contact on both the form and receipt. Keep test intake isolated from real requests. With a keyboard and screen reader, submit a fictional address twice. Expect identical receipts, one private request, no account prompt and no address in previews, application logs or proxy logs.
+- [ ] Follow the [operator procedure](PILOT.md#host-waitlist). Add a second request, skip the first, find and remove the second, then reopen review. Only the first should remain. Verify an approved host can create an account or sign in, confirm their DID privately and reach setup after enrollment. Record results in [#94](https://github.com/danhon/atproto-media/issues/94).
+
+### December 28 · Release candidate
+
+- [ ] Run the strict [public preflight](#public-preflight). [Verify the 12 catalog records](launch.md#verify-the-episode-references), all ten topics in both clubs and both signed-out premiere links. A public release must never open a private discussion.
+- [ ] Complete the [cover rehearsal](club-cover-rehearsal.md) with synthetic art on a real provider. Verify withdrawal of an explicitly approved public copy and confirm what remains accessible to members. Report verified migrations, host-approved retirements and unresolved uploads in [#131](https://github.com/danhon/atproto-media/issues/131). Require zero unresolved uploads.
+- [ ] Record the [browser rehearsal](PILOT.md#browser-rehearsal) and automated [invitation retry](../test/club-invites.test.mjs) and [reader recovery](../test/club-onboarding-audit.test.mjs) results separately. A restart and retry must preserve later revocation. Read-only members see no composer. Partial history keeps verified replies visible. Unsupported providers offer recovery.
+- [ ] For each opening design check enlarged text, reduced motion, expanded labels, right-to-left layout and non-Latin text. Reply must remain usable. Host-written CSS has a [separate review](https://github.com/danhon/atproto-media/issues/113).
+- [ ] Repeat affected journeys after fixes. Verify the [report and backup contact path](tv-club-reporting-and-hosts.md#report-intake-and-review) and identify a rollback revision that preserves private visibility. Record the release owner, report owner, rollback revision, remaining risks and decision in [#57](https://github.com/danhon/atproto-media/issues/57). Hold opening for unresolved failures to join, post, return to the intended reply or enforce membership.
 
 ## Before the double premiere
 

@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { href, modes, parseInput, scenarios, skins, states, views } from './contract.mjs';
 import { renderPage } from './render.mjs';
 
-const designs = {
+export const designs = {
   standard: ['Standard', 'Reading view'],
   dialup: ['Night Shift', '1993 · Bulletin board'],
   cutup: ['Dead Channel', '1995 · Photocopied zine'],

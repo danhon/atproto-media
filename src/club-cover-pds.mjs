@@ -34,7 +34,7 @@ function verifyVersion(ref) {
   verify(typeof ref.alt === 'string' && ref.alt.trim() && ref.alt.length <= 160);
 }
 
-function verifyReference(ref) {
+export function verifyReference(ref) {
   verifyVersion(ref);
   parseCid(ref.cid, { flavor: 'raw' });
   parseCid(ref.recordCid, { flavor: 'cbor' });

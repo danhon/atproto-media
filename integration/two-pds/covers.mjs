@@ -175,7 +175,24 @@ export async function exerciseCovers({ begin, net, account, authorize, client, p
   await assert.rejects(covers.remove({ version: saved.version, alt: saved.alt }));
   await assert.rejects(covers.remove(saved), /still present in the Space/);
   assert.ok((await covers.read(sam, saved)).equals(artwork.bytes));
-  const owner = open(await authorize(host, rae, 'fixture-owner', scope + 'self&collection=' + cover.id + '&action=delete'), club);
+  begin('a separate owner changes the bytes under the same Space key');
+  const owner = open(await authorize(host, rae, 'fixture-owner',
+    `blob:${encoding} ${scope}self&collection=${cover.id}&action=read_self&action=create&action=update&action=delete`), club);
+  const address = { repo: rae, rkey: saved.version };
+  const previousCover = await owner.get(cover.id, address);
+  assert.equal(previousCover.cid, saved.recordCid);
+  const changed = await upload(owner.agent, 'orange');
+  await owner.put({ ...previousCover.value, image: changed.value.image }, { rkey: saved.version });
+  await assert.rejects(covers.read(sam, saved));
+  await assert.rejects(covers.remove(saved));
+  const preserved = await owner.get(cover.id, address);
+  assert.notEqual(preserved.cid, saved.recordCid);
+  assert.equal(preserved.value.version, saved.version);
+  assert.equal(preserved.value.alt, saved.alt);
+  assert.equal(preserved.value.image.ref.toString(), changed.cid);
+  const retained = await owner.getBlob({ repo: rae, cid: changed.cid });
+  assert.ok(changed.bytes.equals(retained.body));
+  // Only this isolated fixture owner removes their own latest record.
   await owner.delete(cover.id, { rkey: saved.version });
   await covers.remove(saved);
   await assert.rejects(covers.read(sam, saved));

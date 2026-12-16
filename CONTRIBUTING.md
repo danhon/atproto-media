@@ -28,7 +28,9 @@ Ctrl+C clears the rehearsal. Restart after server edits and use the new URL. For
 
 ## Compare club skins
 
-After `npm ci`, run `npm run dev:skins` and open the printed loopback URL. Try **Open reply** or compare the two **Friday Night** clubs. The [skin studies](design/club-skins/README.md) use fictional content and local artwork. They need no sign-in, PDS or running app. Stop with Ctrl+C.
+After `npm ci`, follow the [comparison guide](design/club-skins/README.md) to build a side-by-side review of the seven concepts and the designs in TV Club. The review uses fictional posts and local artwork. It needs no account or PDS.
+
+For the original interactive studies, run `npm run dev:skins` and open the printed loopback URL. Try **Open reply** or compare the two **Friday Night** clubs. Stop with Ctrl+C.
 
 For skin changes, install both browsers with `npx playwright install chromium webkit` and run `npm run test:skins`. The checks start and stop their own server.
 

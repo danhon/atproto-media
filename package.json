@@ -13,6 +13,7 @@
     "dev": "node --watch scripts/dev.mjs",
     "dev:club": "node scripts/dev-club.mjs",
     "dev:skins": "node design/club-skins/server.mjs",
+    "build:skin-review": "node design/club-skins/compare/build.mjs",
     "prestart": "npm run docs:build",
     "start": "node src/server.mjs",
     "check:browser": "node scripts/check-browser-syntax.mjs",
