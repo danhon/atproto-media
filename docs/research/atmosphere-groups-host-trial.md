@@ -26,7 +26,7 @@ An initial run advertised the host as `127.0.0.1`. Both PDSes failed to deliver 
 
 The [test network](../../integration/two-pds/package.json) runs a local PLC directory, two reference PDSes (0.7.1) and one group host in an isolated container. The host allows synthetic founders. Each organizer used their PDS’s service authorization with the host’s internal group API. The test issuer supplied personal Space grants directly. TV Club’s [Space module](../../src/club-space.mjs) used a group session for management and individual sessions for Posts.
 
-This leaves [browser consent, refresh and organizer identity](atmosphere-groups-architecture.md) open. We did not test a handover, already issued credentials, a silent reader outside the group, a second application, missed departures, deletion, cover ownership or a production provider. Refused sync says nothing about deletion. [The launch conditions still apply](../../ROADMAP.md#opening-dependencies).
+A [separate browser experiment](atmosphere-groups-browser.md) checked consent, refresh and organizer identity with the reference host’s test client. [TV Club’s callback](atmosphere-groups-architecture.md) still needs its own rehearsal. We did not test a handover, already issued credentials, a silent reader outside the group, a second application, missed departures, deletion, cover ownership or a production provider. Refused sync says nothing about deletion. [The launch conditions still apply](../../ROADMAP.md#opening-dependencies).
 
 ## Repeat on a Linux amd64 development machine
 
