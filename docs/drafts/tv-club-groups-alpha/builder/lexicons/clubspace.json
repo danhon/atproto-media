@@ -1,0 +1,17 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.clubspace",
+  "defs": {
+    "main": {
+      "type": "space",
+      "key": "any",
+      "title": "TV Club discussion",
+      "collections": [
+        "com.verylittlegravitas.media.clubpost",
+        "com.verylittlegravitas.media.clubcover",
+        "com.verylittlegravitas.media.clubprofile",
+        "com.verylittlegravitas.media.clubtopic"
+      ]
+    }
+  }
+}

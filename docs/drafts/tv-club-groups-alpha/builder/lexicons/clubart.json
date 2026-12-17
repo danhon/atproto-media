@@ -1,0 +1,14 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.clubart",
+  "defs": {
+    "main": {
+      "type": "space",
+      "key": "any",
+      "title": "TV Club approved artwork",
+      "collections": [
+        "com.verylittlegravitas.media.clubcover"
+      ]
+    }
+  }
+}

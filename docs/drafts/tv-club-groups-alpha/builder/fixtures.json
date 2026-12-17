@@ -1,0 +1,298 @@
+{
+  "format": "TV Club Groups alpha 1",
+  "publisher": "did:web:catalog.example.test",
+  "people": {
+    "Rowan": "group founder",
+    "Kai": "second organizer",
+    "Sam": "contributor",
+    "Rae": "reader",
+    "Noor": "ordinary Group member",
+    "Jules": "outsider"
+  },
+  "seasons": [
+    {
+      "series": {
+        "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/signal",
+        "value": {
+          "$type": "com.verylittlegravitas.media.series",
+          "title": "Signal House"
+        }
+      },
+      "season": {
+        "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.season/signal-s1",
+        "value": {
+          "$type": "com.verylittlegravitas.media.season",
+          "title": "Season 1",
+          "seriesUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/signal",
+          "number": 1
+        }
+      },
+      "episodes": [
+        {
+          "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-1",
+          "value": {
+            "$type": "com.verylittlegravitas.media.episode",
+            "title": "Episode 1",
+            "seriesUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/signal",
+            "seasonUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.season/signal-s1",
+            "seasonNumber": 1,
+            "episodeNumber": 1,
+            "airDate": "2027-01-22"
+          },
+          "event": {
+            "uri": "at://did:web:catalog.example.test/community.lexicon.calendar.event/3n3v4k34ha36b",
+            "episode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-1",
+            "day": "2027-01-22"
+          }
+        },
+        {
+          "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-2",
+          "value": {
+            "$type": "com.verylittlegravitas.media.episode",
+            "title": "Episode 2",
+            "seriesUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/signal",
+            "seasonUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.season/signal-s1",
+            "seasonNumber": 1,
+            "episodeNumber": 2,
+            "airDate": "2027-01-22"
+          },
+          "event": {
+            "uri": "at://did:web:catalog.example.test/community.lexicon.calendar.event/3n3v4k34ha46b",
+            "episode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-2",
+            "day": "2027-01-22"
+          }
+        },
+        {
+          "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-3",
+          "value": {
+            "$type": "com.verylittlegravitas.media.episode",
+            "title": "Episode 3",
+            "seriesUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/signal",
+            "seasonUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.season/signal-s1",
+            "seasonNumber": 1,
+            "episodeNumber": 3,
+            "airDate": "2027-01-29"
+          },
+          "event": {
+            "uri": "at://did:web:catalog.example.test/community.lexicon.calendar.event/3n3v4k34ha56b",
+            "episode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-3",
+            "day": "2027-01-29"
+          }
+        },
+        {
+          "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-4",
+          "value": {
+            "$type": "com.verylittlegravitas.media.episode",
+            "title": "Episode 4",
+            "seriesUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/signal",
+            "seasonUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.season/signal-s1",
+            "seasonNumber": 1,
+            "episodeNumber": 4,
+            "airDate": "2027-02-05"
+          },
+          "event": {
+            "uri": "at://did:web:catalog.example.test/community.lexicon.calendar.event/3n3v4k34ha66b",
+            "episode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-4",
+            "day": "2027-02-05"
+          }
+        },
+        {
+          "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-5",
+          "value": {
+            "$type": "com.verylittlegravitas.media.episode",
+            "title": "Episode 5",
+            "seriesUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/signal",
+            "seasonUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.season/signal-s1",
+            "seasonNumber": 1,
+            "episodeNumber": 5,
+            "airDate": "2027-02-12"
+          },
+          "event": {
+            "uri": "at://did:web:catalog.example.test/community.lexicon.calendar.event/3n3v4k34ha76b",
+            "episode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-5",
+            "day": "2027-02-12"
+          }
+        },
+        {
+          "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-6",
+          "value": {
+            "$type": "com.verylittlegravitas.media.episode",
+            "title": "Episode 6",
+            "seriesUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/signal",
+            "seasonUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.season/signal-s1",
+            "seasonNumber": 1,
+            "episodeNumber": 6,
+            "airDate": "2027-02-19"
+          },
+          "event": {
+            "uri": "at://did:web:catalog.example.test/community.lexicon.calendar.event/3n3v4k34haa6b",
+            "episode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-6",
+            "day": "2027-02-19"
+          }
+        },
+        {
+          "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-7",
+          "value": {
+            "$type": "com.verylittlegravitas.media.episode",
+            "title": "Episode 7",
+            "seriesUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/signal",
+            "seasonUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.season/signal-s1",
+            "seasonNumber": 1,
+            "episodeNumber": 7,
+            "airDate": "2027-02-26"
+          },
+          "event": {
+            "uri": "at://did:web:catalog.example.test/community.lexicon.calendar.event/3n3v4k34hab6b",
+            "episode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-7",
+            "day": "2027-02-26"
+          }
+        },
+        {
+          "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-8",
+          "value": {
+            "$type": "com.verylittlegravitas.media.episode",
+            "title": "Episode 8",
+            "seriesUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/signal",
+            "seasonUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.season/signal-s1",
+            "seasonNumber": 1,
+            "episodeNumber": 8,
+            "airDate": "2027-03-05"
+          },
+          "event": {
+            "uri": "at://did:web:catalog.example.test/community.lexicon.calendar.event/3n3v4k34hac6b",
+            "episode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-8",
+            "day": "2027-03-05"
+          }
+        },
+        {
+          "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-9",
+          "value": {
+            "$type": "com.verylittlegravitas.media.episode",
+            "title": "Episode 9",
+            "seriesUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/signal",
+            "seasonUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.season/signal-s1",
+            "seasonNumber": 1,
+            "episodeNumber": 9,
+            "airDate": "2027-03-12"
+          },
+          "event": {
+            "uri": "at://did:web:catalog.example.test/community.lexicon.calendar.event/3n3v4k34had6b",
+            "episode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-9",
+            "day": "2027-03-12"
+          }
+        },
+        {
+          "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-10",
+          "value": {
+            "$type": "com.verylittlegravitas.media.episode",
+            "title": "Episode 10",
+            "seriesUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/signal",
+            "seasonUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.season/signal-s1",
+            "seasonNumber": 1,
+            "episodeNumber": 10,
+            "airDate": "2027-03-19"
+          },
+          "event": {
+            "uri": "at://did:web:catalog.example.test/community.lexicon.calendar.event/3n3v4k34hae6b",
+            "episode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-10",
+            "day": "2027-03-19"
+          }
+        }
+      ]
+    },
+    {
+      "series": {
+        "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/harbor",
+        "value": {
+          "$type": "com.verylittlegravitas.media.series",
+          "title": "Harbor Lights"
+        }
+      },
+      "season": {
+        "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.season/harbor-s3",
+        "value": {
+          "$type": "com.verylittlegravitas.media.season",
+          "title": "Season 3",
+          "seriesUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/harbor",
+          "number": 3
+        }
+      },
+      "episodes": [
+        {
+          "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/harbor-s3-slot-1",
+          "value": {
+            "$type": "com.verylittlegravitas.media.episode",
+            "title": "Episode 1",
+            "seriesUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/harbor",
+            "seasonUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.season/harbor-s3",
+            "seasonNumber": 3,
+            "episodeNumber": 1,
+            "airDate": "2027-01-24"
+          },
+          "event": {
+            "uri": "at://did:web:catalog.example.test/community.lexicon.calendar.event/3n3v4k34hb36b",
+            "episode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/harbor-s3-slot-1",
+            "day": "2027-01-24"
+          }
+        },
+        {
+          "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/harbor-s3-slot-2",
+          "value": {
+            "$type": "com.verylittlegravitas.media.episode",
+            "title": "Episode 2",
+            "seriesUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/harbor",
+            "seasonUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.season/harbor-s3",
+            "seasonNumber": 3,
+            "episodeNumber": 2,
+            "airDate": "2027-01-31"
+          },
+          "event": {
+            "uri": "at://did:web:catalog.example.test/community.lexicon.calendar.event/3n3v4k34hb46b",
+            "episode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/harbor-s3-slot-2",
+            "day": "2027-01-31"
+          }
+        },
+        {
+          "uri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/harbor-s3-slot-3",
+          "value": {
+            "$type": "com.verylittlegravitas.media.episode",
+            "title": "Episode 3",
+            "seriesUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.series/harbor",
+            "seasonUri": "at://did:web:catalog.example.test/com.verylittlegravitas.media.season/harbor-s3",
+            "seasonNumber": 3,
+            "episodeNumber": 3,
+            "airDate": "2027-02-07"
+          },
+          "event": {
+            "uri": "at://did:web:catalog.example.test/community.lexicon.calendar.event/3n3v4k34hb56b",
+            "episode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/harbor-s3-slot-3",
+            "day": "2027-02-07"
+          }
+        }
+      ]
+    }
+  ],
+  "clubs": [
+    {
+      "group": "Lantern",
+      "key": "friday",
+      "name": "Friday Night",
+      "season": 0,
+      "visibility": "invited"
+    },
+    {
+      "group": "Harbor",
+      "key": "screening",
+      "name": "Friday Night",
+      "season": 0,
+      "visibility": "link"
+    },
+    {
+      "group": "Lantern",
+      "key": "other",
+      "name": "Harbor Hour",
+      "season": 1,
+      "visibility": "invited"
+    }
+  ]
+}

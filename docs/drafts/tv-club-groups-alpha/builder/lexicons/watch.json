@@ -1,0 +1,19 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.watch",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "An episode marked watched. Store in the viewer’s personal watch Space.",
+      "record": {
+        "type": "object",
+        "required": ["episode", "watchedAt"],
+        "properties": {
+          "episode": { "type": "string", "format": "at-uri" },
+          "watchedAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}
