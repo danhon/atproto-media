@@ -1,4 +1,4 @@
-# Record contract · Draft 1
+# Record contract · Version 2
 
 This is an experimental profile for disposable test environments. The [Lexicon snapshots](lexicons/) travel with the brief. Do not publish schemas into another party’s namespace. Configure test providers to resolve the supplied versions. If a provider requires different test NSIDs, document a consistent reversible mapping for the evaluator and independent reader. Do not silently substitute a production schema.
 
@@ -43,6 +43,43 @@ at:space/did:web:lantern.example.test/com.verylittlegravitas.media.clubspace/fri
 5. Read discoverable, authorized writers’ `clubpost` records from their PDSes. Validate schema, authorship, Topic and links. Display each address once. Distinguish missing writer data from an empty Topic. A standalone Post has neither `root` nor `parent`. Only it may have a `subject`. A Reply contains both full addresses with the same opening Thread. Reject cycles and known cross-boundary records. Do not suppress an otherwise verified Reply solely because its parent later became inaccessible.
 6. If supplied, the `cover.uri` address must match this Group as both authority and author, the paired `clubart` Space and `clubcover` collection. At approval, store the CID of the entire approved cover record as `cover.cid` alongside its URI. Verify current permission, the CID of the retrieved record against that pin, the exact version, media type, size and blob identity before displaying either image or alt text. The blob CID alone cannot authenticate the description. Missing or mismatched art gets a neutral fallback until a newly approved reference is available. A matching CID establishes content equality only. It cannot prove a record was never deleted and recreated. Never request a public copy as a fallback for private material.
 7. Independently obtain the viewer’s own optional Personal Space grant for watch state. Never derive another person’s viewing status from the network, responses or private club roles. Local report and hide decisions are not shared records. The second reader may display a Post hidden only in TV Club.
+
+## What readers can verify
+
+TV Club and a compatible reader use the same rules. The words below describe outcomes. Clients may phrase them differently. Apply access and spoiler rules before displaying any result.
+
+| Evidence | Reader outcome |
+| --- | --- |
+| Access refused or uncertain | Withhold private content. Do not reveal whether an unauthorized target exists. |
+| Authorized read, no published profile | Unpublished if absence is verified. Otherwise incomplete. Show no draft schedule. |
+| Wrong authority, contradictory identity, duplicate Topic key, or an event bound to another Episode | Invalid. Withhold the affected material. If the profile or order cannot be trusted, withhold the whole discussion. |
+| Published profile with missing Topic, unavailable catalog, unresolved former writer or partial author history | Incomplete. Identify the gap without identifying suppressed authors. Keep independently verified material where order, access and spoiler boundaries are known. Never present missing history as zero Posts. |
+| Only the selected event’s day differs | Stale schedule. Keep the verified discussion available, mark the date unsettled and warn before affected Episode content until reconciliation. |
+| All required data verified | Functioning. An empty Topic is a valid result only after a complete read. |
+
+**Catalog.** For this exercise configure the public catalog resolver with the synthetic publisher DID substituted for `fixtures.json`’s `publisher`. Pin it independently of the profile, even in the second reader. Series, season, Episode and event URIs must resolve under that publisher. Each selected public event projects exactly the information `{uri, episode, day}` from the fixture, where `uri` is the event AT URI, `episode` the canonical Episode AT URI and `day` a valid YYYY-MM-DD calendar day. This is a resolver contract for the exercise, independent of the underlying event record’s field names.
+
+Select the fixture’s declared event when creating the Topic. Thereafter resolve the Topic’s exact release URI, even if another release is earlier. Ignore input order. If no selection can be established, request a choice before publishing. A changed title leaves the safe Topic heading alone. A date is stale only if the event’s public day differs from the Topic’s stored day and the publisher, series, season, Episode, selected event, Topic order and spoiler prefix still agree. The local clock and Episode air date cannot settle that discrepancy. Check Posts and parent links normally. Reconcile each club separately, retaining all Topic keys, Episode and event URIs, Reply links and marks. Do not silently add, remove or retarget a Topic if the catalog changes the season’s composition.
+
+**Contribution history.** Sam’s loss of writing rights alone preserves earlier accepted contributions. Sam’s departure suppresses them. A writer listing describes discovery. A removed-writer entry proves neither departure nor erasure. An author's PDS receipt alone cannot prove acceptance by the club.
+
+1. Verify the viewer’s current rights. For a former writer require evidence of uninterrupted reading membership since the contribution, plus proof that this exact version was accepted while the author could contribute. An ordered host membership history and a provider attestation binding club, author, version and membership are examples. A current roster, self-reported timestamp, matching bytes or success reading by address alone is insufficient.
+2. A client may use its own protected record of previously verified addresses and versions while it can establish continuity. These observations do not travel with a fresh reader. If the reader lacks either proof, withhold the uncertain contributions and report incomplete history. A gap in the membership history also stops reuse of local evidence. Never use new writes after downgrade to reconstruct old discussion.
+3. On confirmed departure suppress the contributions and attribution, preserve independently verified Replies and remove local author lookups. Report an unresolved history gap without naming the person. Other clients may still have copies. Measure what the provider serves separately from what each client displays.
+
+## Cleanup across retries
+
+Give each departure a private operation ID. In protected recovery state bind it to the club Space, author and a provider-verifiable membership period, such as ordered admission and departure events. A locally generated number makes retries identifiable but cannot establish that period. Require evidence tying each target to the departing membership, including records first discovered on later pages or from other clients.
+
+| Observation | Permitted next action |
+| --- | --- |
+| Original target verified | Pin its full address, version and provider-issued incarnation that distinguishes a recreation with identical bytes. Require the provider to enforce that identity and membership scope at deletion. If either cannot be proved or enforced, block deletion. |
+| Response lost | Keep the original target fixed. Reconcile against the original operation. Retry only after proving the same incarnation is still present, belongs to that membership and the precondition still holds. Never infer success from disappearance alone. |
+| Replacement, changed version, reappearance after verified absence, or conflicting evidence | Stop. Keep the original target and conflict across refreshes, restarts and new inventories. Never adopt or delete the replacement under that request. Tell the author privately what needs resolution. Show organizers only that departure is unresolved. |
+| Conflict under review | No automatic retry. Resume only after authoritative reconciliation of the original operation and fresh author confirmation. If the evidence cannot distinguish memberships or incarnations, keep it blocked. Later participation requires its own departure. |
+| Complete | Require an affirmative result for each original removal, independently authorized absence verification and a fresh complete inventory of that membership with no unresolved writes or gaps. Only then confirm and discard working state. |
+
+A content CID alone cannot distinguish identical rewrites. Never let cleanup in one club affect another. An app-only re-entry check cannot certify that the provider prevents re-admission elsewhere.
 
 ## Candidate representation
 

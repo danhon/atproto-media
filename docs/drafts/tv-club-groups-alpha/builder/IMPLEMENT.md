@@ -1,6 +1,8 @@
-# Build the TV Club reference alpha
+# Build the TV Club reference alpha · Version 2
 
-You are the implementing agent. Build a working, independently testable TV Club from the specification below in a **fresh project**. Deliver running software, reproducible setup, tests and an evidence report. A design document or a mock UI alone is insufficient.
+You are the implementing agent. Build a working, independently testable TV Club from the specification below in a **fresh project**. Deliver running software, reproducible setup, tests and an evidence report.
+
+**Returning reference builder.** Use an isolated revision of your own v1 build with the v2 package as the complete current brief. Preserve v1 inputs and results. Keep the independent reader separate from application code and state. Follow the [v2 rerun](ACCEPTANCE.md#version-2-rerun) and report changed conclusions, including any unsupported guarantee. A rerun measures conformance after feedback. Label it separately from a fresh build.
 
 ## Start here
 
@@ -10,14 +12,14 @@ Read these in order before designing your implementation.
 
 1. [Product and architecture requirements](README.md) define the user journeys, rights, privacy promises and scope.
 2. [Record contract](RECORDS.md) defines ownership, addresses, interoperability and the public protocol references. Use the supplied [Lexicons](lexicons/) for wire shapes. They are experimental snapshots for a disposable environment.
-3. [Synthetic fixture manifest](fixtures.json) supplies the identities, seasons, releases and clubs. Read the input conventions in [Delivery and acceptance](ACCEPTANCE.md#inputs) before loading it.
+3. [Synthetic fixture manifest](fixtures.json) and [v2 variations](variations.json) supply identities, seasons, releases, clubs and repeatable test cases. Read the input conventions in [Delivery and acceptance](ACCEPTANCE.md#inputs) before loading them.
 4. [Work order and acceptance examples](ACCEPTANCE.md) specify assignments A–H, examples A1–A12 and how to report results. Use them as your definition of done.
 
 The complete schema set is [series](lexicons/series.json), [season](lexicons/season.json), [episode](lexicons/episode.json), [clubspace](lexicons/clubspace.json), [clubprofile](lexicons/clubprofile.json), [clubtopic](lexicons/clubtopic.json), [clubpost](lexicons/clubpost.json), [clubart](lexicons/clubart.json), [clubcover](lexicons/clubcover.json), [clubpubliccover](lexicons/clubpubliccover.json), [watchspace](lexicons/watchspace.json) and [watch](lexicons/watch.json).
 
 ## Keep the experiment independent
 
-Use public standards, provider documentation and libraries. Do not consult existing TV Club implementations, their source or tests, internal design notes, evaluator materials or earlier conversations. If the project already contains such material, use an isolated workspace with only the builder package. Start an ambiguity log. Record every question, competing interpretation, choice and consequence. Make routine engineering choices yourself. Flag conflicts affecting privacy, identity, data loss or interoperability before relying on an interpretation. Continue unaffected work.
+Use public standards, provider documentation and libraries. Do not consult other TV Club implementations, their source or tests, internal design notes, evaluator materials or earlier conversations to fill gaps. Work only from this package and, on an authorized rerun, your own independent build. Keep an ambiguity log. Record every question, competing interpretation, choice and consequence. Make routine engineering choices yourself. Flag conflicts affecting privacy, identity, data loss or interoperability before relying on an interpretation. Continue unaffected work.
 
 ## Build and demonstrate
 

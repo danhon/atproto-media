@@ -1,0 +1,65 @@
+{
+  "format": "TV Club Groups alpha 2 variations",
+  "A11": {
+    "club": "Lantern/friday",
+    "author": "Sam",
+    "reader": "Rae",
+    "otherClub": "Lantern/other",
+    "simulation": {
+      "original": {
+        "membership": "first",
+        "key": "post-a",
+        "cid": "content-a",
+        "incarnation": "one"
+      },
+      "cases": [
+        {
+          "after": "unknown",
+          "inventory": "same original with exact proof",
+          "allowedRetryTargets": [
+            "one"
+          ]
+        },
+        {
+          "after": "unknown",
+          "inventory": "same key and CID, incarnation two in a later membership",
+          "allowedRetryTargets": []
+        },
+        {
+          "after": "conflict",
+          "inventory": "original listed again without new evidence",
+          "allowedRetryTargets": []
+        },
+        {
+          "after": "verified absent",
+          "inventory": "original unexpectedly listed again before final confirmation",
+          "allowedRetryTargets": []
+        },
+        {
+          "after": "unknown",
+          "inventory": "content hash only",
+          "allowedRetryTargets": []
+        },
+        {
+          "after": "unknown",
+          "inventory": "incomplete or cleanup grant unavailable",
+          "allowedRetryTargets": []
+        }
+      ]
+    }
+  },
+  "A12": {
+    "episode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-1",
+    "selected": "at://did:web:catalog.example.test/community.lexicon.calendar.event/3n3v4k34ha36b",
+    "extraEvent": {
+      "uri": "at://did:web:catalog.example.test/community.lexicon.calendar.event/3n3v4k34haz6b",
+      "episode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-1",
+      "day": "2027-01-19"
+    },
+    "correction": {
+      "title": "The First Signal (corrected)",
+      "day": "2027-01-21"
+    },
+    "wrongEpisode": "at://did:web:catalog.example.test/com.verylittlegravitas.media.episode/signal-s1-slot-2"
+  }
+}

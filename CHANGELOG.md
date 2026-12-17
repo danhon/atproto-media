@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Revise the [independent TV Club brief](docs/drafts/tv-club-groups-alpha/README.md) after the first build. Version 2 tests whether readers agree on history and whether cleanup retries preserve later contributions.
+
 - Verify [two organizer approvals](docs/research/atmosphere-groups-browser.md#organizer-write-rehearsal) across restart, disconnect and demotion. Keep Groups adoption on hold after [testing access](integration/atmosphere-groups/audience.md) with existing clients and imported permissions.
 
 - Start the [Atmosphere Groups production experiment](docs/drafts/neuromancer-groups-migration.md). Test two organizers in the current sign-in client and verify a dedicated Reader role across two disposable PDSes. Deployed clubs still use personal hosting.

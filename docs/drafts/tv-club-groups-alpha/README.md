@@ -1,10 +1,18 @@
 # Can an independent agent build TV Club from a spec?
 
-**Experiment · 17 December 2026 · Draft 1**
+**Experiment · 17 December 2026 · Version 2**
 
 Give a fresh builder only the [builder folder](builder/README.md) and point it to [IMPLEMENT.md](builder/IMPLEMENT.md). Keep this checkout, existing app, tests, private notes and earlier conversations out of its workspace. Use a separate evaluator for the [held-out checklist](EVALUATOR.md). Both can consult public protocols. Log clarifications as findings against the brief. Do not let the evaluator coach the builder through hidden cases.
 
 This draft tests the precision of the alpha product spec. It changes no production contracts, launch requirements or deployment plans. There is no migration or implementation in this change. The candidate Lexicons live inside the exercise only.
+
+## What changed after the first build?
+
+The [first brief](https://github.com/danhon/atproto-media/tree/076baa2fd33c522398ccc48efa967e229ca1d16a/docs/drafts/tv-club-groups-alpha/builder) produced a working independent app and reader. In run `cpryp` the reader skipped Sam after a downgrade. It never asked Sam’s PDS for those Posts. The missing history established a disagreement between clients. Whether the PDS would serve that reader remained untested. A separate simulated retry selected a later contribution at the same address. The actual provider path kept deletion blocked.
+
+Version 2 defines [what a reader can verify](builder/RECORDS.md#what-readers-can-verify) and [what can be retried](builder/RECORDS.md#cleanup-across-retries). It also separates issuer renewal from page refresh, approved page visibility from shared records, and conditional writes from single-writer demonstrations. The original manifest and twelve experimental Lexicons are unchanged. [New variations](builder/variations.json) supplement them.
+
+Use the [rerun instructions](builder/ACCEPTANCE.md#version-2-rerun) with the returning builder. Preserve the baseline. Compare outcomes by claim and direct observation. A returning builder has seen feedback, so use a fresh builder for any new test of the spec alone.
 
 ## Which decisions carry over?
 
