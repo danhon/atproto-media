@@ -503,6 +503,22 @@ test('a private rehearsal club is indistinguishable from an unavailable club to 
   assert.equal(await member.approve(second.path + '/login', { topic: 'episode-1', inviteReturn: exact }), exact);
   assert.match(await member.page(invite), /Welcome to the second fixture discussion/);
 
+  await t.test('share checks current access and discloses no private audience after revocation', async () => {
+    const share = invite + '&message=' + clubPostKey(second.post.uri) + '&share=1';
+    assert.match(await member.page('/my-clubs'), /Club page · Invited members only/);
+    assert.match(await member.page(share), /id="share-message-help">Signed-out visitors and link previews see a generic TV Club page/);
+    assert.match(await owner.page(second.path + '/manage?share=1'), /id="share-club-help">Signed-out visitors and link previews see a generic TV Club page/);
+    second.roster.delete(accounts.host.did);
+    try {
+      const denied = await member.get(share);
+      assert.equal(denied.status(), 404);
+      assert.doesNotMatch(await denied.text(), /Second Club|club-audience|share-message-help|Welcome to the second fixture discussion/);
+      assert.doesNotMatch(await member.page('/my-clubs'), /Second Club|Club page · Invited members only/);
+    } finally {
+      second.roster.add(accounts.host.did);
+    }
+  });
+
   await t.test('only a verified member receives provider guidance, without private details', async t => {
     t.mock.method(second, 'read', async () => ({ state: 'unsupported' }));
     const page = await member.page(invite);
@@ -592,6 +608,11 @@ test('a private rehearsal club is indistinguishable from an unavailable club to 
   assert.equal((await stranger.get(oauthPath + '/oauth-client-metadata.json')).status(), 404);
   assert.equal((await pendingMember.get(oldCallback)).status(), 400);
   assert.match(await stranger.page(second.path), /Second Club/);
+  assert.doesNotMatch(await owner.page('/my-clubs'), /Club page · Invited members only/);
+  assert.match(await owner.page('/my-clubs'), /Club page · Anyone with the link/);
+  const signedOutShare = await stranger.page(invite + '&message=' + clubPostKey(second.post.uri) + '&share=1');
+  assert.match(signedOutShare, /Club page · Anyone with the link/);
+  assert.doesNotMatch(signedOutShare, /share-message-help|Welcome to the second fixture discussion/);
 });
 
 test('a host can sign up before any tester or host is configured but cannot create a club', async t => {
@@ -1552,4 +1573,405 @@ test('My clubs omits a fast club whose local grant expires while another Space c
   const dashboard = await clubs.forAccount(did, () => true);
   assert.deepEqual(dashboard.memberClubs.map(club => club.path), [pilotClubPath]);
   assert.equal(dashboard.lastClub.path, pilotClubPath);
+});
+
+for (const source of ['host', 'member']) {
+  test(`departure by ${source} hides prior contributions and allows only private recovery`, async t => {
+    let valid;
+    let decline = true;
+    const requests = [], reports = [];
+    const clubCleanup = {
+      async authorize(scope) {
+        requests.push(scope);
+        if (!decline) return valid = 'synthetic-grant-' + requests.length;
+      },
+      valid(scope, value) { return Boolean(valid && valid === value && JSON.stringify(scope) === JSON.stringify(requests.at(-1))); },
+      async report(value) { reports.push(value); return true; },
+    };
+    const { origin, second, accounts, store, membershipWrites } = await startTvClubFixture(t, { clubCleanup });
+    const member = await session(t, origin);
+    const owner = await session(t, origin);
+    const { path, uri } = second;
+    const episode = path + '/episodes/1';
+    const actor = accounts.host.did;
+    const authorKey = JSON.stringify([uri, actor]);
+    const collection = 'com.verylittlegravitas.media.clubpost';
+    const parent = uri + '/' + actor + '/' + collection + '/welcome';
+    const reply = { ...second.reply, root: parent, parent, text: 'A surviving reply.' };
+    Object.assign(second.post, { uri: parent, author: actor, subject: 'Private heading', text: 'Gone on departure.' });
+    second.episodeReplies.push(reply);
+    second.introduction.author = actor;
+    store.set('club-member-profile', authorKey, { displayName: 'Secret nickname' });
+    const key = clubPostKey(parent);
+    const thread = episode + '?thread=' + key;
+    const review = page => /name="review" value="([^"]+)"/.exec(page)[1];
+    await member.signIn(accounts.host, thread);
+    await member.page(thread);
+    await member.approve(path + '/login', { topic: 'episode-1' });
+    const policy = await member.page(thread);
+    assert.match(policy, /Review departure terms/);
+    assert.doesNotMatch(policy, /Private heading|Gone on departure/);
+    const accept = { action: 'accept', member: actor, review: review(policy), inviteReturn: thread };
+    assert.equal((await member.post(path + '/participation', accept)).status(), 400);
+    assert.equal((await member.post(path + '/post', { topic: 'kickoff', text: 'Closed' })).status(), 403);
+    assert.equal((await member.post(path + '/participation', { ...accept, accept: 'yes' })).status(), 403);
+    assert.deepEqual(requests[0], { space: uri, author: actor, collection, actions: ['read_self', 'delete'] });
+    assert.ok(store.get('club-member-profile', authorKey));
+    decline = false;
+    const destination = source === 'host' ? path + '?sort=oldest#watch-schedule' : thread;
+    assert.equal(await member.location(await member.post(path + '/participation',
+      { ...accept, accept: 'yes', inviteReturn: destination })), destination);
+    const earlierLeave = /Leave without granting cleanup permission[\s\S]*?name="review" value="([^"]+)"/.exec(policy)[1];
+    assert.equal(store.get('club-departure-generation', uri), 0);
+    assert.equal((await member.post(path + '/participation',
+      { action: 'leave', confirm: 'yes', member: actor, review: earlierLeave })).status(), 409);
+    const page = await member.page(thread);
+    assert.equal(store.get('club-recent-visit', actor)?.path, path);
+    assert.match(page, /Gone on departure/);
+    assert.ok(store.get('club-thread-link', uri + '/episode-1/' + key));
+    const leave = { action: 'leave', confirm: 'yes', member: actor, review: review(page) };
+    assert.equal((await member.post(path + '/participation', { ...leave, review: accept.review })).status(), 409);
+    await owner.signIn(accounts.secondHost, path);
+    await owner.page(path + '/manage');
+    await owner.approve(path + '/manage');
+    await owner.page(path + '/manage');
+    const preview = await owner.post(path + '/member', { action: 'revoke', member: accounts.host.handle });
+    assert.equal(preview.status(), 200);
+    assert.match(await preview.text(), new RegExp(actor));
+    const confirm = { action: 'confirm-removal', member: actor, review: review(await preview.text()), confirm: 'yes' };
+    assert.equal((await owner.post(path + '/member', { ...confirm, member: accounts.sam.did })).status(), 409);
+    assert.equal(membershipWrites.length, 0);
+    if (source === 'host') {
+      assert.match(await owner.location(await owner.post(path + '/member', confirm)), /notice=revoked/);
+      assert.equal(membershipWrites.length, 1);
+      assert.equal((await owner.post(path + '/member', confirm)).status(), 409);
+      assert.equal(second.roster.has(actor), false);
+    } else {
+      second.member = t.mock.fn(async () => { throw new Error('No roster acknowledgement'); });
+      assert.equal(await member.location(await member.post(path + '/participation', leave)), '/my-clubs');
+      assert.equal(second.roster.has(actor), true);
+      assert.equal((await owner.post(path + '/member', confirm)).status(), 409);
+    }
+    assert.equal(store.get('club-member-profile', authorKey), undefined);
+    assert.equal(store.get('club-recent-visit', actor), undefined);
+    assert.equal(store.get('club-recent-visit-by-path', actor + path), undefined);
+    assert.ok(!store.get('club-known-visit', actor)?.includes(path));
+    assert.equal(store.get('club-thread-link', uri + '/episode-1/' + key), undefined);
+    second.roster.add(actor);
+    const retained = await owner.page(thread);
+    assert.match(retained, /A surviving reply/);
+    assert.match(retained, /opening message is unavailable/);
+    assert.doesNotMatch(retained, /Secret nickname|Private heading|Gone on departure|Host Account|did:plc:a{24}/);
+    assert.doesNotMatch(await owner.page(path + '/kickoff'), /original second introductions/);
+    await owner.page(path + '/people/' + encodeURIComponent(actor), 404);
+    assert.equal((await owner.post(path + '/member', { action: 'invite', member: actor })).status(), 409);
+    const batch = await owner.post(path + '/invite-preview', { account: actor });
+    assert.equal((await batch.json()).actors[0].status, 'restricted');
+    const stale = await member.page(thread, 404);
+    assert.doesNotMatch(stale, /A surviving reply|Gone on departure/);
+    valid = undefined;
+    const progress = await member.page('/my-clubs');
+    assert.match(progress, source === 'host' ? /Removed from TV Club, PDS deletion pending/ : /Removal pending/);
+    assert.doesNotMatch(progress, /Second Club|Deletion confirmed/);
+    const id = /name="id" value="([^"]+)"/.exec(progress)[1];
+    if (source === 'member') {
+      const check = { action: 'check', id };
+      assert.equal(await member.location(await member.post('/my-clubs', check)), '/my-clubs');
+      assert.match(await member.page('/my-clubs'), /Removal pending/);
+      second.roster.delete(actor);
+      assert.equal(await member.location(await member.post('/my-clubs', check)), '/my-clubs');
+      assert.match(await member.page('/my-clubs'), /Removed from TV Club, PDS deletion pending/);
+      assert.equal((await member.post('/my-clubs', check)).status(), 409);
+      assert.equal(second.member.mock.callCount(), 1);
+    }
+    const renewal = { action: 'renew', id, accept: 'yes', revision: /name="revision" value="([^"]+)"/.exec(progress)[1] };
+    assert.equal((await owner.post('/my-clubs', renewal)).status(), 409);
+    decline = true;
+    assert.equal((await member.post('/my-clubs', renewal)).status(), 409);
+    decline = false;
+    const started = Promise.withResolvers();
+    const delayed = Promise.withResolvers();
+    const issue = clubCleanup.authorize;
+    clubCleanup.authorize = async () => {
+      clubCleanup.authorize = issue;
+      started.resolve();
+      return delayed.promise;
+    };
+    const earlier = member.post('/my-clubs', renewal);
+    let saved;
+    try {
+      await Promise.race([started.promise, earlier.then(() => assert.fail('Renewal did not reach provider'))]);
+      assert.equal(await member.location(await member.post('/my-clubs', renewal)), '/my-clubs');
+      saved = store.get('club-cleanup-acceptance', authorKey);
+      const validate = clubCleanup.valid;
+      clubCleanup.valid = (scope, grant) => grant === 'late' || validate(scope, grant);
+    } finally {
+      delayed.resolve('late');
+    }
+    assert.equal((await earlier).status(), 409);
+    assert.equal((await member.post('/my-clubs', renewal)).status(), 409);
+    assert.deepEqual(store.get('club-cleanup-acceptance', authorKey), saved);
+    assert.match(await member.page('/my-clubs'), /Cleanup permission granted/);
+    assert.deepEqual(requests.at(-1), requests[0]);
+    assert.equal(await member.location(await member.post('/my-clubs', { action: 'report', id })), '/my-clubs');
+    assert.deepEqual(reports, [{ id, author: actor }]);
+    await member.page(thread, 404);
+  });
+}
+
+test('private resources recheck cleanup permission after the membership read', async t => {
+  let valid = true;
+  const { origin, second, accounts, store } = await startTvClubFixture(t, { clubCleanup: { valid: () => valid } });
+  const { path, uri } = second;
+  assert.equal(createClubVisibility(store).set(path, 'private', '', () => true), 'saved');
+  store.set('club-cleanup-acceptance', JSON.stringify([uri, accounts.host.did]), { grant: 'fixture', revision: '1' });
+  const member = await session(t, origin);
+  await member.signIn(accounts.host, path);
+  await member.page(path);
+  await member.approve(path + '/login');
+  const read = second.read;
+  for (const suffix of ['/releases.ics', '/events.json', '/episodes/1/event.json']) {
+    valid = true;
+    second.read = read;
+    assert.equal((await member.get(path + suffix)).status(), 200);
+    second.read = async (...args) => {
+      const access = await read(...args);
+      valid = false;
+      return access;
+    };
+    assert.equal((await member.get(path + suffix)).status(), 404);
+    assert.equal(valid, false);
+  }
+});
+
+test('an existing member can leave without ever authorizing PDS cleanup', async t => {
+  const clubCleanup = { authorize: t.mock.fn(), valid: () => false };
+  const { origin, second, accounts, membershipWrites } = await startTvClubFixture(t, { clubCleanup });
+  const member = await session(t, origin);
+  await member.signIn(accounts.host, second.path);
+  await member.page(second.path);
+  await member.approve(second.path + '/login');
+  second.revokedAtProvider.add(accounts.host.did);
+  const renewal = await member.page(second.path + '/episodes/1');
+  assert.match(renewal, /Renew club access/);
+  assert.doesNotMatch(renewal, /Review departure terms|Welcome to the second fixture discussion/);
+  second.revokedAtProvider.clear();
+  const terms = await member.page(second.path);
+  assert.match(terms, /Leave without granting cleanup permission/);
+  const review = /Leave without granting cleanup permission[\s\S]*?name="review" value="([^"]+)"/.exec(terms)[1];
+  const leave = { action: 'leave', confirm: 'yes', member: accounts.host.did, review };
+  assert.equal(await member.location(await member.post(second.path + '/participation', leave)), '/my-clubs');
+  assert.deepEqual(membershipWrites, [{ path: second.path, did: accounts.host.did, action: 'revoke' }]);
+  assert.equal(clubCleanup.authorize.mock.callCount(), 0);
+  const progress = await member.page('/my-clubs');
+  assert.match(progress, /Removed from TV Club, PDS deletion pending/);
+  assert.match(progress, /permanent removal[\s\S]*including Posts made through other apps[\s\S]*I accept these terms[\s\S]*Renew cleanup permission/);
+});
+
+test('after disabling cleanup before the first departure, leave and Host review remain available', async t => {
+  const { origin, second, accounts, store, membershipWrites } = await startTvClubFixture(t);
+  const { path, uri } = second;
+  store.set('club-departure-generation', uri, 0);
+  const member = await session(t, origin);
+  await member.signIn(accounts.host, path);
+  await member.page(path);
+  await member.approve(path + '/login');
+  const terms = await member.page(path);
+  assert.match(terms, /Cleanup permission is temporarily unavailable/);
+  assert.match(terms, /Leave without granting cleanup permission/);
+  assert.doesNotMatch(terms, /Request separate cleanup permission/);
+  const owner = await session(t, origin);
+  await owner.signIn(accounts.secondHost, path);
+  await owner.page(path + '/manage');
+  await owner.approve(path + '/manage');
+  await owner.page(path + '/manage');
+  const review = await owner.post(path + '/member', { member: accounts.host.did, action: 'revoke' });
+  assert.equal(review.status(), 200);
+  assert.match(await review.text(), /Review member removal/);
+  assert.equal(membershipWrites.length, 0);
+});
+
+test('a Host can still remove a member after disabling cleanup without losing an unrelated post acknowledgement', async t => {
+  const { origin, second, accounts, store, membershipWrites } = await startTvClubFixture(t);
+  const { path, uri } = second;
+  const owner = await session(t, origin);
+  const actor = accounts.host.did;
+  // Simulate restarting after a departure, without the cleanup grant adapter.
+  store.set('club-departure-generation', uri, 1);
+  const departed = await session(t, origin);
+  await departed.signIn(accounts.sam, '/my-clubs');
+  store.set('club-departure:' + accounts.sam.did, uri, { id: 'paused', path, uri, status: 'removing', attempt: 1 });
+  const progress = await departed.page('/my-clubs');
+  assert.match(progress, /Check removal status/);
+  assert.doesNotMatch(progress, /Renew cleanup permission|Report a privacy concern/);
+  assert.equal(await departed.location(await departed.post('/my-clubs', { action: 'check', id: 'paused' })), '/my-clubs');
+  assert.match(await departed.page('/my-clubs'), /Removed from TV Club, PDS deletion pending/);
+  assert.equal((await departed.post('/my-clubs', { action: 'renew', id: 'paused', accept: 'yes' })).status(), 409);
+  await owner.signIn(accounts.secondHost, path);
+  await owner.page(path + '/manage');
+  await owner.approve(path + '/manage');
+  await owner.page(path + '/manage');
+  const review = await owner.post(path + '/member', { member: actor, action: 'revoke' });
+  assert.equal(review.status(), 200);
+  const token = /name="review" value="([^"]+)"/.exec(await review.text())[1];
+  const post = uri + '/' + second.authority + '/com.verylittlegravitas.media.clubpost/retained';
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  second.post = async (_viewer, _topic, _text, _links, onWrite) => {
+    onWrite();
+    started.resolve();
+    await release.promise;
+    return post;
+  };
+  const sending = owner.post(path + '/post', { topic: 'episode-1', text: 'See you on Friday.' });
+  await started.promise;
+  try {
+    const removal = await owner.post(path + '/member', { action: 'confirm-removal', member: actor, review: token, confirm: 'yes' });
+    assert.match(await owner.location(removal), /notice=revoked/);
+    assert.deepEqual(membershipWrites, [{ path, did: actor, action: 'revoke' }]);
+  } finally {
+    release.resolve();
+  }
+  const destination = new URL(await owner.location(await sending), origin);
+  assert.equal(destination.searchParams.get('notice'), 'posted');
+  assert.equal(destination.searchParams.get('thread'), clubPostKey(post));
+  assert.equal((await owner.post(path + '/member', { action: 'invite', member: actor })).status(), 409);
+});
+
+test('a legacy media share withholds the discussion when access changes during the read', async t => {
+  const { origin, pilot, accounts, store } = await startTvClubFixture(t);
+  const id = 'a'.repeat(64);
+  store.set('club-browser', id, { id, csrf: 'c'.repeat(64), viewer: accounts.sam });
+  const client = await request.newContext({ baseURL: origin });
+  t.after(() => client.dispose());
+  const key = clubPostKey(pilot.post.uri);
+  const share = () => client.get(pilot.path + '/episodes/1?thread=' + key + '&message=' + key + '&share=1', {
+    headers: { Host: 'media.example', Cookie: 'media_tvclub=' + id }, maxRedirects: 0,
+  });
+  assert.match(await (await share()).text(), /share-message-help/);
+  const read = pilot.read;
+  pilot.read = async (...args) => {
+    const result = await read(...args);
+    if (args[1]) pilot.roster.delete(accounts.sam.did);
+    return result;
+  };
+  const denied = await share();
+  assert.equal(denied.status(), 404);
+  assert.doesNotMatch(await denied.text(), /share-message-help|Welcome to the neuromancer fixture discussion/);
+});
+
+test('a departed legacy media member can only sign out with a valid CSRF token', async t => {
+  const { origin, pilot, accounts, store } = await startTvClubFixture(t);
+  const id = 'a'.repeat(64);
+  const csrf = 'c'.repeat(64);
+  store.set('club-departure-generation', pilot.uri, 1);
+  store.set('club-departure:' + accounts.sam.did, pilot.uri, { uri: pilot.uri, status: 'pending' });
+  const client = await request.newContext({ baseURL: origin });
+  t.after(() => client.dispose());
+  for (const [path, cookie] of [['/clubs/neuromancer', 'media_club'], [pilot.path, 'media_tvclub']]) {
+    store.set('club-browser', id, { id, csrf, viewer: accounts.sam });
+    const post = (action, token) => client.post(path + '/' + action, {
+      headers: { Host: 'media.example', Origin: 'https://media.example', Cookie: cookie + '=' + id },
+      form: { _csrf: token }, maxRedirects: 0,
+    });
+    assert.equal((await post('post', csrf)).status(), 404);
+    assert.equal((await post('logout', 'invalid')).status(), 403);
+    assert.ok(store.get('club-browser', id));
+    const response = await client.get(pilot.path, {
+      headers: { Host: 'media.example', Cookie: 'media_tvclub=' + id }, maxRedirects: 0,
+    });
+    assert.equal(response.status(), 404);
+    assert.equal(response.headers()['referrer-policy'], 'same-origin');
+    const html = await response.text();
+    assert.match(html, /Page unavailable/);
+    assert.match(html, /Sign out/);
+    assert.doesNotMatch(html, /did:plc:|Share club link|<article/);
+    const token = /name="_csrf" value="([^"]+)"/.exec(html)[1];
+    assert.equal((await post('logout', token)).status(), 303);
+    assert.equal(store.get('club-browser', id), undefined);
+  }
+});
+
+test('a signed-in legacy media host cannot bypass the TV Club removal review', async t => {
+  const { origin, pilot, accounts, store, membershipWrites } = await startTvClubFixture(t, { clubCleanup: {} });
+  const id = 'a'.repeat(64);
+  const csrf = 'c'.repeat(64);
+  store.set('club-browser', id, { id, csrf, viewer: accounts.host });
+  const client = await request.newContext({ baseURL: origin });
+  t.after(() => client.dispose());
+  for (const [path, cookie] of [['/clubs/neuromancer', 'media_club'], [pilot.path, 'media_tvclub']]) {
+    const result = await client.post(path + '/member', {
+      headers: { Host: 'media.example', Origin: 'https://media.example', Cookie: cookie + '=' + id },
+      form: { _csrf: csrf, action: 'revoke', member: accounts.sam.did }, maxRedirects: 0,
+    });
+    assert.equal(result.status(), 403, await result.text());
+    assert.match(await result.text(), /Open Manage club on TV Club/);
+  }
+  assert.deepEqual(membershipWrites, []);
+  assert.ok(pilot.roster.has(accounts.sam.did));
+});
+
+test('only a new, single-use Host review can remove a still-listed member after a failed removal', async t => {
+  const resolveInviteAccount = t.mock.fn(async () => { throw new Error('Identity offline'); });
+  const { origin, second, accounts, membershipWrites } = await startTvClubFixture(t, { clubCleanup: {}, resolveInviteAccount });
+  const owner = await session(t, origin);
+  const former = await session(t, origin);
+  const { path } = second;
+  const actor = accounts.host.did;
+  await former.signIn(accounts.host, path);
+  await owner.signIn(accounts.secondHost, path);
+  await owner.page(path + '/manage');
+  await owner.approve(path + '/manage');
+  await owner.page(path + '/manage');
+  const change = fields => owner.post(path + '/member', { member: actor, ...fields });
+  const review = async () => {
+    const response = await change({ action: 'revoke' });
+    assert.equal(response.status(), 200, await response.text());
+    return { action: 'confirm-removal', confirm: 'yes', review: /name="review" value="([^"]+)"/.exec(await response.text())[1] };
+  };
+
+  const write = second.member;
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  let attempts = 0;
+  second.member = async (...args) => {
+    if (++attempts === 1) throw new Error('Roster offline');
+    started.resolve();
+    await release.promise;
+    await write(...args);
+    throw new Error('Lost acknowledgement');
+  };
+  const first = await review();
+  assert.equal((await change(first)).status(), 503);
+  assert.match(await former.page('/my-clubs'), /Removal pending/);
+  assert.equal((await change(first)).status(), 409);
+  assert.equal((await change({ action: 'invite' })).status(), 409);
+  assert.equal(resolveInviteAccount.mock.callCount(), 0);
+  const secondReview = await review();
+  assert.equal((await change({ ...secondReview, member: accounts.sam.did })).status(), 409);
+  const sending = change(secondReview);
+  await started.promise;
+  try {
+    assert.equal((await change(secondReview)).status(), 409);
+    assert.equal((await change({ action: 'revoke' })).status(), 409);
+    await former.page(path, 404);
+  } finally {
+    release.resolve();
+  }
+  assert.match(await owner.location(await sending), /notice=revoked/);
+  assert.deepEqual(membershipWrites, [{ path, did: actor, action: 'revoke' }]);
+  const progress = await former.page('/my-clubs');
+  assert.match(progress, /Removed from TV Club, PDS deletion pending/);
+  const receipt = html => /name="id" value="([^"]+)"/.exec(html)[1];
+  assert.equal((await change({ action: 'revoke' })).status(), 409);
+  second.roster.add(actor);
+  assert.equal((await change(secondReview)).status(), 409);
+  await former.page(path, 404);
+  assert.equal(attempts, 2);
+  const restored = await review();
+  assert.match(await owner.location(await change(restored)), /notice=revoked/);
+  assert.equal(attempts, 3);
+  assert.equal(second.roster.has(actor), false);
+  assert.equal(receipt(await former.page('/my-clubs')), receipt(progress));
+  assert.equal(resolveInviteAccount.mock.callCount(), 0);
 });

@@ -34,7 +34,7 @@ export function createClubInvites({ store, fetchImpl, resolveAccount, log }) {
     return [...new Set(dids)];
   }
 
-  function forClub({ browserId, origin, clubPath, viewer, space, isCurrent }) {
+  function forClub({ browserId, origin, clubPath, viewer, space, isCurrent, restricted = () => false }) {
     const scope = [browserId, origin, clubPath];
 
     async function withCurrentBrowser(run) {
@@ -61,6 +61,7 @@ export function createClubInvites({ store, fetchImpl, resolveAccount, log }) {
       const roster = await space.inviteRoster(viewer);
       return { ...candidates, actors: candidates.actors.map(actor => {
         if (actor.did === space.authority) return { ...actor, status: 'host' };
+        if (restricted(actor.did)) return { ...actor, status: 'restricted' };
         const entry = roster.get(actor.did);
         if (entry) return { ...actor, status: entry.read ? 'existing' : 'restricted' };
         return { ...actor, status: 'eligible', proof: proofFor(scope, actor.did) };
@@ -87,6 +88,7 @@ export function createClubInvites({ store, fetchImpl, resolveAccount, log }) {
           return previous.result ? { ...previous.result, replayed: true } : { status: 'pending' };
         }
         // Only a new membership write needs proofs signed by this process.
+        if (selected.some(restricted)) return { status: 'invalid-selection' };
         if (!dids.every((did, i) => timingSafeEqual(Buffer.from(proofs[i]), Buffer.from(proofFor(scope, did))))) {
           return { status: 'invalid-selection' };
         }

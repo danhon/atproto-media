@@ -30,7 +30,7 @@ export function createClubProfiles(store, fetchImpl) {
     return { ...(own(space, did) ?? publicProfile), clubProfile: true };
   }
 
-  async function save(space, did, form, canSave) {
+  async function save(space, did, form, canSave, membershipCurrent) {
     const current = own(space, did);
     const revision = form.get('revision');
     const stale = { code: 409, error: 'Your club profile changed. Reload it and try again.' };
@@ -59,9 +59,10 @@ export function createClubProfiles(store, fetchImpl) {
       } catch { return { code: 400, error: 'Choose a still JPEG, PNG, or WebP avatar.' }; }
     }
     if (!await canSave()) return { code: 403, error: 'Club access needs to be confirmed before saving.' };
-    const saved = store.setIfRevision(profiles, keyFor(space, did), current ? revision : undefined, {
+    const saveProfile = () => store.setIfRevision(profiles, keyFor(space, did), current ? revision : undefined, {
       revision: randomUUID(), displayName, description, avatar,
     });
+    const saved = membershipCurrent ? store.transaction(() => membershipCurrent() && saveProfile()) : saveProfile();
     return saved ? { code: 200 } : stale;
   }
 
@@ -78,5 +79,9 @@ export function createClubProfiles(store, fetchImpl) {
     return results;
   }
 
-  return { bluesky, clubView, publicViews, save };
+  function remove(space, did) {
+    store.delete(profiles, keyFor(space, did));
+  }
+
+  return { bluesky, clubView, publicViews, save, remove };
 }

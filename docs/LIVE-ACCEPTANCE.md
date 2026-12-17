@@ -53,8 +53,12 @@ Use synthetic contributions and [ADR 0009](adr/0009-club-departure-and-deletion.
 
 **Blocked.** The [two-PDS experiment](../integration/two-pds/departure.md) confirmed author cleanup after removal but reproduced deletion of both a concurrent edit and a later membership’s replacement Post. Require [provider qualification #137](../integration/two-pds/conditional-delete.md) for covers and Posts, including identical recreations, then [departure verification #138](https://github.com/danhon/atproto-media/issues/138).
 
+**Local rehearsal.** The [membership tests](../test/club-rehearsal-hosts.test.mjs) and [phone journey](../scripts/verify-tv-club-browser.mjs) supply a fictional `clubCleanup` adapter. Run `npm test` and `npm run test:browser` under the host’s test rules. The deployed app has no cleanup adapter. The rehearsal stops at pending deletion and never removes a Post from a PDS.
+
+Leave without granting cleanup permission, then renew privately from **My clubs**. After an interrupted roster change, checking status must only read the roster. If the account is still listed, the Host can review it again and confirm a fresh removal. Throughout recovery the member’s old contributions must stay hidden and rejoining must stay blocked.
+
 - [ ] On [two disposable PDSes](../integration/two-pds/README.md), test leaving and Host removal. Include another client, multiple Topics, records beyond the reader’s scan limit and control records by another author and in another club. Verify the Host warning, immediate denial, anonymous placeholders and removal of the club profile without a public profile fallback.
-- [ ] Inventory and verify deletion from the author’s PDS before and after revocation in separate runs. Test unavailable servers, revoked permission, incomplete scans, a lost response, a concurrent edit and key reuse. Require pending status on uncertainty. Verify that retries preserve later contributions and all control records.
+- [ ] Inventory and verify deletion from the author’s PDS before and after revocation in separate runs. Test unavailable servers, revoked permission, incomplete scans, a lost response, a concurrent edit and key reuse. Restore identical content both before the first delete and before a retry. Require pending status on uncertainty. Verify that later contributions and all control records survive.
 - [ ] Block rejoining while cleanup is pending. After confirmation, compare two clubs over equal intervals. Post again in only one. Check both for earlier contributions, profile details and linked quotations. Repeat the verified writer behavior in the browser fixture.
 - [ ] Rehearse real provider consent with synthetic data. Include an existing member who declines the new terms. Verify author-only permission and renewal after departure without restoring Discussion access. Confirm that the former member can check progress and report a concern privately. Escalate any unsupported guarantee to the operator before opening.
 
@@ -73,11 +77,31 @@ Use `TV_CLUB_PROVIDER_SIGNUP=1` only on the isolated rehearsal deployment. Repea
 
 ### December 28 · Release candidate
 
+- [ ] Apply the [Space deletion decision](#if-safe-space-deletion-is-unavailable) to the exact provider build under test. Record the evidence and outcome even if opening is on hold.
+
 - [ ] Run the strict [public preflight](#public-preflight). [Verify the 12 catalog records](launch.md#verify-the-episode-references), all ten topics in both clubs and both signed-out premiere links. A public release must never open a private discussion.
 - [ ] Complete the [cover rehearsal](club-cover-rehearsal.md) with synthetic art on a real provider. Verify withdrawal of an explicitly approved public copy and confirm what remains accessible to members. Report verified migrations, host-approved retirements and unresolved uploads in [#131](https://github.com/danhon/atproto-media/issues/131). Require zero unresolved uploads.
 - [ ] Record the [browser rehearsal](PILOT.md#browser-rehearsal) and automated [invitation retry](../test/club-invites.test.mjs) and [reader recovery](../test/club-onboarding-audit.test.mjs) results separately. A restart and retry must preserve later revocation. Read-only members see no composer. Partial history keeps verified replies visible. Unsupported providers offer recovery.
 - [ ] For each opening design check enlarged text, reduced motion, expanded labels, right-to-left layout and non-Latin text. Reply must remain usable. Host-written CSS has a [separate review](https://github.com/danhon/atproto-media/issues/113).
 - [ ] Repeat affected journeys after fixes. Verify the [report and backup contact path](tv-club-reporting-and-hosts.md#report-intake-and-review) and identify a rollback revision that preserves private visibility. Record the release owner, report owner, rollback revision, remaining risks and decision in [#57](https://github.com/danhon/atproto-media/issues/57). Hold opening for unresolved failures to join, post, return to the intended reply or enforce membership.
+
+### If safe Space deletion is unavailable
+
+**Recommendation for Dan on December 28.** Hold new host enrollment if any row below lacks evidence. Keep December 30 as the target and January 1 as the deadline. Neither date overrides the privacy commitments in [ADR 0007](adr/0007-host-uploaded-club-artwork.md) and [ADR 0009](adr/0009-club-departure-and-deletion.md).
+
+| Evidence on the candidate | What to do if missing |
+| --- | --- |
+| [#137](https://github.com/danhon/atproto-media/issues/137) passes for covers **and** Posts on every supported provider build, with a verified write-time check, independent readback and safe failure on older servers. | Keep automated Space deletion disabled. Re-run the [qualification](../integration/two-pds/conditional-delete.md) when a provider offers a supported operation. An upstream proposal or passing model suite cannot qualify a deployment. |
+| [#138](https://github.com/danhon/atproto-media/issues/138) passes for both departure paths, including author-only consent, recovery after departure and safe rejoining. | Keep the deletion promise in draft. Escalate pending cleanup privately. Losing access or disappearing from the writer list leaves records on the PDS. |
+| [#131](https://github.com/danhon/atproto-media/issues/131) passes for host consent, member covers, public withdrawal and zero unresolved SQLite uploads. | Keep PDS uploads in isolated rehearsal. Retain existing covers until hosts authorize verified migration or retirement. Bundled art alone cannot satisfy the Post requirement. |
+
+An upstream release is one route to passing #137. A provider-specific operation could also qualify if it meets the same requirements. Check the host’s server for covers and each author’s server for Posts. Recheck on account migration or provider changes. Qualifying one server does not establish support for a whole club.
+
+While on hold, leave general provider signup and PDS cover uploads disabled on the shared deployment. If PDS covers are already in use, follow the [rollback procedure](club-cover-rehearsal.md#rollback-and-evidence) before changing configuration. Verify that an unenrolled account cannot create a club. The host list controls creation only, so ask rehearsal hosts to invite test accounts only. Continue with synthetic contributions, bundled skins, phone checks and catalog verification. Run consent and upload experiments in isolation.
+
+The [email waitlist](PILOT.md#host-waitlist) can operate separately once its own checks pass. Do not promise a start date or enroll applicants. A waitlist or rehearsal does not count as opening.
+
+Record the decision in [#57](https://github.com/danhon/atproto-media/issues/57) with the candidate SHA, provider builds, aggregate results for each row, outstanding evidence, owner and next retest. If still blocked on January 1, record the missed target and set a new review date. Once all rows pass, repeat the affected journeys and complete the rest of the opening checklist. Any proposal to relax a privacy commitment needs Dan’s explicit decision and revised guidance before onboarding.
 
 ## Before the double premiere
 

@@ -175,6 +175,15 @@ h2 { font-size: clamp(1.65rem, 4vw, 2.25rem); }
 }
 .club-topics a:hover strong { text-decoration: underline; }
 .club-access { scroll-margin-top: 1rem; }
+.club-audience {
+  display: flex;
+  gap: .4rem;
+  align-items: baseline;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 600 .9rem/1.5 var(--font-body);
+}
+.club-audience svg { flex: none; align-self: start; margin-block-start: .2em; }
 .club-share { display: grid; max-width: 35rem; gap: .25rem; }
 .club-share input { width: 100%; }
 .club-release { display: grid; grid-template-columns: 11rem 1fr; gap: .35rem 1rem; padding: .65rem 0; }

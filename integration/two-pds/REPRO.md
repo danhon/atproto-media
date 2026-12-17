@@ -18,11 +18,12 @@ docker run --rm --network none --read-only \
 edit | different CID | later write removed
 changed-recreation | different CID | later write removed
 identical-recreation | same CID | later write removed
-Reproduced all three cases. Control preserved. Network closed.
+restored-before-first-delete | same CID | later write removed
+Reproduced all four cases. Control preserved. Network closed.
 ```
 
-The cleanup session reads the original record. The writer edits it before the delayed delete, or recreates it after a successful delete whose acknowledgement we deliberately ignore. The writer verifies absence before each recreation. Both clients use the same record address for each case. The writer checks the replacement’s CID, verifies `RecordNotFound` after the delayed or repeated delete, and checks an unrelated control record after every case.
+The cleanup session reads the original record. The writer edits it before the delayed delete, or recreates it after a successful delete whose acknowledgement we deliberately ignore. In the fourth case the writer itself deletes and restores the record before cleanup sends its **first** delete. The writer verifies absence before each recreation. Both clients use the same record address for each case. The writer checks the replacement’s CID, verifies `RecordNotFound` after the delayed or repeated delete, and checks an unrelated control record after every case.
 
-Exit zero means the address-only operation removed all three later writes. Both sessions had permission. No conditional parameter was sent. The identical recreation shows why checking only a content hash would also miss a later write. This example makes no claim about membership, OAuth consent, hard deletion of stored bytes, or a future conditional API.
+Exit zero means the address-only operation removed all four later writes. Both sessions had permission. No conditional parameter was sent. The identical recreations show why checking only a content hash would miss a later write even with retries disabled. This example makes no claim about membership, OAuth consent, hard deletion of stored bytes, or a future conditional API.
 
 The network shuts down after the checks. Docker discards the temporary data when the container exits and keeps the image for repeat runs.

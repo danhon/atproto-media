@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { IntlMessageFormat } from 'intl-messageformat';
 import { createCopy, englishCopy, englishCopyFile, inviteBrowserMessageIds, parseCopyCatalog } from '../src/copy.mjs';
 
 test('the invitation and access message IDs all resolve to valid English ICU patterns', () => {
   const catalog = parseCopyCatalog(readFileSync(englishCopyFile, 'utf8'), 'copy/en/messages.json');
-  const server = ['club.mjs', 'server.mjs'].flatMap(file => {
-    const source = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+  const src = new URL('../src/', import.meta.url);
+  const server = readdirSync(src).filter(file => file.endsWith('.mjs')).flatMap(file => {
+    const source = readFileSync(new URL(file, src), 'utf8');
     return [...source.matchAll(/'(club\.(?:access|invites)\.[\w.]*\w)'/g)].map(([, id]) => id);
   });
   const browserSource = readFileSync(new URL('../public/club-invites.mjs', import.meta.url), 'utf8');

@@ -16,7 +16,7 @@ async function examples(kind) {
   return [cover, edited, { ...edited, alt: 'Sunset' }];
 }
 
-export async function checkConditionalDelete({ put, read, remove }, kind) {
+export async function checkConditionalDelete({ put, read, remove, eraseAsWriter }, kind) {
   const [initial, changed, renamed] = await examples(kind);
   async function save(location, value) {
     await put(location, value);
@@ -94,5 +94,15 @@ export async function checkConditionalDelete({ put, read, remove }, kind) {
     await preserve(old, current);
     await absent(current);
   }
+  // The independent writer may replace the record before the first cleanup
+  // request reaches the provider. No previous delete receipt can protect it.
+  const observed = await save('club', initial);
+  await eraseAsWriter('club');
+  assert.equal(await read('club'), null);
+  const restored = await save('club', initial);
+  assert.equal(restored.recordCid, observed.recordCid);
+  assert.notEqual(restored.revision, observed.revision);
+  await preserve(observed, restored);
+  await absent(restored);
   for (const [location, neighbor] of controls) await unchanged(location, neighbor);
 }

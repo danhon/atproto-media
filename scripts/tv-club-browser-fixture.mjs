@@ -57,9 +57,9 @@ export function installFixtureCovers(space) {
 }
 
 export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = false, rehearseHosts = false, singleRehearsal = false, catalogDid,
-  episodeCatalog, copyFile,
+  episodeCatalog, copyFile, resolveInviteAccount,
   clubHostWaitlist, clubWaitlistContact = clubHostWaitlist ? 'hosts+withdraw@example.org' : undefined, log,
-  registrationAvailable = true, signupSpacesAvailable = true, clubProviderSignup = true } = {}) {
+  clubCleanup, registrationAvailable = true, signupSpacesAvailable = true, clubProviderSignup = true } = {}) {
   const accounts = {
     host: profile('a', 'host', 'Host Account'),
     kai: profile('b', 'kai', 'Kai Ortiz'),
@@ -327,7 +327,7 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
     origin: 'https://media.example', clubOrigin: origin, store, catalogDid,
     episodeCatalog, clubCopy: createCopyReader({ file: copyFile, reload: true }),
     clubAccountOAuth: oauth('/account/oauth/callback', 'account'),
-    clubProviderSignup,
+    clubProviderSignup, clubCleanup,
     clubHostWaitlist, clubWaitlistContact, log,
     clubRehearsalHostDids: rehearseHosts ? [kai.did, rowan.did] : [],
     pilotTester: singleRehearsal ? secondHost : undefined,
@@ -341,7 +341,7 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
     },
     async clubHandleFor(did) { return findActor(did)?.handle; },
     async clubSignupKem() { return { hasKem: signupSpacesAvailable }; },
-    async clubInviteAccount(input) { return findActor(input)?.did; },
+    clubInviteAccount: resolveInviteAccount ?? (async input => findActor(input)?.did),
     staticInspector: async () => false,
     fetchImpl: fakeBluesky,
   });

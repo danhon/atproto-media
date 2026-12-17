@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Check the audience in **My clubs** and the visibility editor. **Share club link** and **Share message** recheck access before showing a permanent address and what a signed-out visitor may see.
+- [Compare two private cover inventories](docs/club-cover-rehearsal.md#dry-run) against host decisions. An empty slot alone cannot confirm retirement.
+- Rehearse member departure, immediate hiding and private recovery with fictional accounts. The [deletion checks](docs/LIVE-ACCEPTANCE.md#if-safe-space-deletion-is-unavailable) now cover an identical replacement before the first delete. Real Space deletion and club opening remain blocked.
+
 - Show who can see the club page and discussion, including before posting or replying. Recheck membership after delayed viewer authorization and before showing clubs in My clubs.
 - Keep cover removal controls consistent with current publication status and reject stale retries. [Safe deletion of Space covers and Posts](integration/two-pds/conditional-delete.md) still requires provider support.
 

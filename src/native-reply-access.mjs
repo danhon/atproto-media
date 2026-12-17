@@ -34,7 +34,7 @@ export function actorSigningKey(doc) {
   return formatDidVerificationMethod(key);
 }
 
-export async function nativeReplyAccess(authorization, space, audience, resolveKey = signingKey) {
+export async function nativeReplyAccess(authorization, space, audience, { resolveKey = signingKey, departure } = {}) {
   const token = /^Bearer +([\w.-]{1,8192})$/i.exec(authorization ?? '')?.[1];
   const unauthorized = { status: 401, body: { error: 'AuthenticationRequired' } };
   if (!token) return unauthorized;
@@ -49,13 +49,15 @@ export async function nativeReplyAccess(authorization, space, audience, resolveK
   } catch (error) {
     return error instanceof LookupUnavailable ? unavailable : unauthorized;
   }
+  const denied = { status: 403, body: { error: 'ReplyAccessDenied' } };
+  if (departure && !departure.accepted(viewer)) return denied;
   if (activeRosterChecks >= 8) return unavailable;
   activeRosterChecks++;
   let state;
   try { state = await space?.replyAccess(viewer); }
   catch { return unavailable; }
   finally { activeRosterChecks--; }
+  if (state === 'invitation' || (departure && !departure.accepted(viewer))) return denied;
   if (state === 'ready') return { status: 200, body: { viewer, space: space.uri, canReply: true } };
-  if (state === 'invitation') return { status: 403, body: { error: 'ReplyAccessDenied' } };
   return unavailable;
 }

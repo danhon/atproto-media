@@ -24,6 +24,28 @@ The [inventory](../scripts/club-cover-inventory.mjs) opens SQLite read-only with
 
 Exit **2** means the inventory failed. Exit **1** means local uploads, exceptions or outstanding checks remain. Exit **0** means no such rows appeared in this snapshot. A clean inventory alone cannot prove migration, approval, deletion or readiness to open.
 
+## Reconcile the same uploads after a restart
+
+Keep the baseline backup from before the first host decision. Run the following against another consistent backup after each batch, including after an interruption. The comparison is read-only. No command here moves artwork.
+
+```sh
+node scripts/club-cover-inventory.mjs --since "$PRIVATE_BASELINE" "$PRIVATE_CURRENT"
+```
+
+The ordinary counts describe the current backup. The comparison adds five counts.
+
+| Counts | Meaning |
+| --- | --- |
+| `baselineUploads`, `baselineIncomplete` | Recognized local uploads at the start and baseline exceptions that need private review. |
+| `migrated`, `retired` | Baseline uploads with an exact match to a host decision in the current backup. Migration also requires matching bytes by blob CID and identical alt text. |
+| `unresolvedBaseline` | Remaining baseline uploads, including silent disappearance, changed revisions or visibility, missing host decisions and unreachable hosts. |
+
+The PDS-enabled editor records a pair of digests in the same SQLite transaction as **Move saved cover to my PDS** or **Use a solid background**. The digests bind each decision to the club, visibility revision, appearance revisions and exact cover before and after the action. They contain no copied artwork or descriptions. The comparison also checks the hosted club's authority and Space key. Check the original club's configured authority and Space separately because they live outside SQLite.
+
+Capture the second backup before approving public sharing or editing the page again. A later edit can invalidate the comparison. Preserve earlier evidence, investigate the changed version privately and repeat the checks for that version. Never drop an unresolved upload by starting over with a newer baseline. Exit **1** includes baseline exceptions and unresolved decisions. Do not add `unresolvedBaseline` to the current upload counts because the same upload can occur in both. Exit **0** still requires the live checks below.
+
+To rehearse with synthetic images and a simulated PDS, run `node --test test/club-cover-inventory.test.mjs` under the host's normal test rules. The test interrupts readback, resumes after reopening SQLite, repeats stale submissions, verifies the outstanding host still blocks and restores an earlier cover on a separate copy while preserving a newer edit.
+
 ## Provider rehearsal
 
 Use an isolated TV Club instance and disposable clubs on a Spaces-capable provider. Use two host accounts, an invited reader and a signed-out browser. Keep the original and the hosted club distinct. Run the [offline check](../integration/two-pds/covers.md) first.

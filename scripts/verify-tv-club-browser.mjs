@@ -476,6 +476,12 @@ async function rehearseDiscussions(t, browser, viewport) {
   }
   await link(article(member, answer), 'Link to this message').click();
   const exact = member.url();
+  await link(article(member, answer), 'Share message').click();
+  await expect(member.getByLabel('Permanent message link')).toHaveValue(exact);
+  await expect(member.locator('#share-message')).toContainText('Anyone with the link');
+  await expect(member.locator('#share-message')).toContainText('Discussion · Club members only');
+  await checkNoHorizontalScroll(member);
+  await member.goto(exact);
   await link(article(member, answer), rowan.displayName).click();
   await expect(member.locator('article:target')).toContainText(question);
   await link(article(member, question), sam.displayName).click();
@@ -964,6 +970,10 @@ test('a forwarded private club link stays generic and opens the exact reply for 
   await expect(owner).toHaveURL(invite);
   await link(owner, 'Manage club').click();
   await expect(heading(owner, 'Manage the Space')).toBeVisible();
+  await link(owner, 'Share club link').click();
+  await expect(owner.getByLabel('Club link', { exact: true })).toHaveValue(origin + second.path);
+  await expect(owner.locator('#share-club')).toContainText('Invited members only');
+  await expect(link(owner, 'Back to discussion')).toHaveAttribute('href', invite.slice(origin.length));
 
   const newcomer = (await openBrowser(t, browser, viewports[0], origin)).page;
   const signup = button(newcomer, 'Create an Atmosphere account');
@@ -1010,6 +1020,16 @@ test('a forwarded private club link stays generic and opens the exact reply for 
   await expect(newcomer).toHaveURL(selected);
   await expect(newcomer.locator('article:target.club-thread-post--target')).toContainText(second.reply.text);
   await expect(newcomer.locator('article:target')).toBeInViewport();
+  await link(newcomer.locator('article:target'), 'Share message').click();
+  await expect(newcomer.getByLabel('Permanent message link')).toHaveValue(selected);
+  await expect(newcomer.locator('#share-message')).toContainText('Invited members only');
+  await checkNoHorizontalScroll(newcomer);
+  await newcomer.goto(selected);
+  await revokeAccount(owner, origin, second, accounts.morgan);
+  await link(newcomer.locator('article:target'), 'Share message').click();
+  await expect(heading(newcomer, 'Page unavailable')).toBeVisible();
+  await expect(newcomer.getByLabel('Permanent message link')).toHaveCount(0);
+  await expect(newcomer.getByText(second.reply.text)).toHaveCount(0);
 
   const guest = (await openBrowser(t, browser, viewports[0], origin)).page;
   await guest.goto(invite);
@@ -1029,6 +1049,67 @@ test('a forwarded private club link stays generic and opens the exact reply for 
   await expect(guest).toHaveURL(invite);
   await expect(guest.locator('html')).toHaveAttribute('data-skin', 'iris');
   await expect(guest.getByText('Welcome to the second fixture discussion.')).toBeVisible();
+});
+
+test('a member can renew expired cleanup permission on a phone after leaving without rejoining', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  let grant, attempts = 0;
+  const clubCleanup = {
+    async authorize(scope) {
+      assert.deepEqual(scope, { space: second.uri, author: accounts.host.did,
+        collection: 'com.verylittlegravitas.media.clubpost', actions: ['read_self', 'delete'] });
+      if (++attempts === 1) return; // Decline first, then accept on retry.
+      grant = 'fixture-' + attempts;
+      return grant;
+    },
+    valid(_scope, value) { return Boolean(grant && grant === value); },
+  };
+  const { origin, second, accounts, membershipWrites, store } = await startTvClubFixture(t, { clubCleanup });
+  const { page } = await openBrowser(t, browser, viewports[0], origin);
+  second.episodeReplies.push(second.reply);
+  const message = clubPostKey(second.reply.uri);
+  const discussion = origin + second.path + '/episodes/1?thread=' + clubPostKey(second.post.uri)
+    + '&message=' + message + '#message-' + message;
+  await signIn(page, origin, accounts.host);
+  await page.goto(discussion);
+  await button(page, 'Allow club access').click();
+  await approve(page, accounts.host, 'second:member');
+  for (const attempt of [1, 2]) {
+    await expect(heading(page, 'Review departure terms')).toBeVisible();
+    await expect(page.getByText(second.post.text)).toHaveCount(0);
+    await page.getByRole('checkbox', { name: /I accept these terms/ }).check();
+    await button(page, 'Request separate cleanup permission').click();
+    if (attempt === 1) {
+      await expect(page.locator('body')).toContainText('Cleanup permission was not confirmed');
+      // Reopen with just the old club session. The terms page must bind the
+      // confirmation and CSRF tokens to the same newly adopted account.
+      await page.context().clearCookies();
+      const id = 'c'.repeat(64);
+      store.set('hosted-club-browser:' + second.path, id, { id, viewer: accounts.host, csrf: 'd'.repeat(64) });
+      await page.context().addCookies([{ url: origin, name: 'media_hosted_club', value: id }]);
+      await page.goto(discussion);
+    }
+  }
+  await expect(page).toHaveURL(discussion);
+  await expect(page.getByText(second.post.text)).toBeVisible();
+  await expect(page.locator('article:target')).toContainText(second.reply.text);
+  await page.getByText('Leave club', { exact: true }).click();
+  await page.getByRole('checkbox', { name: /I understand permanent removal/ }).check();
+  await button(page, 'Leave this club').click();
+  await expect(heading(page, 'Private departure status')).toBeVisible();
+  await expect(page.getByText('Removed from TV Club, PDS deletion pending')).toBeVisible();
+  grant = undefined;
+  await page.reload();
+  await page.getByRole('checkbox', { name: /I accept these terms/ }).check();
+  await button(page, 'Renew cleanup permission').click();
+  await expect(page.getByText(/Cleanup permission granted/)).toBeVisible();
+  await checkNoHorizontalScroll(page);
+  assert.equal(attempts, 3);
+  assert.equal(second.roster.has(accounts.host.did), false);
+  assert.deepEqual(membershipWrites, [membershipWrite(second, accounts.host, 'revoke')]);
+  assert.equal((await page.goto(discussion)).status(), 404);
+  await expect(page.getByText(second.post.text)).toHaveCount(0);
 });
 
 test('TV Club browser rehearsal', async t => {

@@ -32,9 +32,10 @@ async function reproduce(pds) {
   const control = address('control');
   const kept = await create(control, note('Keep'));
 
-  for (const mode of ['edit', 'changed-recreation', 'identical-recreation']) {
+  for (const mode of ['edit', 'changed-recreation', 'identical-recreation', 'restored-before-first-delete']) {
     stage = mode;
-    const identical = mode === 'identical-recreation';
+    const restoredByWriter = mode === 'restored-before-first-delete';
+    const identical = mode === 'identical-recreation' || restoredByWriter;
     const at = address(mode);
     const original = note('Original');
     const first = await create(at, original);
@@ -46,8 +47,13 @@ async function reproduce(pds) {
     if (mode === 'edit') {
       await a.putRecord({ ...at, record: note('Edited'), validate: false });
     } else {
-      await remove(); // Ignore the acknowledgement as if it were lost.
-      await absent(at); // Independent observation before key reuse.
+      if (restoredByWriter) {
+        // Cleanup has only read the record. Even disabling retries cannot help here.
+        await a.deleteRecord(at);
+      } else {
+        await remove(); // Ignore the acknowledgement as if it were lost.
+      }
+      await absent(at);
       await create(at, identical ? original : note('Replacement'));
     }
 
@@ -70,7 +76,7 @@ try {
   } finally {
     await net.close();
   }
-  console.log('Reproduced all three cases. Control preserved. Network closed.');
+  console.log('Reproduced all four cases. Control preserved. Network closed.');
 } catch (error) {
   // Never print session data, response bodies or fixture content.
   const line = error.stack?.match(/repro\.mjs:\d+:\d+/)?.[0];

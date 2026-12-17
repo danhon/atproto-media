@@ -1,6 +1,7 @@
 import { clubEpisodeEvents, clubPath, neuromancerReleaseAtPilotPath, neuromancerSource, neuromancerWatch } from './episode-events.mjs';
 import { renderActorPicker } from './actor-picker.mjs';
 import { clubEpisodeTopics as pilotEpisodes, clubTopic, isEpisodeTopic, prePremiereTopics as pilotPrePremiereTopics, supportsThreads } from './club-topics.mjs';
+import { audienceLabel, pageAudience, shareField, sharePreview } from './club-audience.mjs';
 import { clubCover } from './club-appearance.mjs';
 import { clubSkins, isClubSkin } from './club-skins.mjs';
 import { clubPostKey, clubThreadLink, clubThreadView } from './club-threads.mjs';
@@ -95,7 +96,8 @@ function coverSharing(appearance, status, path, csrf, visibility) {
     ${saved}${choice}</section>`;
 }
 
-export function renderClubAppearance({ appearance, coverStatus, csrf, error, draft, path = clubPath, aliases = [], aliasError, aliasSlug, aliasSaved, installable, visibility, canSetVisibility }) {
+export function renderClubAppearance({ appearance, coverStatus, csrf, error, draft, path = clubPath, aliases = [], aliasError, aliasSlug, aliasSaved, installable, visibility, canSetVisibility, copy = englishCopy.current() }) {
+  const text = id => escape(copy.format(id));
   const field = (name, value, max) => {
     const input = draft?.get(name);
     return typeof input === 'string' ? input.slice(0, max) : value;
@@ -152,15 +154,24 @@ ${installable ? clubPwaHead() : ''}
     <form class="club-form" action="${path}/visibility" method="post">
       <input type="hidden" name="_csrf" value="${escape(csrf)}">
       <input type="hidden" name="visibilityRevision" value="${escape(visibility.revision)}">
-      <label>Who can see this club’s page? <select class="ui-input" name="visibility">
-        <option value="unlisted"${!privateClub ? ' selected' : ''}>Anyone with the link</option>
-        <option value="private"${privateClub ? ' selected' : ''}>Invited members only</option>
+      <div id="visibility-current"><strong>${text('club.access.currentAudience')}</strong>
+        ${pageAudience(copy, privateClub)}${audienceLabel(copy, 'club.access.discussion')}</div>
+      <label>${text('club.access.visibilityQuestion')} <select class="ui-input" name="visibility" aria-describedby="visibility-current visibility-help">
+        <option value="unlisted"${!privateClub ? ' selected' : ''}>${text('club.access.unlistedChoice')}</option>
+        <option value="private"${privateClub ? ' selected' : ''}>${text('club.access.privateChoice')}</option>
       </select></label>
+      <div id="visibility-help">
+        <p><strong>${text('club.access.privateChoice')}</strong> · ${sharePreview(copy, true)}</p>
+        <p><strong>${text('club.access.unlistedChoice')}</strong> · ${sharePreview(copy, false)}</p>
+        <p>${text('club.access.visibilityWarning')}</p>
+      </div>
       <p>When you make your club private, authorize Space management again. Invited members will also authorize access again.</p>
       <button class="ui-button" type="submit">Save visibility</button>
     </form></section>` : ''}
   ${privateClub ? '' : `<section class="results" aria-labelledby="club-links-heading">
     <h2 id="club-links-heading">Club links</h2>
+    ${pageAudience(copy, false)}${audienceLabel(copy, 'club.access.discussion')}
+    <p>${sharePreview(copy, false)}</p>
     <p>Add a readable link under your current Atmosphere handle. It stays tied to this club. Your permanent invitation link still works.</p>
     ${aliasSaved ? '<p class="ui-notice" role="status">Club link saved.</p>' : ''}
     ${aliasError ? `<p class="ui-notice ui-notice--error" role="alert">${escape(aliasError)}</p>` : ''}
@@ -306,13 +317,6 @@ function spoilerRule(topic) {
   return 'Keep episode and book spoilers out of this discussion.';
 }
 
-function audienceLabel(label, linked = false) {
-  const icon = linked
-    ? '<path d="m9 15 6-6m-4-2 2-2a4.25 4.25 0 0 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 0 1-6-6l2-2"/>'
-    : '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>';
-  return `<span class="club-audience"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${icon}</svg>${label}</span>`;
-}
-
 function renderClubMessageField(descriptionId, topic, audience) {
   return `<p class="ui-help" id="${escape(descriptionId)}">${spoilerRule(topic)}</p><label class="ui-field">Your message ${audience}<textarea class="ui-input" name="text" rows="4" maxlength="4000" aria-describedby="${escape(descriptionId)}" required></textarea></label>`;
 }
@@ -333,7 +337,7 @@ function discussionPages(page, link) {
   </nav>`;
 }
 
-function renderClubDiscussion({ topic, identity = '', composerAudience = '', partial, form, button, query, view, profiles, linkTo, shareLinkTo = linkTo, heading = 'h2', spoilerIdPrefix = '', path = clubPath }) {
+function renderClubDiscussion({ topic, identity = '', composerAudience = '', partial, form, button, query, view, profiles, linkTo, renderShare, heading = 'h2', spoilerIdPrefix = '', path = clubPath }) {
   const { sort, thread: key, message } = query;
   const link = options => escape(linkTo(options));
   const { current, selected: thread } = view;
@@ -367,7 +371,6 @@ function renderClubDiscussion({ topic, identity = '', composerAudience = '', par
     const parentKey = parent && clubPostKey(parent.uri);
     const messageOptions = { thread: key, message: id, sort };
     const localLink = linkTo(messageOptions);
-    const shareLink = shareLinkTo(messageOptions);
     const reply = thread.root && form?.('post', `<input type="hidden" name="root" value="${escape(thread.root.uri)}"><input type="hidden" name="parent" value="${escape(post.uri)}">${renderClubMessageField(`${spoilerIdPrefix}reply-${id}-spoilers`, topic, composerAudience)}${button('Post reply')}`);
     return `<article id="message-${id}" class="club-thread-post${message === id ? ' club-thread-post--target' : ''}" data-club-part="post">
       ${message === id ? identity : ''}
@@ -376,8 +379,7 @@ function renderClubDiscussion({ topic, identity = '', composerAudience = '', par
       : post.parent ? '<p class="ui-help">Earlier message unavailable.</p>' : ''}
       <p class="club-thread-text">${escape(post.text)}</p>
       <p><a href="${escape(localLink)}">Link to this message</a></p>
-      ${shareLink !== localLink ? `<details class="club-message-share"><summary>Share message</summary>
-        <label class="ui-field">Permanent message link <input class="ui-input" type="url" value="${escape(shareLink)}" readonly></label></details>` : ''}
+      ${renderShare?.(messageOptions, localLink) ?? ''}
       ${reply ? `<details><summary>Reply</summary>${reply}</details>` : ''}
     </article>`;
   };
@@ -395,7 +397,7 @@ export function renderClubRelease(date, releases) {
     `<span><a href="${escape(path)}">${escape(label)}</a> <a class="club-event-link" href="${escape(eventPath)}" aria-label="ATProto event for ${escape(label)}">Event</a></span>`).join('')}</div></li>`;
 }
 
-export function renderClub({ coverStatus, origin, shareOrigin = origin, topic, episodes, appearance, clubIdentity, skinPreferenceKey, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, installable, managing, canManage = host, canBulkInvite, accountLink, manageLink, returnToDiscussion, signupReturn, consentReturn, newAccount, signupMissingKem, privateClub, copy = englishCopy.current(), today = new Date().toISOString().slice(0, 10) }) {
+export function renderClub({ departureControl, coverStatus, origin, shareOrigin = origin, topic, episodes, appearance, clubIdentity, skinPreferenceKey, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, installable, managing, canManage = host, canBulkInvite, accountLink, manageLink, returnToDiscussion, signupReturn, consentReturn, newAccount, signupMissingKem, privateClub, sharing, copy = englishCopy.current(), today = new Date().toISOString().slice(0, 10) }) {
   episodes ??= pilotEpisodes.map(episode => clubTopic(episode.key, path));
   const prePremiereTopics = pilotPrePremiereTopics.map(item => clubTopic(item.key, path));
   const canonical = shareOrigin + sharePath + (topic?.path.slice(path.length) ?? '');
@@ -407,10 +409,13 @@ export function renderClub({ coverStatus, origin, shareOrigin = origin, topic, e
   const form = (action, contents, attribute = '') => `<form class="club-form" method="post" action="${path}/${action}" ${attribute}${action === 'login' && consentInput ? ' data-club-return' : ''}>${inputs}${action === 'login' ? threadInputs + consentInput : ''}${contents}</form>`;
   const button = label => `<button class="ui-button" type="submit">${label}</button>`;
   const text = (id, values) => escape(copy.format(id, values));
-  const account = accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path, accountMode, signupReturn, csrf, newAccount, signupMissingKem, text });
+  const account = accessPanel({ form, button, access, canSignIn, canEditProfile, viewer, host, topic, path, accountMode, signupReturn, csrf, newAccount, signupMissingKem, text })
+    + (departureControl ? form('participation', departureControl) : '');
   const unsupported = access?.state === 'unsupported';
   const showHostTools = canManage && !topic && (!accountMode || managing) && access?.state !== 'reauthorize' && !unsupported;
   const readyToInvite = showHostTools && access?.state === 'ready';
+  const shareQuery = new URLSearchParams({ share: '1' });
+  if (managing && returnToDiscussion) shareQuery.set('next', returnToDiscussion);
   const singleInvite = () => form('member', `${renderActorPicker({ id: 'club-member', name: 'member', label: text('club.invites.memberAccount'), allowDid: true })}
     <button class="ui-button" name="action" value="invite">${text('club.invites.inviteMember')}</button><button class="ui-button ui-button--quiet" name="action" value="revoke">${text('club.invites.revokeAccess')}</button>`);
   const bulkInvite = () => `<div class="club-invites" data-club-invites data-invite-messages="${escape(JSON.stringify(copy.forBrowser(inviteBrowserMessageIds)))}" hidden>
@@ -446,7 +451,9 @@ export function renderClub({ coverStatus, origin, shareOrigin = origin, topic, e
     ${form('create', button('Create or verify Space'))}
     ${readyToInvite ? `<h3>${text('club.invites.heading')}</h3><p>${text('club.invites.instructions')}</p>
       ${canBulkInvite ? `${bulkInvite()}<details><summary>${text('club.invites.singleAccount')}</summary>${singleInvite()}</details>` : singleInvite()}
-      <label class="club-share">${text('club.invites.shareLink')} <input class="ui-input" type="url" value="${escape(shareOrigin + sharePath)}" readonly></label>` : ''}
+      ${sharing ? shareField({ copy, privateClub, url: shareOrigin + sharePath })
+        : `${pageAudience(copy, privateClub)}${audienceLabel(copy, 'club.access.discussion')}
+          <a href="${escape(path)}${managing ? '/manage' : ''}?${escape(shareQuery)}#share-club">${text('club.access.shareClub')}</a>`}` : ''}
     </section>` : '';
   const management = managing ? `<div class="shell catalog-body"><a href="${escape(returnToDiscussion ?? path)}">${returnToDiscussion ? 'Back to discussion' : 'Back to the club'}</a><h1>${escape(title)}</h1>
     ${status ? `<p class="ui-notice" role="status">${escape(status)}</p>` : ''}
@@ -467,17 +474,25 @@ export function renderClub({ coverStatus, origin, shareOrigin = origin, topic, e
       <p>Messages from the original discussion are read-only.${postForm ? ' Start a thread above to continue the conversation.' : ''}</p>
       ${renderClubMessages(view.legacyPosts, false, profiles, true, path)}
     </section>` : '';
-  const discussionAudience = audienceLabel(text('club.access.discussion'));
+  const discussionAudience = audienceLabel(copy, 'club.access.discussion');
   const audience = design ? `<div class="shell club-audiences">
-    ${audienceLabel(text(privateClub ? 'club.access.pagePrivate' : 'club.access.pageUnlisted'), !privateClub)}
+    ${pageAudience(copy, privateClub)}
     ${discussionAudience}
   </div>` : '';
   const discussion = posts ? renderClubDiscussion({ topic, identity: (design?.identity ?? '') + discussionAudience,
-    composerAudience: audienceLabel(text(threadQuery.thread ? 'club.access.replyAudience' : 'club.access.postAudience')),
+    composerAudience: audienceLabel(copy, threadQuery.thread ? 'club.access.replyAudience' : 'club.access.postAudience'),
     partial: access.partial, form: postForm, button, query: threadQuery,
     path, view, profiles, linkTo: options => clubThreadLink(topic.path, options),
-    shareLinkTo: shareOrigin !== origin || sharePath !== path
-      ? options => clubThreadLink(shareOrigin + sharePath + topic.path.slice(path.length), options) : undefined,
+    renderShare(options, localLink) {
+      const target = threadQuery.message === options.message;
+      if (sharing && target) {
+        return shareField({ copy, privateClub, message: true, url: clubThreadLink(canonical, options) });
+      }
+      // A new GET checks the current roster, selected Post and page audience before offering a URL.
+      const share = localLink.split('#')[0] + '&share=1#share-message';
+      return `<div class="ui-actions">${target ? '' : discussionAudience}
+        <a href="${escape(share)}">${text('club.access.shareMessage')}</a></div>`;
+    },
   }) + earlier + spaceAddress : '';
   const schedule = `<section class="results" id="watch-schedule" data-club-part="schedule"><h2>Watch schedule</h2><ol class="record-list">${releaseDays.map(date =>
     renderClubRelease(date, episodes.filter(episode => episode.date === date))).join('')}</ol><p><a href="${neuromancerSource}">Apple’s release announcement</a></p></section>`;

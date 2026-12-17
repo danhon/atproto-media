@@ -112,6 +112,14 @@ html:has(.tv-home) { background: #111512; color-scheme: dark; }
 
 .my-clubs-row > a:first-child { font-weight: 650; }
 
+.my-clubs-audience {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1.25rem;
+  margin-block-end: .5rem;
+}
+
 .my-clubs-detail {
   display: block;
   color: var(--muted);

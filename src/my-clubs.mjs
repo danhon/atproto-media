@@ -13,8 +13,16 @@ const clubLimit = 10;
 // providers cannot supply an atomic snapshot. Refresh once, then omit and retry.
 const rosterWaitLimitMs = 1000;
 
+// Run inside the same transaction that ends membership.
+export function forgetClubVisit(store, viewer, path) {
+  if (store.get(visitStore, viewer)?.path === path) store.delete(visitStore, viewer);
+  store.delete(perClubVisitStore, viewer + path);
+  const known = store.get(knownClubsStore, viewer);
+  if (known?.includes(path)) store.set(knownClubsStore, viewer, known.filter(item => item !== path));
+}
+
 export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace, visibilityFor = () => undefined,
-  elapsed = () => performance.now() }) {
+  mayVisit = () => true, elapsed = () => performance.now() }) {
   function knownPaths(viewer, latest = store.get(visitStore, viewer)) {
     const known = store.get(knownClubsStore, viewer) ?? [];
     return latest && !known.includes(latest.path) ? [latest.path, ...known].slice(0, clubLimit) : known;
@@ -86,8 +94,9 @@ export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace,
       const club = target.club;
       const space = target.kind === 'pilot' ? pilotSpace : await hostedClubSpace(club);
       if (!space || (club && space.uri !== clubSpaceRef(club.authority, club.key).toString())) return { path, state: 'unavailable' };
+      if (!mayVisit(space, viewer)) return { path, state: 'invitation' };
       const access = createClubAccess({ space, viewer, accountMode: true, isCurrent: () => visibilityFor(path) === visibility });
-      return { state: await access.verifyVisit(), access, path, club, visibility };
+      return { state: await access.verifyVisit(), access, path, club, visibility, space };
     } catch {
       return { path, state: 'unavailable' };
     }
@@ -120,7 +129,7 @@ export function createMyClubs({ store, publication, pilotSpace, hostedClubSpace,
     const latest = store.get(visitStore, viewer);
     const retained = new Set(knownPaths(viewer, latest));
     const visited = current.filter(entry => entry.state === 'ready' && retained.has(entry.path)
-      && visibilityFor(entry.path) === entry.visibility);
+      && visibilityFor(entry.path) === entry.visibility && mayVisit(entry.space, viewer));
     if (latest && visited.some(club => club.path === latest.path) && !store.get(knownClubsStore, viewer)?.includes(latest.path)) {
       // An older release may update the shortcut without updating the known club list.
       store.transaction(() => {

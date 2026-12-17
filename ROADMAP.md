@@ -36,6 +36,8 @@ The installable web app offers **My clubs**, returns members to a discussion aft
 
 Use the [launch checklist](docs/LIVE-ACCEPTANCE.md#before-opening-tv-club) for the December 18 phone rehearsal. Test sign-in, invitations and bundled skins while PDS cover work continues. Repeat affected journeys on the opening candidate with real provider consent.
 
+**December 28 decision.** If the provider, departure or cover checks remain unverified, [hold new host enrollment](docs/LIVE-ACCEPTANCE.md#if-safe-space-deletion-is-unavailable) and continue rehearsals. A waitlist can operate independently after its own checks pass. Record the decision and next retest in [#57](https://github.com/danhon/atproto-media/issues/57).
+
 - **[Creation](https://github.com/danhon/atproto-media/issues/129).** Require an explicit choice between **Invited members only** and **Anyone with the link**. Preview the signed-out page and link before publishing. A private club must never appear unlisted, even during retries.
 - **[Joining](https://github.com/danhon/atproto-media/issues/130).** Offer the same generic account creation screen for private and unknown links. Verify a fresh account reaches the exact original reply after invitation and Space consent. Rehearse unlisted links too. Signup grants no membership.
 - **[Safe Space deletion #137](https://github.com/danhon/atproto-media/issues/137) blocks opening.** The [provider requirement](integration/two-pds/conditional-delete.md) applies to both members-only covers and departing authors’ Posts. Reject stale deletes in the write transaction, including after an identical recreation at the same key. A content ID can repeat. Verify absence independently and never fall back to deleting by address.

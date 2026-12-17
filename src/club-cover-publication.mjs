@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readClubAppearance } from './club-appearance.mjs';
 
 const namespace = 'club-appearance';
@@ -6,6 +6,16 @@ const queue = path => 'club-cover-removal:' + path;
 const conflict = { code: 409, error: 'The club page changed. Review the saved cover and try again.' };
 const denied = { code: 403, error: 'Renew Space management before changing club artwork.' };
 const failed = { code: 503, error: 'Could not verify the new cover on your PDS. The saved page is unchanged.' };
+
+// Bind the operator's two private backups to the exact host decision. Neither
+// the retired bytes nor the description belong in the receipt.
+export function coverSnapshotDigest(path, privateClub, visibilityRevision, appearance) {
+  const { revision, coverKind, cover } = appearance;
+  return createHash('sha256').update(JSON.stringify([
+    path, privateClub, visibilityRevision, revision, coverKind,
+    cover?.version, cover?.alt, cover?.cid, cover?.recordCid,
+  ])).update(cover?.bytes ?? '').digest('hex');
+}
 
 function retire(store, path, ref, audience) {
   if (ref) store.set(queue(path), ref.version, { ref, audience });
@@ -120,7 +130,8 @@ export function createCoverPublication({ store, path, pds, viewer, privateClub, 
 
   async function save(current, next, { action, bytes, alt } = {}) {
     const publishing = action === 'publish';
-    const replacing = !action && next.coverKind === 'pds' && (bytes || current.cover?.alt !== alt || current.coverKind !== 'pds');
+    const replacing = action === 'migrate' || (!action && next.coverKind === 'pds' &&
+      (bytes || current.cover?.alt !== alt || current.coverKind !== 'pds'));
     const expected = current.revision ?? '';
     const unchanged = () => isCurrent() && (read().revision ?? '') === expected;
     if (!unchanged()) return conflict;
@@ -171,7 +182,14 @@ export function createCoverPublication({ store, path, pds, viewer, privateClub, 
           next.publicCover = undefined;
         }
         if (publishing) store.delete('club-cover-withdrawn', path);
-        store.set(namespace, path, { ...next, revision: randomUUID() });
+        const saved = { ...next, revision: randomUUID() };
+        store.set(namespace, path, saved);
+        if (current.coverKind === 'upload' && (action === 'migrate' || saved.coverKind === 'none')) {
+          // Only the explicit host actions count. Replacing a local upload
+          // with different artwork cannot certify migration or retirement.
+          const digest = page => coverSnapshotDigest(path, Boolean(privateClub), visibilityRevision, page);
+          store.set('club-cover-decision', path, { before: digest(current), after: digest(saved) });
+        }
         if (prepared) store.delete(pending, prepared.ref.version);
         return { code: 200 };
       });
@@ -203,7 +221,7 @@ export function createCoverPublication({ store, path, pds, viewer, privateClub, 
       return await retry(unchanged) && unchanged() ? { code: 200 } : conflict;
     }
     if (action === 'migrate') {
-      return save(current, { ...current, coverKind: 'pds' }, { alt: current.cover.alt });
+      return save(current, { ...current, coverKind: 'pds' }, { action, alt: current.cover.alt });
     }
     return save(current, { ...current }, { action, alt: current.cover?.alt });
   }

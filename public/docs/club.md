@@ -10,7 +10,10 @@ To leave the waitlist, email the address on the form or receipt from the address
 
 The club follows Apple’s announced release calendar. Two episodes are scheduled for January 22, 2027, followed by one each Friday through March 19. Fans watch when it suits them. Each episode has its own availability event and calendar entry. The calendar records release days without prescribing a meeting time. Apple’s show page is the viewing destination. [Club schedule](/clubs/neuromancer) · [Episode event and app guide](/docs/events.md) · [Apple’s release announcement](https://www.apple.com/tv-pr/news/2026/07/apple-tvs-highly-anticipated-cyberpunk-series-neuromancer-hacks-into-san-diego-comic-con-with-first-ever-teaser/)
 
-At public launch, share the episode page when you want to tell anyone what’s airing. To invite someone to watch with your group, share your club link. To bring a member into a conversation, copy the thread or reply link from your club. [Public launch links](/docs/episode-urls#public-launch-links)
+Share the [public episode page](/docs/episode-urls#public-launch-links) when you want to tell anyone what’s airing. In **My clubs**, check who can see each club page. Discussions in both kinds of club are for members only.
+
+- Hosts can choose **Manage club**, then **Share club link**. Invite people separately before sending the link.
+- For a post or reply, choose **Share message**. Check what a signed-out visitor or link preview can show, then copy the permanent link. Even a private link can reveal the topic in its address. Recipients need to sign in with an invited account to read the conversation.
 
 ## Joining and catching up
 
@@ -60,7 +63,7 @@ TV Club stores club profile overrides and uploaded photos in the hosted app, key
 
 ## Host setup
 
-The operator configures `TV_CLUB_AUTHORITY_DID` with the DID of the host account. The original club uses Dan’s personal account, `danhon.com`. Sign in with that account, open **Manage club**, and allow Space management when prompted. Choose **Create or verify Space**. Once the Space is ready, find the guest’s account, choose **Invite member**, and send them the club link shown below the form. Guests sign in with the account you invited. Use **Revoke access** on the same form to remove access. [Neuromancer TV Club](/clubs/neuromancer)
+The operator configures `TV_CLUB_AUTHORITY_DID` with the DID of the host account. The original club uses Dan’s personal account, `danhon.com`. Sign in with that account, open **Manage club**, and allow Space management when prompted. Choose **Create or verify Space**. Once the Space is ready, find the guest’s account, choose **Invite member**, and choose **Share club link** to copy the link for them. Guests sign in with the account you invited. Use **Revoke access** on the same form to remove access. [Neuromancer TV Club](/clubs/neuromancer)
 
 If a sign-in expires, return to the club page and start a fresh sign-in. Complete authorization in the browser that started it.
 
@@ -77,6 +80,8 @@ To choose from a public Bluesky list or starter pack, paste its link under **Imp
 Review the selected accounts and remove anyone you do not want to invite. Choose **Invite _n_ people** to grant access to those accounts in this club. The review skips the host, duplicate accounts, and accounts with existing membership settings. Accounts whose reading access is disabled are marked so you can review them individually. After confirming, copy the club link and share it with the people you invited. If the Space could not confirm some additions, the remaining selection is available to retry. A list or starter pack is a one-time source for the selection. Later edits to that source leave the club’s access unchanged.
 
 For a single invitation or to remove someone, use **Invite or revoke one account**. [Bluesky lists](https://github.com/bluesky-social/atproto/blob/main/lexicons/app/bsky/graph/getList.json) · [Bluesky starter packs](https://bsky.social/about/blog/06-26-2024-starter-packs)
+
+**During rehearsal**, use fictional contributions. Revoking access does not delete posts from the author’s account server. Old messages can reappear if someone rejoins and posts again.
 
 Check with two accounts on Spaces-capable PDSes. Confirm that the guest and a signed-in uninvited account have no club messages. Invite the second account, have it start a thread in Introductions and reply as the host. Verify that each account can open the other’s message using its direct link. Revoke access and retest from a new request. Keep the original public schedule readable throughout. [Moderating Spaces](https://atproto.com/guides/moderating-spaces)
 

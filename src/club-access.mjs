@@ -1,8 +1,8 @@
 // One request and one Space. Consent can be offered on the strength of the
 // host's roster. Releasing member information also requires the viewer's grant.
-export function createClubAccess({ space, viewer, accountMode, privateClub, isCurrent }) {
+export function createClubAccess({ space, viewer, accountMode, privateClub, legacyClub = false, isCurrent }) {
   const needsGrant = accountMode || Boolean(space?.covers);
-  const standalone = !needsGrant && !privateClub;
+  const standalone = !needsGrant && !privateClub && !legacyClub;
   const grant = () => needsGrant && viewer ? space?.oauth?.clubGrant?.(viewer) : undefined;
 
   async function onRoster() {
@@ -46,14 +46,19 @@ export function createClubAccess({ space, viewer, accountMode, privateClub, isCu
     } catch { return 'unavailable'; }
   }
 
-  const canReadMembersOnly = async () => await verifyVisit() === 'ready'
-    && await confirmRoster() === 'ready' && await confirmGrant() === 'ready';
+  async function membershipState() {
+    const visit = await verifyVisit();
+    if (visit !== 'ready') return visit;
+    const roster = await confirmRoster();
+    return roster === 'ready' ? confirmGrant() : roster;
+  }
+  const canReadMembersOnly = async () => await membershipState() === 'ready';
   const profilesEnabled = () => Boolean(space?.uri && space.canReadClubProfiles);
   return {
     needsGrant, grant,
     canOfferConsent: () => viewer && viewer === space?.authority ? isCurrent() : onRoster(),
     readDiscussion,
-    canReadMembersOnly,
+    canReadMembersOnly, membershipState,
     async canUseProfiles() {
       if (!profilesEnabled()) return false;
       return standalone ? onRoster() : canReadMembersOnly();

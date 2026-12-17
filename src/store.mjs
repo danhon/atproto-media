@@ -39,6 +39,8 @@ export function openStore(path) {
   const updateStatus = db.prepare(`UPDATE kv SET value = ?, expires = NULL WHERE namespace = ? AND key = ?
     AND (expires IS NULL OR expires > ?) AND json_extract(value, '$.status') = ?`);
   const remove = db.prepare('DELETE FROM kv WHERE namespace = ? AND key = ?');
+  const removeThreadLinks = db.prepare(`DELETE FROM kv WHERE namespace = 'club-thread-link'
+    AND instr(json_extract(value, '$.uri'), ?) = 1`);
   const clearNamespace = db.prepare('DELETE FROM kv WHERE namespace = ?');
   const prune = db.prepare('DELETE FROM kv WHERE expires <= ?');
   const list = db.prepare(`SELECT value FROM kv WHERE namespace = ?
@@ -83,6 +85,7 @@ export function openStore(path) {
       return updateStatus.run(JSON.stringify(value), namespace, key, Date.now(), status).changes === 1;
     },
     delete(namespace, key) { remove.run(namespace, key); },
+    deleteClubThreadLinks(space, author) { removeThreadLinks.run(`${space}/${author}/`); },
     clearNamespace(namespace) { clearNamespace.run(namespace); },
     list(namespace, limit = 50, status = null) { return list.all(namespace, Date.now(), status, status, limit).map(row => JSON.parse(row.value)); },
     oldest(namespace, status, skippedIds = []) {

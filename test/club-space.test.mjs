@@ -541,6 +541,31 @@ test('continuation timeouts keep completed pages, remove stale writers, and reso
   assert.deepEqual(partial.posts.map(post => post.text), ['A newer reply']);
 });
 
+test('suppressed parents do not consume the thread lookup limit or mark history incomplete', async () => {
+  const address = (repo, key) => `${spaceUri}/${repo}/${clubPostCollection}/${key}`;
+  const root = address(authority, earlierKey);
+  const value = { topic: 'episode-1', text: 'Still visible', createdAt: '2026-12-04T12:00:00Z' };
+  const records = [{ rkey: earlierKey, valid: true, collection: clubPostCollection, value }];
+  for (const suffix of 'abcdefghi') {
+    const rkey = '222222222222' + suffix;
+    const parent = suffix === 'i' ? address(authority, newerKey) : address(member, rkey);
+    records.push({ rkey, valid: true, collection: clubPostCollection, value: { ...value, root, parent } });
+  }
+  const service = createClubSpace({ authority, oauth: clubOauth(), openSpace: () => ({
+    uri: spaceUri,
+    async listWriters() { return { body: { repos: [authority, member].map(repo => ({ repo, $type: 'com.atproto.space.defs#repoWrite' })) } }; },
+    async list(_collection, { repo }) { assert.equal(repo, authority); return { records }; },
+    async get(_collection, { repo, rkey }) {
+      assert.equal(repo, authority);
+      assert.equal(rkey, newerKey);
+      return { value: { ...value, root, parent: root, text: 'Earlier parent' } };
+    },
+  }) });
+  const result = await service.read(member, 'episode-1', { thread: clubPostKey(root), excludeWriter: repo => repo === member });
+  assert.equal(result.partial, false);
+  assert.ok(result.posts.some(post => post.text === 'Earlier parent'));
+});
+
 test('oldest ordering and pagination keep older threads and missing roots reachable', () => {
   const roots = Array.from({ length: 18 }, (_, index) => ({ uri: `root-${index}`, createdAt: new Date(index * 60_000).toISOString() }));
   const latestReply = { uri: 'reply', root: 'root-0', parent: 'root-0', createdAt: new Date(20 * 60_000).toISOString() };
@@ -580,6 +605,9 @@ test('history retains the oldest or newest 2,000 posts consistently when timesta
   assert.equal(recent.partial, true);
   assert.deepEqual(oldest.posts.map(post => post.uri), expected.slice(0, 2000));
   assert.deepEqual(recent.posts.map(post => post.uri), expected.slice(-2000));
+  const retained = await service.read(member, 'episode-1', { excludeWriter: author => author === authors.at(-1) });
+  assert.equal(retained.partial, false);
+  assert.deepEqual(retained.posts.map(post => post.uri), expected.slice(0, 2000));
 });
 
 test('tied timestamps keep thread pages and exact-message navigation stable', () => {

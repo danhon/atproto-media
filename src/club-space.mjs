@@ -114,7 +114,7 @@ async function readPages(fetchPage, maxPages, signal, { keepRateLimitedPages = f
   return { items, partial: true };
 }
 
-async function resolveThreadReferences(space, signal, writers, posts, topic, thread, rootHint) {
+async function resolveThreadReferences(space, signal, writers, posts, topic, thread, rootHint, excludeWriter) {
   const roots = new Set();
   const parents = new Set();
   if (rootHint && clubPostKey(rootHint) === thread && !posts.has(rootHint)) roots.add(rootHint);
@@ -123,7 +123,11 @@ async function resolveThreadReferences(space, signal, writers, posts, topic, thr
     if (!posts.has(post.root)) roots.add(post.root);
     if (!posts.has(post.parent)) parents.add(post.parent);
   }
-  for (const uri of [...new Set([...roots, ...parents])].slice(0, 8)) {
+  const references = [...new Set([...roots, ...parents])].filter(uri => {
+    const address = postAddress(space.uri, uri);
+    return !address || !excludeWriter?.(address.repo);
+  });
+  for (const uri of references.slice(0, 8)) {
     if (signal.aborted) return true;
     const address = postAddress(space.uri, uri);
     if (!address || writers.get(address.repo) !== writerRecord) continue;
@@ -137,7 +141,7 @@ async function resolveThreadReferences(space, signal, writers, posts, topic, thr
       throw error;
     }
   }
-  return [...roots, ...parents].some(uri => !posts.has(uri));
+  return references.some(uri => !posts.has(uri));
 }
 
 async function memberDid(identifier, signal, fetcher) {
@@ -338,7 +342,7 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
     async canReadClubProfiles(viewer) {
       return (await checkClubAccess(viewer)).state === 'ready';
     },
-    async read(viewer, topicKey, { thread, sort, rootHint } = {}) {
+    async read(viewer, topicKey, { thread, sort, rootHint, excludeWriter } = {}) {
       const discussion = clubTopic(topicKey);
       if (topicKey && !discussion) return { state: 'unavailable' };
       const topic = discussion?.threadedKey ?? topicKey;
@@ -362,12 +366,13 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
       if (!topic) return rights;
       const { space, writers } = access;
       const signal = AbortSignal.timeout(8000);
-      const currentWriters = new Map(writers.items.filter(entry => isActorDid(entry.repo)).map(entry => [entry.repo, entry.$type]));
+      const currentWriters = new Map(writers.items.filter(entry => isActorDid(entry.repo) && !excludeWriter?.(entry.repo))
+        .map(entry => [entry.repo, entry.$type]));
       const authors = [...currentWriters.keys()].filter(author => currentWriters.get(author) === writerRecord);
       let partial = writers.partial;
       let posts = new Map();
       let legacy = discussion.threadedKey && !thread ? new Map() : undefined;
-      if (thread && rootHint) partial = await resolveThreadReferences(space, signal, currentWriters, posts, topic, thread, rootHint) || partial;
+      if (thread && rootHint) partial = await resolveThreadReferences(space, signal, currentWriters, posts, topic, thread, rootHint, excludeWriter) || partial;
       const oldest = sort === 'oldest' && !thread;
       for (let index = 0; index < authors.length; index += 6) {
         if (signal.aborted) { partial = true; break; }
@@ -409,7 +414,7 @@ export function createClubSpace({ authority, oauth, key = clubSpaceKey, openSpac
           posts = new Map(kept.map(post => [post.uri, post]));
         }
       }
-      if (thread) partial = await resolveThreadReferences(space, signal, currentWriters, posts, topic, thread, rootHint) || partial;
+      if (thread) partial = await resolveThreadReferences(space, signal, currentWriters, posts, topic, thread, rootHint, excludeWriter) || partial;
       const history = [...posts.values()].sort(compareClubPosts);
       return { ...rights, posts: history, partial, ...(legacy && { legacyPosts: [...legacy.values()].sort(compareClubPosts) }) };
     },

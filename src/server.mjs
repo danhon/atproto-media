@@ -52,6 +52,7 @@ import { createClubVisibility } from './club-visibility.mjs';
 import { clubAccountBrowser, clubManageLink, createClubConsent } from './club-consent.mjs';
 import { clubManifest, clubManifestPath, clubPwaAssets } from './club-pwa.mjs';
 import { createMyClubs } from './my-clubs.mjs';
+import { createClubDepartures, departurePage, leaveControl } from './club-departure.mjs';
 import { createClubAccess } from './club-access.mjs';
 import { CopyCatalogError, englishCopy } from './copy.mjs';
 
@@ -99,7 +100,7 @@ const assets = new Map([
   ['/og/episode.png', 'image/png'],
 ]);
 const mutationPaths = new Set(['/login', '/logout', '/episode/reply', '/episode/mention', '/episode/watch', '/episode/moderate']);
-const clubActions = new Set(['login', 'logout', 'create', 'member', 'post', 'manage', 'invite-preview', 'invite-members']);
+const clubActions = new Set(['participation', 'login', 'logout', 'create', 'member', 'post', 'manage', 'invite-preview', 'invite-members']);
 const clubNotices = new Map([
   ['created', 'The invitation-only Space is ready.'], ['posted', 'Posted in the club Space.'],
   ['appearance-saved', 'The public club page was updated.'],
@@ -268,7 +269,7 @@ async function visibleSelections(entries, check) {
 export function createEpisodeServer({ origin, store, log, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
   inspector, staticInspector = inspectStaticDiscussion, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
   pilotKem = resolvePublisher, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, hostedClubSpace, clubHandleFor = verifiedClubHandle, clubAccountOAuth,
-  clubProviderSignup = false, clubSignupKem = resolvePublisher, clubHostWaitlist = false, clubWaitlistContact,
+  clubCleanup, clubProviderSignup = false, clubSignupKem = resolvePublisher, clubHostWaitlist = false, clubWaitlistContact,
   clubIdentityFetch = publicRepoFetch, clubRehearsalHostDids = [],
   episodeCatalog, eventDirectory, eventCatalogOrigin, mentionDiscovery, clubInviteAccount = verifiedInviteAccount, clubCopy = englishCopy }) {
   const live = Boolean(at);
@@ -298,6 +299,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     oauthResult(flow, stage, outcome);
   }
   const clubProfiles = createClubProfiles(store, fetchImpl);
+  const departures = createClubDepartures({ store, cleanup: clubCleanup, profiles: clubProfiles });
   const signupEnabled = clubProviderSignup && Boolean(clubAccountOAuth?.startAccountSignup);
   const withdrawalEmail = !docsOnly && clubOrigin && (clubHostWaitlist || clubWaitlistContact)
     ? waitlistContact(clubWaitlistContact) : null;
@@ -306,7 +308,8 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
   const publication = createClubPublication({ store, hosting: !docsOnly && Boolean(hostedClubSpace), log, rehearsal, requireAccount: signupEnabled,
     hostDids: clubAccountOAuth ? clubRehearsalHostDids : [], draftTtl: BROWSER_TTL });
   const visibility = createClubVisibility(store);
-  const myClubs = createMyClubs({ store, publication, pilotSpace: clubOrigin ? tvClubSpace : clubSpace,
+  const myClubs = createMyClubs({ store, publication,
+    mayVisit: (space, viewer) => !departures.pending(space.uri, viewer), pilotSpace: clubOrigin ? tvClubSpace : clubSpace,
     hostedClubSpace: club => hostedClubSpace(visibility.withOAuthRoute(club)), visibilityFor: path => visibility.read(path).revision });
   const profileFetch = boundedOAuthFetch(clubIdentityFetch);
   const handleFor = (did, signal) => clubHandleFor(did, signal, profileFetch);
@@ -586,11 +589,27 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     const viewer = account.browser?.viewer;
     if (!viewer) return redirect(res, signIn);
     if (head) return send(res, 200, '', 'text/html; charset=utf-8', true);
+    if (req.method === 'POST') {
+      const form = await readForm(req);
+      if (req.headers.origin !== (clubOrigin ?? origin) || !validCsrf(form?.get('_csrf'), account.browser)
+        || !account.isCurrent()) return send(res, 403, 'TV Club account form expired.');
+      try {
+        const recovered = await departures.recover(viewer.did, form, account.isCurrent, path => {
+          const target = publication.lookup(path);
+          if (target?.kind === 'pilot') return clubOrigin ? tvClubSpace : clubSpace;
+          if (target?.club) return hostedClubSpace(visibility.withOAuthRoute(target.club));
+        });
+        if (recovered) return redirect(res, myClubsPath);
+      } catch { /* The provider may be offline. Preserve the pending state. */ }
+      return send(res, 409, 'Could not confirm this request. Return to My clubs to check progress.');
+    }
     const dashboard = await myClubs.forAccount(viewer.did, () => !res.destroyed && account.isCurrent());
     if (res.destroyed) return;
     if (!account.isCurrent()) return redirect(res, signIn);
     if (dashboard.unavailable) clubResult('read', 'unavailable');
-    return send(res, 200, renderMyClubs({ ...dashboard, accountLink: signIn, installable,
+    return send(res, 200, renderMyClubs({ ...dashboard,
+      departures: departures.status(viewer.did), csrf: account.browser.csrf, accountLink: signIn, installable,
+      copy: clubCopy.current(), privateClubFor: path => visibility.read(path).visibility === 'private',
       startPath: dashboard.canStart && clubStart, guide: new URL('/docs/club#joining-and-catching-up', origin).href }),
     'text/html; charset=utf-8');
   }
@@ -634,7 +653,22 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       browserScope, browserCookieId: browserCookieId(req, browserScope),
       legacyCookieId: legacyScope && root === clubPath ? browserCookieId(req, legacyScope) : undefined,
       oauth, authority: space?.authority, root, permanentPath, separateHost, hosted: Boolean(hosted), unpublished });
-    const { browser, viewer, signupNext, accountId, formBrowser, mayAdoptLegacy, isCurrent: browserIsCurrent, discussionReturn } = consent;
+    const { browser, viewer, signupNext, accountId, formBrowser, mayAdoptLegacy, discussionReturn } = consent;
+    const departure = space?.uri && departures.forClub(space, permanentPath);
+    // A previously rehearsed Space retains removal reviews and suppression
+    // even if the author-grant adapter is offline after a restart.
+    const reviewEnabled = Boolean(departure && accountMode);
+    const browserIsCurrent = () => consent.isCurrent() && (!departure || departure.current());
+    const signingOut = req.method === 'POST' && action === 'logout';
+    if (!oauthMetadata && !signingOut && departure?.hidden(viewer)) {
+      // The separate TV Club account cannot clear a legacy media cookie.
+      if (!accountMode && !hosted && req.method === 'GET' && formBrowser && browserIsCurrent()) {
+        res.setHeader('Referrer-Policy', 'same-origin');
+        return send(res, 404, renderClubAccessPage({ legacySignOut: { path: root, csrf: formBrowser.csrf } }),
+          'text/html; charset=utf-8');
+      }
+      return unavailable();
+    }
     function allowClubView(spaceAccessVerified) {
       if (res.destroyed) return false;
       if (!visibilityIsCurrent()) {
@@ -655,7 +689,8 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       return current;
     }
     const host = Boolean(viewer && viewer === space?.authority);
-    const clubAccess = createClubAccess({ space, viewer, accountMode, privateClub, isCurrent: browserIsCurrent });
+    const clubAccess = createClubAccess({ space, viewer, accountMode, privateClub,
+      legacyClub: Boolean(clubOrigin && !separateHost), isCurrent: browserIsCurrent });
     if (privateClub && !oauthMetadata && !await clubAccess.canOfferConsent()) return unavailable();
     const { needsGrant } = clubAccess;
     const grant = await clubAccess.grant();
@@ -670,9 +705,12 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       try { return (!needsGrant || await clubAccess.grant() === 'host') && browserIsCurrent(); }
       catch { return false; }
     }
+    const participates = () => !departure || departure.accepted(viewer);
+    const canReadResource = async () => participates() && await clubAccess.canReadMembersOnly()
+      && browserIsCurrent() && participates();
     const covers = createCoverPublication({ store, path: appearanceKey, pds: space?.covers, viewer, privateClub,
       visibilityRevision: settings?.revision, isCurrent: browserIsCurrent,
-      canRead: clubAccess.canReadMembersOnly, canManage: canManageCovers });
+      canRead: canReadResource, canManage: canManageCovers });
     const canBulkInvite = canManage && Boolean(space.inviteRoster && space.inviteMembers);
     const pageSession = () => {
       const session = consent.open();
@@ -680,6 +718,8 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       return session.browser;
     };
     const threadAddressKey = (topic, key) => `${space?.uri ?? ''}/${topic}/${key}`;
+    const rememberThread = (address, uri) => departure ? departure.rememberThread(address, uri)
+      : store.insert('club-thread-link', address, { uri });
     const profileScope = space?.uri;
     // Only expose the host and the local preference key on authorized pages.
     // Permanent paths keep the same choice across aliases and club renames.
@@ -692,7 +732,8 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         skinPreferenceKey: createHash('sha256').update(JSON.stringify([permanentPath, viewer])).digest('base64url'),
       };
     }
-    const canUseClubProfiles = () => canDiscuss && clubAccess.canUseProfiles();
+    const canUseClubProfiles = async () => canDiscuss && participates() && await clubAccess.canUseProfiles()
+      && browserIsCurrent() && participates();
     function privateConsent(topic, setup = false) {
       const next = clubDestination(path, { suggestAnchor: Boolean(topic) });
       const manageReturn = host && action === 'manage' ? discussionReturn(path.searchParams.get('next')) : undefined;
@@ -764,6 +805,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       if (!edit && req.method !== 'GET' && !head) return send(res, 405, 'Use GET.');
       let member;
       try { member = edit ? viewer : decodeURIComponent(action.slice('people/'.length)); } catch { /* Invalid profile route. */ }
+      if (departure?.hidden(member) || !participates()) return denied();
       if (!isActorDid(member)) return send(res, 404, 'Profile not found', undefined, head);
       async function profilePage(code, error = '', draft) {
         const imported = edit && req.method === 'GET' && path.searchParams.get('import') === 'bluesky';
@@ -793,7 +835,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       const form = await readClubAppearanceForm(req, clubAvatarLimit);
       if (!form) return profilePage(400, 'Choose an avatar image up to 1 MB and submit again.');
       if (!validCsrf(form.get('_csrf'), formBrowser) || !browserIsCurrent()) return send(res, 403, 'Club form expired.');
-      const result = await clubProfiles.save(profileScope, viewer, form, canUseClubProfiles);
+      const result = await clubProfiles.save(profileScope, viewer, form, canUseClubProfiles, departure?.current);
       clubResult('profile', !result.error ? 'saved' : result.code === 409 ? 'conflict' : result.code === 403 ? 'denied' : 'rejected');
       if (result.code === 403) return send(res, 403, result.error);
       if (result.error) return profilePage(result.code, result.error, result.code === 400 ? {
@@ -815,7 +857,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         headers(res, live, { localImagePreview: true, installable: separateHost });
         const appearance = readClubAppearance(store, appearanceKey, hosted?.title);
         return send(res, code, renderClubAppearance({ appearance, path: root, csrf: formBrowser.csrf, error, draft, aliasError, aliasSlug,
-          visibility: settings, canSetVisibility: accountMode, coverStatus: covers.status(),
+          visibility: settings, canSetVisibility: accountMode, coverStatus: covers.status(), copy: clubCopy.current(),
           aliasSaved: path.searchParams.get('alias') === 'saved', aliases: store.clubAliases(permanentPath), installable: separateHost,
         }), 'text/html; charset=utf-8', head);
       };
@@ -871,11 +913,11 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       const eventRequest = action === 'events.json' || action.endsWith('/event.json');
       const verifiedEpisodes = eventRequest ? await readNeuromancerEpisodes() : undefined;
       if (privateClub && (action === 'cover.jpg' || action === 'releases.ics' || eventRequest)) {
-        if (!await clubAccess.canReadMembersOnly()) return unavailable();
+        if (!await canReadResource()) return unavailable();
       }
       if (action === 'cover.jpg' && pathname === `${root}/cover.jpg`) {
         const bytes = await covers.image(path.searchParams.get('v'));
-        if (!visibilityIsCurrent() || (privateClub && !browserIsCurrent())) return unavailable();
+        if (!visibilityIsCurrent() || (privateClub && (!browserIsCurrent() || !participates()))) return unavailable();
         if (!bytes) return send(res, 404, 'Cover not found.', undefined, head);
         res.setHeader('Cache-Control', !hosted && !space?.covers ? 'public, max-age=300' : 'private, no-store');
         return send(res, 200, head ? '' : bytes, 'image/jpeg', head);
@@ -930,9 +972,24 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       let access = viewer && !grant && needsGrant ? { state: accountMode ? 'authorize' : 'reauthorize' } : undefined;
       if (canDiscuss && (!managing || canManage)) {
         const rootHint = threadQuery.thread && store.get('club-thread-link', threadAddressKey(topic.key, threadQuery.thread))?.uri;
-        access = await clubAccess.readDiscussion(topic?.key, { ...threadQuery, rootHint });
+        const needsTerms = reviewEnabled && !host && !participates();
+        if (needsTerms) access = { state: await clubAccess.membershipState() };
+        if (needsTerms && access.state === 'ready') {
+          if (!browserIsCurrent()) return unavailable();
+          const state = pageSession();
+          return send(res, 200, departurePage({ path: root, author: viewer, csrf: state.csrf,
+            next: clubDestination(path, { suggestAnchor: threaded }), leaveToken: departure.tokenFor(state.id, viewer, 'leave'),
+            acceptanceToken: clubCleanup?.authorize && departure.tokenFor(state.id, viewer, 'accept') }), 'text/html; charset=utf-8');
+        }
+        if (!needsTerms) access = participates() ? await clubAccess.readDiscussion(topic?.key, {
+          ...threadQuery, rootHint, ...(departure && { excludeWriter: departure.hidden }),
+        }) : { state: 'invitation' };
+        if (departure) {
+          if (!departure.current()) return unavailable();
+          access = departure.filter(access);
+        }
         const readRoot = threadQuery.thread && access?.posts?.find(post => post.uri && !post.root && clubPostKey(post.uri) === threadQuery.thread);
-        if (readRoot) store.insert('club-thread-link', threadAddressKey(topic.key, threadQuery.thread), { uri: readRoot.uri });
+        if (readRoot) rememberThread(threadAddressKey(topic.key, threadQuery.thread), readRoot.uri);
       }
       if (privateClub && access?.state !== 'ready') {
         if (!browserIsCurrent() || !visibilityIsCurrent()) return unavailable();
@@ -953,6 +1010,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       const profiles = await clubProfiles.publicViews(authors);
       const memberControls = showSkinControls ? skinControls(profiles.get(space.authority)) : {};
       const { allowed, canEditProfile } = await clubAccess.releaseDiscussion(access);
+      if (departure && (!departure.current() || (access?.state === 'ready' && !participates()))) return unavailable();
       if (!allowed) {
         if (!privateClub && !allowClubView(false)) return;
         return unavailable();
@@ -1000,6 +1058,8 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       const appearance = covers.page(readClubAppearance(store, appearanceKey, hosted?.title),
         Boolean(viewer && access?.state === 'ready'));
       return send(res, 200, renderClub({ origin: appOrigin, shareOrigin: clubOrigin ?? appOrigin, topic, episodes, appearance,
+        sharing: path.searchParams.get('share') === '1',
+        departureControl: reviewEnabled && !host && access?.state === 'ready' && leaveControl(viewer, departure.tokenFor(state.id, viewer, 'leave')),
         ...memberControls, coverStatus: managing && host && covers.status(),
         path: root, sharePath: permanentPath, startClub: !hosted && publication.hasRehearsals ? new URL(clubStart, clubOrigin ?? origin).href : undefined,
         resumePath: !hosted && root === pilotClubPath && oauth && !viewer && mayAdoptLegacy
@@ -1054,7 +1114,31 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       expireLegacyCookie();
       return back();
     }
-    if (action === 'post' && !canDiscuss) return send(res, 403, 'Authorize access to this club before posting.');
+    if (action === 'participation') {
+      if (!reviewEnabled || host || viewer !== form.get('member') || !canDiscuss
+        || !await clubAccess.canReadMembersOnly() || !browserIsCurrent()) return unavailable();
+      if (!departure.reviewed(formBrowser.id, viewer, form.get('action'), form.get('review'))) {
+        return send(res, 409, 'Review this account again.');
+      }
+      if (form.get('action') === 'accept' && form.get('accept') === 'yes') {
+        try {
+          const outcome = await departures.authorize(space.uri, viewer, browserIsCurrent);
+          if (outcome === 'conflict') return send(res, 409, 'Cleanup permission changed. Review your account again.');
+          if (outcome) {
+            const next = clubInviteReturn(form.get('inviteReturn'));
+            const destination = next && new URL(next, appOrigin).pathname;
+            return redirect(res, destination === root || destination?.startsWith(root + '/') ? next : root);
+          }
+        } catch { /* No new grant means no participation. */ }
+        return send(res, 403, 'Cleanup permission was not confirmed. Return to the club to try again.');
+      }
+      if (form.get('action') === 'leave' && form.get('confirm') === 'yes') {
+        const result = await departure.remove(viewer, consent.isCurrent, { session: formBrowser.id, token: form.get('review') });
+        return result ? redirect(res, myClubsPath) : send(res, 409, 'Membership changed. Reopen the club.');
+      }
+      return send(res, 400, 'Review and confirm your choice.');
+    }
+    if (action === 'post' && (!canDiscuss || !participates())) return send(res, 403, 'Authorize access to this club before posting.');
     if (action !== 'post' && !canManage) return send(res, 403, 'Host permissions are required to manage this Space.');
     if (action === 'invite-preview' || action === 'invite-members') {
       const event = action === 'invite-preview' ? 'invite.preview' : 'invite.confirm';
@@ -1064,7 +1148,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       }
       try {
         const invites = clubInvites.forClub({ browserId: formBrowser.id, origin: appOrigin, clubPath: permanentPath,
-          viewer, space, isCurrent: browserIsCurrent });
+          viewer, space, isCurrent: browserIsCurrent, restricted: departure?.hidden });
         const result = action === 'invite-preview'
           ? await invites.preview({ account: form.get('account'), source: form.get('source'), following: form.get('following') === '1'
             ? { query: form.get('query') ?? '', cursor: form.get('cursor') ?? '' } : undefined })
@@ -1099,11 +1183,18 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           return send(res, 400, 'Check the reply target.');
         }
         if (threaded && root && parent) replyThread = clubPostKey(root);
-        const uri = await space.post(viewer, topic.key, text, { subject, root, parent }, onWrite);
+        if (departure && (!departure.visibleTarget(root) || !departure.visibleTarget(parent))) return send(res, 409, 'Reply target unavailable.');
+        const uri = await space.post(viewer, topic.key, text, { subject, root, parent }, () => {
+          if (!browserIsCurrent() || !participates()) throw new Error('Membership changed');
+          onWrite();
+        });
+        // The write was acknowledged. Another author's departure invalidates
+        // earlier reads but does not invalidate this author's successful Post.
+        if (!consent.isCurrent() || !participates()) return unavailable();
         clubResult('post', 'saved');
         if (threaded && uri) {
           const thread = replyThread ?? clubPostKey(uri);
-          if (!root) store.insert('club-thread-link', threadAddressKey(topic.key, thread), { uri });
+          if (!root) rememberThread(threadAddressKey(topic.key, thread), uri);
           return redirectAfterClubForm(clubThreadLink(topic.path, { thread, message: root ? clubPostKey(uri) : undefined, notice: 'posted' }));
         }
         return back('posted');
@@ -1114,8 +1205,35 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         return back('created');
       }
       const change = form.get('action');
+      if ((clubCleanup || departure) && !reviewEnabled && change === 'revoke') {
+        return send(res, 403, 'Open Manage club on TV Club to review member removal.');
+      }
+      if (reviewEnabled && change === 'confirm-removal') {
+        if (form.get('confirm') !== 'yes') return send(res, 400, 'Confirm the account and permanent consequences.');
+        const result = await departure.confirm({ author: form.get('member'), session: formBrowser.id,
+          token: form.get('review'), isCurrent: consent.isCurrent });
+        if (!result) return send(res, 409, 'Membership changed. Review this account again.');
+        return result === 'pending' ? back('revoked') : send(res, 503, 'Removal pending. Contributions are hidden. Space access could not be verified.');
+      }
       if (!['invite', 'revoke'].includes(change)) return send(res, 400, 'Choose an access change.');
-      await space.member(viewer, form.get('member')?.trim().replace(/^@/, ''), change === 'invite', browserIsCurrent, onWrite);
+      const identifier = form.get('member')?.trim().replace(/^@/, '');
+      let member = identifier;
+      if (departure) {
+        if (change === 'invite' && isActorDid(identifier) && departure.hidden(identifier)) {
+          return send(res, 409, 'Membership cannot be restored while cleanup is pending.');
+        }
+        // A roster DID remains removable even if its identity service is offline.
+        member = change === 'revoke' && isActorDid(identifier) ? identifier
+          : await clubInviteAccount(identifier, AbortSignal.timeout(5500));
+        if (!isActorDid(member) || !browserIsCurrent()) return send(res, 409, 'Check the account and try again.');
+        if (change === 'invite' && departure.hidden(member)) return send(res, 409, 'Membership cannot be restored while cleanup is pending.');
+        if (reviewEnabled && change === 'revoke') {
+          const token = await departure.review({ author: member, session: formBrowser.id, isCurrent: browserIsCurrent });
+          if (!token) return send(res, 409, 'Check the account and try again.');
+          return send(res, 200, departurePage({ path: root, author: member, token, csrf: formBrowser.csrf }), 'text/html; charset=utf-8');
+        }
+      }
+      await space.member(viewer, member, change === 'invite', browserIsCurrent, onWrite);
       clubResult('member-change', change === 'invite' ? 'invited' : 'revoked');
       return back(change === 'invite' ? 'invited' : 'revoked');
     } catch (error) {
@@ -1149,7 +1267,9 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       if (!docsOnly && onClubHost && path.pathname === '/xrpc/' + replyAccessMethod) {
         res.setHeader('Cache-Control', 'no-store');
         if (req.method !== 'GET' || path.search) return send(res, 400, 'Invalid request', undefined, head);
-        const result = await nativeReplyAccess(req.headers.authorization, tvClubSpace, 'did:web:' + tvClubHost + '#tvclub');
+        const result = await nativeReplyAccess(req.headers.authorization, tvClubSpace, 'did:web:' + tvClubHost + '#tvclub', {
+          departure: tvClubSpace?.uri && departures.forClub(tvClubSpace, pilotClubPath),
+        });
         return json(res, result.status, result.body);
       }
       const safeRead = req.method === 'GET' || head;
@@ -1186,7 +1306,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       }
       if (!docsOnly && clubAccountOAuth && (onClubHost || !clubOrigin)) {
         if (path.pathname === myClubsPath) {
-          return safeRead ? await serveMyClubs(req, res, head, onClubHost) : send(res, 405, 'Use GET or HEAD.');
+          return safeRead || req.method === 'POST' ? await serveMyClubs(req, res, head, onClubHost) : send(res, 405, 'Use GET, HEAD or POST.');
         }
         if (path.pathname === '/account' || path.pathname.startsWith('/account/')) {
           return await serveClubAccount(req, res, path, head, onClubHost);

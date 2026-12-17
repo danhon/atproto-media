@@ -9,7 +9,7 @@ test('reply access requires a token for the viewer, method and audience and a cu
   const aud = 'did:web:club.example#tvclub';
   let state = 'ready';
   const space = { uri: 'pilot', replyAccess: async viewer => { assert.equal(viewer, iss); return state; } };
-  const check = token => nativeReplyAccess(token, space, aud, () => keypair.did());
+  const check = (token, departure) => nativeReplyAccess(token, space, aud, { resolveKey: () => keypair.did(), departure });
   const sign = async extra => 'Bearer ' + await createServiceJwt({ iss, aud, lxm: replyAccessMethod, keypair, ...extra });
   const valid = await sign({});
   assert.deepEqual((await check(valid)).body, { viewer: iss, space: 'pilot', canReply: true });
@@ -21,6 +21,15 @@ test('reply access requires a token for the viewer, method and audience and a cu
   assert.equal((await check(valid)).status, 403);
   state = 'unavailable';
   assert.equal((await check(valid)).status, 503);
+  let eligible = true;
+  const departure = { accepted: viewer => viewer === iss && eligible };
+  state = 'ready';
+  assert.equal((await check(valid, departure)).status, 200);
+  space.replyAccess = async () => { eligible = false; return 'ready'; };
+  assert.equal((await check(valid, departure)).status, 403);
+  assert.equal(eligible, false);
+  space.replyAccess = () => { throw new Error('Roster unavailable'); };
+  assert.equal((await check(valid, departure)).status, 403);
 });
 
 test('resolve the two secp256k1 DID document encodings to the same signer', async () => {

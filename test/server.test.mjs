@@ -295,7 +295,8 @@ test('the rehearsal host creates and shares a separate invitation-only Neuromanc
   const home = await host.page(club);
   assert.match(home.html, /Friday Watch/);
   assert.ok(home.html.includes(`href="${club}/kickoff"`));
-  assert.ok(home.html.includes(`value="${origin}${club}"`));
+  assert.ok(home.html.includes(`href="${club}?share=1#share-club"`));
+  assert.ok((await host.page(club + '?share=1')).html.includes(`value="${origin}${club}"`));
   const events = await (await fetch(origin + club + '/events.json')).json();
   const premiere = await (await fetch(origin + club + '/episodes/1/event.json')).json();
   assert.equal(premiere.episodePage, origin + '/shows/neuromancer/episodes/episode-1');
@@ -1177,7 +1178,10 @@ test('TV Club public and preview hosts preserve the old OAuth client and publish
   const key = clubPostKey(message.uri);
   const legacyThread = await atHost('media.example', path + `/episodes/1?thread=${key}`, 'GET', callback.cookie);
   assert.ok(legacyThread.body.includes(`href="${path}/episodes/1?thread=${key}&amp;message=${key}#message-${key}">Link to this message`));
-  assert.ok(legacyThread.body.includes(`value="${clubOrigin}${permanentEpisode}?thread=${key}&amp;message=${key}#message-${key}" readonly`));
+  const sharePath = path + `/episodes/1?thread=${key}&message=${key}&share=1`;
+  assert.ok(legacyThread.body.includes(`href="${sharePath.replaceAll('&', '&amp;')}#share-message"`));
+  const reviewed = await atHost('media.example', sharePath, 'GET', callback.cookie);
+  assert.ok(reviewed.body.includes(`value="${clubOrigin}${permanentEpisode}?thread=${key}&amp;message=${key}#message-${key}" readonly`));
   store.set('tvclub-browser', attempt, { id: attempt, viewer: { did: authority } });
   const bridged = await atHost('tvclub.example', path, 'GET', `media_club=${attempt}`);
   assert.equal(bridged.location, clubOrigin + pilotClubPath);
@@ -1513,7 +1517,8 @@ test('Neuromancer club binds posts to the member session and topic and reserves 
   assert.doesNotMatch(hostPage, /Hosted by @handle\.invalid/i);
   assert.match(hostResponse.headers.get('content-security-policy'), /img-src 'self' https:\/\/cdn\.bsky\.app\/img\/avatar\/plain\//);
   assert.match(hostPage, /<input[^>]+name="member"[^>]+data-actor-query/);
-  assert.ok(hostPage.includes(`value="${origin}${pilotClubPath}"`));
+  assert.ok(hostPage.includes(`href="${path}?share=1#share-club"`));
+  assert.ok((await otherBrowser.page(path + '?share=1')).html.includes(`value="${origin}${pilotClubPath}"`));
   const editorPath = path + '/appearance';
   assert.equal((await fan.page(editorPath)).response.status, 403);
   const editor = await otherBrowser.page(editorPath);

@@ -55,7 +55,7 @@ function unavailableAccount(next, account) {
 ${account ? renderClubSignup({ csrf: account.csrf, next, fromClub: true }) : ''}`;
 }
 
-export function renderClubAccessPage({ next, installable, consent, account, unsupported = false }) {
+export function renderClubAccessPage({ next, installable, consent, account, legacySignOut, unsupported = false }) {
   const title = unsupported ? unsupportedSpaces[0] : consent?.setup ? 'Set up the club Space'
     : consent?.host ? 'Allow Space management' : consent ? 'Allow club access' : 'Page unavailable';
   const action = consent?.setup ? 'create' : consent?.host ? 'manage' : 'login';
@@ -72,7 +72,9 @@ ${installable ? clubPwaHead() : ''}<script src="/club-account.mjs" type="module"
 <input type="hidden" name="_csrf" value="${escape(consent.csrf)}"><input type="hidden" name="topic" value="${escape(consent.topic)}">
 ${consent.manageReturn ? `<input type="hidden" name="next" value="${escape(consent.manageReturn)}">` : `<input type="hidden" name="inviteReturn" value="${escape(next)}">`}
 <button class="ui-button" type="submit">${consent.setup ? 'Create or verify Space' : title}</button></form>`
-    : unavailableAccount(next, account)}
+    : legacySignOut ? `<form method="post" action="${escape(legacySignOut.path)}/logout">
+<input type="hidden" name="_csrf" value="${escape(legacySignOut.csrf)}">
+<button class="ui-button" type="submit">Sign out</button></form>` : unavailableAccount(next, account)}
 </section></main></body></html>`;
 }
 

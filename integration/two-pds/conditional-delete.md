@@ -21,6 +21,7 @@ Run `node --test test/club-cover-conditional-delete.test.mjs` to exercise the [s
 On a candidate build, use disposable accounts and call `checkConditionalDelete(adapter, kind)` separately for `cover` and `post`. Start with three empty locations using the same collection and key. Bind `club` to the authorized target, `otherSpace` to another Space for the same owner and `otherOwner` to another owner. Use valid cover and Post keys. Check the actual addresses, owners and grants.
 
 - `put(location, value)` uses an independent authorized writer. Keep all supplied fields identical across restorations, including cover version or Post timestamp.
+- `eraseAsWriter(location)` deletes the disposable fixture through that independent writer. The harness checks absence and restores identical content before sending the first cleanup request for this version. The [one-PDS reproduction](REPRO.md) shows why deduplicating retries alone cannot protect this write.
 - `read(location)` checks the exact record and, for covers, the downloaded JPEG. Return a fresh `{ recordCid, revision, value }` with string identifiers and the normalized input fields. Return `null` only after authorized confirmation of absence.
 - `remove(location, { recordCid, revision })` always uses the original grant limited to the target. Map provider outcomes to `ok`, `denied` or `conflict`. Propagate unexpected failures. A local preflight comparison cannot stand in for a provider condition.
 

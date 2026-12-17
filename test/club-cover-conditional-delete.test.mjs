@@ -26,6 +26,10 @@ function memory(repositoryWide = false, deleteDespiteDenial = false) {
       rows.set(location, { recordCid, revision, value });
     },
     read,
+    eraseAsWriter(location) {
+      assert.ok(rows.delete(location));
+      revisions.set(owner(location), String(++sequence));
+    },
     remove(location, expected) {
       const saved = read(location);
       if (location !== 'club') {
@@ -107,5 +111,21 @@ for (const kind of ['cover', 'post']) {
     };
     await assert.rejects(checkConditionalDelete(adapter, kind), assert.AssertionError);
     assert.equal(repeated, true);
+  });
+
+  test(kind + ' contract rejects a CID check with perfect replay detection but no first-request protection', async () => {
+    const adapter = memory();
+    const { remove, read } = adapter;
+    const spent = new Set();
+    adapter.remove = (location, expected) => {
+      const current = read(location);
+      if (location !== 'club' || !current || current.recordCid !== expected.recordCid) {
+        return remove(location, expected);
+      }
+      if (spent.has(expected.revision)) return 'conflict';
+      spent.add(expected.revision);
+      return remove(location, current);
+    };
+    await assert.rejects(checkConditionalDelete(adapter, kind), assert.AssertionError);
   });
 }

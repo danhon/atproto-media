@@ -1,8 +1,11 @@
+import { departureStatus } from './club-departure.mjs';
 import { clubEpisodeTopics } from './club-topics.mjs';
 import { clubPwaHead } from './club-pwa.mjs';
 import { myClubsPath } from './club-address.mjs';
 import { waitlistPath } from './host-waitlist.mjs';
 import { escapeHtml as escape } from './share-metadata.mjs';
+import { audienceLabel, pageAudience } from './club-audience.mjs';
+import { englishCopy } from './copy.mjs';
 
 const wordmark = '<a class="site-name" href="/"><img src="/tvclub/v1/icon-192.png" width="36" height="36" alt="">TV Club</a>';
 const opening = clubEpisodeTopics[0].date;
@@ -84,7 +87,11 @@ aria-describedby="${error ? 'problem ' : ''}privacy"${invalid ? ' aria-invalid="
 </main></body></html>`;
 }
 
-export function renderMyClubs({ hostClubs, memberClubs, lastClub, unavailable, startPath, accountLink, guide, installable }) {
+export function renderMyClubs({ departures, csrf, hostClubs, memberClubs, lastClub, unavailable, startPath, accountLink, guide, installable,
+  copy = englishCopy.current(), privateClubFor = () => false }) {
+  function renderAudience(path) {
+    return `<div class="my-clubs-audience">${pageAudience(copy, privateClubFor(path))}${audienceLabel(copy, 'club.access.discussion')}</div>`;
+  }
   function renderName({ title, detail }) {
     return `${escape(title)}${detail ? `<span class="my-clubs-detail"> ${escape(detail)}</span>` : ''}`;
   }
@@ -94,7 +101,7 @@ export function renderMyClubs({ hostClubs, memberClubs, lastClub, unavailable, s
     return `<section class="results"><h2>${heading}</h2>
 <ul class="record-list">${clubs.map(({ path, title, detail }) =>
     `<li class="my-clubs-row"><a href="${escape(path)}">${renderName({ title, detail })}</a>${host
-      ? `<a href="${escape(path)}/manage" aria-label="Manage club ${escape(title)}${detail ? ' · ' + escape(detail) : ''}">Manage club</a>` : ''}</li>`).join('')}</ul></section>`;
+      ? `<a href="${escape(path)}/manage" aria-label="Manage club ${escape(title)}${detail ? ' · ' + escape(detail) : ''}">Manage club</a>` : ''}${renderAudience(path)}</li>`).join('')}</ul></section>`;
   }
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -106,7 +113,9 @@ ${installable ? clubPwaHead() : ''}
 <nav aria-label="Site"><a href="${myClubsPath}" aria-current="page">My clubs</a><a href="${escape(accountLink)}">Account</a></nav></div></header>
 <main class="shell catalog-body" id="main" tabindex="-1">
 <h1>My clubs</h1>
+${departureStatus(departures, csrf)}
 ${lastClub ? `<div class="results"><p>Last visited: ${renderName(lastClub)}</p>
+${renderAudience(lastClub.path)}
 <div><a class="ui-button ui-button--quiet" href="${escape(lastClub.path)}">Return to last club</a></div></div>` : ''}
 ${renderList('Clubs I host', hostClubs, true)}
 ${renderList('Clubs I’ve joined', memberClubs)}

@@ -11,11 +11,11 @@ const opening = { author, uri: 'at:space/example/sam/1', text: 'Hi everyone!', c
 const thread = clubPostKey(opening.uri);
 const earlier = { ...opening, uri: 'at:space/example/sam/0', text: 'Earlier <b>hello</b>' };
 
-function page(key, threadQuery = {}, access = {}) {
+function page(key, threadQuery = {}, access = {}, { sharing = false } = {}) {
   return JSDOM.fragment(renderClub({
     origin: 'https://tv.example', path, sharePath: '/clubs/permanent',
     viewer: author, canSignIn: true, appearance: { title: 'Friday Night' },
-    topic: clubTopic(key, path), threadQuery,
+    topic: clubTopic(key, path), threadQuery, sharing,
     access: { state: 'ready', canPost: true, posts: [opening], legacyPosts: [earlier], ...access },
   }));
 }
@@ -62,7 +62,11 @@ test('a deep link to a reply selects its page and preserves the exact parent and
   const parent = clubPostKey(posts[15].uri);
   assert.equal(target.querySelector('.ui-help a').getAttribute('href'),
     path + '/kickoff?thread=' + thread + '&message=' + parent + '&sort=oldest#message-' + parent);
-  assert.equal(target.querySelector('input[type=url]').value,
+  assert.equal(target.querySelector('input[type=url]'), null);
+  assert.equal(target.querySelector('a[href$="#share-message"]').getAttribute('href'),
+    path + '/kickoff?thread=' + thread + '&message=' + message + '&sort=oldest&share=1#share-message');
+  const shared = page('kickoff', { thread, message, sort: 'oldest' }, { posts }, { sharing: true });
+  assert.equal(shared.querySelector('.club-thread-post--target input[type=url]').value,
     'https://tv.example/clubs/permanent/kickoff?thread=' + thread + '&message=' + message + '&sort=oldest#message-' + message);
   const reply = target.querySelector('form');
   assert.equal(reply.elements.root.value, opening.uri);
