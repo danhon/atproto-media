@@ -1,0 +1,91 @@
+# Starting a TV Club or connecting an existing community
+
+17 December 2026 · [TV Club at 83ace61](https://github.com/danhon/atproto-media/tree/83ace6149479aff7c8085854c1945d3cf813113b) · [Bluesky group-host at 8de8b58](https://github.com/bluesky-social/group-host/tree/8de8b58f5ae78416daa6682f910f1e92126ae4b1) · [Groups comparison](tv-club-atmosphere-groups-comparison.md)
+
+**Keep personal hosting for the Neuromancer alpha. For the first connected club, rehearse one fresh, role-controlled Space in an existing group.** Can a society put the same eight people in its screenings and its TV discussion, change the lineup once, and hand over the show without changing a Reply link? For a new community that wants succession and a private invitation list, try a dedicated group with only the organizers as group members. Friends who only need direct invitations can keep the shorter personal setup.
+
+| Organizer’s choice | Who runs the club? | Who can participate? | What work goes away? |
+| --- | --- | --- | --- |
+| Start with a personal account today | One Host, whose DID owns the Space | DIDs on this Space’s private list | No group creation, group authorization or second administrator to arrange. Succession remains unsolved. |
+| Start a group and keep ordinary `com.atproto.memberspace.policy` | Organizers with authority to manage the Space as the group | The Space’s own list, including each organizer who wants to discuss | No need to change authority when organizers rotate. **All existing invitation work stays.** Group membership and club membership can diverge. |
+| Start or connect a group with `org.atgrp.policy` | Authorized organizers of the group, with separate rights per action | People in roles granted access here | When the group handles enrollment, skip separate TV Club invites and roster administration on this path. Add role setup, consent, effective access and departure handling. |
+
+## Where to start
+
+**Connect an existing group.** Resolve its handle to a DID and verify the host and the organizer’s authority. Show the actual audience and who can change it. For the society’s subset, select a dedicated non-default role like `screenings`, grant it personal read and write in a fresh [clubspace](../../lexicons/clubspace.json), and leave `publicRead` off. Use a distinct role if some viewers can only read. Verify the resulting policy, including all other grants. A second series can have a second key and audience. Leave group metadata, join policy and gallery permissions alone. Decline the connection if participants must be hidden from other society members. [Who can see the roster](atmosphere-groups-privacy.md)
+
+**Start a new community.** Let the founder create the group in the host console, choose invite-only entry and private metadata explicitly, arrange a successor, then connect. With an ordinary memberspace, invite viewers directly without enrolling them in the group. With native roles, a dedicated group could grant `member` access if everyone joining should see the discussion, participants agree to roster disclosure and the host can enforce cleanup rules.
+
+[This host’s creation rules][founders] matter for a future built-in flow. `org.atgrp.internal.createGroup` accepts a person’s service auth or console session. The host normally restricts founders. TV Club enrollment confers no such permission. [`provisionGroup`][provision] combines creation and an initial group grant for an allowlisted client with the person’s service auth, app authentication and DPoP proof. That requires operator cooperation and a client ID known **before** the group DID exists. A per-club client derived from the final Space address cannot bootstrap itself. Track group creation independently of Space publication so retrying a lost response cannot create a second group.
+
+## Split authority from participation
+
+The current design works because one person is the Host, Space authority and author of the Host’s Posts. Changing the configured DID breaks that assumption in multiple places. Keep one discussion implementation and select the access rules from the verified Space and its expected policy. Reject an unexpected authority, type, key or policy. Never try the other access method after a refusal.
+
+| Operation | Required evidence and change |
+| --- | --- |
+| Sign in | Keep the [site session](../../src/club-consent.mjs) bound to the person. Preserve account switching, browser state, CSRF checks, visibility revision and validated Reply destination. A signed-in person may organize two clubs and be an ordinary viewer in a third. |
+| Manage | Add a separate group OAuth flow. Bind the verified issuer, group DID, approving person, exact Space, client and purpose. Ask for creation only during setup and update only when needed. Check granted scopes and current authority per action. [Current grant parsing](../../src/atproto.mjs#L54-L105) requires Post read and create even for a manager, then both management permissions for Host status. That cannot represent a manager who never posts. |
+| Read and post | Always use the viewer’s personal grant for the exact Space, including for an organizer. Require current read access before disclosure and read plus write to post. Keep [private rechecks](../../src/club-access.mjs) after delays. Remove the authority shortcuts and reuse of `check.host` in the group path through [read and post](../../src/club-space.mjs#L345-L456). A group grant must never turn an organizer’s Reply into the group’s Post. |
+| Publish and edit | Replace [one rehearsal per Host](../../src/club-onboarding.mjs#L16-L31) with a reservation per creation attempt and unique full Space URI. Record authority separately from creator. Keep [pending, retry and conflict checks](../../src/club-publication.mjs), [private client rotation](../../src/club-visibility.mjs) and audience choice. Replace [Host equality](../../src/server.mjs#L691) and [owned club cards](../../src/my-clubs.mjs#L142) with current rights. A former organizer’s saved visit proves nothing. |
+
+**The installed OAuth client loses the approver.** This host [returns][token] `sub` for the group and a host-specific `member` for the approver. In an offline check with Node 22.23.5 and [`@atproto/oauth-client` 0.10.0](../../package-lock.json#L554), two synthetic responses with the same group and different approvers retained `member` through `atprotoOAuthTokenResponseSchema.parse`. Calling `OAuthServerAgent.exchangeCode` and `refresh` in `dist/oauth-server-agent.js` with stubbed request and issuer verification returned the group subject and omitted `member` both times. This isolates field handling. Browser consent and issuer verification remain untested.
+
+[TV Club installs by subject](../../src/atproto.mjs#L172-L214) within a client namespace and can revoke the previous grant. Two organizers using the same group and client would collide. Require authenticated evidence of the approver on exchange, preserve and verify the binding across refresh, and isolate storage and revocation by approver as well as group and client. Reject an unexpected approver even when the group matches. Never borrow a co-host’s write session. For unattended roster checks, arrange an explicitly authorized, replaceable read grant or deny access when verification fails.
+
+## What the two policies actually replace
+
+Start at [`checkClubAccess`](../../src/club-space.mjs#L234-L249). Return the viewer’s current read and write rights or a reason they cannot be verified. Keep the management session out of that result. Require a separate authorization for each management operation. Keep the existing personal path as a control in the [delayed access tests](../../test/club-access-freshness.test.mjs).
+
+**Ordinary memberspace.** Keep [`verifyPolicy`, pagination, `member`, `inviteRoster`, `inviteMembers` and readback](../../src/club-space.mjs#L206-L342). Use the group grant for authority operations. The [host implementation][memberspace] checks read scope and visibility for listing, and `manage=update` and current authority for mutations. Keep [candidate review and replay receipts](../../src/club-invites.mjs), browser controls and the [cross-writer limitation](../adr/0003-space-membership-and-invite-writes.md#pds-concurrency-and-cross-client-verification). Test removing someone from the group while they remain on this list. [Ending group grants and writer discovery][cutoff] is distinct from [evaluating a fresh personal request against the list][access].
+
+**Native roles.** For an existing society, begin with the organizers managing roles in their existing tool. Skip the above roster methods, local roster queue, candidate search, preview proofs, batch receipts and [invite picker](../../public/club-invites.mjs) for that club. Keep them for every ordinary Space. If TV Club takes over invitations, restore review, confirmation, conflict handling and safe retries. [Group invitations and joining][membership] admit someone to the society. Assigning an existing member to screenings changes their membership record. Neither operation substitutes for the other.
+
+Three constraints limit the savings.
+
+1. **Pre-consent access.** Private links must [look unknown](../adr/0008-club-visibility-and-signup.md) until verified. The site’s identity-only grant cannot call arbitrary group methods. Try an authorized read of the exact policy and one membership, then require fresh personal Space access before serving content. Verify what the host actually lets this client read. The [personal participation set][participate] omits TV Club’s type. The host’s [internal group view][view] uses [role-based reads][roles], while [credential checks][access] also honor imported individual grants. Start with fresh Spaces and reject unverifiable access or policy changes. A role name, index entry or cached credential alone is insufficient.
+2. **Concurrent changes.** [Group record writes][writes] recheck the approving member’s powers at commit. A stale [membership replacement][put] can still erase another editor’s changes to unrelated roles. Require a conditional mutation or coordinated writer before editing shared memberships. A remote authorization check also cannot protect a later local SQLite write. Keep delegated edits to local visibility and artwork disabled until the change can be authorized at commit, for example through an authoritative versioned group record. Reject conflicts visibly.
+3. **Departure.** Replace [`space.member` and `inviteRoster` removal checks](../../src/club-departure.mjs) with evidence of club-specific departure and effective access loss. Preserve local suppression, author-only cleanup, private recovery and verified absence. Require durable departure events and a block on re-entry across clients. Do not interpret losing write access, an outage or a handover as consent to delete. [Privacy and handover cases](atmosphere-groups-privacy.md) · [Deletion requirements](../adr/0009-club-departure-and-deletion.md)
+
+Both paths retain author-PDS reads, partial history, [Thread relationships](../adr/0005-every-club-topic-supports-threads.md), Topic mappings, skins, private watch marks, spoiler checks and reporting safeguards. The society profile cannot supply each club’s welcome page. Use bundled art for the experiment. [Cover operations](../../src/club-cover-pds.mjs) assume the authority owns the repository. Group-owned uploads would need an explicit [ownership decision](../adr/0007-host-uploaded-club-artwork.md), separate approval for public copies and tested withdrawal by a successor.
+
+## Keep existing addresses intact
+
+- **Handover within a group.** Keep group DID, Space type and key. Retain the existing path and Reply links. Revoke the previous organizer’s management rights and verify the successor’s own grant. Check the former organizer’s personal participation separately. A [compatible host move][move] also keeps the DID but requires revalidating the new host, grants and effective access.
+- **Switching policy on the same Space.** Its address survives. [Leaving memberspace discards the list][ordinary]. Reversing the switch cannot restore it. Never mirror two active rosters or assume either one preserves past revocations.
+- **Moving one club from a person to a group.** A new authority changes the [derived path](../../src/club-onboarding.mjs#L27-L31), [Post keys](../../src/club-threads.mjs#L5-L7) and both [root and parent references](../../src/club-space.mjs#L48-L64). [Earlier controlled check](tv-club-atmosphere-groups-comparison.md#what-happened-when-tv-club-read-a-group-policy). Keep existing clubs in place. Start the next season separately with new consent. Preserve old access and cleanup obligations. Never redirect private links across audiences. Any historical transfer needs author permission, an old-to-new Post map, rewritten references, handling for missing parents and authorized link resolution. Reconcile profiles, suppression, covers, aliases and visits by their original Space or path. Never copy tokens or replay invite receipts. Public [Episode and event identities](../adr/0004-public-launch-links.md) and personal watch marks stay unchanged.
+- **[Whole-account import][import].** The host can preserve an eligible `did:plc` by moving the account, repository and supported Spaces under group control. It excludes the importing person’s own account. This could suit a dedicated society account. It cannot detach one club while leaving a personal identity and its other material under the original owner’s control.
+
+## Next browser rehearsal and cost
+
+The [local host trial](atmosphere-groups-host-trial.md) established that both policies can carry Posts and Replies across PDSes. It supplied test grants directly. The next question is whether TV Club can tell which organizer authorized a group session through browser consent.
+
+Use two organizers, a viewer and an excluded society member. Start in the console with one group and a single dedicated role. Pre-create one private Space, use bundled art and one Episode. Check the custom type resolves on the author PDS. Exchange **two browser grants** for the same group, refresh each, swap approvers deliberately and revoke one. Require independent sessions. Post and reply personally across two PDSes. Revoke a reader mid-load, demote the organizer with a form open, and require the successor to open the original Reply. Repeat with an ordinary memberspace as a control. If the session test fails, stop before building enrollment screens.
+
+Allow roughly **8–14 engineer-days for the direct-list rehearsal or 10–19 for native roles**. These estimates assume one engineer familiar with this code, a working disposable host, test PDSes and existing group administration tools.
+
+| Stage | Engineer-days | What it buys |
+| --- | ---: | --- |
+| Keep personal hosting | 0 additional | Continue the existing launch work. |
+| Shared group foundation | 5–9 | Browser exchange and refresh probe, approver isolation, one preconfigured club, separate viewer and manager paths, negative tests. |
+| Ordinary memberspace after foundation | +3–5 | Adapt direct invites, roster authorization, renewal and succession tests. |
+| Native policy after foundation | +5–10 | Verify audience and consent, role changes, effective access, existing-group connection and a second club. External role administration only. |
+| Optional in-app group creation | +3–6 | Founder checks, provisioning, retry and recovery for one cooperating host. |
+
+These estimates cover a rehearsal. They exclude provider changes, host operations, historical migration, safe delegated publication, production departure and artwork work, and real-device acceptance. The two policy rows are alternatives. Neither removes [safe deletion #137](../../integration/two-pds/conditional-delete.md), cover migration or departure from the [December 28 decision](../../ROADMAP.md#opening-dependencies). Keep the December 30 target and January 1 deadline independent of Groups. Defer connected enrollment until the cross-client guarantees are demonstrated.
+
+[founders]: https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/docs/design/groups.md#who-may-start-one
+[provision]: https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/lexicons/org/atgrp/internal/provisionGroup.json
+[token]: https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/crates/group-host/src/oauth.rs#L491-L504
+[memberspace]: https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/crates/group-host/src/memberspace.rs#L35-L174
+[cutoff]: https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/crates/group-host/src/group_members.rs#L157-L198
+[access]: https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/crates/group-host/src/authority.rs#L465-L505
+[membership]: https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/docs/design/membership.md#joining
+[participate]: https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/lexicons/org/atgrp/authParticipate.json
+[view]: https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/crates/group-host/src/group_api.rs#L324-L437
+[roles]: https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/crates/group-host/src/group_spaces.rs#L170-L173
+[writes]: https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/docs/design/membership.md#writing-roles-and-memberships
+[put]: https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/lexicons/upstream/com/atproto/space/putRecord.json
+[move]: https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/docs/design/moving.md#moving-a-group-to-another-host
+[ordinary]: https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/docs/design/spaces.md#atprotos-own-policies
+[import]: https://github.com/bluesky-social/group-host/blob/8de8b58f5ae78416daa6682f910f1e92126ae4b1/docs/design/moving.md#bringing-an-account-here-as-a-group
