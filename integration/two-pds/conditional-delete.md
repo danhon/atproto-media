@@ -4,7 +4,7 @@
 
 ## Upstream request
 
-[Existing upstream issue #5736](https://github.com/bluesky-social/atproto/issues/5736) proposes a record CID check. The [standalone example](REPRO.md) isolates the additional case of identical recreation. [Draft reply and separate questions](upstream.md)
+[Upstream issue #5736](https://github.com/bluesky-social/atproto/issues/5736) proposes a record CID check. [Dan’s reply](https://github.com/bluesky-social/atproto/issues/5736#issuecomment-7792944020) explains why the [standalone example](REPRO.md) of identical recreation needs a stronger check. [Reply and separate questions](upstream.md)
 
 Rae removes a cover just as another client edits its description. Sam leaves a club, rejoins and restores a Post at the same address. A delayed cleanup request must preserve each new write, even when Sam restores the exact original bytes, including the timestamp. In that case the content identifier (CID) repeats.
 
