@@ -28,7 +28,7 @@ The installable web app offers **My clubs**, returns members to a discussion aft
 
 ### What must be ready
 
-**Before opening club creation**, [verify all ten episode references across two independently created clubs](https://github.com/danhon/atproto-media/issues/76). The publisher has [published and read back the 12 catalog records](https://github.com/danhon/atproto-media/issues/93) for *Neuromancer*, Season 1 and ten episodes linked to both parents. For each original release slot, both clubs’ topics and the public episode page must resolve to the same episode AT URI. The two premiere episodes must remain distinct. Preserve episode identities, event record keys, existing links and calendar UIDs when dates, provisional titles or numbering change. [Contributor checks](docs/launch.md#verify-the-episode-references)
+**Before opening club creation**, repeat the [December 16 live comparison](https://github.com/danhon/atproto-media/issues/76#issuecomment-7780593748) on the release candidate. All ten references matched in each of two independently created clubs. The publisher has [published and read back the 12 catalog records](https://github.com/danhon/atproto-media/issues/93) for *Neuromancer*, Season 1 and ten episodes linked to both parents. For each original release slot, both clubs’ topics and the public episode page must resolve to the same episode AT URI. The two premiere episodes must remain distinct. Preserve episode identities, event record keys, existing links and calendar UIDs when dates, provisional titles or numbering change. [Contributor checks](docs/launch.md#verify-the-episode-references)
 
 **By the January 22 double premiere** TV Club must support private watch marks in the viewer’s Personal Space. Permission is optional for each viewer. Warn before showing spoilers when any covered episode is unwatched or unverified. Allow entry without recording a watch. [Spoiler controls](docs/tv-club-threaded-discussions.md#spoiler-controls)
 
@@ -44,7 +44,21 @@ Use the [launch checklist](docs/LIVE-ACCEPTANCE.md#before-opening-tv-club) for t
 - **[Covers #131](https://github.com/danhon/atproto-media/issues/131).** [Editor and cleanup #133](https://github.com/danhon/atproto-media/issues/133) depend on #137. Verify host and member grants in both visibility modes. Check separately approved public renditions through the public repository. Require [verified migration or explicit host retirement](https://github.com/danhon/atproto-media/issues/134) for every existing upload.
 - **[Departure #138](https://github.com/danhon/atproto-media/issues/138).** Under [ADR 0009](docs/adr/0009-club-departure-and-deletion.md), leaving or removal must immediately hide contributions and prevent their return. The [two-PDS experiment](integration/two-pds/departure.md) reproduced three unsafe deletes. Require #137 and [real provider checks](docs/LIVE-ACCEPTANCE.md#verify-departure-and-deletion) before opening or publishing the deletion promise.
 
-**In parallel**, check [access after delayed reads](https://github.com/danhon/atproto-media/issues/67), [audience labels across skins](https://github.com/danhon/atproto-media/issues/136), cover actions and status, and [existing uploads](docs/club-cover-rehearsal.md#dry-run). Work on local suppression, private recovery and onboarding can proceed without enabling remote deletion.
+### Atmosphere Groups production experiment
+
+[Milestone 11](https://github.com/danhon/atproto-media/milestone/11) · [Decision #139](https://github.com/danhon/atproto-media/issues/139) · [Rehearsal and stop conditions](docs/drafts/neuromancer-groups-migration.md)
+
+**Can Kai take over Friday Night while Sam keeps the same Reply link?** Try this in an isolated copy of the existing app. Keep Spaces for discussions and personal PDSes for Posts. Give each new test club a private Group with its own DID and native roles. Keep a personal club as the control. The deployed app stays on personal hosting. The independent reference build tests the written spec separately.
+
+| Order | What to prove |
+| --- | --- |
+| Start together | [Two organizer approvals survive restart and disconnect #140](https://github.com/danhon/atproto-media/issues/140). [A nonparticipant cannot read by address or index #141](https://github.com/danhon/atproto-media/issues/141). |
+| After #141 | [Read and reply in Episode 1 through the current UI #143](https://github.com/danhon/atproto-media/issues/143) using a preconfigured Group. After both #140 and #141, [create the Group and invite people from TV Club #142](https://github.com/danhon/atproto-media/issues/142). |
+| After both journeys | [Rehearse handover, removal and rollback #144](https://github.com/danhon/atproto-media/issues/144). Record what a second client can still read and what the provider enforces when TV Club is offline. |
+
+**December 28 review.** Record the recommendation in #139 and the opening decision in #57. A switch for new clubs requires explicit approval and full qualification. An incomplete experiment leaves personal hosting eligible only if it passes all opening checks independently. Hold enrollment if neither qualifies. Do not transfer existing clubs or private history.
+
+**Work that survives either outcome.** Continue [phone and skin checks](https://github.com/danhon/atproto-media/issues/118), [audience comprehension](https://github.com/danhon/atproto-media/issues/136), [waitlist readiness](https://github.com/danhon/atproto-media/issues/94), [private cleanup consent](https://github.com/danhon/atproto-media/issues/138), and [read-only cover inventory](docs/club-cover-rehearsal.md#dry-run). Test the member journey and Reply return under both policies. Keep host-specific migration and new personal-host features on hold during the experiment. Progress on [watch marks](https://github.com/danhon/atproto-media/issues/96) and [spoiler warnings](https://github.com/danhon/atproto-media/issues/97) remains due for the premiere.
 
 ### Open launch work
 

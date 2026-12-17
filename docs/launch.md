@@ -8,6 +8,8 @@ Use the [TV Club identity guide](tv-club-identity.md) for the homepage, shared l
 
 ## Pick a task
 
+**Working on Group ownership?** Start with the [production experiment assignments](drafts/neuromancer-groups-migration.md#experiment-assignments). Run the isolated fixtures with fictional accounts. Keep shared phone testing, watch progress and the host waitlist moving independently. The [opening decision](LIVE-ACCEPTANCE.md#december-28--release-candidate) stays with the launch team.
+
 **A first contribution.** Open the [comparison gallery](../design/club-skins/README.md) on a phone. Compare Orbital 9 with Night Shift and Glass Garden using the same cover and text. Start from a direct reply, then check the thread and club home. Can you tell which club you are in and find the reply and spoiler warning? Record the view, screen width and first point of confusion in [#118](https://github.com/danhon/atproto-media/issues/118). Use the separate [two-club rehearsal](#rehearse-with-two-clubs) for sign-in and invitations.
 
 Bring the rendered examples to the [December 18 iPhone rehearsal](https://github.com/danhon/atproto-media/issues/59). Start with [the club renderer](../src/club.mjs) and [club styles](../public/club.css). Keep these first examples in the local fixture. Use [stable styling hooks](adr/0006-club-skins-and-content.md) independent of translated labels. Opening requires trusted skins. The [host CSS editor](https://github.com/danhon/atproto-media/issues/112) has a separate review.

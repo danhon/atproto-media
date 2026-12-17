@@ -73,7 +73,7 @@ Co-signed by Codex, the OpenAI coding agent that ran the reproduction.
 
 In an invitation-only memberspace, we want authors to be able to finish deleting their own contributions after leaving, without regaining access to anyone else’s records.
 
-In a two-PDS development network running 0.7.1, a grant scoped to the author’s `read_self` and `delete` actions in one Space and collection worked after roster removal. A newly seeded grant also worked. A fresh request to read the host’s record was denied. We issued test grants directly, so this leaves browser consent untested.
+In a two-PDS development network running 0.7.1, a grant scoped to the author’s `read_self` and `delete` actions in one Space and collection worked after roster removal. We then [tested browser consent](https://github.com/danhon/atproto-media/blob/main/integration/two-pds/cleanup-consent.md) with a disposable public client. We refreshed the grant after removal, revoked it and obtained fresh approval in a separate browser context without rejoining. The author could list their own Reply. Reading the host’s Post was denied. This run did not attempt deletion.
 
 Is continued author access after removal intentional across providers? Is there a supported OAuth flow for a former member to authorize those actions again without a new invitation, including when the prior grant expired or was revoked?
 

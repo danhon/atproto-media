@@ -4,6 +4,8 @@
 
 **The group can own the Space while each participant owns their Posts.** Both policies worked for a Post and Reply across two PDSes. Today TV Club can read the whole discussion through its existing Space adapter only with direct grants. The experiment supplied the administrator session and local identity resolver. A person still needs a way to connect a group in the product.
 
+The [follow-up trial](../../integration/atmosphere-groups/audience.md) adds a third Space with dedicated Reader and Contributor roles. Both personal read routes refused the nonparticipating administrators and ordinary member. The [organizer callback checks](../../integration/atmosphere-groups/organizers.md) separately test whether the existing app can preserve two approvals.
+
 ## What we tried
 
 Rowan founded an invitation-only society with private metadata and Kai as steward. Each used a different personal PDS. Under the same group DID, Rowan created a private TV Club Space with direct grants. Kai created another using the group's default member role. Granting every member access is a positive control for two synthetic accounts. A private subset of a society would require a narrower role and a [roster disclosure decision](atmosphere-groups-privacy.md).

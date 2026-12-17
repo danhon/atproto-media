@@ -55,6 +55,8 @@ Use synthetic contributions and [ADR 0009](adr/0009-club-departure-and-deletion.
 
 **Local rehearsal.** The [membership tests](../test/club-rehearsal-hosts.test.mjs) and [phone journey](../scripts/verify-tv-club-browser.mjs) supply a fictional `clubCleanup` adapter. Run `npm test` and `npm run test:browser` under the host’s test rules. The deployed app has no cleanup adapter. The rehearsal stops at pending deletion and never removes a Post from a PDS.
 
+**Provider consent.** In a [separate browser rehearsal](../integration/two-pds/cleanup-consent.md) the disposable reference PDS allowed a removed member to approve cleanup again without rejoining. Their own Reply was listed and the Host Post remained inaccessible with that grant. Repeat through the actual TV Club client on the target provider. No deletion was attempted in the consent check.
+
 Leave without granting cleanup permission, then renew privately from **My clubs**. After an interrupted roster change, checking status must only read the roster. If the account is still listed, the Host can review it again and confirm a fresh removal. Throughout recovery the member’s old contributions must stay hidden and rejoining must stay blocked.
 
 - [ ] On [two disposable PDSes](../integration/two-pds/README.md), test leaving and Host removal. Include another client, multiple Topics, records beyond the reader’s scan limit and control records by another author and in another club. Verify the Host warning, immediate denial, anonymous placeholders and removal of the club profile without a public profile fallback.
@@ -77,6 +79,7 @@ Use `TV_CLUB_PROVIDER_SIGNUP=1` only on the isolated rehearsal deployment. Repea
 
 ### December 28 · Release candidate
 
+- [ ] Name the hosting model under review in [#57](https://github.com/danhon/atproto-media/issues/57). Attach the [Groups recommendation](https://github.com/danhon/atproto-media/issues/139) separately. A personal candidate can qualify independently. A Groups candidate also needs [handover, hosting, privacy and rollback evidence](drafts/neuromancer-groups-migration.md#stop-conditions-and-release-decision) and explicit adoption approval. A successful reference build cannot qualify either deployment.
 - [ ] Apply the [Space deletion decision](#if-safe-space-deletion-is-unavailable) to the exact provider build under test. Record the evidence and outcome even if opening is on hold.
 
 - [ ] Run the strict [public preflight](#public-preflight). [Verify the 12 catalog records](launch.md#verify-the-episode-references), all ten topics in both clubs and both signed-out premiere links. A public release must never open a private discussion.

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Start the [Atmosphere Groups production experiment](docs/drafts/neuromancer-groups-migration.md). Test two organizers in the current sign-in client and verify a dedicated Reader role across two disposable PDSes. Deployed clubs still use personal hosting.
+- Verify [author-only consent after removal](integration/two-pds/cleanup-consent.md) in a disposable browser rehearsal. Safe deletion and production authorization remain unverified.
+- Test [private spoiler decisions](test/club-spoilers.test.mjs) for skipped episodes, missing progress and book spoilers. Browser integration and viewer consent remain open.
+
 - Check the audience in **My clubs** and the visibility editor. **Share club link** and **Share message** recheck access before showing a permanent address and what a signed-out visitor may see.
 - [Compare two private cover inventories](docs/club-cover-rehearsal.md#dry-run) against host decisions. An empty slot alone cannot confirm retirement.
 - Rehearse member departure, immediate hiding and private recovery with fictional accounts. The [deletion checks](docs/LIVE-ACCEPTANCE.md#if-safe-space-deletion-is-unavailable) now cover an identical replacement before the first delete. Real Space deletion and club opening remain blocked.

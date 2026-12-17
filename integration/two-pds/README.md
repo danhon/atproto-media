@@ -24,7 +24,7 @@ Expect `PASS two PDSes, including teardown` and exit code zero. A failed check e
 
 ## What this covers
 
-Both servers run the same pinned reference PDS. The harness seeds separate OAuth grants directly through each disposable issuer’s token manager. The PDS verifies the resulting DPoP requests and enforces scopes, membership and Space credentials. All runs bypass browser consent and omit public discovery, live providers, account migration and iPhone installation. Keep those checks in [live acceptance](../../docs/LIVE-ACCEPTANCE.md).
+Both servers run the same pinned reference PDS. The default harness seeds separate OAuth grants directly through each disposable issuer’s token manager. The PDS verifies the resulting DPoP requests and enforces scopes, membership and Space credentials. Run the [separate Chromium rehearsal](cleanup-consent.md) for author-only consent before and after removal. Public discovery, live providers, account migration and iPhone installation still need [live acceptance](../../docs/LIVE-ACCEPTANCE.md).
 
 After the container exits, [run both sites](../../docs/agents/setup.md#check-both-sites), try the [fictional club](../../CONTRIBUTING.md#try-a-club-with-fictional-accounts) and run `npm test`. All three work independently of this image.
 

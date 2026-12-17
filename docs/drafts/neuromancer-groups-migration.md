@@ -1,10 +1,10 @@
-# Moving the Neuromancer alpha to native Atmosphere Groups
+# Should new Neuromancer clubs use Atmosphere Groups?
 
-Proposal for review · 17 December 2026 · Baseline [9ffad23](https://github.com/danhon/atproto-media/commit/9ffad23)
+Production experiment in progress · 17 December 2026 · [Tracker #139](https://github.com/danhon/atproto-media/issues/139) · [Milestone 11](https://github.com/danhon/atproto-media/milestone/11) · [Baseline 076baa2](https://github.com/danhon/atproto-media/commit/076baa2)
 
-**Authorize a rehearsal with fictional accounts first.** Run one group host ourselves. Give each new Neuromancer club a fresh invitation-only Group, its own DID and its own discussion Space governed by native roles. Move new club creation only after the checks below pass. This proposal changes no live settings, promises or dates.
+**Can Kai take over Friday Night while Sam keeps the same Episode 1 Reply link?** Run the existing app in isolation with one disposable Group host, two personal PDSes and fictional accounts. Compare the same actions in a personal club. Keep the new code out of live routes and use only fresh test storage, identities and grants. Neither deployment nor a switch in ownership is authorized by this experiment.
 
-The [current plan](../../ROADMAP.md#neuromancer-alpha-launch) targets December 30, with January 1 the latest opening before the January 22 double premiere. I would keep Groups off the critical path for those dates. If native Groups is mandatory, ask Dan to replan opening after the rehearsal.
+The [current plan](../../ROADMAP.md#neuromancer-alpha-launch) targets December 30, with January 1 the latest opening before the January 22 double premiere. The December 28 review can recommend further experiments. The launch does not require Groups.
 
 The [existing estimate](../research/atmosphere-groups-architecture.md#next-browser-rehearsal-and-cost) is 10–19 engineer-days for a narrower native rehearsal with external administration, plus 3–6 for in-app provisioning. Neither estimate covers running the host, the complete invitation and role UI, provider fixes, production artwork, departure or device acceptance. Re-estimate those separately with measured results before committing to a date.
 
@@ -12,34 +12,46 @@ The [existing estimate](../research/atmosphere-groups-architecture.md#next-brows
 
 | Item | Decision |
 | --- | --- |
-| New clubs | Start with two fresh Groups on one fleet-operated host. Keep the Space address as club identity. Limit this pilot to one season and one club per Group. Defer connecting existing communities and multiple clubs per Group. |
+| New test clubs | Use two fresh invitation-only Groups with the same club name, a different DID each, one season and one native-role discussion Space per Group. Keep the Space address as club identity. Defer existing communities and multiple clubs per Group. |
 | Existing personal Spaces | Inventory privately before cutover. Keep their URLs, readers, support, cleanup and recovery on the existing path. Offer a fresh invitation only with host agreement. Never transfer an account, copy private history, replay grants or redirect private links into a new audience. A new authority changes Post addresses and thread references. Historical migration would need a separate decision and author consent. |
 | Shared media | Retain the catalog publisher, resolver, 12 catalog records, ten public episode identities, calendar UIDs and release links. Keep watch marks personal. No service split or Media Discussions changes required. |
 | Club experience | Reuse skins, schedule and thread UI. Map Group-authored identity and ordered Topics to the same episode references. Validate draft records with an independent reader before adopting a versioned contract. Publish no draft Lexicons during rehearsal. |
 
-The broader [Groups reference alpha](tv-club-groups-alpha/README.md) is a separate design exercise. Use its separation of Group admission, club participation and organizer authority. Console setup and bundled artwork are temporary rehearsal shortcuts. Passing this pilot would not certify the full reference design.
+The broader [Groups reference alpha](tv-club-groups-alpha/README.md) tests whether an independent builder can implement the written requirements. Keep its workspace, implementation, evaluator and feedback separate. No experiment assignment waits for that build.
 
-## Rehearse in this order
+## Experiment assignments
 
-### 1. Prove the hard constraints first
+| Issue | Starts when | Evidence needed |
+| --- | --- | --- |
+| [#140 · Organizer approvals](https://github.com/danhon/atproto-media/issues/140) | Immediately | A real edit by the second organizer after restart and independent disconnect. [Current callback behavior](../../integration/atmosphere-groups/organizers.md) explains why plugging in a Group DID fails. |
+| [#141 · Effective audience](https://github.com/danhon/atproto-media/issues/141) | Alongside #140 | The [narrow-role trial](../../integration/atmosphere-groups/audience.md) passed fresh reads by address and index, including Reader revocation. Complete the [audience test](../research/tv-club-groups-architecture-map.md#evidence-and-next-test) with imported grants, retained permissions and concurrent changes. |
+| [#143 · Episode 1](https://github.com/danhon/atproto-media/issues/143) | #141 qualifies the audience | Start with a preconfigured Group. Use the existing discussion UI, two personal writers and an independent reader. |
+| [#142 · Creation and invitations](https://github.com/danhon/atproto-media/issues/142) | #140 and #141 qualify | An enrolled founder can repeat setup and acceptance from TV Club without administrative help. |
+| [#144 · Handover and recovery](https://github.com/danhon/atproto-media/issues/144) | #142 and #143 work together | Repeat the same Reply journey after a verified handover, loss of the founder session, departure and recovery. |
+
+Record revision, host and PDS versions, client, action, expected and observed result, and outstanding work on each issue. Keep only aggregate evidence. Distinguish simulated grants, disposable provider results, TV Club browser behavior and physical phone checks. A successful test that reproduces a limitation leaves that requirement open.
+
+## Rehearsal checks
+
+### Verify authorization and access independently
 
 **Application engineer and provider owners**
 
 Repeat the [browser trial](../research/atmosphere-groups-browser.md) through TV Club's callback and persistent store on the disposable host. The installed client lost the approver in the offline test. Verify issuer, client, Group, person, Space and scope on exchange and renewal. Reject missing or swapped approvers. Restart, refresh and disconnect one organizer while the other still edits. In parallel run the departure test below. Record unsupported provider operations immediately. Keep any further tests synthetic while blocked.
 
-### 2. Qualify the shared host
+### Qualify the shared host before any live switch
 
-**Fleet operator**
+**Fleet operator, after a separate hosting decision.** The isolated experiment needs no public service or DNS changes.
 
 Pin a tested [host and console release](https://github.com/bluesky-social/group-host/blob/main/docs/deploying.md). Register the service, restrict founding and provisioning to approved accounts and TV Club, configure public HTTPS and wildcard handles, proxy routes, persistent storage, log redaction and health alerts. Verify discovery and Space type resolution from two independent PDSes. Rehearse a single-instance upgrade and isolated restore of database, identity keys and configuration. Verify the same DIDs, membership and revocations before serving traffic. Never run two live signers or revert a roster to a stale backup.
 
-### 3. Read and write one episode
+### Read and write one episode
 
 **Application engineer**
 
 Start with a console-created Group and private discussion Space omitted from the Group index. Index listing, discussion permissions and landing-page visibility are independent. Test both page settings with the Space omitted. Add an explicit native policy path alongside personal Spaces. The [host experiment](../research/atmosphere-groups-host-trial.md) passed cross-PDS writes while TV Club rejected the policy. Require current effective rights and consent for each protected action. Have two people post and reply from their own PDSes, reopen the exact Reply in another client and keep reading while both organizers are signed out. Demote an organizer during an edit and revoke a reader during a slow response. Reject stale saves and withhold uncertain private responses.
 
-### 4. Replace console steps
+### Replace console steps
 
 **Product and application owners**
 
@@ -47,7 +59,7 @@ An enrolled founder creates a Group inside TV Club using a pre-registered provis
 
 Prove a second accepted organizer can edit and take over without changing a Reply link. Test the membership flow below in both clubs.
 
-### 5. Qualify a candidate
+### Qualify a candidate
 
 **Launch lead**
 
@@ -68,7 +80,7 @@ Run [live acceptance](../LIVE-ACCEPTANCE.md) on the deployed candidate with two 
 
 Apply [ADR 0009](../adr/0009-club-departure-and-deletion.md) to every confirmed departure. Suppress contributions immediately, clear club profile data and linked quotations, preserve others' replies, inventory all author records across clients and verify deletion independently. Keep failures pending with private renewal. Require [conditional deletion](../../integration/two-pds/conditional-delete.md) safe against identical recreation. Verify a new Post after permitted re-entry cannot resurrect history. Neither group ownership nor revocation establishes these guarantees. Track [#137](https://github.com/danhon/atproto-media/issues/137) and [#138](https://github.com/danhon/atproto-media/issues/138). A missing guarantee blocks real enrollment under the current decisions.
 
-**December 28 review, Pacific time.** The launch lead records the candidate and rollback revisions, host version, named operators, test evidence, outstanding provider gaps and retests in [#57](https://github.com/danhon/atproto-media/issues/57) without private identifiers. Require explicit approval of roster disclosure and the revised hosting model, all existing opening checks and the tests above. If approved, enable only the two enrolled founders first. Verify isolation and recovery before widening enrollment.
+**December 28 review, Pacific time.** Record measured engineering effort, operational cost, unresolved provider guarantees and the recommendation in [#139](https://github.com/danhon/atproto-media/issues/139). The launch lead records Dan’s decision, candidate and rollback revisions, host version, named operators, test evidence, outstanding gaps and retests in [#57](https://github.com/danhon/atproto-media/issues/57) without private identifiers. Require explicit approval of roster disclosure and the revised hosting model, all existing opening checks and the tests above. If approved, enable only the two enrolled founders first. Verify isolation and recovery before widening enrollment.
 
 If Groups fails, keep personal hosting only if it independently passes every applicable launch check. Otherwise postpone opening.
 
