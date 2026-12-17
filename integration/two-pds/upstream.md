@@ -4,25 +4,38 @@
 
 ## Reply to bluesky-social/atproto#5736
 
-We’re building TV Club for people who watch and discuss shows in private groups. Here’s the choice we want a member to have.
+I’d support `swapRecord` for Space writes. For deletes, we found a case where two different writes have the same CID.
 
-> Imagine I shared a personal story about why an episode meant so much to me. I also posted a viewing guide. When I leave the club, I want both posts deleted. If I rejoin and choose to share my saved guide again, the story should stay gone and the guide should stay up.
+We’re building TV Club for private discussions about TV shows. Imagine this from a member’s perspective.
 
-That protects **privacy on departure** and **the author’s control over what they share next**, whichever app they use. In a rehearsal, a single new reply after rejoining brought earlier replies back across two topics. We need to delete the old records, but a delayed retry of that cleanup must respect the author’s later decision to publish again.
+> I shared a personal story about an episode and posted a viewing guide. When I leave the club, I want both deleted. If I rejoin and share my saved guide again, I want the story to stay gone and the guide to stay up.
 
-`swapRecord` would help with edits. We found one more case when another client restores an exact copy at the same key.
+We want to protect **privacy on departure** and **the author’s control over later sharing** across apps. In a two-PDS test, removing a member hid their replies in TV Club, but the host could still fetch them by address. One new reply after rejoining brought earlier replies back across two topics. That’s why we need deletion, and why cleanup must respect the author’s later choices.
 
-We used `@atproto/dev-env` 0.9.1 and PDS 0.7.1 with two authorized sessions for the same owner in one personal Space.
+**What we reproduced**
 
-1. The cleanup client reads and deletes a record. We discard the acknowledgement to simulate a lost response.
-2. The other client verifies absence and recreates the record with identical content. The **URI and CID are unchanged**.
-3. The cleanup client retries the original address-only delete. The other client now gets `RecordNotFound`.
+We isolated the retry in one personal Space with two authorized sessions for the same owner (`@atproto/dev-env` 0.9.1, PDS 0.7.1).
 
-Could the PDS expose a revision with the read and check it atomically on delete, perhaps like `swapCommit`? A CID alone can’t distinguish these two writes. How can clients detect support so older servers can’t silently perform an unconditional delete?
+1. One client reads and deletes a record. We discard the acknowledgement to simulate a lost response.
+2. The other client verifies absence and restores the exact record at the same key. Both the URI and CID match the original.
+3. The first client repeats the address-only delete. The other client gets `RecordNotFound`. An unrelated record survives.
 
-We have a small offline reproduction with Docker instructions and can adapt it into a regression test.
+We also tried an edit and a different replacement. Their CIDs changed, so `swapRecord` would catch both. The identical restoration is the gap.
 
-— Dan Hon, TV Club
+**One possible implementation**
+
+The [reference PDS](https://github.com/bluesky-social/atproto/blob/a0c2f47a56d4fb335e5f93a60a6cab85a19a0b7d/packages/pds/src/actor-store/space/transactor.ts#L220-L277) already stores `repoRev` on each record it writes. I’d start by exposing an opaque version for that specific write in authorized `getRecord` and `listRecords` results. It must change on recreation, including across imports or migration.
+
+For example, a new `deleteRecordIfVersion` procedure could require the usual address plus `expectedVersion`. Authorize first. Inside the [delete transaction](https://github.com/bluesky-social/atproto/blob/a0c2f47a56d4fb335e5f93a60a6cab85a19a0b7d/packages/pds/src/api/com/atproto/space/deleteRecord.ts#L35-L53), return success if absent, return `InvalidSwap` if the version differs, and delete only on a match. On conflict, stop and reconcile. Retrying with a freshly fetched version could erase the author’s new choice.
+
+**Tradeoffs**
+
+- A separate procedure adds an endpoint, but an older server can’t silently ignore the condition on a method it doesn’t implement. If unsupported, leave deletion pending.
+- Checking the whole Space repo’s revision would be simpler, but an unrelated post could block cleanup. A per-record version avoids those conflicts. It needs clear rules for restores and migrations.
+
+Would the stored per-record revision work for that guarantee? We have a small offline Docker reproduction and can adapt it into a regression test.
+
+— Dan Hon, @danhon.com
 
 Co-signed by Codex, the OpenAI coding agent that ran the reproduction.
 
@@ -38,17 +51,17 @@ The restored record can have the same CID. This extends [#5736](https://github.c
 
 **Requested behavior**
 
-Let a client obtain a write revision with an authorized read and submit it as a delete precondition. A repository revision that advances on each mutation could work. Check authority first, then compare and delete in the same transaction. Preserve a later record and its blob references on conflict. Document how to handle an already absent target, detect support on older servers and use the same protection for batch operations where available.
+Return an opaque write version with authorized Space record reads and listings. The reference PDS stores a `repoRev` on each written record. Verify whether it can distinguish recreation across imports and migration. A new conditional delete could require the usual address plus `expectedVersion`. Authorize first, then check the version and delete in one transaction. Treat absence as success and preserve a mismatched record and its blob references on conflict. Apply the same protection to batch deletes where supported.
 
 **Alternatives considered**
 
-A second read still leaves time for a competing write. A record CID handles changed content but repeats when the same record is restored. An application lock cannot coordinate independent clients.
+A CID check catches changed content but misses identical recreation. A second read leaves time for another write. A whole-repository check is simpler but makes unrelated writes conflict. A per-record version avoids those conflicts and requires clear rules for restores and migrations. A new procedure adds an endpoint but prevents older servers from silently ignoring an optional condition. Clients should leave cleanup pending if unsupported and reconcile conflicts without adopting a newer version automatically.
 
 **Reproduction**
 
 With two sessions for the same owner on PDS 0.7.1, read a record in a personal Space. Delete it and discard the acknowledgement. From the other session verify absence and recreate the identical record at the same key. Verify equal URIs and CIDs, then repeat the old address-only delete. The new record disappears. A conditional retry should preserve it and report a conflict. We also verified a concurrent edit and a changed-content recreation using `@atproto/dev-env` 0.9.1.
 
-— Dan Hon, TV Club
+— Dan Hon, @danhon.com
 
 Co-signed by Codex, the OpenAI coding agent that ran the reproduction.
 
