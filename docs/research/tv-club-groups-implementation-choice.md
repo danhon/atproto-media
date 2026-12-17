@@ -25,6 +25,8 @@ An in-memory check at 57d0b50 used 17 synthetic Posts already cleared for readin
 
 ## Where to make the change
 
+The [application architecture diagrams and eight-area audit](tv-club-groups-architecture-map.md) show which parts can stay and which still depend on a personal Host.
+
 **Kai can edit the welcome message and still be unable to read Episode 1.** Make that the first test of the new access module. Select the personal or Group adapter from the club’s verified authority and expected policy. Fail closed on a mismatch. The module owns the evidence required for each action, including current consent, the approving person and fresh role checks. Keep management and personal posting separate. Recheck permissions at the actual write and before releasing private content. A screen should never have to interpret Group grants or borrow an organizer’s session.
 
 Run the same personal posting, link and revocation tests through both adapters. Use the [existing two-host rehearsal](https://github.com/danhon/atproto-media/issues/67#issuecomment-7780621272) as a control. Before estimating ongoing support, privately inventory which clubs, external links and pending cleanup operations must survive. If all are disposable, the cost of changing direction falls. Support for two policies can then have a definite end.

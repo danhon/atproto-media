@@ -2,7 +2,7 @@
 
 **Experiment · 17 December 2026 · Draft 1**
 
-Give a fresh builder only the [builder folder](builder/README.md), with no access to this checkout, existing app, tests, private notes or earlier conversations. Use a separate evaluator for the [held-out checklist](EVALUATOR.md). Both can consult public protocols. Log clarifications as findings against the brief. Do not let the evaluator coach the builder through hidden cases.
+Give a fresh builder only the [builder folder](builder/README.md) and point it to [IMPLEMENT.md](builder/IMPLEMENT.md). Keep this checkout, existing app, tests, private notes and earlier conversations out of its workspace. Use a separate evaluator for the [held-out checklist](EVALUATOR.md). Both can consult public protocols. Log clarifications as findings against the brief. Do not let the evaluator coach the builder through hidden cases.
 
 This draft tests the precision of the alpha product spec. It changes no production contracts, launch requirements or deployment plans. There is no migration or implementation in this change. The candidate Lexicons live inside the exercise only.
 
