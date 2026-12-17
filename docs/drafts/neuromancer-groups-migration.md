@@ -23,8 +23,8 @@ The broader [Groups reference alpha](tv-club-groups-alpha/README.md) tests wheth
 
 | Issue | Starts when | Evidence needed |
 | --- | --- | --- |
-| [#140 · Organizer approvals](https://github.com/danhon/atproto-media/issues/140) | Immediately | A real edit by the second organizer after restart and independent disconnect. [Current callback behavior](../../integration/atmosphere-groups/organizers.md) explains why plugging in a Group DID fails. |
-| [#141 · Effective audience](https://github.com/danhon/atproto-media/issues/141) | Alongside #140 | The [narrow-role trial](../../integration/atmosphere-groups/audience.md) passed fresh reads by address and index, including Reader revocation. Complete the [audience test](../research/tv-club-groups-architecture-map.md#evidence-and-next-test) with imported grants, retained permissions and concurrent changes. |
+| [#140 · Organizer approvals](https://github.com/danhon/atproto-media/issues/140) | Immediately | [Isolated trial passed](../research/atmosphere-groups-browser.md#organizer-write-rehearsal). Kai edited the welcome after restart and Rowan’s disconnect. Demotion stopped a second edit. |
+| [#141 · Effective audience](https://github.com/danhon/atproto-media/issues/141) | Alongside #140 | [Hold qualification](../../integration/atmosphere-groups/audience.md). Resolve continuing access in an already-open client and verify individual grants beyond the role list before proceeding. |
 | [#143 · Episode 1](https://github.com/danhon/atproto-media/issues/143) | #141 qualifies the audience | Start with a preconfigured Group. Use the existing discussion UI, two personal writers and an independent reader. |
 | [#142 · Creation and invitations](https://github.com/danhon/atproto-media/issues/142) | #140 and #141 qualify | An enrolled founder can repeat setup and acceptance from TV Club without administrative help. |
 | [#144 · Handover and recovery](https://github.com/danhon/atproto-media/issues/144) | #142 and #143 work together | Repeat the same Reply journey after a verified handover, loss of the founder session, departure and recovery. |
@@ -37,7 +37,7 @@ Record revision, host and PDS versions, client, action, expected and observed re
 
 **Application engineer and provider owners**
 
-Repeat the [browser trial](../research/atmosphere-groups-browser.md) through TV Club's callback and persistent store on the disposable host. The installed client lost the approver in the offline test. Verify issuer, client, Group, person, Space and scope on exchange and renewal. Reject missing or swapped approvers. Restart, refresh and disconnect one organizer while the other still edits. In parallel run the departure test below. Record unsupported provider operations immediately. Keep any further tests synthetic while blocked.
+The [isolated organizer module](../../integration/atmosphere-groups/organizers.md) checks issuer, client, Group, person, browser, Space and scope on exchange and renewal. Repeat the [browser trial](../research/atmosphere-groups-browser.md) through production sign-in and a confidential client before launch. Reject missing or swapped approvers. Restart, refresh and disconnect one organizer while the other still edits. In parallel run the departure test below. Record unsupported provider operations immediately. Keep further tests synthetic while blocked.
 
 ### Qualify the shared host before any live switch
 

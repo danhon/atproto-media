@@ -2,9 +2,23 @@
 
 17 December 2026 · [Comparison](tv-club-atmosphere-groups-comparison.md) · [Earlier Space trial](atmosphere-groups-host-trial.md) · [Browser test](../../integration/atmosphere-groups/browser.mjs)
 
-**Yes, on the reference host.** Rowan and Kai signed in separately and each approved the same app for the same society. After the app disconnected Rowan’s grant, Kai could still read the private TV Club Space’s policy, renew the grant and read again. Both grants named the same group. The [host-specific `member` field](https://github.com/bluesky-social/group-host/blob/538c4f5cf3e0977852679e29f6ca2b3e53e52b13/crates/group-host/src/oauth.rs#L491-L504) identified the individual who approved each one.
+**Yes, including a club-specific edit after restart.** Rowan and Kai signed in separately and each approved the same app for the same society. After the app disconnected Rowan’s grant, Kai could still read the private TV Club Space’s policy, renew the grant and read again. Both grants named the same group. The [host-specific `member` field](https://github.com/bluesky-social/group-host/blob/538c4f5cf3e0977852679e29f6ca2b3e53e52b13/crates/group-host/src/oauth.rs#L491-L504) identified the individual who approved each one.
 
-## What passed
+## Organizer write rehearsal
+
+The [second part of the trial](../../integration/atmosphere-groups/organizer-browser.mjs) exercises the isolated [TV Club organizer client](../../integration/atmosphere-groups/organizers.md) for [#140](https://github.com/danhon/atproto-media/issues/140). It starts with a native-role Space and a second Space containing an identical club profile. The draft record stays in this disposable environment.
+
+| Action | Observed result |
+| --- | --- |
+| Give Kai the Organizer role without participation | Rowan could see the target profile in the personal index. Kai received a refusal. Kai’s separate Group approval permits updates to the club profile collection in one Space. |
+| Approve and renew as each person | Two browser contexts completed consent. Both grants rotated. The app preserved the approving person before SDK conversion. |
+| Reopen SQLite in a new Node process | The worker recovered the two grants and their separate proof keys. It renewed and revoked Rowan’s grant. Further renewal failed with `invalid_grant`. Kai could still renew. |
+| Change the welcome as Kai | The fixture manager independently read back the new welcome on the intended Group-authored `clubprofile/self`. The rest of that profile and the control Space were unchanged. |
+| Remove Kai’s role during a second edit | The worker paused before dispatch. The host applied the demotion, then refused the edit with HTTP 403. Both profiles retained their preceding values. |
+
+This proves the host consulted the changed role when the write arrived. The test does not order simultaneous commits or establish protection against another edit to the same profile. An update scope covers the whole profile record. The rehearsal writer changed only the welcome.
+
+## Read-only control
 
 | Step | Evidence |
 | --- | --- |
@@ -14,13 +28,13 @@
 | Disconnect Rowan | The app called `/oauth/revoke` with Rowan’s current refresh token. The next policy read failed with HTTP 401 `invalid_token` and the next refresh failed with HTTP 400 `invalid_grant`. |
 | Keep Kai connected | Kai’s existing grant still read the policy. Another refresh and read also succeeded. |
 
-**What TV Club needs to prove next.** Repeat with TV Club’s browser callback and persistent grant store. The [offline SDK check](atmosphere-groups-architecture.md#split-authority-from-participation) found that the installed client drops the approver after parsing the response. Preserve the verified approver on exchange and renewal. Keep grants separate by client, group and person. Decline an unexpected approver even when the group matches. Disconnecting Rowan must leave Kai connected after a restart too.
+This control runs before the write rehearsal. The [offline SDK check](atmosphere-groups-architecture.md#split-authority-from-participation) explains why substituting a Group DID into the personal sign-in flow loses the approving person.
 
 ## Evidence and limits
 
-The [release’s test client](https://github.com/bluesky-social/group-host/blob/538c4f5cf3e0977852679e29f6ca2b3e53e52b13/harness/oauth-app.mjs) made the authorization requests, exchanged codes and called the host with separate proof keys. We used one local PLC directory, one reference PDS 0.7.1 with two synthetic accounts, group-host and console 0.15.0, Node 24 and headless Chromium 156.0.8078.149. The setup used service authorization to create the society and a private memberspace. The browser grants were read-only. The tested operation fetched Space policy metadata. It did not access Posts or modify the roster.
+The [release’s test client](https://github.com/bluesky-social/group-host/blob/538c4f5cf3e0977852679e29f6ca2b3e53e52b13/harness/oauth-app.mjs) made the authorization requests, exchanged codes and called the host with separate proof keys. We used one local PLC directory, one reference PDS 0.7.1 with two synthetic accounts, group-host and console 0.15.0, Node 24 and headless Chromium 156.0.8078.149. The fixture used service authorization for setup, role changes and independent readback. The control fetched private memberspace policy metadata. The write trial used separate approvals for the native Space.
 
-This tests a known local issuer with a public client in memory. It leaves production discovery, confidential clients, organizer demotion, concurrent edits, migration, departure and deletion open. A grant disconnect does not remove a member from the group or the club. Keep the [opening checks](../../ROADMAP.md#opening-dependencies) in place.
+Personal PDS sign-in and Group approval ran in Chromium. The TV Club personal session presented to the module was synthetic. The experiment uses a known local issuer and a public loopback client. Production discovery, a confidential client, user-facing routes, departure and deletion remain separate work. A grant disconnect does not remove a member from the group or the club. Keep the [opening checks](../../ROADMAP.md#opening-dependencies) in place.
 
 ## Repeat on Linux amd64
 
@@ -39,4 +53,4 @@ Run from the repository root after `npm ci`. Use the fleet gate and resource lim
 )
 ```
 
-A successful run ends with `First grant revoked. Second grant still reads and refreshes.` and exit status zero.
+A successful default run prints `First grant revoked. Second grant still reads and refreshes.` for the control, then `PASS independent organizer approvals, restart, disconnect, welcome edit and demotion` and exits with status zero.

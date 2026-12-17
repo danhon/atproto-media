@@ -52,7 +52,7 @@ Use the [launch checklist](docs/LIVE-ACCEPTANCE.md#before-opening-tv-club) for t
 
 | Order | What to prove |
 | --- | --- |
-| Start together | [Two organizer approvals survive restart and disconnect #140](https://github.com/danhon/atproto-media/issues/140). [A nonparticipant cannot read by address or index #141](https://github.com/danhon/atproto-media/issues/141). |
+| Start together | [#140 passed in isolation](docs/research/atmosphere-groups-browser.md#organizer-write-rehearsal). [#141 remains on hold](integration/atmosphere-groups/audience.md). An already-open client still read after role loss, and imported permissions can extend access beyond the roles visible to TV Club. |
 | After #141 | [Read and reply in Episode 1 through the current UI #143](https://github.com/danhon/atproto-media/issues/143) using a preconfigured Group. After both #140 and #141, [create the Group and invite people from TV Club #142](https://github.com/danhon/atproto-media/issues/142). |
 | After both journeys | [Rehearse handover, removal and rollback #144](https://github.com/danhon/atproto-media/issues/144). Record what a second client can still read and what the provider enforces when TV Club is offline. |
 

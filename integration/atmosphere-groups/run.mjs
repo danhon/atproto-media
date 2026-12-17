@@ -6,8 +6,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { TestNetworkNoAppView } from '@atproto/dev-env';
 import { createDidResolver } from '@atproto-labs/did-resolver';
 import { SpaceClient } from '@atproto/lex-space';
-import { JoseKey, OAuthSession } from '@atproto/oauth-client-node';
+import { personal } from './personal.mjs';
 import { clubPostCollection, clubSpaceType, createClubSpace } from '../../src/club-space.mjs';
+
+import { checkAudience } from './audience.mjs';
 
 const host = 'http://localhost:2600';
 const aud = 'did:web:groups.test';
@@ -68,100 +70,14 @@ async function person(pds, handle) {
     assert.equal(auth.did, group);
     return { did: group, fetchHandler: (path, init) => request(path, init, auth.accessJwt) };
   }
-  async function indexed(group, space) {
-    const params = new URLSearchParams({ group, space, collection: clubPostCollection });
-    return checked(await request('/xrpc/org.atgrp.internal.listSpaceRecords?' + params, { method: 'GET' }));
+  async function query(method, fields) {
+    return checked(await request('/xrpc/org.atgrp.internal.' + method + '?' + new URLSearchParams(fields), { method: 'GET' }));
   }
-  return { did, pds, call, asGroup, indexed };
-}
-
-// Same local token issuer as integration/two-pds. No interactive consent.
-async function personal({ pds, did }, group, skey) {
-  const provider = pds.ctx.oauthProvider;
-  const scope = 'atproto space:' + clubSpaceType + '?skey=' + skey + '&collection=' + clubPostCollection
-    + '&action=read&action=create&authority=' + encodeURIComponent(group);
-  const redirect_uri = 'http://127.0.0.1/guest';
-  const client_id = 'http://localhost?' + new URLSearchParams({ redirect_uri, scope });
-  const client = await provider.clientManager.getClient(client_id);
-  const { account } = await provider.accountManager.getAccount(did);
-  const dpopKey = await JoseKey.generate();
-  const grant = await provider.tokenManager.createToken(client, { method: 'none' }, {}, account, null,
-    { client_id, redirect_uri, scope, response_type: 'code', dpop_jkt: await dpopKey.deriveJwkThumbprint() }, randomUUID());
-  return new OAuthSession({
-    dpopKey, dpopNonces: new Map(), serverMetadata: provider.metadata, runtime: { sha256: digest },
-  }, did, {
-    getSession: async () => ({ tokenSet: { ...grant, aud: pds.url } }),
-    async delStored() {},
-  });
+  return { did, pds, call, asGroup, query };
 }
 
 const syncRefused = error => error.status === 400 && error.error === 'SpaceNotFound'
   && error.method?.nsid === 'com.atproto.space.authorizeSpaceSync';
-
-async function checkAudience({ net, group, members, first, second, item, setup, checkRecord }) {
-  // The broad member grant above cannot show whether the narrower policy
-  // separates administration and participation. Use another Space and fresh
-  // users. Both routes must return the contributor's exact Post to a Reader.
-  async function writeAsGroup(space, method, record, rkey) {
-    const manager = await first.asGroup(group, space);
-    await checked(await manager.fetchHandler('/xrpc/com.atproto.space.' + method, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ space, repo: group, collection: record.$type, rkey, record }),
-    }));
-  }
-  const reader = await person(net.pds, 'rae.test');
-  const contributor = await person(net.extraPdses[0], 'sam.test2');
-  const member = await person(net.pds, 'noor.test');
-  for (const role of ['club-reader', 'club-contributor']) {
-    await writeAsGroup(members, 'createRecord', { $type: 'org.atgrp.role', displayName: role }, role);
-  }
-  // The synthetic members have only the default role before assignment.
-  const createdAt = new Date().toISOString();
-  const assign = (who, ...extras) => writeAsGroup(members, 'putRecord',
-    { $type: 'org.atgrp.membership', roles: ['member', ...extras], createdAt }, who.did);
-  for (const who of [reader, contributor, member]) {
-    await writeAsGroup('at:space/' + who.did + '/org.atgrp.inbox/self', 'createRecord',
-      { $type: 'org.atgrp.invite', createdAt });
-    assert.equal((await who.call('requestJoin', { group })).status, 'admitted');
-  }
-  await assign(contributor, 'club-contributor');
-  const narrow = await setup('audience', first, {
-    $type: 'org.atgrp.policy', unlisted: true, publicRead: false,
-    grants: [{ role: 'club-reader', read: true }, { role: 'club-contributor', read: true, write: true }],
-  });
-  const sample = { ...item, text: 'Synthetic club-specific Post', createdAt: new Date().toISOString() };
-  const post = await (await narrow.fresh(contributor)).create(sample);
-  await net.processAll();
-  const directRead = who => checkRecord(narrow, who, post.uri, contributor);
-  const indexedRead = who => who.indexed(group, narrow.space);
-  async function expectDenied(who, label) {
-    await assert.rejects(directRead(who), syncRefused);
-    await assert.rejects(indexedRead(who), error => error.status === 401 && error.error === 'NotAuthorized');
-    console.log(label, 'refused by both routes');
-  }
-  await expectDenied(reader, 'Before Reader assignment');
-  await assign(reader, 'club-reader');
-  assert.deepEqual(await directRead(reader), sample);
-  // Writer notifications can arrive after a successful read by address.
-  for (let attempt = 0; ; attempt++) {
-    const { records } = await indexedRead(reader);
-    if (records.length) {
-      assert.equal(records.length, 1);
-      assert.equal(records[0].uri, post.uri);
-      assert.deepEqual(records[0].value, sample);
-      break;
-    }
-    assert.ok(attempt < 39, 'Reader did not receive the indexed Post');
-    await sleep(250);
-  }
-  console.log('Contributor posted. Reader matched it by address and through the host index.');
-  await expectDenied(first, 'Nonparticipating founder');
-  await expectDenied(second, 'Nonparticipating administrator');
-  await expectDenied(member, 'Ordinary member');
-  await assign(reader);
-  await expectDenied(reader, 'After Reader removal');
-  assert.equal((await indexedRead(contributor)).records[0].uri, post.uri);
-}
 
 async function trial(net) {
   const first = await person(net.pds, 'rowan.test');
@@ -173,19 +89,19 @@ async function trial(net) {
   });
   assert.match(group, /^did:plc:/);
   const didResolver = createDidResolver({ plcDirectoryUrl: net.plc.url });
-  async function setup(key, admin, policy) {
+  async function setup(key, admin, policy, authority = group) {
     console.log('Creating', key);
-    const space = 'at:space/' + group + '/' + clubSpaceType + '/' + key;
-    const adminSession = await admin.asGroup(group, space);
+    const space = 'at:space/' + authority + '/' + clubSpaceType + '/' + key;
+    const adminSession = await admin.asGroup(authority, space);
     const created = await checked(await adminSession.fetchHandler('/xrpc/com.atproto.space.createSpace', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ spaceType: clubSpaceType, skey: key, policy }),
     }));
     assert.equal(created.space, space);
-    const manager = await first.asGroup(group, space);
+    const manager = await first.asGroup(authority, space);
     let observed;
     const observedManager = {
-      did: group,
+      did: authority,
       async fetchHandler(path, init) {
         const response = await manager.fetchHandler(path, init);
         if (response.ok && new URL(path, host).pathname === '/xrpc/com.atproto.space.getSpace') {
@@ -194,10 +110,10 @@ async function trial(net) {
         return response;
       },
     };
-    const sessions = [observedManager, await personal(first, group, key), await personal(second, group, key)];
+    const sessions = [observedManager, await personal(first, authority, key), await personal(second, authority, key)];
     let open;
     const club = createClubSpace({
-      authority: group, key, oauth: { client: { restore: did => sessions.find(s => s.did === did) } },
+      authority, key, oauth: { client: { restore: did => sessions.find(s => s.did === did) } },
       openSpace(schema, ref, { agent }) {
         open = session => SpaceClient.openSpace(schema, ref, { agent: {
           did: session.did, fetchHandler: (...args) => session.fetchHandler(...args),
@@ -221,7 +137,7 @@ async function trial(net) {
       assert.equal(state, expected);
     }
     await checkRoster(key === 'direct' ? 'invitation' : 'unavailable');
-    return { space, club, checkRoster, fresh: async who => open(await personal(who, group, key)) };
+    return { space, club, checkRoster, fresh: async who => open(await personal(who, authority, key)) };
   }
   const direct = await setup('direct', first, {
     $type: 'com.atproto.memberspace.policy', publicRead: false, publicWrite: false, publishMembers: false,
@@ -286,7 +202,9 @@ async function trial(net) {
   await roles.checkRoster('unavailable');
   console.log('Native roles passed protocol reads and writes. TV Club refused this policy.');
 
-  await checkAudience({ net, group, members, first, second, item, setup, checkRecord });
+  await checkAudience({
+    net, group, members, first, second, item, setup, person, checked, syncRefused, browseControl: roles.space,
+  });
 
   await second.call('leaveGroup', { group });
   assert.ok((await direct.club.inviteRoster(group)).has(second.did));
@@ -327,6 +245,6 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error('FAIL', error.name, error.stack?.match(/run.mjs:\d+:\d+/)?.[0], error.error, error.status, error.method?.nsid);
+  console.error('FAIL', error.name, error.stack?.match(/(?:run|audience|personal)\.mjs:\d+:\d+/)?.[0], error.error, error.status, error.method?.nsid);
   process.exitCode = 1;
 });

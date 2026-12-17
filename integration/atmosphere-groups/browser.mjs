@@ -9,6 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { TestNetworkNoAppView } from '@atproto/dev-env';
 import { chromium } from 'playwright-core';
 import { OAuthClient } from '../../oauth-app.mjs';
+import { organizerTrial } from './organizer-browser.mjs';
 import club from '../../lexicons/clubspace.json' with { type: 'json' };
 
 const host = 'http://localhost:2600';
@@ -60,7 +61,7 @@ async function setup(rowan, kai) {
     assert.equal(response.status, 200);
     return response.body;
   }
-  const { did: group } = await call('org.atgrp.internal.createGroup', {
+  const { did: group, members } = await call('org.atgrp.internal.createGroup', {
     handle, displayName: 'Society', joinPolicy: 'invite', metaPublicRead: false, stewards: [{ did: kai.did }],
   });
   const space = 'at:space/' + group + '/' + club.id + '/' + key;
@@ -71,10 +72,10 @@ async function setup(rowan, kai) {
   });
   assert.equal(created.status, 200);
   assert.equal(created.body.space, space);
-  return { group, space };
+  return { group, space, manager, members, call };
 }
 
-async function authorize(browser, pds, account, group) {
+async function authorize(browser, pds, account, group, flow) {
   const context = await browser.newContext();
   const page = await context.newPage();
   page.setDefaultTimeout(9000);
@@ -91,20 +92,26 @@ async function authorize(browser, pds, account, group) {
   await page.waitForURL(origin + '/g/' + handle);
   console.log('PDS consent complete');
 
-  const client = new OAuthClient(host, clientId, callback);
-  const state = nonce();
+  const id = flow?.clientId ?? clientId;
+  const client = new OAuthClient(host, id, callback);
+  const state = flow?.state ?? nonce();
   const pushed = await client.form('/oauth/par', {
     response_type: 'code', code_challenge: hash(client.verifier).toString('base64url'),
     code_challenge_method: 'S256', state, redirect_uri: callback, login_hint: group,
   });
   assert.equal(pushed.status, 201);
-  await page.goto(host + '/oauth/authorize?' + new URLSearchParams({ client_id: clientId, request_uri: pushed.body.request_uri }));
+  await page.goto(host + '/oauth/authorize?' + new URLSearchParams({ client_id: id, request_uri: pushed.body.request_uri }));
   await page.getByRole('button', { name: 'Sign it in as Society' }).click();
   await page.waitForURL(u => u.origin + u.pathname === callback);
   const back = new URL(page.url());
   assert.equal(back.searchParams.get('iss'), host);
   assert.ok(back.searchParams.get('state') === state);
   assert.ok(back.searchParams.get('code'));
+  if (flow) {
+    await flow.complete(back, client);
+    await context.close();
+    return;
+  }
   const tokens = await client.exchange(back);
   await context.close();
   verify(tokens, account.did, group);
@@ -153,11 +160,18 @@ async function read(session, space, revoked = false) {
   assert.equal(result.body.policy.publishMembers, false);
 }
 
-async function trial(browser, pds) {
+async function trial(browser, net) {
+  const { pds } = net;
   const rowan = await account(pds, 'rowan');
   const kai = await account(pds, 'kai');
-  const { group, space } = await setup(rowan, kai);
+  const fixture = await setup(rowan, kai);
+  const { group, space } = fixture;
   console.log('Prepared group and private TV Club Space');
+  if (process.env.TRIAL === 'imported') {
+    const { checkImported } = await import('./imported.mjs');
+    return checkImported({ ...fixture, host, net, rowan, kai,
+      approve: flow => authorize(browser, pds, rowan, group, flow) });
+  }
   const first = await authorize(browser, pds, rowan, group);
   const second = await authorize(browser, pds, kai, group);
   assert.notEqual(first.approver, second.approver);
@@ -181,6 +195,8 @@ async function trial(browser, pds) {
   await refresh(second);
   await read(second, space);
   console.log('First grant revoked. Second grant still reads and refreshes.');
+  await organizerTrial({ ...fixture, host, callback, rowan, kai,
+    approve: (account, flow) => authorize(browser, pds, account, group, flow) });
 }
 
 async function main() {
@@ -213,7 +229,7 @@ async function main() {
     await ready(origin);
     browser = await chromium.launch({ executablePath: '/usr/bin/chromium-headless-shell',
       args: ['--ignore-certificate-errors-spki-list=' + pinned] });
-    await trial(browser, net.pds);
+    await trial(browser, net);
   } finally {
     await browser?.close();
     server.kill();
@@ -225,6 +241,6 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error('FAIL', error.name, error.stack?.match(/browser.mjs:\d+:\d+/)?.[0], error.status);
+  console.error('FAIL', error.name, error.stack?.match(/(?:organizer-browser|browser|personal|imported)\.mjs:\d+:\d+/)?.[0], error.status);
   process.exitCode = 1;
 });

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Verify [two organizer approvals](docs/research/atmosphere-groups-browser.md#organizer-write-rehearsal) across restart, disconnect and demotion. Keep Groups adoption on hold after [testing access](integration/atmosphere-groups/audience.md) with existing clients and imported permissions.
+
 - Start the [Atmosphere Groups production experiment](docs/drafts/neuromancer-groups-migration.md). Test two organizers in the current sign-in client and verify a dedicated Reader role across two disposable PDSes. Deployed clubs still use personal hosting.
 - Verify [author-only consent after removal](integration/two-pds/cleanup-consent.md) in a disposable browser rehearsal. Safe deletion and production authorization remain unverified.
 - Test [private spoiler decisions](test/club-spoilers.test.mjs) for skipped episodes, missing progress and book spoilers. Browser integration and viewer consent remain open.
