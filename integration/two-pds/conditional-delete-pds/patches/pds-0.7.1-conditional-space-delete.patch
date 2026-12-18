@@ -1,0 +1,360 @@
+diff -ruN a/dist/actor-store/space/transactor.js b/dist/actor-store/space/transactor.js
+--- a/dist/actor-store/space/transactor.js
++++ b/dist/actor-store/space/transactor.js
+@@ -189,14 +189,28 @@
+             if (write.swapCid && (!prev || !write.swapCid.equals(prev))) {
+                 throw new BadRecordSwapError(prev);
+             }
++            // Prototype (#137). A write that names the version it expects is only applied
++            // to that exact write of the record. Unlike a cid, the version differs when
++            // identical content is deleted and created again.
++            const swapVersion = write.swapVersion;
++            if (swapVersion !== undefined &&
++                (await this.getRecordVersion(uri)) !== swapVersion) {
++                throw new SpaceRecordVersionMismatchError();
++            }
+             let cid = null;
+             if (write.action === WriteOpAction.Delete) {
+                 if (!prev)
+                     throw new SpaceRecordNotFoundError(collection, rkey);
+-                await this.db.db
++                // The condition is part of the statement that removes the row, so it holds
++                // whatever the isolation of the reads above.
++                const deleted = await this.db.db
+                     .deleteFrom('space_record')
+                     .where('uri', '=', uri)
+-                    .execute();
++                    .$if(swapVersion !== undefined, (qb) => qb.where('repoRev', '=', swapVersion))
++                    .executeTakeFirst();
++                if (swapVersion !== undefined && deleted.numDeletedRows !== 1n) {
++                    throw new SpaceRecordVersionMismatchError();
++                }
+             }
+             else {
+                 if (write.action === WriteOpAction.Create && prev) {
+@@ -253,6 +267,31 @@
+         return { rev, setHash };
+     }
+     /**
++     * Prototype (#137). Delete records only where the stored write is the one the
++     * caller observed. Must run in a transaction, which a mismatch aborts as a whole:
++     * no record, blob reference, oplog entry or rev changes. A record that is already
++     * absent is skipped. Returns null if nothing was deleted.
++     */
++    async deleteRecordsIfVersion(ref, deletes) {
++        this.db.assertTransaction();
++        const writes = [];
++        for (const { write, expectedVersion, swapCid } of deletes) {
++            const current = await this.db.db
++                .selectFrom('space_record')
++                .select(['cid', 'repoRev'])
++                .where('uri', '=', write.uri.toString())
++                .executeTakeFirst();
++            if (!current)
++                continue;
++            if (current.repoRev !== expectedVersion ||
++                (swapCid && swapCid.toString() !== current.cid)) {
++                throw new SpaceRecordVersionMismatchError();
++            }
++            writes.push({ ...write, swapCid, swapVersion: expectedVersion });
++        }
++        return this.applyWrites(ref, writes);
++    }
++    /**
+      * Import the account's repo from its previous host, replacing whatever this host
+      * held for it. Must run in a transaction. Like com.atproto.repo.importRepo, only
+      * the records that differ from what this host holds are indexed, but the
+@@ -382,6 +421,14 @@
+         }
+         await this.ensureSpace(ref);
+     }
++    async getRecordVersion(uri) {
++        const row = await this.db.db
++            .selectFrom('space_record')
++            .select('repoRev')
++            .where('uri', '=', uri)
++            .executeTakeFirst();
++        return row?.repoRev ?? null;
++    }
+     async getRecordCid(uri) {
+         const row = await this.db.db
+             .selectFrom('space_record')
+@@ -453,4 +500,10 @@
+         super(`Record already exists: ${collection}/${rkey}`, 'RecordAlreadyExists');
+     }
+ }
+-//# sourceMappingURL=transactor.js.map
+\ No newline at end of file
++//# sourceMappingURL=transactor.js.map// Prototype (#137). Carries nothing about the current record: a caller allowed to
++// delete is not necessarily allowed to read.
++export class SpaceRecordVersionMismatchError extends InvalidRequestError {
++    constructor() {
++        super('Record is not the expected version', 'InvalidSwap');
++    }
++}
+diff -ruN a/dist/api/com/atproto/space/deleteRecordIfVersion.js b/dist/api/com/atproto/space/deleteRecordIfVersion.js
+--- a/dist/api/com/atproto/space/deleteRecordIfVersion.js
++++ b/dist/api/com/atproto/space/deleteRecordIfVersion.js
+@@ -0,0 +1,59 @@
++// PROTOTYPE for danhon/atproto-media#137 (bluesky-social/atproto#5736). Not upstream.
++import { parseCid } from '@atproto/lex-data';
++import { ForbiddenError } from '@atproto/xrpc-server';
++import { ACCESS_FULL } from '../../../../auth-scope.js';
++import { com } from '../../../../lexicons/index.js';
++import { prepareDelete } from '../../../../repo/index.js';
++import { assertNotPolicyRecord } from '../../../../space-policy/publish.js';
++import { fireNotifyRepoUpdate, toSpaceRef } from './util.js';
++export default function (server, ctx) {
++    server.add(com.atproto.space.deleteRecordIfVersion, {
++        auth: ctx.authVerifier.authorization({
++            scopes: ACCESS_FULL,
++            checkTakedown: true,
++            checkDeactivated: true,
++            authorize: () => {
++                // Performed in the handler as it requires the request body
++            },
++        }),
++        rateLimit: [
++            {
++                name: 'space-write-hour',
++                calcKey: ({ auth }) => auth.credentials.did,
++                calcPoints: () => 1,
++            },
++            {
++                name: 'space-write-day',
++                calcKey: ({ auth }) => auth.credentials.did,
++                calcPoints: () => 1,
++            },
++        ],
++        handler: async ({ input: { body }, auth }) => {
++            const did = auth.credentials.did;
++            const { space, repo, collection, rkey, expectedVersion, swapRecord } = body;
++            const ref = toSpaceRef(space);
++            // Authorization comes first and reads no storage: a caller without the grant
++            // gets the same answer whether the record is absent, current or replaced.
++            if (repo !== did) {
++                throw new ForbiddenError('repo must match authenticated user');
++            }
++            assertNotPolicyRecord(collection);
++            auth.credentials.permissions?.assertSpace(ref, {
++                action: 'delete',
++                collection,
++            });
++            const write = prepareDelete({ did, space: ref, collection, rkey });
++            const swapCid = swapRecord ? parseCid(swapRecord) : undefined;
++            // Absent is success, as for deleteRecord. A mismatch throws InvalidSwap from
++            // inside the transaction, which rolls back.
++            const commit = await ctx.actorStore.transact(did, (actorTxn) => actorTxn.space.deleteRecordsIfVersion(ref, [
++                { write, expectedVersion, swapCid },
++            ]));
++            await fireNotifyRepoUpdate(ctx, { space: ref, writerDid: did, commit });
++            return {
++                encoding: 'application/json',
++                body: {},
++            };
++        },
++    });
++}
+diff -ruN a/dist/api/com/atproto/space/deleteRecordsIfVersion.js b/dist/api/com/atproto/space/deleteRecordsIfVersion.js
+--- a/dist/api/com/atproto/space/deleteRecordsIfVersion.js
++++ b/dist/api/com/atproto/space/deleteRecordsIfVersion.js
+@@ -0,0 +1,71 @@
++// PROTOTYPE for danhon/atproto-media#137 (bluesky-social/atproto#5736). Not upstream.
++import { parseCid } from '@atproto/lex-data';
++import { ForbiddenError, InvalidRequestError } from '@atproto/xrpc-server';
++import { ACCESS_FULL } from '../../../../auth-scope.js';
++import { com } from '../../../../lexicons/index.js';
++import { prepareDelete } from '../../../../repo/index.js';
++import { assertNotPolicyRecord } from '../../../../space-policy/publish.js';
++import { fireNotifyRepoUpdate, toSpaceRef } from './util.js';
++// Matches com.atproto.space.applyWrites.
++const MAX_DELETES = 200;
++const points = ({ input }) => input.body.deletes.length;
++export default function (server, ctx) {
++    server.add(com.atproto.space.deleteRecordsIfVersion, {
++        auth: ctx.authVerifier.authorization({
++            scopes: ACCESS_FULL,
++            checkTakedown: true,
++            checkDeactivated: true,
++            authorize: () => {
++                // Performed in the handler as it requires the request body
++            },
++        }),
++        rateLimit: [
++            {
++                name: 'space-write-hour',
++                calcKey: ({ auth }) => auth.credentials.did,
++                calcPoints: points,
++            },
++            {
++                name: 'space-write-day',
++                calcKey: ({ auth }) => auth.credentials.did,
++                calcPoints: points,
++            },
++        ],
++        handler: async ({ input: { body }, auth }) => {
++            const did = auth.credentials.did;
++            const { space, repo, deletes } = body;
++            const ref = toSpaceRef(space);
++            if (repo !== did) {
++                throw new ForbiddenError('repo must match authenticated user');
++            }
++            if (deletes.length > MAX_DELETES) {
++                throw new InvalidRequestError(`Too many deletes. Max: ${MAX_DELETES}`);
++            }
++            // Every entry is authorized before any storage is read.
++            const seen = new Set();
++            const prepared = deletes.map(({ collection, rkey, expectedVersion, swapRecord }) => {
++                assertNotPolicyRecord(collection);
++                auth.credentials.permissions?.assertSpace(ref, {
++                    action: 'delete',
++                    collection,
++                });
++                const write = prepareDelete({ did, space: ref, collection, rkey });
++                if (seen.has(write.uri.toString())) {
++                    throw new InvalidRequestError('A record may appear once');
++                }
++                seen.add(write.uri.toString());
++                return {
++                    write,
++                    expectedVersion,
++                    swapCid: swapRecord ? parseCid(swapRecord) : undefined,
++                };
++            });
++            const commit = await ctx.actorStore.transact(did, (actorTxn) => actorTxn.space.deleteRecordsIfVersion(ref, prepared));
++            await fireNotifyRepoUpdate(ctx, { space: ref, writerDid: did, commit });
++            return {
++                encoding: 'application/json',
++                body: {},
++            };
++        },
++    });
++}
+diff -ruN a/dist/api/com/atproto/space/getRecord.js b/dist/api/com/atproto/space/getRecord.js
+--- a/dist/api/com/atproto/space/getRecord.js
++++ b/dist/api/com/atproto/space/getRecord.js
+@@ -36,6 +36,8 @@
+                     uri: uri.toString(),
+                     cid: record.cid,
+                     value: record.value,
++                    // Prototype (#137): opaque version of the write that produced this record.
++                    version: record.repoRev,
+                 },
+                 headers: recordMacHeaders(uri.toString(), parseCid(record.cid, { flavor: 'cbor' }), mac),
+             };
+diff -ruN a/dist/api/com/atproto/space/index.js b/dist/api/com/atproto/space/index.js
+--- a/dist/api/com/atproto/space/index.js
++++ b/dist/api/com/atproto/space/index.js
+@@ -4,6 +4,8 @@
+ import createRecord from './createRecord.js';
+ import createSpace from './createSpace.js';
+ import deleteRecord from './deleteRecord.js';
++import deleteRecordIfVersion from './deleteRecordIfVersion.js';
++import deleteRecordsIfVersion from './deleteRecordsIfVersion.js';
+ import deleteSpace from './deleteSpace.js';
+ import exportSpaceMeta from './exportSpaceMeta.js';
+ import getBlob from './getBlob.js';
+@@ -31,6 +33,8 @@
+     createRecord(server, ctx);
+     createSpace(server, ctx);
+     deleteRecord(server, ctx);
++    deleteRecordIfVersion(server, ctx);
++    deleteRecordsIfVersion(server, ctx);
+     deleteSpace(server, ctx);
+     exportSpaceMeta(server, ctx);
+     getBlob(server, ctx);
+diff -ruN a/dist/api/com/atproto/space/listRecords.js b/dist/api/com/atproto/space/listRecords.js
+--- a/dist/api/com/atproto/space/listRecords.js
++++ b/dist/api/com/atproto/space/listRecords.js
+@@ -29,6 +29,7 @@
+                         rkey: record.rkey,
+                         cid: record.cid,
+                         value: record.value,
++                        version: record.repoRev,
+                     })),
+                 },
+             };
+diff -ruN a/dist/lexicons/com/atproto/space/deleteRecordIfVersion.defs.js b/dist/lexicons/com/atproto/space/deleteRecordIfVersion.defs.js
+--- a/dist/lexicons/com/atproto/space/deleteRecordIfVersion.defs.js
++++ b/dist/lexicons/com/atproto/space/deleteRecordIfVersion.defs.js
+@@ -0,0 +1,14 @@
++/*
++ * PROTOTYPE for danhon/atproto-media#137. Hand-written in the shape "@atproto/lex" generates.
++ */
++import { l } from "@atproto/lex-schema";
++const $nsid = "com.atproto.space.deleteRecordIfVersion";
++export { $nsid };
++export const $params = /*#__PURE__*/ l.params();
++export const $input = /*#__PURE__*/ l.jsonPayload({ "space": /*#__PURE__*/ l.string({ "format": "space-ref" }), "repo": /*#__PURE__*/ l.string({ "format": "did" }), "collection": /*#__PURE__*/ l.string({ "format": "nsid" }), "rkey": /*#__PURE__*/ l.string({ "format": "record-key" }), "expectedVersion": /*#__PURE__*/ l.string({ "minLength": 1, "maxLength": 64 }), "swapRecord": /*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({ "format": "cid" })) });
++export const $output = /*#__PURE__*/ l.jsonPayload({});
++/** Delete a record from a space repo only if it is still the write the caller observed, or ensure it doesn't exist. Requires auth, implemented by PDS. */
++const main = /*#__PURE__*/ l.procedure($nsid, $params, $input, $output, ["InvalidSwap", "SpaceNotFound"]);
++export { main };
++const $lxm = $nsid;
++export { $lxm };
+diff -ruN a/dist/lexicons/com/atproto/space/deleteRecordIfVersion.js b/dist/lexicons/com/atproto/space/deleteRecordIfVersion.js
+--- a/dist/lexicons/com/atproto/space/deleteRecordIfVersion.js
++++ b/dist/lexicons/com/atproto/space/deleteRecordIfVersion.js
+@@ -0,0 +1,2 @@
++export * from "./deleteRecordIfVersion.defs.js";
++export { main as default } from "./deleteRecordIfVersion.defs.js";
+diff -ruN a/dist/lexicons/com/atproto/space/deleteRecordsIfVersion.defs.js b/dist/lexicons/com/atproto/space/deleteRecordsIfVersion.defs.js
+--- a/dist/lexicons/com/atproto/space/deleteRecordsIfVersion.defs.js
++++ b/dist/lexicons/com/atproto/space/deleteRecordsIfVersion.defs.js
+@@ -0,0 +1,14 @@
++/*
++ * PROTOTYPE for danhon/atproto-media#137. Hand-written in the shape "@atproto/lex" generates.
++ */
++import { l } from "@atproto/lex-schema";
++const $nsid = "com.atproto.space.deleteRecordsIfVersion";
++export { $nsid };
++export const $params = /*#__PURE__*/ l.params();
++export const $input = /*#__PURE__*/ l.jsonPayload({ "space": /*#__PURE__*/ l.string({ "format": "space-ref" }), "repo": /*#__PURE__*/ l.string({ "format": "did" }), "deletes": /*#__PURE__*/ l.array(/*#__PURE__*/ l.object({ "collection": /*#__PURE__*/ l.string({ "format": "nsid" }), "rkey": /*#__PURE__*/ l.string({ "format": "record-key" }), "expectedVersion": /*#__PURE__*/ l.string({ "minLength": 1, "maxLength": 64 }), "swapRecord": /*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({ "format": "cid" })) })) });
++export const $output = /*#__PURE__*/ l.jsonPayload({});
++/** Delete several records from a space repo, each only if it is still the write the caller observed. All or nothing. Requires auth, implemented by PDS. */
++const main = /*#__PURE__*/ l.procedure($nsid, $params, $input, $output, ["InvalidSwap", "SpaceNotFound"]);
++export { main };
++const $lxm = $nsid;
++export { $lxm };
+diff -ruN a/dist/lexicons/com/atproto/space/deleteRecordsIfVersion.js b/dist/lexicons/com/atproto/space/deleteRecordsIfVersion.js
+--- a/dist/lexicons/com/atproto/space/deleteRecordsIfVersion.js
++++ b/dist/lexicons/com/atproto/space/deleteRecordsIfVersion.js
+@@ -0,0 +1,2 @@
++export * from "./deleteRecordsIfVersion.defs.js";
++export { main as default } from "./deleteRecordsIfVersion.defs.js";
+diff -ruN a/dist/lexicons/com/atproto/space/getRecord.defs.js b/dist/lexicons/com/atproto/space/getRecord.defs.js
+--- a/dist/lexicons/com/atproto/space/getRecord.defs.js
++++ b/dist/lexicons/com/atproto/space/getRecord.defs.js
+@@ -5,7 +5,7 @@
+ const $nsid = "com.atproto.space.getRecord";
+ export { $nsid };
+ export const $params = /*#__PURE__*/ l.params({ "space": /*#__PURE__*/ l.string({ "format": "space-ref" }), "repo": /*#__PURE__*/ l.string({ "format": "did" }), "collection": /*#__PURE__*/ l.string({ "format": "nsid" }), "rkey": /*#__PURE__*/ l.string({ "format": "record-key" }) });
+-export const $output = /*#__PURE__*/ l.jsonPayload({ "uri": /*#__PURE__*/ l.string({ "format": "at-uri" }), "cid": /*#__PURE__*/ l.string({ "format": "cid" }), "value": /*#__PURE__*/ l.lexMap() });
++export const $output = /*#__PURE__*/ l.jsonPayload({ "uri": /*#__PURE__*/ l.string({ "format": "at-uri" }), "cid": /*#__PURE__*/ l.string({ "format": "cid" }), "value": /*#__PURE__*/ l.lexMap(), "version": /*#__PURE__*/ l.optional(/*#__PURE__*/ l.string()) });
+ /** Get a single record from a space repo. Responses are authenticated with a MAC. Requires auth as the repo's account or with a space credential; implemented by PDS. */
+ const main = /*#__PURE__*/ l.query($nsid, $params, $output, ["InvalidSpaceMac", "RecordNotFound", "SpaceNotFound", "RepoNotFound", "RepoTakendown", "RepoSuspended", "RepoDeactivated"]);
+ export { main };
+diff -ruN a/dist/lexicons/com/atproto/space/listRecords.defs.js b/dist/lexicons/com/atproto/space/listRecords.defs.js
+--- a/dist/lexicons/com/atproto/space/listRecords.defs.js
++++ b/dist/lexicons/com/atproto/space/listRecords.defs.js
+@@ -11,6 +11,6 @@
+ export { main };
+ const $lxm = $nsid;
+ export { $lxm };
+-const record$0 = /*#__PURE__*/ l.typedObject($nsid, "record", /*#__PURE__*/ l.object({ "collection": /*#__PURE__*/ l.string({ "format": "nsid" }), "rkey": /*#__PURE__*/ l.string({ "format": "record-key" }), "cid": /*#__PURE__*/ l.string({ "format": "cid" }), "value": /*#__PURE__*/ l.optional(/*#__PURE__*/ l.lexMap()) }));
++const record$0 = /*#__PURE__*/ l.typedObject($nsid, "record", /*#__PURE__*/ l.object({ "collection": /*#__PURE__*/ l.string({ "format": "nsid" }), "rkey": /*#__PURE__*/ l.string({ "format": "record-key" }), "cid": /*#__PURE__*/ l.string({ "format": "cid" }), "value": /*#__PURE__*/ l.optional(/*#__PURE__*/ l.lexMap()), "version": /*#__PURE__*/ l.optional(/*#__PURE__*/ l.string()) }));
+ export { record$0 as record };
+ //# sourceMappingURL=listRecords.defs.js.map
+\ No newline at end of file
+diff -ruN a/dist/lexicons/com/atproto/space.js b/dist/lexicons/com/atproto/space.js
+--- a/dist/lexicons/com/atproto/space.js
++++ b/dist/lexicons/com/atproto/space.js
+@@ -9,6 +9,8 @@
+ export * as createSpace from "./space/createSpace.js";
+ export * as defs from "./space/defs.js";
+ export * as deleteRecord from "./space/deleteRecord.js";
++export * as deleteRecordIfVersion from "./space/deleteRecordIfVersion.js";
++export * as deleteRecordsIfVersion from "./space/deleteRecordsIfVersion.js";
+ export * as deleteSpace from "./space/deleteSpace.js";
+ export * as exportSpaceMeta from "./space/exportSpaceMeta.js";
+ export * as getBlob from "./space/getBlob.js";

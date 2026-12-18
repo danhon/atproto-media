@@ -1,0 +1,1527 @@
+{
+ "run": "audience-20261218T021008",
+ "versions": {
+  "groupHost": {
+   "commit": "538c4f5cf3e0977852679e29f6ca2b3e53e52b13",
+   "version": "0.15.0"
+  },
+  "pdsA": {
+   "version": "0.0.0-spaces-alpha-20261124235736"
+  },
+  "pdsB": {
+   "version": "0.0.0-spaces-alpha-20261124235736"
+  }
+ },
+ "group": "did:plc:w6yhu3hipn6zpirzhsy2pxda",
+ "spaces": {
+  "control": "at:space/did:plc:w6yhu3hipn6zpirzhsy2pxda/com.verylittlegravitas.media.clubspace/control",
+  "imported": "at:space/did:plc:w6yhu3hipn6zpirzhsy2pxda/com.verylittlegravitas.media.clubspace/imported"
+ },
+ "imported": true,
+ "rows": [
+  {
+   "at": "2026-12-18T02:10:10.500Z",
+   "section": "1 audience before import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:10.505Z",
+   "section": "1 audience before import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:10.516Z",
+   "section": "1 audience before import",
+   "identity": "Kai (Organizer only)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:10.523Z",
+   "section": "1 audience before import",
+   "identity": "Kai (Organizer only)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:10.637Z",
+   "section": "1 audience before import",
+   "identity": "Rae (Reader)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:10.644Z",
+   "section": "1 audience before import",
+   "identity": "Rae (Reader)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:10.708Z",
+   "section": "1 audience before import",
+   "identity": "Sam (Contributor)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:10.714Z",
+   "section": "1 audience before import",
+   "identity": "Sam (Contributor)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:10.728Z",
+   "section": "1 audience before import",
+   "identity": "Mo (member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:10.734Z",
+   "section": "1 audience before import",
+   "identity": "Mo (member, individual grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:10.749Z",
+   "section": "1 audience before import",
+   "identity": "Uma (member, no grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:10.755Z",
+   "section": "1 audience before import",
+   "identity": "Uma (member, no grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:10.785Z",
+   "section": "1 audience before import",
+   "identity": "Lee (member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:10.814Z",
+   "section": "1 audience before import",
+   "identity": "Lee (member, individual grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:10.853Z",
+   "section": "1 audience before import",
+   "identity": "Oz (non-member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:10.869Z",
+   "section": "1 audience before import",
+   "identity": "Oz (non-member, individual grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:10.911Z",
+   "section": "1 audience before import",
+   "identity": "Pax (non-member)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:10.923Z",
+   "section": "1 audience before import",
+   "identity": "Pax (non-member)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:10.943Z",
+   "section": "1 audience before import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:10.951Z",
+   "section": "1 audience before import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:10.975Z",
+   "section": "1 audience before import",
+   "identity": "Kai (Organizer only)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:10.988Z",
+   "section": "1 audience before import",
+   "identity": "Kai (Organizer only)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:11.108Z",
+   "section": "1 audience before import",
+   "identity": "Rae (Reader)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:11.119Z",
+   "section": "1 audience before import",
+   "identity": "Rae (Reader)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:11.215Z",
+   "section": "1 audience before import",
+   "identity": "Sam (Contributor)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:11.226Z",
+   "section": "1 audience before import",
+   "identity": "Sam (Contributor)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:11.239Z",
+   "section": "1 audience before import",
+   "identity": "Mo (member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:11.256Z",
+   "section": "1 audience before import",
+   "identity": "Mo (member, individual grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:11.283Z",
+   "section": "1 audience before import",
+   "identity": "Uma (member, no grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:11.295Z",
+   "section": "1 audience before import",
+   "identity": "Uma (member, no grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:11.310Z",
+   "section": "1 audience before import",
+   "identity": "Lee (member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:11.318Z",
+   "section": "1 audience before import",
+   "identity": "Lee (member, individual grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:11.333Z",
+   "section": "1 audience before import",
+   "identity": "Oz (non-member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:11.339Z",
+   "section": "1 audience before import",
+   "identity": "Oz (non-member, individual grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:11.350Z",
+   "section": "1 audience before import",
+   "identity": "Pax (non-member)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:11.356Z",
+   "section": "1 audience before import",
+   "identity": "Pax (non-member)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:11.384Z",
+   "section": "2 state shown before import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "getSpace as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "policy roles [\"x-reader:read\",\"x-contributor:read:write\",\"x-organizer\"]; fields besides the policy: []; names any individual: false"
+  },
+  {
+   "at": "2026-12-18T02:10:11.393Z",
+   "section": "2 state shown before import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "fingerprint 390f5b9923e0; individual entries: []; writers: [Group, Sam]"
+  },
+  {
+   "at": "2026-12-18T02:10:11.426Z",
+   "section": "2 state shown before import",
+   "identity": "Kai (Organizer only)",
+   "route": "getSpace as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "refused: 403 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:11.432Z",
+   "section": "2 state shown before import",
+   "identity": "Kai (Organizer only)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "refused: 403 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:11.448Z",
+   "section": "2 state shown before import",
+   "identity": "Rae (Reader)",
+   "route": "getGroupAuth for the Space",
+   "client": "group token",
+   "space": "imported",
+   "result": "refused: 403 Forbidden"
+  },
+  {
+   "at": "2026-12-18T02:10:11.465Z",
+   "section": "2 state shown before import",
+   "identity": "Uma (member, no grant)",
+   "route": "getGroupAuth for the Space",
+   "client": "group token",
+   "space": "imported",
+   "result": "refused: 403 Forbidden"
+  },
+  {
+   "at": "2026-12-18T02:10:22.372Z",
+   "section": "2 state shown before import",
+   "identity": "Rae (Reader)",
+   "route": "approve a new app to act as the Group (read only; scope action=read)",
+   "client": "browser approval at the Group host",
+   "space": "imported",
+   "result": "approved; token scope: atproto space:com.verylittlegravitas.media.clubspace?skey=imported&action=read; bound to Rae"
+  },
+  {
+   "at": "2026-12-18T02:10:22.382Z",
+   "section": "2 state shown before import",
+   "identity": "Rae (Reader)",
+   "route": "getSpace as the Group",
+   "client": "OAuth as the Group",
+   "space": "imported",
+   "result": "policy roles [\"x-reader:read\",\"x-contributor:read:write\",\"x-organizer\"]; fields besides the policy: []; names any individual: false"
+  },
+  {
+   "at": "2026-12-18T02:10:22.390Z",
+   "section": "2 state shown before import",
+   "identity": "Rae (Reader)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "OAuth as the Group",
+   "space": "imported",
+   "result": "fingerprint 390f5b9923e0; individual entries: []; writers: [Group, Sam]"
+  },
+  {
+   "at": "2026-12-18T02:10:31.926Z",
+   "section": "2 state shown before import",
+   "identity": "Kai (Organizer only)",
+   "route": "approve a new app to act as the Group (read only; scope action=read)",
+   "client": "browser approval at the Group host",
+   "space": "imported",
+   "result": "approved; token scope: atproto; bound to Kai"
+  },
+  {
+   "at": "2026-12-18T02:10:31.935Z",
+   "section": "2 state shown before import",
+   "identity": "Kai (Organizer only)",
+   "route": "getSpace as the Group",
+   "client": "OAuth as the Group",
+   "space": "imported",
+   "result": "refused: 403 ScopeMissing"
+  },
+  {
+   "at": "2026-12-18T02:10:31.940Z",
+   "section": "2 state shown before import",
+   "identity": "Kai (Organizer only)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "OAuth as the Group",
+   "space": "imported",
+   "result": "refused: 403 ScopeMissing"
+  },
+  {
+   "at": "2026-12-18T02:10:31.979Z",
+   "section": "3 import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "getSpace as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "policy roles [\"x-reader:read\",\"x-contributor:read:write\",\"x-organizer\"]; fields besides the policy: []; names any individual: false"
+  },
+  {
+   "at": "2026-12-18T02:10:31.985Z",
+   "section": "3 import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "fingerprint 390f5b9923e0; individual entries: []; writers: [Group, Sam]"
+  },
+  {
+   "at": "2026-12-18T02:10:32.017Z",
+   "section": "3 import",
+   "identity": "Kai (Organizer only)",
+   "route": "importSpaceMeta as the Group (adds individual read for Mo, Oz, Lee)",
+   "client": "group token",
+   "space": "imported",
+   "result": "refused: 403 ScopeMissing"
+  },
+  {
+   "at": "2026-12-18T02:10:32.047Z",
+   "section": "3 import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "importSpaceMeta as the Group (adds individual read for Mo, Oz, Lee)",
+   "client": "group token",
+   "space": "imported",
+   "result": "refused: 403 ScopeMissing"
+  },
+  {
+   "at": "2026-12-18T02:10:41.039Z",
+   "section": "3 import",
+   "identity": "Kai (Organizer only)",
+   "route": "approve a new app to act as the Group (manage the Space; scope manage=create&manage=update)",
+   "client": "browser approval at the Group host",
+   "space": "imported",
+   "result": "approved; token scope: atproto; bound to Kai"
+  },
+  {
+   "at": "2026-12-18T02:10:41.049Z",
+   "section": "3 import",
+   "identity": "Kai (Organizer only)",
+   "route": "importSpaceMeta as the Group (adds individual read for Mo, Oz, Lee)",
+   "client": "OAuth as the Group",
+   "space": "imported",
+   "result": "refused: 403 ScopeMissing"
+  },
+  {
+   "at": "2026-12-18T02:10:50.540Z",
+   "section": "3 import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "approve a new app to act as the Group (manage the Space; scope manage=create&manage=update)",
+   "client": "browser approval at the Group host",
+   "space": "imported",
+   "result": "approved; token scope: atproto space:com.verylittlegravitas.media.clubspace?skey=imported&manage=create&manage=update; bound to Rowan"
+  },
+  {
+   "at": "2026-12-18T02:10:50.564Z",
+   "section": "3 import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "importSpaceMeta as the Group (adds individual read for Mo, Oz, Lee)",
+   "client": "OAuth as the Group",
+   "space": "imported",
+   "result": "accepted"
+  },
+  {
+   "at": "2026-12-18T02:10:52.117Z",
+   "section": "4 audience after import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:52.130Z",
+   "section": "4 audience after import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:52.150Z",
+   "section": "4 audience after import",
+   "identity": "Kai (Organizer only)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:52.163Z",
+   "section": "4 audience after import",
+   "identity": "Kai (Organizer only)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:52.285Z",
+   "section": "4 audience after import",
+   "identity": "Rae (Reader)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:52.294Z",
+   "section": "4 audience after import",
+   "identity": "Rae (Reader)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:52.370Z",
+   "section": "4 audience after import",
+   "identity": "Sam (Contributor)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:52.377Z",
+   "section": "4 audience after import",
+   "identity": "Sam (Contributor)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:52.390Z",
+   "section": "4 audience after import",
+   "identity": "Mo (member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:52.397Z",
+   "section": "4 audience after import",
+   "identity": "Mo (member, individual grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:52.414Z",
+   "section": "4 audience after import",
+   "identity": "Uma (member, no grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:52.422Z",
+   "section": "4 audience after import",
+   "identity": "Uma (member, no grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:52.437Z",
+   "section": "4 audience after import",
+   "identity": "Lee (member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:52.448Z",
+   "section": "4 audience after import",
+   "identity": "Lee (member, individual grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:52.463Z",
+   "section": "4 audience after import",
+   "identity": "Oz (non-member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:52.471Z",
+   "section": "4 audience after import",
+   "identity": "Oz (non-member, individual grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:52.485Z",
+   "section": "4 audience after import",
+   "identity": "Pax (non-member)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:52.493Z",
+   "section": "4 audience after import",
+   "identity": "Pax (non-member)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:52.504Z",
+   "section": "4 audience after import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:52.510Z",
+   "section": "4 audience after import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:52.524Z",
+   "section": "4 audience after import",
+   "identity": "Kai (Organizer only)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:52.535Z",
+   "section": "4 audience after import",
+   "identity": "Kai (Organizer only)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:52.669Z",
+   "section": "4 audience after import",
+   "identity": "Rae (Reader)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:52.677Z",
+   "section": "4 audience after import",
+   "identity": "Rae (Reader)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:52.781Z",
+   "section": "4 audience after import",
+   "identity": "Sam (Contributor)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:52.793Z",
+   "section": "4 audience after import",
+   "identity": "Sam (Contributor)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:52.921Z",
+   "section": "4 audience after import",
+   "identity": "Mo (member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:52.947Z",
+   "section": "4 audience after import",
+   "identity": "Mo (member, individual grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:52.963Z",
+   "section": "4 audience after import",
+   "identity": "Uma (member, no grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:52.970Z",
+   "section": "4 audience after import",
+   "identity": "Uma (member, no grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:53.049Z",
+   "section": "4 audience after import",
+   "identity": "Lee (member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:53.056Z",
+   "section": "4 audience after import",
+   "identity": "Lee (member, individual grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:53.129Z",
+   "section": "4 audience after import",
+   "identity": "Oz (non-member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:10:53.134Z",
+   "section": "4 audience after import",
+   "identity": "Oz (non-member, individual grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:53.145Z",
+   "section": "4 audience after import",
+   "identity": "Pax (non-member)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:10:53.150Z",
+   "section": "4 audience after import",
+   "identity": "Pax (non-member)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:53.177Z",
+   "section": "5 state shown after import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "getSpace as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "policy roles [\"x-reader:read\",\"x-contributor:read:write\",\"x-organizer\"]; fields besides the policy: []; names any individual: false"
+  },
+  {
+   "at": "2026-12-18T02:10:53.185Z",
+   "section": "5 state shown after import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "fingerprint 65575189d84a; individual entries: [Mo read=true write=false, Lee read=true write=false, Oz read=true write=false]; writers: [Group, Sam]"
+  },
+  {
+   "at": "2026-12-18T02:10:53.216Z",
+   "section": "5 state shown after import",
+   "identity": "Kai (Organizer only)",
+   "route": "getSpace as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "refused: 403 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:53.221Z",
+   "section": "5 state shown after import",
+   "identity": "Kai (Organizer only)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "refused: 403 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:10:53.234Z",
+   "section": "5 state shown after import",
+   "identity": "Rae (Reader)",
+   "route": "getGroupAuth for the Space",
+   "client": "group token",
+   "space": "imported",
+   "result": "refused: 403 Forbidden"
+  },
+  {
+   "at": "2026-12-18T02:10:53.248Z",
+   "section": "5 state shown after import",
+   "identity": "Uma (member, no grant)",
+   "route": "getGroupAuth for the Space",
+   "client": "group token",
+   "space": "imported",
+   "result": "refused: 403 Forbidden"
+  },
+  {
+   "at": "2026-12-18T02:10:53.277Z",
+   "section": "5 state shown after import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "getSpace as the Group",
+   "client": "group token",
+   "space": "control",
+   "result": "policy roles [\"x-reader:read\",\"x-contributor:read:write\",\"x-organizer\"]; fields besides the policy: []; names any individual: false"
+  },
+  {
+   "at": "2026-12-18T02:10:53.284Z",
+   "section": "5 state shown after import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "group token",
+   "space": "control",
+   "result": "fingerprint bd29e953aefc; individual entries: []; writers: [Group, Sam]"
+  },
+  {
+   "at": "2026-12-18T02:11:02.755Z",
+   "section": "5 state shown after import",
+   "identity": "Rae (Reader)",
+   "route": "approve a new app to act as the Group (read only; scope action=read)",
+   "client": "browser approval at the Group host",
+   "space": "imported",
+   "result": "approved; token scope: atproto space:com.verylittlegravitas.media.clubspace?skey=imported&action=read; bound to Rae"
+  },
+  {
+   "at": "2026-12-18T02:11:02.777Z",
+   "section": "5 state shown after import",
+   "identity": "Rae (Reader)",
+   "route": "getSpace as the Group",
+   "client": "OAuth as the Group",
+   "space": "imported",
+   "result": "policy roles [\"x-reader:read\",\"x-contributor:read:write\",\"x-organizer\"]; fields besides the policy: []; names any individual: false"
+  },
+  {
+   "at": "2026-12-18T02:11:02.791Z",
+   "section": "5 state shown after import",
+   "identity": "Rae (Reader)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "OAuth as the Group",
+   "space": "imported",
+   "result": "fingerprint 65575189d84a; individual entries: [Mo read=true write=false, Lee read=true write=false, Oz read=true write=false]; writers: [Group, Sam]"
+  },
+  {
+   "at": "2026-12-18T02:11:02.838Z",
+   "section": "5 state shown after import",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "memberspace.listMembers as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "refused: 400 PolicyMismatch"
+  },
+  {
+   "at": "2026-12-18T02:11:02.917Z",
+   "section": "5 state shown after import",
+   "identity": "Kai (Organizer only)",
+   "route": "internal.listMembers (roster with roles)",
+   "client": "fresh service auth",
+   "space": null,
+   "result": "Rowan:admin+member, Mo:member, Kai:member+x-organizer, Lee:member, Rae:member+x-reader, Uma:member, Sam:member+x-contributor"
+  },
+  {
+   "at": "2026-12-18T02:11:02.925Z",
+   "section": "5 state shown after import",
+   "identity": "Kai (Organizer only)",
+   "route": "internal.getGroup (the Group's spaces as shown to the caller)",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "lists the Space: false; names any grantee: false"
+  },
+  {
+   "at": "2026-12-18T02:11:02.934Z",
+   "section": "5 state shown after import",
+   "identity": "Rae (Reader)",
+   "route": "internal.getGroup (the Group's spaces as shown to the caller)",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "lists the Space: true; names any grantee: false"
+  },
+  {
+   "at": "2026-12-18T02:11:02.963Z",
+   "section": "5 state shown after import",
+   "identity": "Rae (Reader)",
+   "route": "listRecords com.atproto.space.policy in the Group's own repo in the Space",
+   "client": "fresh credential",
+   "space": "imported",
+   "result": "1 record(s); names any grantee: false"
+  },
+  {
+   "at": "2026-12-18T02:11:02.967Z",
+   "section": "5 state shown after import",
+   "identity": "Rae (Reader)",
+   "route": "listRecords com.atproto.memberspace.member in the Group's own repo in the Space",
+   "client": "fresh credential",
+   "space": "imported",
+   "result": "0 record(s); names any grantee: false"
+  },
+  {
+   "at": "2026-12-18T02:11:02.994Z",
+   "section": "6 acting as the Group",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "getDelegationToken as the Group",
+   "client": "group token",
+   "space": "control",
+   "result": "refused: 403 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:11:03.021Z",
+   "section": "6 acting as the Group",
+   "identity": "Kai (Organizer only)",
+   "route": "getDelegationToken as the Group",
+   "client": "group token",
+   "space": "control",
+   "result": "refused: 403 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:11:12.581Z",
+   "section": "6 acting as the Group",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "approve a new app to act as the Group (read only; scope action=read)",
+   "client": "browser approval at the Group host",
+   "space": "control",
+   "result": "approved; token scope: atproto; bound to Rowan"
+  },
+  {
+   "at": "2026-12-18T02:11:12.594Z",
+   "section": "6 acting as the Group",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "getDelegationToken as the Group",
+   "client": "OAuth as the Group",
+   "space": "control",
+   "result": "refused: 403 ScopeMissing"
+  },
+  {
+   "at": "2026-12-18T02:11:22.309Z",
+   "section": "6 acting as the Group",
+   "identity": "Kai (Organizer only)",
+   "route": "approve a new app to act as the Group (read only; scope action=read)",
+   "client": "browser approval at the Group host",
+   "space": "control",
+   "result": "approved; token scope: atproto; bound to Kai"
+  },
+  {
+   "at": "2026-12-18T02:11:22.330Z",
+   "section": "6 acting as the Group",
+   "identity": "Kai (Organizer only)",
+   "route": "getDelegationToken as the Group",
+   "client": "OAuth as the Group",
+   "space": "control",
+   "result": "refused: 403 ScopeMissing"
+  },
+  {
+   "at": "2026-12-18T02:11:32.438Z",
+   "section": "6 acting as the Group",
+   "identity": "Rae (Reader)",
+   "route": "approve a new app to act as the Group (read only; scope action=read)",
+   "client": "browser approval at the Group host",
+   "space": "control",
+   "result": "approved; token scope: atproto space:com.verylittlegravitas.media.clubspace?skey=control&action=read; bound to Rae"
+  },
+  {
+   "at": "2026-12-18T02:11:32.539Z",
+   "section": "6 acting as the Group",
+   "identity": "Rae (Reader)",
+   "route": "address: getRecord at the author's PDS with a credential issued to the Group itself",
+   "client": "OAuth as the Group",
+   "space": "control",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:11:32.629Z",
+   "section": "7a a grantee leaves the Group",
+   "identity": "Lee (member, individual grant)",
+   "route": "leaveGroup",
+   "client": "fresh service auth",
+   "space": null,
+   "result": "served"
+  },
+  {
+   "at": "2026-12-18T02:11:33.757Z",
+   "section": "7a a grantee leaves the Group",
+   "identity": "Lee (member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync), asked after leaving",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:11:33.768Z",
+   "section": "7a a grantee leaves the Group",
+   "identity": "Lee (member, individual grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:11:33.809Z",
+   "section": "7a a grantee leaves the Group",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "getSpace as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "policy roles [\"x-reader:read\",\"x-contributor:read:write\",\"x-organizer\"]; fields besides the policy: []; names any individual: false"
+  },
+  {
+   "at": "2026-12-18T02:11:33.817Z",
+   "section": "7a a grantee leaves the Group",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "fingerprint 65575189d84a; individual entries: [Mo read=true write=false, Lee read=true write=false, Oz read=true write=false]; writers: [Group, Sam]"
+  },
+  {
+   "at": "2026-12-18T02:11:33.874Z",
+   "section": "7b updateSpace with the same policy",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "updateSpace as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "served"
+  },
+  {
+   "at": "2026-12-18T02:11:35.002Z",
+   "section": "7b updateSpace with the same policy",
+   "identity": "Mo (member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:11:35.083Z",
+   "section": "7b updateSpace with the same policy",
+   "identity": "Oz (non-member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:11:35.129Z",
+   "section": "7b updateSpace with the same policy",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "getSpace as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "policy roles [\"x-reader:read\",\"x-contributor:read:write\",\"x-organizer\"]; fields besides the policy: []; names any individual: false"
+  },
+  {
+   "at": "2026-12-18T02:11:35.138Z",
+   "section": "7b updateSpace with the same policy",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "fingerprint 65575189d84a; individual entries: [Mo read=true write=false, Lee read=true write=false, Oz read=true write=false]; writers: [Group, Sam]"
+  },
+  {
+   "at": "2026-12-18T02:11:35.182Z",
+   "section": "7c policy widened to every member",
+   "identity": "Rae (Reader)",
+   "route": "published policy record in the Space, before",
+   "client": "fresh credential",
+   "space": "imported",
+   "result": "policy record 862ff820b152, roles with read: [\"x-reader\",\"x-contributor\"]"
+  },
+  {
+   "at": "2026-12-18T02:11:35.238Z",
+   "section": "7c policy widened to every member",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "updateSpace as the Group (adds member: read), holding no reading role",
+   "client": "group token",
+   "space": "imported",
+   "result": "refused: 403 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:11:35.323Z",
+   "section": "7c policy widened to every member",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "gives himself the Reader role (putRecord membership)",
+   "client": "group token",
+   "space": null,
+   "result": "accepted"
+  },
+  {
+   "at": "2026-12-18T02:11:35.383Z",
+   "section": "7c policy widened to every member",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "updateSpace as the Group (adds member: read), now holding Reader",
+   "client": "group token",
+   "space": "imported",
+   "result": "accepted"
+  },
+  {
+   "at": "2026-12-18T02:11:36.522Z",
+   "section": "7c policy widened to every member",
+   "identity": "Uma (member, no grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:11:36.543Z",
+   "section": "7c policy widened to every member",
+   "identity": "Uma (member, no grant)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:11:36.630Z",
+   "section": "7c policy widened to every member",
+   "identity": "Rae (Reader)",
+   "route": "published policy record in the Space, after",
+   "client": "fresh credential",
+   "space": "imported",
+   "result": "policy record 8b9a2ec16e08, roles with read: [\"x-reader\",\"x-contributor\",\"member\"]"
+  },
+  {
+   "at": "2026-12-18T02:11:36.723Z",
+   "section": "7c policy widened to every member",
+   "identity": "Kai (Organizer only)",
+   "route": "getSpace as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "served"
+  },
+  {
+   "at": "2026-12-18T02:11:36.794Z",
+   "section": "7c policy widened to every member",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "updateSpace back to the role-only policy",
+   "client": "group token",
+   "space": "imported",
+   "result": "served"
+  },
+  {
+   "at": "2026-12-18T02:11:36.852Z",
+   "section": "7c policy widened to every member",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "gives the Reader role up again",
+   "client": "group token",
+   "space": null,
+   "result": "served"
+  },
+  {
+   "at": "2026-12-18T02:11:37.909Z",
+   "section": "7c policy widened to every member",
+   "identity": "Uma (member, no grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync), after the policy was narrowed again",
+   "space": "imported",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:11:38.071Z",
+   "section": "7c policy widened to every member",
+   "identity": "Mo (member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync), after two more policy writes",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:11:38.263Z",
+   "section": "7c policy widened to every member",
+   "identity": "Oz (non-member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync), after two more policy writes",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:11:38.337Z",
+   "section": "7d a grant is added to the control Space",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "getSpace as the Group",
+   "client": "group token",
+   "space": "control",
+   "result": "policy roles [\"x-reader:read\",\"x-contributor:read:write\",\"x-organizer\"]; fields besides the policy: []; names any individual: false"
+  },
+  {
+   "at": "2026-12-18T02:11:38.362Z",
+   "section": "7d a grant is added to the control Space",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "group token",
+   "space": "control",
+   "result": "fingerprint bd29e953aefc; individual entries: []; writers: [Group, Sam]"
+  },
+  {
+   "at": "2026-12-18T02:11:48.664Z",
+   "section": "7d a grant is added to the control Space",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "approve a new app to act as the Group (manage the Space; scope manage=create&manage=update)",
+   "client": "browser approval at the Group host",
+   "space": "control",
+   "result": "approved; token scope: atproto space:com.verylittlegravitas.media.clubspace?skey=control&manage=create&manage=update; bound to Rowan"
+  },
+  {
+   "at": "2026-12-18T02:11:48.688Z",
+   "section": "7d a grant is added to the control Space",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "importSpaceMeta as the Group (adds individual read for Pax)",
+   "client": "OAuth as the Group",
+   "space": "control",
+   "result": "accepted"
+  },
+  {
+   "at": "2026-12-18T02:11:49.816Z",
+   "section": "7d a grant is added to the control Space",
+   "identity": "Pax (non-member)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:11:49.826Z",
+   "section": "7d a grant is added to the control Space",
+   "identity": "Pax (non-member)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "refused: 401 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:11:49.835Z",
+   "section": "7d a grant is added to the control Space",
+   "identity": "Rae (Reader)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "exact Post",
+   "note": "the existing Post and writer are still indexed after the import"
+  },
+  {
+   "at": "2026-12-18T02:11:49.895Z",
+   "section": "7d a grant is added to the control Space",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "getSpace as the Group",
+   "client": "group token",
+   "space": "control",
+   "result": "policy roles [\"x-reader:read\",\"x-contributor:read:write\",\"x-organizer\"]; fields besides the policy: []; names any individual: false"
+  },
+  {
+   "at": "2026-12-18T02:11:49.907Z",
+   "section": "7d a grant is added to the control Space",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "group token",
+   "space": "control",
+   "result": "fingerprint 3a21b3871be9; individual entries: [Pax read=true write=false]; writers: [Group, Sam]"
+  },
+  {
+   "at": "2026-12-18T02:11:49.947Z",
+   "section": "7d a grant is added to the control Space",
+   "identity": "Kai (Organizer only)",
+   "route": "getSpace as the Group",
+   "client": "group token",
+   "space": "control",
+   "result": "refused: 403 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:11:49.955Z",
+   "section": "7d a grant is added to the control Space",
+   "identity": "Kai (Organizer only)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "group token",
+   "space": "control",
+   "result": "refused: 403 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:11:49.995Z",
+   "section": "8a remove by switching policy type",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "updateSpace to com.atproto.personalspace.policy",
+   "client": "group token",
+   "space": "control",
+   "result": "refused: 403 NotAuthorized"
+  },
+  {
+   "at": "2026-12-18T02:11:50.049Z",
+   "section": "8a remove by switching policy type",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "updateSpace back to the role-only org.atgrp.policy",
+   "client": "group token",
+   "space": "control",
+   "result": "accepted"
+  },
+  {
+   "at": "2026-12-18T02:11:51.331Z",
+   "section": "8a remove by switching policy type",
+   "identity": "Pax (non-member)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:11:51.457Z",
+   "section": "8a remove by switching policy type",
+   "identity": "Rae (Reader)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "control",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:11:51.484Z",
+   "section": "8a remove by switching policy type",
+   "identity": "Rae (Reader)",
+   "route": "index: listSpaceRecords at the host",
+   "client": "fresh service auth",
+   "space": "control",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:11:51.534Z",
+   "section": "8a remove by switching policy type",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "getSpace as the Group",
+   "client": "group token",
+   "space": "control",
+   "result": "policy roles [\"x-reader:read\",\"x-contributor:read:write\",\"x-organizer\"]; fields besides the policy: []; names any individual: false"
+  },
+  {
+   "at": "2026-12-18T02:11:51.548Z",
+   "section": "8a remove by switching policy type",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "group token",
+   "space": "control",
+   "result": "fingerprint 3a21b3871be9; individual entries: [Pax read=true write=false]; writers: [Group, Sam]"
+  },
+  {
+   "at": "2026-12-18T02:11:51.601Z",
+   "section": "8b remove by importing an empty list",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "getSpace as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "policy roles [\"x-reader:read\",\"x-contributor:read:write\",\"x-organizer\"]; fields besides the policy: []; names any individual: false"
+  },
+  {
+   "at": "2026-12-18T02:11:51.626Z",
+   "section": "8b remove by importing an empty list",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "fingerprint 65575189d84a; individual entries: [Mo read=true write=false, Lee read=true write=false, Oz read=true write=false]; writers: [Group, Sam]"
+  },
+  {
+   "at": "2026-12-18T02:12:01.573Z",
+   "section": "8b remove by importing an empty list",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "approve a new app to act as the Group (manage the Space; scope manage=create&manage=update)",
+   "client": "browser approval at the Group host",
+   "space": "imported",
+   "result": "approved; token scope: atproto space:com.verylittlegravitas.media.clubspace?skey=imported&manage=create&manage=update; bound to Rowan"
+  },
+  {
+   "at": "2026-12-18T02:12:01.594Z",
+   "section": "8b remove by importing an empty list",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "importSpaceMeta as the Group (empty individual list)",
+   "client": "OAuth as the Group",
+   "space": "imported",
+   "result": "accepted"
+  },
+  {
+   "at": "2026-12-18T02:12:02.609Z",
+   "section": "8b remove by importing an empty list",
+   "identity": "Mo (member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:12:02.620Z",
+   "section": "8b remove by importing an empty list",
+   "identity": "Oz (non-member, individual grant)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "refused: authorizeSpaceSync 400 SpaceNotFound"
+  },
+  {
+   "at": "2026-12-18T02:12:02.728Z",
+   "section": "8b remove by importing an empty list",
+   "identity": "Rae (Reader)",
+   "route": "address: getRecord at the author's PDS",
+   "client": "fresh credential (delegation token, authorizeSpaceSync)",
+   "space": "imported",
+   "result": "exact Post"
+  },
+  {
+   "at": "2026-12-18T02:12:02.776Z",
+   "section": "8b remove by importing an empty list",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "getSpace as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "policy roles [\"x-reader:read\",\"x-contributor:read:write\",\"x-organizer\"]; fields besides the policy: []; names any individual: false"
+  },
+  {
+   "at": "2026-12-18T02:12:02.788Z",
+   "section": "8b remove by importing an empty list",
+   "identity": "Rowan (administrator, no club role)",
+   "route": "exportSpaceMeta as the Group",
+   "client": "group token",
+   "space": "imported",
+   "result": "fingerprint 390f5b9923e0; individual entries: []; writers: [Group, Sam]"
+  }
+ ]
+}

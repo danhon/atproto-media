@@ -1,0 +1,6 @@
+# The probe image plus a headless browser, for the one step a person does in a
+# browser: approving an app to act as the Group (probe/group-oauth.mjs).
+FROM atproto-141:dev
+RUN apt-get update && apt-get install -y --no-install-recommends chromium-headless-shell \
+    && rm -rf /var/lib/apt/lists/*
+RUN npm install --no-save --no-audit --no-fund playwright-core@1.65.0

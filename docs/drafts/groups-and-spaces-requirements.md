@@ -1,6 +1,6 @@
 # Private clubs across Groups and Spaces
 
-TV Club · Requirements for maintainer discussion · 17 December 2026 · Draft
+TV Club · Requirements for maintainer discussion · 18 December 2026 · Draft
 
 **Can an independent reader tell the difference between someone who stopped posting, someone who left, and someone who came back?** We need to preserve earlier contributions in the first case, remove them in the second and protect the author's new work in the third.
 
@@ -27,7 +27,15 @@ An Atmosphere Group can run several clubs. Each has its own Space. The Group hos
 
 The issue proposes `swapRecord` on `com.atproto.space.putRecord` and `deleteRecord`. Comparing the content identifier (CID) catches changed content. Dan's [posted reproduction and proposal](https://github.com/bluesky-social/atproto/issues/5736#issuecomment-7792944020) also covers a lost delete response followed by an identical restoration. The key and CID repeat. A delayed retry can erase the new write.
 
-An opaque version returned by authorized reads and listings could distinguish each write, including recreation after import or migration. A repository revision could also work but would conflict on unrelated writes. A new procedure such as `deleteRecordIfVersion` could require the version and let older servers reject the request safely. These options remain open.
+### What we tested after the reply
+
+In a [disposable patch to PDS 0.7.1](../../integration/two-pds/conditional-delete-pds/README.md), authorized reads and listings return an opaque version based on the record's stored `repoRev`. The prototype requires `expectedVersion` on a separate `deleteRecordIfVersion` procedure and checks it inside the delete transaction. The batch form rejects the whole batch on a conflict. Checking a whole repository revision instead would also conflict on unrelated Posts.
+
+All 12 patched tests passed for covers and Posts. The replacement survived all 60 concurrent trials. A deliberately weakened CID-only implementation failed both identical-recreation checks after a discarded acknowledgement. The four baseline checks passed on the unmodified PDS, including the client's refusal to attempt cleanup without a version.
+
+**How should a provider advertise support?** The older server could forward an unknown method to an AppView. An error status cannot identify support reliably. A client should learn the contract before sending private addresses. A read version alone cannot prove that the server will enforce it.
+
+**How should versions survive migration?** In-place writes were distinguishable. We have no guarantee against reuse after import, restore or a move between hosts. Could the provider preserve an identity for each write or reliably invalidate old conditions across those transitions? The patch exercises deletion only. Conditional updates and production qualification remain open.
 
 ### What the Groups run adds
 
@@ -49,15 +57,27 @@ On the tested builds, we supplied a deliberately wrong `swapRecord`. Membership 
 
 ### Effective audience
 
-We imported two empty Spaces with identical admin-only policies and empty writer lists. Only one archive included an individual read grant for Kai. Both host indexes refused Kai. A fresh personal request by exact Post address succeeded only where Kai had the grant. The grant was valid. A role-only check would have missed it.
+The [two-PDS audience trial](../../integration/atmosphere-groups/credential-expiry/EVIDENCE.md#who-reads-after-the-import) confirmed that an explicit individual grant can authorize a direct read even when the host index refuses it. This included a person who never joined the Group and one who obtained a fresh credential after leaving. People without grants remained excluded. An administrator approved the import. These were valid permissions beyond the intended club roles.
 
-Could the host attest that a specified policy accounts for all grants, including default, assigned and imported permissions? An authorized inspection API is another option. A scoped answer would expose less of the roster. Invalidate it when permissions change outside the app. Test both imports, change a grant, and repeat by address and index. If the audience cannot be established, TV Club keeps enrollment closed.
+Of the interfaces tested, only `exportSpaceMeta` revealed the individual grants. An administrator and an authorized Reader could inspect them. An Organizer outside the discussion could not. Another app added a grant after a clean check. Reimporting an empty list stopped fresh reads by the tested grantees. Previously issued credentials after that reimport remain untested.
+
+Could the host attest that a specified policy accounts for all effective permissions without granting the Organizer access to Posts or exporting the roster? Can it reject a sensitive operation if that answer changed since review? Until TV Club can verify the audience, it must refuse setup or disclosure. A clean export is a snapshot.
 
 ### Ending access
 
-After Sam lost the last reading role, fresh access was denied. An already-open reader still fetched the Group profile and Sam's repository **20 seconds later**, our last observation. The [host design](https://github.com/bluesky-social/group-host/blob/538c4f5cf3e0977852679e29f6ca2b3e53e52b13/docs/design/spaces.md#giving-out-credentials) distinguishes role loss at renewal from Group exit, which revokes locally and sends best-effort notices to remote writers. This observation is consistent with that distinction.
+The reference reader still had access after 20 seconds. A [separate timed trial](../../integration/atmosphere-groups/credential-expiry/EVIDENCE.md#part-1-credential-expiry) followed two people who lost their final reading role but stayed in the Group. The host issued 600-second credentials roughly seven seconds before the change. Both PDSes stayed reachable.
 
-Please specify the bound for each case, including remote PDSes, clock allowance and failed notifications. Test a fresh reader and a retained credential against old and newly written Posts through expiry. Repeat for a policy change and full Group exit. Shorter credentials cost more renewals. Revocation messages depend on delivery. Previously saved copies remain outside either guarantee.
+The archived times are **sampling round starts** after the change. Each round made several requests in sequence. They establish continued access to new Posts for nearly ten minutes, with no precise cutoff.
+
+| Route after role loss | Last successful round | First round with refusal |
+| --- | --- | --- |
+| New credential or host index | Before removal | First check after removal |
+| Already-open library reader | 529 s | 533.1 s at renewal |
+| Retained credential at either author's PDS | 595.7 s, including Posts written after removal | 601.4–601.5 s with an expiry error |
+
+In the role-only control, leaving the whole Group or being ejected stopped even retained reads by the first check. This would also remove Sam from unrelated clubs. The [host design](https://github.com/bluesky-social/group-host/blob/538c4f5cf3e0977852679e29f6ca2b3e53e52b13/docs/design/spaces.md#giving-out-credentials) describes best-effort notices to remote writers. These timings describe one run with synthetic password sessions.
+
+Can loss of the last effective club permission trigger Space-specific revocation? Please specify bounds for role, policy and individual grant changes, including clock allowance and failed notifications. Shorter credentials cost more renewals. Revocation messages depend on delivery. Previously saved copies remain outside either guarantee.
 
 ### Leaving one club
 
@@ -112,6 +132,6 @@ TV Club must collect consent, check current rights before disclosure, suppress d
 
 ### Test boundary and supporting material
 
-The independent [reference brief](tv-club-groups-alpha/builder/README.md) rerun used synthetic data, [group-host 0.15.0](https://github.com/bluesky-social/group-host/tree/538c4f5cf3e0977852679e29f6ca2b3e53e52b13) and two PDSes from `@atproto/dev-env` build `0.0.0-spaces-alpha-20261124235736`. Of 232 observations, 196 used a single writer after ordinary setup stopped. The real cleanup path sent zero deletes. Retry simulations establish client behavior only.
+The independent [reference brief](tv-club-groups-alpha/builder/README.md) rerun and the later [provider measurements](../../integration/atmosphere-groups/credential-expiry/README.md) used synthetic data, [group-host 0.15.0](https://github.com/bluesky-social/group-host/tree/538c4f5cf3e0977852679e29f6ca2b3e53e52b13) and two PDSes from `@atproto/dev-env` build `0.0.0-spaces-alpha-20261124235736`. Of 232 reference observations, 196 used a single writer after ordinary setup stopped. The reference app sent zero deletes. The separate PDS patch used seeded grants and did not test TV Club's end-to-end departure flow.
 
 Separate PDS 0.7.1 trials cover [organizer approvals](../research/atmosphere-groups-browser.md), [audience and imports](../../integration/atmosphere-groups/audience.md), [departure](../../integration/two-pds/departure.md), [browser consent](../../integration/two-pds/cleanup-consent.md) and the [standalone delete reproduction](../../integration/two-pds/REPRO.md).

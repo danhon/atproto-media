@@ -1,0 +1,30 @@
+{
+  "lexicon": 1,
+  "id": "com.atproto.space.deleteRecordIfVersion",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "PROTOTYPE (danhon/atproto-media#137). Delete a record from a space repo only if it is still the write the caller observed, or ensure it doesn't exist. Requires auth, implemented by PDS.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["space", "repo", "collection", "rkey", "expectedVersion"],
+          "properties": {
+            "space": { "type": "string", "format": "space-ref" },
+            "repo": { "type": "string", "format": "did" },
+            "collection": { "type": "string", "format": "nsid" },
+            "rkey": { "type": "string", "format": "record-key" },
+            "expectedVersion": { "type": "string", "minLength": 1, "maxLength": 64, "description": "The opaque `version` returned with this record by getRecord or listRecords." },
+            "swapRecord": { "type": "string", "format": "cid", "description": "Optional. Also require this record CID." }
+          }
+        }
+      },
+      "output": { "encoding": "application/json", "schema": { "type": "object", "properties": {} } },
+      "errors": [
+        { "name": "InvalidSwap", "description": "The record exists and is not the expected write. Nothing was changed." },
+        { "name": "SpaceNotFound" }
+      ]
+    }
+  }
+}

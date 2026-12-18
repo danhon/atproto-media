@@ -1,0 +1,73 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.clubprofile",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "literal:self",
+      "description": "Group-authored club identity. topics lists the local Topic record keys in reading order. cover points only to approved artwork in the paired Space.",
+      "record": {
+        "type": "object",
+        "required": [
+          "name",
+          "welcome",
+          "series",
+          "season",
+          "topics"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "welcome": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "series": {
+            "type": "string",
+            "format": "at-uri"
+          },
+          "season": {
+            "type": "string",
+            "format": "at-uri"
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "minLength": 2
+          },
+          "cover": {
+            "type": "ref",
+            "ref": "#approvedCover"
+          }
+        }
+      }
+    },
+    "approvedCover": {
+      "type": "object",
+      "required": [
+        "uri",
+        "cid"
+      ],
+      "properties": {
+        "uri": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 2048
+        },
+        "cid": {
+          "type": "string",
+          "format": "cid",
+          "description": "CID of the approved clubcover record, binding image and alt text."
+        }
+      }
+    }
+  }
+}

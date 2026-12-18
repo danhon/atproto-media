@@ -1,0 +1,18 @@
+{
+  "name": "tvclub-reference",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "dependencies": {
+    "@atproto/dev-env": "0.0.0-spaces-alpha-20261124235736",
+    "@atproto/lex": "0.0.0-spaces-alpha-20261124235736",
+    "@atproto/lex-space": "0.0.0-spaces-alpha-20261124235736",
+    "@atproto/oauth-client-node": "0.0.0-spaces-alpha-20261124235736",
+    "better-sqlite3": "12.11.1",
+    "sharp": "0.33.5",
+    "@atproto/common-web": "0.0.0-spaces-alpha-20261124235736"
+  },
+  "devDependencies": {
+    "playwright": "1.65.0"
+  }
+}

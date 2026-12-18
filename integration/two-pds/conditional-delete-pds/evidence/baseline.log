@@ -1,0 +1,13 @@
+unsupported answers {"scoped grant":{"single":{"status":403,"error":"ScopeMissingError","message":"Missing required scope \"rpc:com.atproto.space.deleteRecordIfVersion?aud=did:example:invalid%23bsky_appview\""},"batch":{"status":403,"error":"ScopeMissingError","message":"Missing required scope \"rpc:com.atproto.space.deleteRecordsIfVersion?aud=did:example:invalid%23bsky_appview\""}},"full session":{"single":{"status":502,"error":"UpstreamFailure","message":"Upstream service unreachable"},"batch":{"status":502,"error":"UpstreamFailure","message":"Upstream service unreachable"}}}
+✔ unsupported: reads carry no version, both new methods are refused, the record survives (1876.955876ms)
+✔ unsupported: the cover qualification checks stop as unsupported instead of passing (464.211612ms)
+✔ unsupported: the post qualification checks stop as unsupported instead of passing (1011.287751ms)
+✔ unsupported: adding the condition to the existing method would be silently ignored (654.335273ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14053.012741

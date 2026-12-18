@@ -26,7 +26,7 @@ The [requirements for Groups and Spaces maintainers](groups-and-spaces-requireme
 | Issue | Starts when | Evidence needed |
 | --- | --- | --- |
 | [#140 · Organizer approvals](https://github.com/danhon/atproto-media/issues/140) | Immediately | [Isolated trial passed](../research/atmosphere-groups-browser.md#organizer-write-rehearsal). Kai edited the welcome after restart and Rowan’s disconnect. Demotion stopped a second edit. |
-| [#141 · Effective audience](https://github.com/danhon/atproto-media/issues/141) | Alongside #140 | [Hold qualification](../../integration/atmosphere-groups/audience.md). Resolve continuing access in an already-open client and verify individual grants beyond the role list before proceeding. |
+| [#141 · Effective audience](https://github.com/danhon/atproto-media/issues/141) | Alongside #140 | [Hold qualification](../../integration/atmosphere-groups/credential-expiry/EVIDENCE.md). Require club-specific revocation and a way to verify all grants when acting. An earlier clean export cannot rule out a subsequent import. |
 | [#143 · Episode 1](https://github.com/danhon/atproto-media/issues/143) | #141 qualifies the audience | Start with a preconfigured Group. Use the existing discussion UI, two personal writers and an independent reader. |
 | [#142 · Creation and invitations](https://github.com/danhon/atproto-media/issues/142) | #140 and #141 qualify | An enrolled founder can repeat setup and acceptance from TV Club without administrative help. |
 | [#144 · Handover and recovery](https://github.com/danhon/atproto-media/issues/144) | #142 and #143 work together | Repeat the same Reply journey after a verified handover, loss of the founder session, departure and recovery. |

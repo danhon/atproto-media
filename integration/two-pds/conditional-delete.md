@@ -1,5 +1,7 @@
 # Conditional deletion of Space records
 
+**18 December 2026.** A [disposable PDS patch](conditional-delete-pds/README.md) passed both sets of checks. A CID-only control failed on identical replacements. The unmodified build still lacks the operation. [Maintainer questions](../../docs/drafts/groups-and-spaces-requirements.md) include how to advertise support and handle versions across migration.
+
 [Shared opening blocker #137](https://github.com/danhon/atproto-media/issues/137) covers [members-only artwork #133](https://github.com/danhon/atproto-media/issues/133) and [departing authors’ Posts #138](https://github.com/danhon/atproto-media/issues/138). Public renditions use the separate public repository operation. The current Space provider fails these requirements. [Cover evidence](covers.md#provider-requirement-for-safe-member-removal) · [Post evidence](departure.md#what-prevents-safe-deletion)
 
 ## Upstream request

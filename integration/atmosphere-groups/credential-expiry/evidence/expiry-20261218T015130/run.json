@@ -1,0 +1,258 @@
+{
+ "run": "expiry-20261218T015130",
+ "kind": "full run through each retained credential's own exp",
+ "versions": {
+  "groupHost": {
+   "commit": "538c4f5cf3e0977852679e29f6ca2b3e53e52b13",
+   "version": "0.15.0"
+  },
+  "pdsA": {
+   "version": "0.0.0-spaces-alpha-20261124235736"
+  },
+  "pdsB": {
+   "version": "0.0.0-spaces-alpha-20261124235736"
+  }
+ },
+ "group": "did:plc:2g6oeda5ib52ft4sytkpqg33",
+ "club": "at:space/did:plc:2g6oeda5ib52ft4sytkpqg33/com.verylittlegravitas.media.clubspace/expiry",
+ "scenarios": {
+  "Rae": "role-loss",
+  "Noor": "role-loss",
+  "Jules": "leave",
+  "Lee": "eject",
+  "Ada": "control",
+  "Mo": "never"
+ },
+ "posts": {
+  "oldKai": {
+   "author": "Kai",
+   "repo": "did:plc:7ckpt7rtttlfhjurzf4nwqwq",
+   "pds": "http://localhost:7482",
+   "uri": "at:space/did:plc:2g6oeda5ib52ft4sytkpqg33/com.verylittlegravitas.media.clubspace/expiry/did:plc:7ckpt7rtttlfhjurzf4nwqwq/com.verylittlegravitas.media.clubpost/3n4vuzrhgrc2j"
+  },
+  "oldSam": {
+   "author": "Sam",
+   "repo": "did:plc:vxyvakrk5ocdol2o5wibj3qr",
+   "pds": "http://localhost:7483",
+   "uri": "at:space/did:plc:2g6oeda5ib52ft4sytkpqg33/com.verylittlegravitas.media.clubspace/expiry/did:plc:vxyvakrk5ocdol2o5wibj3qr/com.verylittlegravitas.media.clubpost/3n4vuzrkejc2j"
+  },
+  "newKai": {
+   "author": "Kai",
+   "repo": "did:plc:7ckpt7rtttlfhjurzf4nwqwq",
+   "pds": "http://localhost:7482",
+   "uri": "at:space/did:plc:2g6oeda5ib52ft4sytkpqg33/com.verylittlegravitas.media.clubspace/expiry/did:plc:7ckpt7rtttlfhjurzf4nwqwq/com.verylittlegravitas.media.clubpost/3n4vv2nr75c2j"
+  },
+  "newSam": {
+   "author": "Sam",
+   "repo": "did:plc:vxyvakrk5ocdol2o5wibj3qr",
+   "pds": "http://localhost:7483",
+   "uri": "at:space/did:plc:2g6oeda5ib52ft4sytkpqg33/com.verylittlegravitas.media.clubspace/expiry/did:plc:vxyvakrk5ocdol2o5wibj3qr/com.verylittlegravitas.media.clubpost/3n4vv2nspxs2j"
+  }
+ },
+ "events": [
+  {
+   "at": "2026-12-18T01:51:34.667Z",
+   "what": "group ready",
+   "group": "did:plc:2g6oeda5ib52ft4sytkpqg33",
+   "club": "at:space/did:plc:2g6oeda5ib52ft4sytkpqg33/com.verylittlegravitas.media.clubspace/expiry"
+  },
+  {
+   "at": "2026-12-18T01:51:34.748Z",
+   "what": "group-owned record",
+   "outcome": "served"
+  },
+  {
+   "at": "2026-12-18T01:51:34.980Z",
+   "what": "old Posts written",
+   "oldKai": "at:space/did:plc:2g6oeda5ib52ft4sytkpqg33/com.verylittlegravitas.media.clubspace/expiry/did:plc:7ckpt7rtttlfhjurzf4nwqwq/com.verylittlegravitas.media.clubpost/3n4vuzrhgrc2j",
+   "oldSam": "at:space/did:plc:2g6oeda5ib52ft4sytkpqg33/com.verylittlegravitas.media.clubspace/expiry/did:plc:vxyvakrk5ocdol2o5wibj3qr/com.verylittlegravitas.media.clubpost/3n4vuzrkejc2j"
+  },
+  {
+   "at": "2026-12-18T01:51:35.125Z",
+   "what": "index has both old Posts"
+  },
+  {
+   "at": "2026-12-18T01:51:35.459Z",
+   "what": "held before the change",
+   "reader": "Rae",
+   "scenario": "role-loss",
+   "rawCredential": {
+    "iat": 1797558695,
+    "exp": 1797559295,
+    "lifetimeSec": 600,
+    "issuedAt": "2026-12-18T01:51:35.000Z",
+    "expiresAt": "2026-12-18T02:01:35.000Z"
+   },
+   "libraryReader": "authorized",
+   "retainedServiceAuth": {
+    "exp": 1797562235,
+    "lifetimeSec": 3540
+   }
+  },
+  {
+   "at": "2026-12-18T01:51:35.501Z",
+   "what": "held before the change",
+   "reader": "Noor",
+   "scenario": "role-loss",
+   "rawCredential": {
+    "iat": 1797558695,
+    "exp": 1797559295,
+    "lifetimeSec": 600,
+    "issuedAt": "2026-12-18T01:51:35.000Z",
+    "expiresAt": "2026-12-18T02:01:35.000Z"
+   },
+   "libraryReader": "authorized",
+   "retainedServiceAuth": {
+    "exp": 1797562235,
+    "lifetimeSec": 3540
+   }
+  },
+  {
+   "at": "2026-12-18T01:51:35.602Z",
+   "what": "held before the change",
+   "reader": "Jules",
+   "scenario": "leave",
+   "rawCredential": {
+    "iat": 1797558695,
+    "exp": 1797559295,
+    "lifetimeSec": 600,
+    "issuedAt": "2026-12-18T01:51:35.000Z",
+    "expiresAt": "2026-12-18T02:01:35.000Z"
+   },
+   "libraryReader": "authorized",
+   "retainedServiceAuth": {
+    "exp": 1797562235,
+    "lifetimeSec": 3540
+   }
+  },
+  {
+   "at": "2026-12-18T01:51:35.656Z",
+   "what": "held before the change",
+   "reader": "Lee",
+   "scenario": "eject",
+   "rawCredential": {
+    "iat": 1797558695,
+    "exp": 1797559295,
+    "lifetimeSec": 600,
+    "issuedAt": "2026-12-18T01:51:35.000Z",
+    "expiresAt": "2026-12-18T02:01:35.000Z"
+   },
+   "libraryReader": "authorized",
+   "retainedServiceAuth": {
+    "exp": 1797562235,
+    "lifetimeSec": 3540
+   }
+  },
+  {
+   "at": "2026-12-18T01:51:35.715Z",
+   "what": "held before the change",
+   "reader": "Ada",
+   "scenario": "control",
+   "rawCredential": {
+    "iat": 1797558695,
+    "exp": 1797559295,
+    "lifetimeSec": 600,
+    "issuedAt": "2026-12-18T01:51:35.000Z",
+    "expiresAt": "2026-12-18T02:01:35.000Z"
+   },
+   "libraryReader": "authorized",
+   "retainedServiceAuth": {
+    "exp": 1797562235,
+    "lifetimeSec": 3540
+   }
+  },
+  {
+   "at": "2026-12-18T01:51:35.751Z",
+   "what": "held before the change",
+   "reader": "Mo",
+   "scenario": "never",
+   "rawCredential": {
+    "refused": "authorizeSpaceSync 400 SpaceNotFound"
+   },
+   "libraryReader": "400 SpaceNotFound",
+   "retainedServiceAuth": {
+    "exp": 1797562235,
+    "lifetimeSec": 3540
+   }
+  },
+  {
+   "at": "2026-12-18T01:51:42.134Z",
+   "what": "last reading role removed by an administrator (putRecord membership, roles: member)",
+   "reader": "Rae",
+   "answered": "served",
+   "tookMs": 24
+  },
+  {
+   "at": "2026-12-18T01:51:42.156Z",
+   "what": "last reading role removed by an administrator (putRecord membership, roles: member)",
+   "reader": "Noor",
+   "answered": "served",
+   "tookMs": 22
+  },
+  {
+   "at": "2026-12-18T01:51:42.240Z",
+   "what": "leaveGroup by the member",
+   "reader": "Jules",
+   "answered": "served",
+   "tookMs": 84
+  },
+  {
+   "at": "2026-12-18T01:51:42.345Z",
+   "what": "membership deleted by an administrator (deleteRecord)",
+   "reader": "Lee",
+   "answered": "served",
+   "tookMs": 105
+  },
+  {
+   "at": "2026-12-18T01:51:43.834Z",
+   "what": "schedule",
+   "firstRetainedExp": "2026-12-18T02:01:35.000Z",
+   "lastRetainedExp": "2026-12-18T02:01:35.000Z",
+   "plannedEnd": "2026-12-18T02:03:05.000Z",
+   "plannedWaitSec": 683,
+   "smoke": false
+  },
+  {
+   "at": "2026-12-18T01:52:04.587Z",
+   "what": "new Posts written after the change",
+   "newKai": "at:space/did:plc:2g6oeda5ib52ft4sytkpqg33/com.verylittlegravitas.media.clubspace/expiry/did:plc:7ckpt7rtttlfhjurzf4nwqwq/com.verylittlegravitas.media.clubpost/3n4vv2nr75c2j",
+   "newSam": "at:space/did:plc:2g6oeda5ib52ft4sytkpqg33/com.verylittlegravitas.media.clubspace/expiry/did:plc:vxyvakrk5ocdol2o5wibj3qr/com.verylittlegravitas.media.clubpost/3n4vv2nspxs2j",
+   "secAfterChange": 22.2
+  },
+  {
+   "at": "2026-12-18T02:03:12.306Z",
+   "what": "observation ended",
+   "secAfterChange": 690
+  }
+ ],
+ "credentials": {
+  "Rae": {
+   "iat": 1797558695,
+   "exp": 1797559295,
+   "t0": "2026-12-18T01:51:42.134Z"
+  },
+  "Noor": {
+   "iat": 1797558695,
+   "exp": 1797559295,
+   "t0": "2026-12-18T01:51:42.156Z"
+  },
+  "Jules": {
+   "iat": 1797558695,
+   "exp": 1797559295,
+   "t0": "2026-12-18T01:51:42.240Z"
+  },
+  "Lee": {
+   "iat": 1797558695,
+   "exp": 1797559295,
+   "t0": "2026-12-18T01:51:42.345Z"
+  },
+  "Ada": {
+   "iat": 1797558695,
+   "exp": 1797559295,
+   "t0": "2026-12-18T01:51:42.345Z"
+  },
+  "Mo": {
+   "refused": "authorizeSpaceSync 400 SpaceNotFound"
+  }
+ }
+}

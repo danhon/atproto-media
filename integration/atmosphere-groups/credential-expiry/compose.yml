@@ -1,0 +1,68 @@
+# atproto-media #141: a disposable world. One network namespace, NO published
+# ports: probes run inside it (`make probe S=...`). Nothing is kept: `make down`.
+name: atproto-141
+
+services:
+  net:
+    build: { context: . }
+    image: atproto-141:dev
+    command: ["node", "env/network.mjs"]
+    init: true
+    extra_hosts: ["console.x141.localtest.me:127.0.0.1"]
+    volumes: ["state:/state", "./env:/srv/app/env:ro", "./lexicons:/srv/app/lexicons:ro"]
+    healthcheck:
+      test: ["CMD", "test", "-f", "/state/ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 90
+    deploy: { resources: { limits: { cpus: "2", memory: 1536m } } }
+
+  grouphost:
+    image: ghcr.io/bluesky-social/group-host@sha256:1478298fcb0614a7a98805a3eb3b9a4e3aa1c42bf127dcef65b2d0c11c24cd11
+    command: ["group-host"]
+    network_mode: "service:net"
+    depends_on: { net: { condition: service_healthy } }
+    environment:
+      PORT: "7484"
+      PUBLIC_URL: http://localhost:7484
+      CONSOLE_URL: https://console.x141.localtest.me:7486
+      DATA_DIR: /data
+      PLC_URL: http://localhost:7481
+      DID_WEB_SCHEME: http
+      HANDLE_DOMAIN: .groups.test
+      HANDLE_RESOLVERS: http://localhost:7482
+      DNS_SERVERS: 127.0.0.1:1
+      RATE_LIMITS: "off"
+      INVITE_REQUIRED: "false"
+      SIGNUP_PDS: http://localhost:7482
+      RUST_LOG: info
+    volumes: ["hostdata:/data"]
+    deploy: { resources: { limits: { cpus: "1", memory: 768m } } }
+
+  console:
+    image: ghcr.io/bluesky-social/group-host@sha256:1478298fcb0614a7a98805a3eb3b9a4e3aa1c42bf127dcef65b2d0c11c24cd11
+    command: ["node", "/app/build"]
+    network_mode: "service:net"
+    depends_on: [grouphost]
+    environment:
+      HOST: 127.0.0.1
+      PORT: "7485"
+      GROUP_HOST: http://127.0.0.1:7484
+      ORIGIN: https://console.x141.localtest.me:7486
+    deploy: { resources: { limits: { cpus: "1", memory: 512m } } }
+
+  probe:
+    build: { context: ., dockerfile: Dockerfile.browser }
+    image: atproto-141-browser:dev
+    profiles: ["probe"]
+    init: true
+    user: "1000:1000"
+    network_mode: "service:net"
+    tmpfs: ["/tmp:exec,size=256m"]
+    volumes: ["state:/state:ro", "./probe:/srv/app/probe:ro", "./lexicons:/srv/app/lexicons:ro", "./runs:/evidence"]
+    environment: { EVIDENCE_DIR: /evidence, HOME: /tmp }
+    deploy: { resources: { limits: { cpus: "1", memory: 768m } } }
+
+volumes:
+  state:
+  hostdata:

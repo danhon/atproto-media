@@ -1,0 +1,38 @@
+{
+  "lexicon": 1,
+  "id": "com.atproto.space.deleteRecordsIfVersion",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "PROTOTYPE (danhon/atproto-media#137). Delete several records from one space repo, each only if it is still the write the caller observed. All or nothing: one mismatch leaves every record in place. Absent records are skipped. At most 200 entries, each address once.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["space", "repo", "deletes"],
+          "properties": {
+            "space": { "type": "string", "format": "space-ref" },
+            "repo": { "type": "string", "format": "did" },
+            "deletes": {
+              "type": "array",
+              "maxLength": 200,
+              "items": { "type": "ref", "ref": "#entry" }
+            }
+          }
+        }
+      },
+      "output": { "encoding": "application/json", "schema": { "type": "object", "properties": {} } },
+      "errors": [{ "name": "InvalidSwap" }, { "name": "SpaceNotFound" }]
+    },
+    "entry": {
+      "type": "object",
+      "required": ["collection", "rkey", "expectedVersion"],
+      "properties": {
+        "collection": { "type": "string", "format": "nsid" },
+        "rkey": { "type": "string", "format": "record-key" },
+        "expectedVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "swapRecord": { "type": "string", "format": "cid" }
+      }
+    }
+  }
+}

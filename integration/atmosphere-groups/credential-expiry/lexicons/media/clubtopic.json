@@ -1,0 +1,51 @@
+{
+  "lexicon": 1,
+  "id": "com.verylittlegravitas.media.clubtopic",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "Group-authored Topic. Key equals the topic value on each Post. Only Introductions omits episode, release and releaseDay. All Topics support Threads.",
+      "record": {
+        "type": "object",
+        "required": [
+          "title",
+          "spoilerPolicy",
+          "allowedEpisodes"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 480
+          },
+          "spoilerPolicy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "allowedEpisodes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "at-uri"
+            }
+          },
+          "episode": {
+            "type": "string",
+            "format": "at-uri"
+          },
+          "release": {
+            "type": "string",
+            "format": "at-uri"
+          },
+          "releaseDay": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 10
+          }
+        }
+      }
+    }
+  }
+}

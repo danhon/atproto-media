@@ -1,5 +1,7 @@
 # Can organizers stay outside the discussion?
 
+**18 December follow-up.** The [timed and imported-grant experiments](credential-expiry/EVIDENCE.md) measured continuing access through credential expiry and fresh reads after Group exit with an individual grant. Keep #141 on hold. The earlier checks below provide the same-name club and write controls.
+
 17 December 2026 · [#141](https://github.com/danhon/atproto-media/issues/141) · [Repeat the isolated two-PDS trial](../../docs/research/atmosphere-groups-host-trial.md#repeat-on-a-linux-amd64-development-machine) · [Production rehearsal](../../docs/drafts/neuromancer-groups-migration.md#membership-contract-to-test)
 
 **Hold qualification.** In fresh Spaces, new personal reads respected the club roles. A Reader's already-open client still read the original Post immediately after losing the role. In a separate Space, an individual permission imported with the Space gave a member read access beyond the role list. TV Club must check fresh access before disclosure and verify who else can read through other clients.
