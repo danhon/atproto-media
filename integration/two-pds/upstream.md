@@ -1,5 +1,7 @@
 # Space deletion correspondence
 
+The [Groups and Spaces requirements](../../docs/drafts/groups-and-spaces-requirements.md) distinguish the posted request from subsequent experiments and open questions for maintainers.
+
 Dan [posted the reply below on #5736](https://github.com/bluesky-social/atproto/issues/5736#issuecomment-7792944020) on December 16, 2026 (Pacific time). The separate feature request and two discussion questions remain drafts. Use the feature request only if maintainers prefer a new thread.
 
 The [standalone reproduction](REPRO.md) uses one server. The two questions draw on separate [two-server observations](departure.md). [Contribution guidance](https://github.com/bluesky-social/atproto/blob/main/CONTRIBUTING.md) directs implementation requests to Issues and broader questions to [Discussions](https://github.com/bluesky-social/atproto/discussions).

@@ -19,6 +19,8 @@ The [existing estimate](../research/atmosphere-groups-architecture.md#next-brows
 
 The broader [Groups reference alpha](tv-club-groups-alpha/README.md) tests whether an independent builder can implement the written requirements. Keep its workspace, implementation, evaluator and feedback separate. No experiment assignment waits for that build.
 
+The [requirements for Groups and Spaces maintainers](groups-and-spaces-requirements.md) combine evidence from both experiments and identify which guarantees still need confirmation.
+
 ## Experiment assignments
 
 | Issue | Starts when | Evidence needed |
