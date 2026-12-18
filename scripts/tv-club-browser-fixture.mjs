@@ -323,7 +323,7 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
     }
   }
 
-  app = createEpisodeServer({
+  const options = {
     origin: 'https://media.example', clubOrigin: origin, store, catalogDid,
     episodeCatalog, clubCopy: createCopyReader({ file: copyFile, reload: true }),
     clubAccountOAuth: oauth('/account/oauth/callback', 'account'),
@@ -344,7 +344,17 @@ export async function startTvClubFixture(t, { unconfirmedOnce, passiveControl = 
     clubInviteAccount: resolveInviteAccount ?? (async input => findActor(input)?.did),
     staticInspector: async () => false,
     fetchImpl: fakeBluesky,
-  });
+  };
+  app = createEpisodeServer(options);
 
-  return { origin, store, pilot, second, secondClubAlias, pendingClubPath, accounts, authorizations, inviteAttempts, membershipWrites, pwaRequests, rehearsalSpaces };
+  // Model an operator adding the signup account's DID and restarting the
+  // app. Keep the same origin, in-memory database and fictional provider.
+  function enrollApplicant() {
+    assert.ok(rehearseHosts);
+    app = createEpisodeServer({
+      ...options, clubRehearsalHostDids: [...options.clubRehearsalHostDids, accounts.morgan.did],
+    });
+  }
+
+  return { origin, store, pilot, second, secondClubAlias, pendingClubPath, accounts, authorizations, inviteAttempts, membershipWrites, pwaRequests, rehearsalSpaces, enrollApplicant };
 }

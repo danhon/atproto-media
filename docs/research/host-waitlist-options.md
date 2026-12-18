@@ -24,6 +24,15 @@ The app already uses Node’s built-in SQLite and interactive prompts. The [stor
 
 These comparisons use published documentation. We can do the remaining work with the dependencies we have.
 
+## Rehearse both sides locally
+
+After [development setup](../agents/setup.md), run `node scripts/rehearse-host-waitlist.mjs` on the computer with your browser and screen reader. The [rehearsal](../../scripts/rehearse-host-waitlist.mjs) uses fictional accounts, simulated provider consent and an in-memory queue. Only use made-up addresses. Leave the terminal open.
+
+1. Open the first URL. Using a keyboard and screen reader, join as `alex@example.org` twice. Check the field label, privacy explanation, receipt and contact link. Repeat with `ren@example.org`.
+2. In the terminal, type `REVIEW` and then `SKIP` on Alex. Expect Ren next. Press Enter to leave Ren pending. Use `FIND`, type Ren’s address, check the result and type `REMOVE`. Reopen `REVIEW`. Skipping Alex should now reach the end of the queue.
+3. Open the printed host signup URL, choose **Create an Atmosphere account** and approve the fixture request. Morgan should see enrollment instructions. In the terminal, type `ENROLL` and enter Morgan’s printed DID. Follow **return to setup** in the same browser. Check that Morgan can now allow Space setup and Alex is still pending in `REVIEW`.
+4. Press Enter at the main prompt to discard the rehearsal. Real mailbox delivery, deployed previews and proxy logs, and live provider consent still need [separate checks](../LIVE-ACCEPTANCE.md#before-host-intake-opens).
+
 ## How Dan could run it
 
 1. **Before public intake**, verify the contact address on the form and receipt. Test removing Ren while Alex stays first, including after Ren’s original request expires and a new one arrives. Keep addresses out of arguments, logs and exports.

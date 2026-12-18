@@ -823,7 +823,7 @@ test('mobile PDS cover approval publishes the saved artwork and description, the
 test('TV Club host waitlist works with a keyboard on mobile and desktop, separate from host approval', async t => {
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  const { origin, accounts, authorizations, membershipWrites } = await startTvClubFixture(t, {
+  const { origin, accounts, authorizations, membershipWrites, store, enrollApplicant } = await startTvClubFixture(t, {
     clubHostWaitlist: true, rehearseHosts: true,
   });
   for (const viewport of viewports) {
@@ -842,6 +842,7 @@ test('TV Club host waitlist works with a keyboard on mobile and desktop, separat
     await expect(contact).toBeVisible();
     await checkNoHorizontalScroll(page);
     const email = page.getByRole('textbox', { name: 'Email address' });
+    await expect(email).toHaveAccessibleDescription(/private.*90 days.*no club access/);
     await email.fill('alex@example.org');
     await email.press('Tab');
     await expect(button(page, 'Join the host waitlist')).toBeFocused();
@@ -852,6 +853,9 @@ test('TV Club host waitlist works with a keyboard on mobile and desktop, separat
     await checkNoHorizontalScroll(page);
   }
   assert.deepEqual(authorizations, []);
+  const applicant = nextHostRequest(store);
+  assert.equal(applicant.email, 'alex@example.org');
+  assert.equal(nextHostRequest(store, [applicant.id]), undefined);
   const { page } = await openBrowser(t, browser, viewports[0], origin);
   await page.goto(origin);
   await link(page, 'Start a Neuromancer club').click();
@@ -861,6 +865,12 @@ test('TV Club host waitlist works with a keyboard on mobile and desktop, separat
   await expect(page.getByText(/Send your handle or DID privately/)).toBeVisible();
   await expect(link(page, 'return to setup')).toHaveAttribute('href', '/clubs/start');
   await expect(button(page, 'Allow Space setup')).toHaveCount(0);
+  enrollApplicant();
+  await link(page, 'return to setup').click();
+  await expect(page).toHaveURL(/\/clubs\/c-[a-f0-9]+\/setup$/);
+  await expect(page.getByText(/morgan\.example/).first()).toBeVisible();
+  await expect(button(page, 'Allow Space setup')).toBeVisible();
+  assert.deepEqual(nextHostRequest(store), applicant);
   assert.deepEqual(membershipWrites, []);
 });
 
