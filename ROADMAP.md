@@ -106,6 +106,8 @@ Success means a signed-out visitor finds a conversation they missed, follows it 
 
 Use the [interoperability research index](docs/research/README.md) to compare recommendations, supporting evidence and open questions across projects.
 
+The [Atmosphere Lexicon survey](docs/research/atmosphere-lexicon-survey.md) suggests two experiments. Compare the community video draft with TitleGraph using a double premiere and conflicting Episode numbers. Then try a private watch party and RSVP in two calendar clients while preserving the public release schedule. Evaluate the general ratings draft before choosing an Episode rating format.
+
 An independent developer should be able to publish a catalog, resolve a link and read the same episode and release records without running either app. Keep routine tests local. Run the [optional integration test with two disposable PDSes](integration/two-pds/README.md) to check authorization, private watch portability, cross-server threads and revocation. Keep physical-device and provider checks in the [live rehearsal](docs/LIVE-ACCEPTANCE.md).
 
 **Proposal.** [Help viewers find the right conversation for an episode](docs/tv-club-episode-discussions.md). Try public atmoBB discussion links and Colibri release announcements while keeping each club’s membership, watch history and posts private.

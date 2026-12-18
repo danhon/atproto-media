@@ -1,6 +1,6 @@
 # Library Lexicon and TV Club
 
-18 December 2026 · [Research index](README.md) · [Upstream proposal at 6ca7f6e][proposal]
+18 December 2026 · [Research index](README.md) · [Upstream proposal at 6ca7f6e][proposal] · [Author’s forum discussion](https://discourse.atmosphere.community/t/a-shared-library-record-for-games-books-movies-and-more/1617)
 
 **Try a read-only “Want to watch” view after the alpha opens.** Someone who saved a Show in another app could select it in TV Club, choose a Season and preview a new club. Keep creation a separate, deliberate action. The draft is worth testing before we design a personal library format. It adds no dependency to the Neuromancer opening or Groups migration.
 

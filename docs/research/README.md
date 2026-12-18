@@ -2,10 +2,14 @@
 
 Start with the question you need to answer. The recommendations below reflect the evidence available on 18 December 2026. The [roadmap](../../ROADMAP.md#atproto-media-interoperability) tracks planned work, [decisions](../adr/) record commitments and [live acceptance](../LIVE-ACCEPTANCE.md) defines what must pass before opening.
 
+The [December 18 Atmosphere Lexicon survey](atmosphere-lexicon-survey.md) covers video metadata, private calendars, personal libraries, ratings, links, themes, access changes and audio.
+
 ## Catalog and releases
 
 | Question | Recommendation and evidence | Next check |
 | --- | --- | --- |
+| Can we read community video records? | The [video draft](atmosphere-lexicon-survey.md#video-metadata) embeds Show metadata and requires Episode coordinates. | Compare a double premiere and a renumbered special with TitleGraph and our catalog. |
+| Can guests RSVP in another calendar app? | The [private calendar Space](atmosphere-lexicon-survey.md#private-calendars) includes events and RSVPs. | Test a private screening across clients without exposing attendance on the public release calendar. |
 | Can two catalogs identify the same Episode? | Keep stable [Episode addresses](../adr/0001-episode-records-are-portable-identifiers.md). The [TitleGraph reader](titlegraph-compatibility.md) translated eight sampled Filmograph episodes. | Recheck the two failing examples on schema changes. Use [numbering claims](provider-numbering.md) and [ambiguous examples](episode-disambiguation.md) to test conflicting sources. |
 | How do other apps know when to watch? | Use [calendar events](episode-event-interoperability.md) for releases. Preserve the Episode when a date changes. | Check that two simultaneous premieres resolve to different Episodes in both clients. |
 | What else should be portable? | Review proposed [credits](television-credits.md), [franchises](franchise-collections.md) and [broadcast imports](broadcast-imports.md) separately. | Test against [television edge cases](television-edge-case-fixtures.md) before changing identifiers. |
@@ -22,6 +26,7 @@ Start with the question you need to answer. The recommendations below reflect th
 
 | Question | Recommendation and evidence | Next check |
 | --- | --- | --- |
+| Can viewers bring a theme from another app? | [Skin research](tv-club-skinning.md) recommends trying Mode before defining a new record. | Compare DesignTXT tokens and verify that members can return to Standard appearance. |
 | Can organizers share authority? | [Atmosphere Groups](tv-club-atmosphere-groups-comparison.md) worked in a [disposable host trial](atmosphere-groups-host-trial.md) and a [browser rehearsal](atmosphere-groups-browser.md) with a test client. Review [privacy](atmosphere-groups-privacy.md) and [provider requirements](../drafts/groups-and-spaces-requirements.md) before enrollment. | Follow the [Neuromancer migration proposal](../drafts/neuromancer-groups-migration.md). Prove independent organizer grants in TV Club and verify departure from another app. |
 | Does removal end access everywhere? | Hold native Groups enrollment. The [audience experiment](../../integration/atmosphere-groups/audience.md) found continued reads after role loss and an imported grant outside the role list. [Departure and deletion](../adr/0009-club-departure-and-deletion.md) also require action on the author’s PDS. | Compare fresh and existing clients after removal. Verify [conditional deletion](../../integration/two-pds/conditional-delete.md) and block re-entry until cleanup completes. |
 | Where would Groups fit in TV Club? | Start with the [architecture map](tv-club-groups-architecture-map.md), [implementation recommendation](tv-club-groups-implementation-choice.md) and [effort estimates](atmosphere-groups-architecture.md). | Compare the [independent reference exercise](../drafts/tv-club-groups-alpha/README.md) with actual provider capabilities. |
