@@ -104,11 +104,14 @@ Success means a signed-out visitor finds a conversation they missed, follows it 
 <a id="2-post-pilot-interoperability"></a>
 ## ATProto Media interoperability
 
+Use the [interoperability research index](docs/research/README.md) to compare recommendations, supporting evidence and open questions across projects.
+
 An independent developer should be able to publish a catalog, resolve a link and read the same episode and release records without running either app. Keep routine tests local. Run the [optional integration test with two disposable PDSes](integration/two-pds/README.md) to check authorization, private watch portability, cross-server threads and revocation. Keep physical-device and provider checks in the [live rehearsal](docs/LIVE-ACCEPTANCE.md).
 
 **Proposal.** [Help viewers find the right conversation for an episode](docs/tv-club-episode-discussions.md). Try public atmoBB discussion links and Colibri release announcements while keeping each club’s membership, watch history and posts private.
 
 - **Independent clients.** Verify the [read-only TypeScript SDK](https://github.com/danhon/atproto-media/issues/15), a second Spaces client and [Blacksky participation](https://github.com/danhon/atproto-media/issues/13). Test migration separately. Recheck [TitleGraph translation](https://github.com/danhon/atproto-media/issues/19) when schemas change.
+- **Personal libraries.** After the alpha opens, try a [read-only Library Lexicon preview](docs/research/library-lexicon.md). Match a planned Show from another app, let the viewer choose a Season and verify that a skipped Episode still triggers its spoiler warning. Keep private watch marks independent of library status.
 - **Credits.** Test [separate cast and crew records](docs/research/television-credits.md) against broadcast and streaming metadata while preserving existing catalog addresses.
 - **Discovery.** Try [public Mastodon links](https://github.com/danhon/atproto-media/issues/7) with visibility and deletion checks. Let readers [switch curators](https://github.com/danhon/atproto-media/issues/9) without losing saved references or threads.
 - **Participation.** Test [ratings and reactions](docs/episode-ratings-and-emoji-reactions.md) across clients. Follow the first live exchange with [nested reading](https://github.com/danhon/atproto-media/issues/125). Plan [rich posts](https://github.com/danhon/atproto-media/issues/126), [private drafts](https://github.com/danhon/atproto-media/issues/127) and [reading progress](https://github.com/danhon/atproto-media/issues/128) separately. Explore [co-hosting and reports](docs/tv-club-reporting-and-hosts.md) and [flair](docs/drafts/tv-club/flair-and-watch-log.md).

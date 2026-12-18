@@ -1,6 +1,6 @@
 # Prior art for AT Protocol media discussions
 
-Research spike · 2026-12-04
+Research spike · 2026-12-04 · [Current interoperability recommendations](README.md)
 
 Use TitleGraph for the first catalog interoperability test, Frontpage or atmoBB to host the public reaction thread, Constellation to discover links, and Semble to test portable curator selections. AT Protocol Spaces already provide the access boundary for private watch history. The pilot’s distinctive work is resolving external references to individually addressable episodes and applying curator policy and source visibility to discussions across communities. [Pilot roadmap](../../ROADMAP.md) · [Episode identity decision](../adr/0001-episode-records-are-portable-identifiers.md) · [Source visibility decision](../adr/0002-directory-entries-preserve-source-visibility.md)
 
@@ -13,6 +13,8 @@ Use TitleGraph for the first catalog interoperability test, Frontpage or atmoBB 
 **Popfeed is a source for public reviews, lists, and viewing data.** Popfeed announced the move from `app.popsky.*` to `social.popfeed.*` before its February 2026 launch. The independent NeoDB Skybridge handles `social.popfeed.feed.review`, `social.popfeed.feed.list`, and `social.popfeed.feed.listItem`, using provider identifiers including IMDb, TMDB, ISBN, and MusicBrainz. The published review supports exact TV episodes. A TV show’s list item can carry `watchedEpisodes`, with episode identifiers and coordinates but without a defined viewing timestamp. Resolve at the subject level the evidence supports, carry provenance, and leave timestamp-free observations outside the dated private watch log. [Popfeed launch](https://bsky.app/profile/popfeed.social/post/3mezd2x5w6c2c) · [Namespace announcement](https://bsky.app/profile/popfeed.social/post/3lyfzm3ie2k2s) · [Popfeed Lexicon follow-up](popfeed-interoperability.md) · [Skybridge implementation](https://github.com/neodb-social/skybridge)
 
 **Other watch-log leads.** The atni.me source tree lists `me.atni.entry` and `me.atni.defs` for an anime watch-log service. Its recent project history describes a profile/log MVP and an anime identifier with episode-count metadata. This warrants an import compatibility check if anime enters scope. Authority resolution, public sample records, and a second client remain unverified. The Picture Show surfaced in collection telemetry under `show.thepicture.feed.viewing`. Treat it as a follow-up lead until its publisher schema, sample records, and privacy model can be inspected. [atni.me schemas](https://tangled.org/atni.me/service/tree/master/lexicons) · [atni.me project history](https://tangled.org/atni.me/service/commits/master) · [ATProto Dashboard collection observations](https://atpdashboard.usounds.work/)
+
+**Library Lexicon proposes a portable personal library.** Try a read-only Show picker using the viewer’s planned titles. Verify the series before offering Season selection. An episode count cannot tell us which Episodes a viewer skipped. [Schema checks and recommendations](library-lexicon.md)
 
 ## Books and albums
 

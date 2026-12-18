@@ -25,4 +25,4 @@ One server selects the site by hostname. If port 3000 is busy, use `npm run dev 
 
 Make and Docker are optional. In the [Makefile](Makefile), `make test` runs `npm test` and `make run` starts [Docker Compose in documentation-only mode](docs/PILOT.md#local-review) by default.
 
-[Contribute and test](CONTRIBUTING.md) · [Architecture](public/docs/project-aims.md#how-the-pieces-fit) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+[Contribute and test](CONTRIBUTING.md) · [Architecture](public/docs/project-aims.md#how-the-pieces-fit) · [Roadmap](ROADMAP.md) · [Interoperability research](docs/research/README.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
