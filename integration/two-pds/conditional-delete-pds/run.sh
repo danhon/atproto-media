@@ -23,15 +23,7 @@ if docker run --rm --name atproto-137-mutant --network none --read-only \
     > runs/mutant-cid-only.log 2>&1; then
   echo "== mutant-cid-only PASSED: the checks are too weak"; status=1
 else
-  rc=$?
-  log=runs/mutant-cid-only.log
-  if [ "$rc" -ne 1 ] || ! grep -q '^ℹ fail 2$' "$log" ||
-    ! grep -q 'cover: identical recreation after lost acknowledgement' "$log" ||
-    ! grep -q 'post: identical recreation after lost acknowledgement' "$log" ||
-    [ "$(grep -c "'ok' !== 'conflict'" "$log")" -ne 2 ]; then
-    echo "Unexpected control failure. See $log" >&2
-    exit 1
-  fi
+  sh check-cid-control.sh "$?" runs/mutant-cid-only.log
   echo "== CID-only control failed both conflict checks as expected"
 fi
 docker image inspect --format '{{index .RepoTags 0}} {{.Id}}' atproto-137:baseline atproto-137:patched atproto-137:mutant-cid-only > runs/images.txt
