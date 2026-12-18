@@ -397,7 +397,7 @@ export function renderClubRelease(date, releases) {
     `<span><a href="${escape(path)}">${escape(label)}</a> <a class="club-event-link" href="${escape(eventPath)}" aria-label="ATProto event for ${escape(label)}">Event</a></span>`).join('')}</div></li>`;
 }
 
-export function renderClub({ departureControl, coverStatus, origin, shareOrigin = origin, topic, episodes, appearance, clubIdentity, skinPreferenceKey, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, installable, managing, canManage = host, canBulkInvite, accountLink, manageLink, returnToDiscussion, signupReturn, consentReturn, newAccount, signupMissingKem, privateClub, sharing, copy = englishCopy.current(), today = new Date().toISOString().slice(0, 10) }) {
+export function renderClub({ departureControl, watchControl = '', coverStatus, origin, shareOrigin = origin, topic, episodes, appearance, clubIdentity, skinPreferenceKey, canSignIn, canEditProfile, csrf, viewer, host, access, spaceUri, event, status = '', threadQuery = {}, threadView, profiles = new Map(), path = clubPath, sharePath = path, startClub, resumePath, accountMode, installable, managing, canManage = host, canBulkInvite, accountLink, manageLink, returnToDiscussion, signupReturn, consentReturn, newAccount, signupMissingKem, privateClub, sharing, copy = englishCopy.current(), today = new Date().toISOString().slice(0, 10) }) {
   episodes ??= pilotEpisodes.map(episode => clubTopic(episode.key, path));
   const prePremiereTopics = pilotPrePremiereTopics.map(item => clubTopic(item.key, path));
   const canonical = shareOrigin + sharePath + (topic?.path.slice(path.length) ?? '');
@@ -522,7 +522,7 @@ export function renderClub({ departureControl, coverStatus, origin, shareOrigin 
     <ul class="club-topics">${prePremiereTopics.map(({ path, label }) => `<li><a href="${path}"><strong>${escape(label)}</strong></a></li>`).join('')}</ul>
     </section>`;
   const startingPoint = current ? `<section class="results"><h2>${today > releaseDays.at(-1) ? 'Final scheduled release' : 'This week'}</h2><div class="club-links">${currentEpisodes.map(episode => `<a href="${episode.path}">Open ${escape(episode.label)}</a>`).join('')}</div></section>` : kickoff;
-  const spoilers = topic ? `<p class="ui-notice">${spoilerRule(topic)}</p>` : '';
+  const spoilers = topic ? `<p class="ui-notice">${spoilerRule(topic)}</p>${watchControl}` : '';
   const eventLinks = topic?.date ? `<a href="${topic.path}/event.json">ATProto event</a>${event?.smokeSignalUrl ? `<a href="${escape(event.smokeSignalUrl)}">Open in Smoke Signal</a>` : ''}${event?.atmoRsvpUrl ? `<a href="${escape(event.atmoRsvpUrl)}">Open in atmo.rsvp</a>` : ''}` : '';
   return `<!doctype html>
 <html lang="en"${design ? ' ' + design.attributes : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

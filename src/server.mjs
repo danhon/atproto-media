@@ -30,6 +30,7 @@ import { boundedOAuthFetch } from './oauth-fetch.mjs';
 import { documentation, version } from './public-docs.mjs';
 import { clubCalendar, clubPath, renderClub, renderClubAppearance, renderClubHero, renderClubProfile } from './club.mjs';
 import { bindEpisodeTopic, clubEpisodeTopics, clubTopic, clubTopicAt, isEpisodeTopic, supportsThreads } from './club-topics.mjs';
+import { clubEpisodeProgress, consumeWatchIntent } from './club-progress.mjs';
 import { clubPostKey, clubThreadView } from './club-threads.mjs';
 import { clubDestination, clubThreadQuery, clubThreadLink } from '../public/club-destination.mjs';
 import { createCoverPublication } from './club-cover-publication.mjs';
@@ -269,7 +270,7 @@ async function visibleSelections(entries, check) {
 export function createEpisodeServer({ origin, store, log, at = null, catalogDid, docsOnly = false, moderators = [], fetchImpl = fetch,
   inspector, staticInspector = inspectStaticDiscussion, mappingDirectory, mappingPublisherDids = [], catalogBrowser, pilotTester, watchCheck,
   pilotKem = resolvePublisher, clubSpace, tvClubSpace, clubOrigin, clubPreviewOrigin, hostedClubSpace, clubHandleFor = verifiedClubHandle, clubAccountOAuth,
-  clubCleanup, clubProviderSignup = false, clubSignupKem = resolvePublisher, clubHostWaitlist = false, clubWaitlistContact,
+  clubCleanup, clubWatchClientFor, clubProviderSignup = false, clubSignupKem = resolvePublisher, clubHostWaitlist = false, clubWaitlistContact,
   clubIdentityFetch = publicRepoFetch, clubRehearsalHostDids = [],
   episodeCatalog, eventDirectory, eventCatalogOrigin, mentionDiscovery, clubInviteAccount = verifiedInviteAccount, clubCopy = englishCopy }) {
   const live = Boolean(at);
@@ -659,6 +660,14 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
     // even if the author-grant adapter is offline after a restart.
     const reviewEnabled = Boolean(departure && accountMode);
     const browserIsCurrent = () => consent.isCurrent() && (!departure || departure.current());
+    // Rehearsal only until TV Club has its own Personal Space consent flow.
+    const progressEnabled = accountMode && Boolean(clubWatchClientFor);
+    const selected = clubTopicAt(pathname, root);
+    const progressPost = progressEnabled && req.method === 'POST' && isEpisodeTopic(selected);
+    const progressForm = progressPost ? await readForm(req) : undefined;
+    if (progressPost && (req.headers.origin !== appOrigin || !validCsrf(progressForm?.get('_csrf'), formBrowser)
+      || !viewer || !browserIsCurrent())) return send(res, 403, 'Club form expired.');
+    const intent = progressPost && consumeWatchIntent(store, progressForm);
     const signingOut = req.method === 'POST' && action === 'logout';
     if (!oauthMetadata && !signingOut && departure?.hidden(viewer)) {
       // The separate TV Club account cannot clear a legacy media cookie.
@@ -909,7 +918,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       if (result.error) return edit(result.code, { error: result.error, draft: result.code === 400 ? form : undefined });
       return redirect(res, space.covers ? root + '/appearance' : `${root}?notice=appearance-saved`);
     }
-    if (req.method === 'GET' || head) {
+    if (req.method === 'GET' || head || progressPost) {
       const eventRequest = action === 'events.json' || action.endsWith('/event.json');
       const verifiedEpisodes = eventRequest ? await readNeuromancerEpisodes() : undefined;
       if (privateClub && (action === 'cover.jpg' || action === 'releases.ics' || eventRequest)) {
@@ -959,14 +968,17 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
           : 'Your account provider could not finish club authorization.';
         return accountMode ? sendConsentRetry(res, message, result.retry, separateHost) : send(res, 400, message);
       }
-      const selected = clubTopicAt(pathname, root);
       if (!selected && !managing && pathname !== root) return send(res, 404, 'Club page not found', undefined, head);
       if (head) return send(res, 200, '', 'text/html; charset=utf-8', true);
       const episodeTopic = isEpisodeTopic(selected);
       const landing = !managing && !selected;
       const verified = episodeTopic || landing ? await readNeuromancerEpisodes() : undefined;
-      const topic = episodeTopic ? bindEpisodeTopic(selected, verified, origin) : selected;
-      const episodes = landing ? clubEpisodeTopics.map(({ key }) => bindEpisodeTopic(clubTopic(key, root), verified, origin)) : undefined;
+      const bind = item => {
+        const bound = bindEpisodeTopic(item, verified, origin);
+        return progressEnabled ? { ...bound, label: item.label } : bound;
+      };
+      const topic = episodeTopic ? bind(selected) : selected;
+      const episodes = landing ? clubEpisodeTopics.map(({ key }) => bind(clubTopic(key, root))) : undefined;
       const threaded = supportsThreads(topic);
       const threadQuery = threaded ? clubThreadQuery(path.searchParams) : {};
       let access = viewer && !grant && needsGrant ? { state: accountMode ? 'authorize' : 'reauthorize' } : undefined;
@@ -1000,6 +1012,30 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
         }
         if (!host && access?.state !== 'reauthorize') return unavailable();
         return privateConsent(topic, host && canManage && access?.state === 'setup');
+      }
+      let progress;
+      if (progressPost && access?.state !== 'ready') {
+        return send(res, access?.state === 'unavailable' ? 503 : 403,
+          'We could not verify club access. No watch change was sent. Reopen the club to try again.');
+      }
+      if (progressEnabled && episodeTopic && access?.state === 'ready') {
+        const destination = clubDestination(path, { suggestAnchor: true });
+        // Adopt a legacy club cookie before issuing session-bound choices.
+        if (!accountId) {
+          if (!await canReadResource() || !pageSession()?.viewer) return unavailable();
+          return redirect(res, destination);
+        }
+        progress = await clubEpisodeProgress({ store, viewer, accountId, clientFor: clubWatchClientFor,
+          canRead: canReadResource, isCurrent: browserIsCurrent, topic, verified, origin: appOrigin, root,
+          referrer: req.headers.referer, destination, form: progressForm, intent, csrf: formBrowser?.csrf });
+        if (progress.state === 'blocked' || !browserIsCurrent()) return unavailable();
+        if (progress.state === 'saved') return redirect(res, destination);
+        if (progress.state === 'changed') return send(res, 409, 'The discussion or your progress changed. Reopen it and try again.');
+        if (progress.state === 'unconfirmed') return send(res, 503, 'We could not verify the change. Reopen the discussion to check.');
+        if (progress.state === 'warn') {
+          if (!allowClubView(true)) return;
+          return send(res, 200, progress.html, 'text/html; charset=utf-8');
+        }
       }
       const notice = path.searchParams.get('notice');
       const posts = access?.state === 'ready' ? access.posts : undefined;
@@ -1058,6 +1094,7 @@ export function createEpisodeServer({ origin, store, log, at = null, catalogDid,
       const appearance = covers.page(readClubAppearance(store, appearanceKey, hosted?.title),
         Boolean(viewer && access?.state === 'ready'));
       return send(res, 200, renderClub({ origin: appOrigin, shareOrigin: clubOrigin ?? appOrigin, topic, episodes, appearance,
+        watchControl: progress?.watchControl,
         sharing: path.searchParams.get('share') === '1',
         departureControl: reviewEnabled && !host && access?.state === 'ready' && leaveControl(viewer, departure.tokenFor(state.id, viewer, 'leave')),
         ...memberControls, coverStatus: managing && host && covers.status(),

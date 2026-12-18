@@ -187,6 +187,10 @@ Show an attributed excerpt only if the destination topic permits everything the 
 
 TV Club currently shows topic reminders. [Private watch marks and these entry checks](LIVE-ACCEPTANCE.md#before-the-double-premiere) are required by the double premiere. If a viewer declines access, treat progress as unknown. The entry check is a TV Club reading preference within a shared Space. Other authorized clients can display the same posts differently. See the [watch log cases](drafts/tv-club/flair-and-watch-log.md#spoiler-behavior) and [draft topic rules](drafts/tv-club/README.md#topic-spoiler-policy).
 
+**Rehearsal only.** Run `node --test test/club-progress.test.mjs test/club-spoilers.test.mjs test/watch.test.mjs` for the [two-club HTTP rehearsal](../test/club-progress.test.mjs), policy and Personal Space client. The rehearsal supplies a separate viewer client with a simulated provider. Entering preserves the selected Reply and leaves marks alone. Links from the same Topic can reuse the choice for up to 30 minutes. The browser session holds one choice per account, club and Topic. A fresh direct link or missing referrer resets it across that session’s tabs.
+
+The rehearsal consumes each watch form once. After a lost response, reload before deciding whether to retry. Clearing requires the provider to [check the reviewed write version during deletion](../integration/two-pds/conditional-delete.md). Only the simulated provider demonstrates that guarantee here. The deployed server has no viewer consent adapter yet. Verify real authorization, conditional clearing, changes from another app and phone navigation before enabling these controls.
+
 ## Voting
 
 This proposal shows a badge in the thread detail after the tally described below. Every invited reader, including the author and a host browsing as a member, sees the same badge. Only the signed-in viewer sees their own selection.
