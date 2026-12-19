@@ -53,7 +53,7 @@ On the tested builds, we supplied a deliberately wrong `swapRecord`. Membership 
 
 ## 2. Determine who can still read a club
 
-**For Groups maintainers.** Which authorized check covers every route to personal access, and what can the host guarantee to a club after a role change?
+**For Groups maintainers.** Which authorized check covers every route to personal access, and what can the host guarantee to a club after a role change? See the [draft discussion on audience verification and revocation](groups-audience-revocation.md).
 
 ### Effective audience
 
