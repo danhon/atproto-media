@@ -33,6 +33,8 @@ In a [disposable patch to PDS 0.7.1](../../integration/two-pds/conditional-delet
 
 All 12 patched tests passed for covers and Posts. The replacement survived all 60 concurrent trials. A deliberately weakened CID-only implementation failed both identical-recreation checks after a discarded acknowledgement. The four baseline checks passed on the unmodified PDS, including the client's refusal to attempt cleanup without a version.
 
+The [TypeScript port and reproduction steps](../../integration/two-pds/conditional-delete-source/README.md) target the source for the same PDS release. The port checks the version in the delete statement itself. Its guarantee depends on continuous repository history.
+
 **How should a provider advertise support?** The older server could forward an unknown method to an AppView. An error status cannot identify support reliably. A client should learn the contract before sending private addresses. A read version alone cannot prove that the server will enforce it.
 
 **How should versions survive migration?** In-place writes were distinguishable. We have no guarantee against reuse after import, restore or a move between hosts. Could the provider preserve an identity for each write or reliably invalidate old conditions across those transitions? The patch exercises deletion only. Conditional updates and production qualification remain open.

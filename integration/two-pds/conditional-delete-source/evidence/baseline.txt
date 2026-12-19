@@ -1,0 +1,12 @@
+✔ unsupported: reads carry no version, both new methods are refused, the record survives (1597.98401ms)
+✔ unsupported: the cover qualification checks stop as unsupported instead of passing (388.771708ms)
+✔ unsupported: the post qualification checks stop as unsupported instead of passing (1159.247554ms)
+✔ unsupported: adding the condition to the existing method would be silently ignored (1045.511135ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13511.734143

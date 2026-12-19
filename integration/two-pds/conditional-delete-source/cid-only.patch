@@ -1,0 +1,10 @@
+--- a/packages/pds/src/actor-store/space/transactor.ts
++++ b/packages/pds/src/actor-store/space/transactor.ts
+@@ -275,7 +275,6 @@
+           .where('uri', '=', uri)
+         if ('expectedVersion' in write) {
+           // Match the write itself, even when its bytes have been recreated.
+-          deletion = deletion.where('repoRev', '=', write.expectedVersion)
+           if (write.expectedCid) {
+             deletion = deletion.where('cid', '=', write.expectedCid.toString())
+           }

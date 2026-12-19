@@ -1,0 +1,24 @@
+cover cleanup requests 20 {"otherSpace denied":4,"otherOwner denied":4,"club conflict":5,"club ok":7}
+✔ cover: shared qualification checks from atproto-media 6ce9151 (3835.579148ms)
+post cleanup requests 20 {"otherSpace denied":4,"otherOwner denied":4,"club conflict":5,"club ok":7}
+✔ post: shared qualification checks from atproto-media 6ce9151 (2303.181748ms)
+✔ inventory: listRecords returns the same version as getRecord, and it changes on every write (942.406699ms)
+✔ cover: a refused stale delete changes nothing in storage (542.090956ms)
+✔ post: a refused stale delete changes nothing in storage (522.777715ms)
+✔ wrong scope: every unauthorized caller gets one answer whatever the record state (1750.240641ms)
+✔ absent: confirmed absence is a success that can be retried, and deletes nothing else (795.039203ms)
+✔ request shape: the condition cannot be omitted, and swapRecord narrows it further (735.390197ms)
+✔ batch: one stale entry refuses the whole batch; absent entries are skipped (776.352308ms)
+race outcomes {"edit: cleanup conflict":16,"identical recreation: cleanup ok":16,"identical recreation: cleanup conflict":14,"edit: cleanup ok":14}
+✔ race: a conditional delete sent together with a writer never removes a write it did not observe (10886.077796ms)
+recreate after deleteSpace {"status":200}
+✔ Space deleted and recreated under the same key: an old version does not match the new record (445.693024ms)
+✔ control: the unconditional methods are unchanged and still unsafe for cleanup (552.945069ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 33604.602068

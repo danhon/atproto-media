@@ -1,0 +1,19 @@
+# Source a4a4374562e686b798037b77e615c35379f45e63
+# Runtime sha256:34b3615497d2fee6f01b4f9f918e1035f6bfb0d3bf128fadbe828e8a4ac9c4f1
+# Harness 1b4099afdb4d5b591ff99fce5132e9cc837119e1
+# Host Node v22.23.5, npm 10.9.9
+# baseline exit 0
+# patched exit 0
+# mutant exit 1
+# Both CID-only failures confirmed.
+e5d4efa2a2382ea29f990e0bd86ffc59b233c182f11a0617cd48e3e617f67ee7  build-deps.patch
+893e01b3eee8be5a014d0043a2582a566e97e8fb99973a7c6a60272850e8d8e1  cid-only.patch
+4472464b24200a3599296bada6e3d0b72aaf6db5bc19cb1f7670c7bfe363f066  conditional-delete.patch
+e4151280a9c83d3eb2370103c43372713c710cee967bf8a883a8e8516cad8e89  run.sh
+d81d336b1869a5e8f34cca3e07c78b30b7ae8fb33c59d6e70e6fc3de1c497d79  tsconfig.experiment.json
+842a07f15312949e0b3061cd101b67d32e5af845b1812372605a1e0af98f5023  ../conditional-delete-pds/tests/adapter.mjs
+5eacf5941fbf1e9755e02c919ad7e3fa990747ec550654d4b9ee3070120a4a84  ../conditional-delete-pds/tests/baseline.case.mjs
+f8fd23a776d02ced7e1d7685828077abbb79b7d9baac0e411e8cc1efcc091909  ../conditional-delete-pds/tests/conditional-delete.mjs
+fe245f944d685b2294348bb3d3e67ceb2fd4b1234d1830597b01e84104410c70  ../conditional-delete-pds/tests/patched.case.mjs
+5ca8d2a5a74f7c8a601c9d1bd1708a286d8f1209eed50a88a096d11b8b86378f  ../conditional-delete-pds/tests/world.mjs
+720528338f3a6373ac59558b1e162250667d371ede617175db067fa89028d0e8  ../conditional-delete-pds/check-cid-control.sh

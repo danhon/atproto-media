@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.build.json",
+  "references": [],
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "noEmitOnError": true
+  }
+}

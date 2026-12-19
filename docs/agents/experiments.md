@@ -41,4 +41,4 @@ Verify the preserved copy, push it and check the commit on the remote. Link the 
 
 ## Check archived evidence offline
 
-`node --test test/experiment-evidence.test.mjs` runs in the ordinary `npm test` suite and CI. On ubuntuplex use the fleet test gate. It regenerates the [Groups reports](../../integration/atmosphere-groups/credential-expiry/README.md) in a temporary directory and tests the [deletion control](../../integration/two-pds/conditional-delete-pds/README.md) with synthetic logs. Full provider runs remain opt-in. An offline pass establishes no new provider guarantees.
+`node --test test/experiment-evidence.test.mjs` runs in the ordinary `npm test` suite and CI. On ubuntuplex use the fleet test gate. It regenerates the [Groups reports](../../integration/atmosphere-groups/credential-expiry/README.md) in a temporary directory and tests the deletion control against [the TypeScript run](../../integration/two-pds/conditional-delete-source/README.md) and deliberately altered results. Full provider runs remain opt-in. An offline pass establishes no new provider guarantees.

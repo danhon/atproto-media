@@ -47,16 +47,8 @@ test('CID-only control requires both specific replacement failures', t => {
     writeFileSync(log, output);
     return spawnSync('sh', [script, String(code), log]).status;
   }
-  // Synthetic extract from the labelled runner. Original archived logs predate the labels.
-  const output = `ℹ fail 2
-  AssertionError [ERR_ASSERTION]: cover: identical recreation after lost acknowledgement
-
-  'ok' !== 'conflict'
-
-  AssertionError [ERR_ASSERTION]: post: identical recreation after lost acknowledgement
-
-  'ok' !== 'conflict'
-`;
+  const output = readFileSync(join(import.meta.dirname,
+    '../integration/two-pds/conditional-delete-source/evidence/cid-only.txt'), 'utf8');
   assert.equal(check(1, output), 0);
   for (const code of [0, 125]) assert.equal(check(code, output), 1);
   for (const invalid of [

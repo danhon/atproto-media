@@ -1,0 +1,461 @@
+diff --git a/lexicons/com/atproto/space/deleteRecordIfVersion.json b/lexicons/com/atproto/space/deleteRecordIfVersion.json
+new file mode 100644
+index 0000000..54187d7
+--- /dev/null
++++ b/lexicons/com/atproto/space/deleteRecordIfVersion.json
+@@ -0,0 +1,68 @@
++{
++  "lexicon": 1,
++  "id": "com.atproto.space.deleteRecordIfVersion",
++  "defs": {
++    "main": {
++      "type": "procedure",
++      "description": "Delete a record from a space repo only if it is still the write the caller observed, or ensure it doesn't exist. Requires auth, implemented by PDS.",
++      "input": {
++        "encoding": "application/json",
++        "schema": {
++          "type": "object",
++          "required": [
++            "space",
++            "repo",
++            "collection",
++            "rkey",
++            "expectedVersion"
++          ],
++          "properties": {
++            "space": {
++              "type": "string",
++              "format": "space-ref"
++            },
++            "repo": {
++              "type": "string",
++              "format": "did"
++            },
++            "collection": {
++              "type": "string",
++              "format": "nsid"
++            },
++            "rkey": {
++              "type": "string",
++              "format": "record-key"
++            },
++            "expectedVersion": {
++              "type": "string",
++              "minLength": 1,
++              "maxLength": 64,
++              "description": "The opaque `version` returned with this record by getRecord or listRecords."
++            },
++            "swapRecord": {
++              "type": "string",
++              "format": "cid",
++              "description": "Optional. Also require this record CID."
++            }
++          }
++        }
++      },
++      "output": {
++        "encoding": "application/json",
++        "schema": {
++          "type": "object",
++          "properties": {}
++        }
++      },
++      "errors": [
++        {
++          "name": "InvalidSwap",
++          "description": "The record exists and is not the expected write. Nothing was changed."
++        },
++        {
++          "name": "SpaceNotFound"
++        }
++      ]
++    }
++  }
++}
+diff --git a/lexicons/com/atproto/space/deleteRecordsIfVersion.json b/lexicons/com/atproto/space/deleteRecordsIfVersion.json
+new file mode 100644
+index 0000000..8dd1eba
+--- /dev/null
++++ b/lexicons/com/atproto/space/deleteRecordsIfVersion.json
+@@ -0,0 +1,73 @@
++{
++  "lexicon": 1,
++  "id": "com.atproto.space.deleteRecordsIfVersion",
++  "defs": {
++    "main": {
++      "type": "procedure",
++      "description": "Delete several records from one space repo, each only if it is still the write the caller observed. All or nothing: one mismatch leaves every record in place. Absent records are skipped. At most 200 entries, each address once.",
++      "input": {
++        "encoding": "application/json",
++        "schema": {
++          "type": "object",
++          "required": ["space", "repo", "deletes"],
++          "properties": {
++            "space": {
++              "type": "string",
++              "format": "space-ref"
++            },
++            "repo": {
++              "type": "string",
++              "format": "did"
++            },
++            "deletes": {
++              "type": "array",
++              "maxLength": 200,
++              "items": {
++                "type": "ref",
++                "ref": "#entry"
++              }
++            }
++          }
++        }
++      },
++      "output": {
++        "encoding": "application/json",
++        "schema": {
++          "type": "object",
++          "properties": {}
++        }
++      },
++      "errors": [
++        {
++          "name": "InvalidSwap"
++        },
++        {
++          "name": "SpaceNotFound"
++        }
++      ]
++    },
++    "entry": {
++      "type": "object",
++      "required": ["collection", "rkey", "expectedVersion"],
++      "properties": {
++        "collection": {
++          "type": "string",
++          "format": "nsid"
++        },
++        "rkey": {
++          "type": "string",
++          "format": "record-key"
++        },
++        "expectedVersion": {
++          "type": "string",
++          "minLength": 1,
++          "maxLength": 64
++        },
++        "swapRecord": {
++          "type": "string",
++          "format": "cid"
++        }
++      }
++    }
++  }
++}
+diff --git a/lexicons/com/atproto/space/getRecord.json b/lexicons/com/atproto/space/getRecord.json
+index 2576aec..b0cd5a6 100644
+--- a/lexicons/com/atproto/space/getRecord.json
++++ b/lexicons/com/atproto/space/getRecord.json
+@@ -41,6 +41,10 @@
+               "type": "string",
+               "format": "cid"
+             },
++            "version": {
++              "type": "string",
++              "description": "Opaque write version scoped to this record in the current repository. Reconcile pending operations after migration or restore."
++            },
+             "value": {
+               "type": "unknown"
+             }
+diff --git a/lexicons/com/atproto/space/listRecords.json b/lexicons/com/atproto/space/listRecords.json
+index 6469337..00e569f 100644
+--- a/lexicons/com/atproto/space/listRecords.json
++++ b/lexicons/com/atproto/space/listRecords.json
+@@ -93,6 +93,10 @@
+           "type": "string",
+           "format": "cid"
+         },
++        "version": {
++          "type": "string",
++          "description": "Opaque write version scoped to this record in the current repository. Reconcile pending operations after migration or restore."
++        },
+         "value": {
+           "type": "unknown"
+         }
+diff --git a/packages/pds/lexicons.json b/packages/pds/lexicons.json
+index 524cbed..146b294 100644
+--- a/packages/pds/lexicons.json
++++ b/packages/pds/lexicons.json
+@@ -154,6 +154,8 @@
+     "com.atproto.space.createSpace",
+     "com.atproto.space.defs",
+     "com.atproto.space.deleteRecord",
++    "com.atproto.space.deleteRecordIfVersion",
++    "com.atproto.space.deleteRecordsIfVersion",
+     "com.atproto.space.deleteSpace",
+     "com.atproto.space.exportSpaceMeta",
+     "com.atproto.space.getBlob",
+@@ -885,6 +887,14 @@
+       "uri": "file://../../lexicons/com/atproto/space/deleteRecord.json",
+       "cid": "bafyreigtwlrpetzb7t3ba666uuiy4glvmnbqxbzupk2fseo3iytjrwkktu"
+     },
++    "com.atproto.space.deleteRecordIfVersion": {
++      "uri": "file://../../lexicons/com/atproto/space/deleteRecordIfVersion.json",
++      "cid": "bafyreifdjnirnmogxyldo46dabhlm3rsppilb23ciw52jy4f2qmoysdv2q"
++    },
++    "com.atproto.space.deleteRecordsIfVersion": {
++      "uri": "file://../../lexicons/com/atproto/space/deleteRecordsIfVersion.json",
++      "cid": "bafyreic5eeythu4w62cuijrwyaeaxlwdsrr7meillkhih6fshs2wzjbnsu"
++    },
+     "com.atproto.space.deleteSpace": {
+       "uri": "file://../../lexicons/com/atproto/space/deleteSpace.json",
+       "cid": "bafyreiegxk2fe3be4ocnnxj4xfxuxgygwigmnzyekoqklzkvhki5e3llzi"
+@@ -907,7 +917,7 @@
+     },
+     "com.atproto.space.getRecord": {
+       "uri": "file://../../lexicons/com/atproto/space/getRecord.json",
+-      "cid": "bafyreiciqnpetdi3kn4yr7klldlokvlacvokbize22tg4exmzst4fsipdy"
++      "cid": "bafyreihdom5m376xzqyurp6gqqsrvxt5px4znw74abn5xc57qlvzqk66hi"
+     },
+     "com.atproto.space.getRepo": {
+       "uri": "file://../../lexicons/com/atproto/space/getRepo.json",
+@@ -931,7 +941,7 @@
+     },
+     "com.atproto.space.listRecords": {
+       "uri": "file://../../lexicons/com/atproto/space/listRecords.json",
+-      "cid": "bafyreiebbgwvucfvwbtcwzjzagxmxkur6jh2axz4hro5gn3wjifn67dswq"
++      "cid": "bafyreifze2nbth4jhksxtlnxo3nvr3kxdzacif2tc2wgmskbo2w5vbdmte"
+     },
+     "com.atproto.space.listRepoOps": {
+       "uri": "file://../../lexicons/com/atproto/space/listRepoOps.json",
+diff --git a/packages/pds/src/actor-store/space/transactor.ts b/packages/pds/src/actor-store/space/transactor.ts
+index 6a6ca99..1dd994b 100644
+--- a/packages/pds/src/actor-store/space/transactor.ts
++++ b/packages/pds/src/actor-store/space/transactor.ts
+@@ -18,7 +18,11 @@ import {
+ import { InvalidRequestError } from '@atproto/xrpc-server'
+ import { toJson } from '../../db/index.js'
+ import { events } from '../../events.js'
+-import { BadRecordSwapError, type PreparedWrite } from '../../repo/types.js'
++import {
++  BadRecordSwapError,
++  type PreparedDelete,
++  type PreparedWrite,
++} from '../../repo/types.js'
+ import type { Policy } from '../../space-policy/policy.js'
+ import type { BlobTransactor } from '../blob/transactor.js'
+ import type {
+@@ -28,6 +32,11 @@ import type {
+ } from '../db/index.js'
+ import { SpaceReader } from './reader.js'
+ 
++type ConditionalDelete = PreparedDelete & {
++  expectedVersion: string
++  expectedCid?: Cid
++}
++
+ export class SpaceTransactor extends SpaceReader {
+   constructor(
+     did: DidString,
+@@ -216,13 +225,23 @@ export class SpaceTransactor extends SpaceReader {
+     }
+   }
+ 
++  async deleteRecordsIfVersion(ref: SpaceRef, deletes: ConditionalDelete[]) {
++    this.db.assertTransaction()
++    const present: ConditionalDelete[] = []
++    for (const write of deletes) {
++      // An already absent record needs no write or revision on retry.
++      if (await this.hasRecord(write.uri.toString())) present.push(write)
++    }
++    return this.applyWrites(ref, present)
++  }
++
+   /**
+    * Apply a batch of writes as one commit, all sharing a single `rev`. Must run in a
+    * transaction. Returns null if there was nothing to write.
+    */
+   async applyWrites(
+     ref: SpaceRef,
+-    writes: PreparedWrite[],
++    writes: (PreparedWrite | ConditionalDelete)[],
+   ): Promise<{ rev: string; setHash: Uint8Array } | null> {
+     this.db.assertTransaction()
+     if (writes.length === 0) return null
+@@ -244,8 +263,6 @@ export class SpaceTransactor extends SpaceReader {
+       // is rejected rather than counted into the set hash twice.
+       const prev = await this.getRecordCid(uri)
+ 
+-      // No space lexicon offers a swap yet, so this only fires if one starts to —
+-      // better than accepting a compare-and-swap and not performing it.
+       if (write.swapCid && (!prev || !write.swapCid.equals(prev))) {
+         throw new BadRecordSwapError(prev)
+       }
+@@ -253,10 +270,24 @@ export class SpaceTransactor extends SpaceReader {
+       let cid: Cid | null = null
+       if (write.action === WriteOpAction.Delete) {
+         if (!prev) throw new SpaceRecordNotFoundError(collection, rkey)
+-        await this.db.db
++        let deletion = this.db.db
+           .deleteFrom('space_record')
+           .where('uri', '=', uri)
+-          .execute()
++        if ('expectedVersion' in write) {
++          // Match the write itself, even when its bytes have been recreated.
++          deletion = deletion.where('repoRev', '=', write.expectedVersion)
++          if (write.expectedCid) {
++            deletion = deletion.where('cid', '=', write.expectedCid.toString())
++          }
++        }
++        const result = await deletion.executeTakeFirst()
++        if ('expectedVersion' in write && result.numDeletedRows !== 1n) {
++          // A caller with delete permission may lack read permission.
++          throw new InvalidRequestError(
++            'Record is not the expected version',
++            'InvalidSwap',
++          )
++        }
+       } else {
+         if (write.action === WriteOpAction.Create && prev) {
+           throw new SpaceRecordAlreadyExistsError(collection, rkey)
+diff --git a/packages/pds/src/api/com/atproto/space/deleteIfVersion.ts b/packages/pds/src/api/com/atproto/space/deleteIfVersion.ts
+new file mode 100644
+index 0000000..0332c64
+--- /dev/null
++++ b/packages/pds/src/api/com/atproto/space/deleteIfVersion.ts
+@@ -0,0 +1,92 @@
++import { parseCid } from '@atproto/lex-data'
++import {
++  ForbiddenError,
++  InvalidRequestError,
++  type Server,
++} from '@atproto/xrpc-server'
++import type { AccessOutput, OAuthOutput } from '../../../../auth-output.js'
++import { ACCESS_FULL } from '../../../../auth-scope.js'
++import type { AppContext } from '../../../../context.js'
++import { com } from '../../../../lexicons/index.js'
++import { prepareDelete } from '../../../../repo/index.js'
++import { assertNotPolicyRecord } from '../../../../space-policy/publish.js'
++import { fireNotifyRepoUpdate, toSpaceRef } from './util.js'
++
++type Batch = com.atproto.space.deleteRecordsIfVersion.$InputBody
++
++export default function (server: Server, ctx: AppContext) {
++  const auth = ctx.authVerifier.authorization({
++    scopes: ACCESS_FULL,
++    checkTakedown: true,
++    checkDeactivated: true,
++    authorize: () => {
++      // Each entry needs the request body to authorize its collection.
++    },
++  })
++
++  const limits = ['space-write-hour', 'space-write-day'].map((name) => ({
++    name,
++    calcKey: ({ auth }: { auth: AccessOutput | OAuthOutput }) =>
++      auth.credentials.did,
++  }))
++
++  server.add(com.atproto.space.deleteRecordIfVersion, {
++    auth,
++    rateLimit: limits.map((limit) => ({ ...limit, calcPoints: () => 1 })),
++    handler: ({ input, auth }) =>
++      remove(ctx, auth, {
++        space: input.body.space,
++        repo: input.body.repo,
++        deletes: [input.body],
++      }),
++  })
++  server.add(com.atproto.space.deleteRecordsIfVersion, {
++    auth,
++    rateLimit: limits.map((limit) => ({
++      ...limit,
++      calcPoints: ({
++        input,
++      }: {
++        input: com.atproto.space.deleteRecordsIfVersion.$Input
++      }) => input.body.deletes.length,
++    })),
++    handler: ({ input, auth }) => remove(ctx, auth, input.body),
++  })
++}
++
++async function remove(
++  ctx: AppContext,
++  auth: AccessOutput | OAuthOutput,
++  body: Batch,
++) {
++  const { did, permissions } = auth.credentials
++  const ref = toSpaceRef(body.space)
++  if (body.repo !== did) {
++    throw new ForbiddenError('repo must match authenticated user')
++  }
++
++  const { deletes } = body
++  const seen = new Set<string>()
++  const writes = deletes.map(
++    ({ collection, rkey, expectedVersion, swapRecord }) => {
++      assertNotPolicyRecord(collection)
++      permissions?.assertSpace(ref, { action: 'delete', collection })
++      const write = prepareDelete({ did, space: ref, collection, rkey })
++      const uri = write.uri.toString()
++      if (seen.has(uri)) throw new InvalidRequestError('Duplicate delete')
++      seen.add(uri)
++      return {
++        ...write,
++        expectedVersion,
++        expectedCid: swapRecord ? parseCid(swapRecord) : undefined,
++      }
++    },
++  )
++
++  // Complete all permission checks before looking at any record.
++  const commit = await ctx.actorStore.transact(did, (txn) =>
++    txn.space.deleteRecordsIfVersion(ref, writes),
++  )
++  await fireNotifyRepoUpdate(ctx, { space: ref, writerDid: did, commit })
++  return { encoding: 'application/json' as const, body: {} }
++}
+diff --git a/packages/pds/src/api/com/atproto/space/getRecord.ts b/packages/pds/src/api/com/atproto/space/getRecord.ts
+index 965bc17..aa623da 100644
+--- a/packages/pds/src/api/com/atproto/space/getRecord.ts
++++ b/packages/pds/src/api/com/atproto/space/getRecord.ts
+@@ -52,6 +52,7 @@ export default function (server: Server, ctx: AppContext) {
+         body: {
+           uri: uri.toString(),
+           cid: record.cid,
++          version: record.repoRev,
+           value: record.value,
+         },
+         headers: recordMacHeaders(
+diff --git a/packages/pds/src/api/com/atproto/space/index.ts b/packages/pds/src/api/com/atproto/space/index.ts
+index 576f4ab..396164f 100644
+--- a/packages/pds/src/api/com/atproto/space/index.ts
++++ b/packages/pds/src/api/com/atproto/space/index.ts
+@@ -6,6 +6,7 @@ import clearRecords from './clearRecords.js'
+ import createRecord from './createRecord.js'
+ import createSpace from './createSpace.js'
+ import deleteRecord from './deleteRecord.js'
++import deleteIfVersion from './deleteIfVersion.js'
+ import deleteSpace from './deleteSpace.js'
+ import exportSpaceMeta from './exportSpaceMeta.js'
+ import getBlob from './getBlob.js'
+@@ -34,6 +35,7 @@ export default function (server: Server, ctx: AppContext) {
+   createRecord(server, ctx)
+   createSpace(server, ctx)
+   deleteRecord(server, ctx)
++  deleteIfVersion(server, ctx)
+   deleteSpace(server, ctx)
+   exportSpaceMeta(server, ctx)
+   getBlob(server, ctx)
+diff --git a/packages/pds/src/api/com/atproto/space/listRecords.ts b/packages/pds/src/api/com/atproto/space/listRecords.ts
+index 94a6634..0b5f0ac 100644
+--- a/packages/pds/src/api/com/atproto/space/listRecords.ts
++++ b/packages/pds/src/api/com/atproto/space/listRecords.ts
+@@ -36,6 +36,7 @@ export default function (server: Server, ctx: AppContext) {
+             collection: record.collection,
+             rkey: record.rkey,
+             cid: record.cid,
++            version: record.repoRev,
+             value: record.value,
+           })),
+         },
