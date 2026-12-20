@@ -36,6 +36,17 @@ Episodes 1 and 2 have separate discussion links and calendar entries on the same
 
 The manifest standard lets browsers choose how they use `start_url`, so check cold launch on the physical device. The provisional launcher icon uses the Bootstrap Icons **TV fill** glyph over the TV Club colors. [Web App Manifest identity](https://www.w3.org/TR/appmanifest/#id-member) · [Web App Manifest start URL](https://www.w3.org/TR/appmanifest/#start_url-member) · [Icon source](https://github.com/twbs/icons/blob/v1.13.1/icons/tv-fill.svg) · [MIT license notice](../public/tvclub/v1/icon-license.txt)
 
+## Run the iPhone checklist
+
+With Node 22 on your Mac, run `node scripts/iphone-rehearsal.mjs` in the repository. No cable or dependency install is needed for guided mode. Follow the [#59 setup and test instructions](https://github.com/danhon/atproto-media/issues/59#issuecomment-7877505790) with fictional posts and designated accounts. Have both hosts ready for the final revocation. Choose **p** for pass, **f** for fail, **b** for blocked or **q** for a partial report. Copy the Markdown table into #59 and fill in the header and follow-ups. The runner stores no report and posts nothing. Keep private information out of the terminal and GitHub.
+
+### Add automated checks in iPhone Safari
+
+1. On the Mac run `safaridriver --enable` once. On the iPhone open Settings → Apps → Safari → Advanced and turn on **Web Inspector** and **Remote Automation**. On older versions find Safari directly in Settings. Connect one iPhone by cable, trust the Mac and leave the phone unlocked. [Apple’s Mac setup](https://developer.apple.com/documentation/safari-developer-tools/macos-enabling-webdriver) · [iPhone setup](https://developer.apple.com/documentation/safari-developer-tools/ios-enabling-webdriver)
+2. In one Mac terminal run `safaridriver -p 4444`. Leave it open. In another, from this checkout run `node scripts/iphone-rehearsal.mjs --safari`. Append `--only` for just the four automated checks. Leave the phone untouched until the automated session ends. If the driver cannot connect, the runner marks the automated checks blocked.
+3. The [isolated Safari session](https://webkit.org/blog/9395/webdriver-is-coming-to-safari-in-ios-13/) opens the public TV Club homepage and both public premiere pages. It checks installation metadata, the worker and its initial cache, and each page’s canonical URL and site identity. This checks neither installation nor offline access after reading private posts. A desktop or simulator run cannot qualify the phone.
+4. Once the automation window closes, stop the driver with Control-C in its own terminal. Restore the iPhone settings you changed. Continue the guided steps on the actual device. Record installed-app links that open in Safari as a handoff and mark the standalone check blocked.
+
 ## Device acceptance
 
 1. On a physical iPhone, install TV Club from the homepage in Safari. Cold-launch it from the Home Screen and confirm the homepage opens. Open two independently hosted clubs, one with each visibility setting. Try a readable alias on the public club. As a guest, check its preview, schedule, Apple TV link and calendar. Check that the private club is unavailable. Verify the same links and forms in an ordinary browser.
