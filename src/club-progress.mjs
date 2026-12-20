@@ -104,8 +104,9 @@ export async function clubEpisodeProgress({ store, viewer, accountId, clientFor,
   if (marked && !await canRead()) return blocked;
   // The later version read can observe a concurrent clear. An earlier
   // positive mark must not override that newer evidence.
-  const decision = change.unverified && result.state === 'open'
-    ? { state: 'warn', unknown: [uri], unwatched: [] } : result;
+  const decision = change.unverified
+    ? { ...result, state: 'warn', unknown: [...(result.unknown ?? []), uri], unwatched: result.unwatched ?? [] }
+    : result;
   const watchControl = change.watchControl ?? '';
 
   // One warning or active choice per browser, club and Topic. Compare and

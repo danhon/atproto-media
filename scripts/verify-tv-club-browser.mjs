@@ -12,6 +12,7 @@ import { createClubVisibility } from '../src/club-visibility.mjs';
 import { nextHostRequest } from '../src/host-waitlist.mjs';
 import { englishCopyFile } from '../src/copy.mjs';
 import { installFixtureCovers, startTvClubFixture } from './tv-club-browser-fixture.mjs';
+import { rehearsal as startProgressFixture, reply, spoilers, target } from './club-progress-fixture.mjs';
 import { markPassiveStage, startPassiveObserver } from './security/passive-observer.mjs';
 
 // Playwright 1.65.0 uses the fleet's Chromium revision 1254.
@@ -1136,4 +1137,56 @@ test('TV Club browser rehearsal', async t => {
     await t.test(`${width} lost confirmation response retries after revocation without regranting`, { timeout: 90_000 },
       t => rehearseLostResponse(t, browser, viewport));
   }
+});
+
+test('spoiler warning protects direct Reply history, refresh and repeated entry', async t => {
+  const fixture = await startProgressFixture(t);
+  const { origin } = fixture;
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const { page } = await openBrowser(t, browser, viewports[0], origin);
+  await page.context().addCookies([fixture.cookie]);
+  const id = 'message-' + clubPostKey(reply.uri);
+  const destination = origin + target + '#' + id;
+  const enter = button(page, 'Enter discussion');
+  async function checkWarning() {
+    await expect(enter).toBeVisible();
+    assert.doesNotMatch(await page.content(), spoilers);
+    await expect(page.locator('img, [property="og:image"]')).toHaveCount(0);
+    assert.equal(page.url(), destination);
+  }
+
+  await page.goto(destination);
+  await checkWarning();
+  await page.reload();
+  await checkWarning();
+  const post = page.waitForRequest(request => request.method() === 'POST');
+  await enter.click();
+  await expect(page.locator('.club-thread-post--target')).toHaveAttribute('id', id);
+  await expect(page.locator('#' + id)).toContainText('Secret reply');
+  assert.equal(page.url(), destination);
+
+  // Replay the exact form independently of browser resubmission prompts.
+  for (const referer of [origin + target, undefined]) {
+    const replay = await page.request.post(origin + target, {
+      headers: { origin, 'content-type': 'application/x-www-form-urlencoded', ...(referer && { referer }) },
+      data: (await post).postData(),
+    });
+    assert.equal(replay.status(), 409);
+    assert.doesNotMatch(await replay.text(), spoilers);
+  }
+  await page.goBack();
+  await checkWarning();
+  await enter.click();
+  await expect(page.locator('#' + id)).toContainText('Secret reply');
+  const refreshed = await page.reload();
+  assert.equal(refreshed.status(), 409);
+  assert.doesNotMatch(await page.content(), spoilers);
+  // Leave the POST result first. Navigating to the same fragment can be a no-op.
+  await page.goto('about:blank');
+  const fresh = await page.goto(destination);
+  assert.equal(fresh.request().method(), 'GET');
+  assert.equal(await fresh.request().headerValue('referer'), null);
+  await checkWarning();
+  assert.deepEqual(fixture.writes, []);
 });
